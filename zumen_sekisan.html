@@ -33578,7 +33578,7 @@ function ctxAt(cx,cy){
   /* ★2026-11-29zzzc 本人「立下りや役物まわりの防水層も選択できるように」（§1558）。役物（ドレン・脱気筒など）に当たったら、そのまわりの増張り */
   var oo=h0.object; while(oo&&(!oo.userData||oo.userData.partIdx==null)&&oo.parent) oo=oo.parent;
   if(oo&&oo.userData&&oo.userData.partIdx!=null){ var YK=yakuCtx(+oo.userData.partIdx); if(YK) return YK; }
-  var TA=tachiAt(h0.point);
+  var TA=tachiAt(h0.point, vert);   /* ★§1563 平場に当たったときは 立上りの断面を測らない（入隅の平場で重かった） */
   if(TA && (vert || TA.top)) return TA;
   if(vert){ var SG=sagariAt(h0.point); if(SG) return SG; return {err:'そこ（壁）には防水層がありません'}; }
   var hp=h0.point, PI=polyAt(hp); if(PI<0) return {err:'屋根の上をタップしてください'};
@@ -33646,7 +33646,7 @@ function flatCtx(pi, hp){
    図面の線で切っても、3Dのパラペットは線より内側に立っている屋根がある（§1511）。光る枠は奥行きを見ずに描く（壁の向こうも透ける）ので、
    → 1枚の両端・両わきを、上から見て「最初に当たるのが平場の床か」で確かめ、床でない所（パラペット・壁の天端）は 2cm ずつ削る */
 function trimFloor(C,R,y0){ var t=TT(), G=[]; if(!t||!t.group) return R;
-  /* 調べる相手は、この1枚のまわり（1m）の見えている形だけ（§1562・前は画面の全部が相手で重かった） */
+  /* 調べる相手は、この1枚のまわり（1m）の見えている形だけ（§1562） */
   var c0=W(C,R.a0,R.lo), c1=W(C,R.a1,R.hi), x0=Math.min(c0.x,c1.x)-1, x1=Math.max(c0.x,c1.x)+1, z0=Math.min(c0.z,c1.z)-1, z1=Math.max(c0.z,c1.z)+1;
   try{ t.group.traverse(function(o){ if(!o.isMesh||!o.visible||!o.geometry) return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); var bs=o.geometry.boundingSphere; if(!bs) return;
     var c=bs.center.clone().applyMatrix4(o.matrixWorld), rr=bs.radius*o.matrixWorld.getMaxScaleOnAxis();
@@ -33654,22 +33654,21 @@ function trimFloor(C,R,y0){ var t=TT(), G=[]; if(!t||!t.group) return R;
   var rc=new THREE.Raycaster(), dn=new THREE.Vector3(0,-1,0);
   var hy=function(a,b){ var p=W(C,a,b); rc.set(new THREE.Vector3(p.x,y0+3,p.z),dn); var H=rc.intersectObjects(G,false);
     for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face) continue; var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); return (Math.abs(n.y)>0.9)?h.point.y:null; } return null; };
+  /* ★2026-11-29zzzh 本人「入隅のルーフィングをしたら重くなって、こうなった（細い線だけ）」（§1563）。
+     前は 1枚のまん中の高さを基準にし、端の3か所が全部床でないと削り続けた → 壁ぎわの1枚は片わきが壁の下で、長さ方向をまん中まで削って線になった。
+     → 基準は タップした床の高さ（y0）。わきを先に（長さのまん中の線で）、端はあと（幅のまん中の線で）削る */
   var am=(R.a0+R.a1)/2, bm=(R.lo+R.hi)/2;
-  var ref=hy(am,bm); if(ref==null||Math.abs(ref-y0)>0.5) return R;
-  var ok=function(a,b){ var y=hy(a,b); return y!=null && y<=ref+0.04+0.03*(Math.abs(a-am)+Math.abs(b-bm)); };   /* 勾配ぶん（3%）は許す */
-  /* 端から まん中へ、床に当たる所を二分探索（2cm刻みで歩くより速い） */
-  var cut=function(get,set,mid,lines){ var e=get(); var good=function(v){ return lines.every(function(L){ return ok.apply(null,L(v)); }); };
-    if(good(e)) return; var lo=mid, hi=e; for(var k=0;k<9;k++){ var m=(lo+hi)/2; if(good(m)) lo=m; else hi=m; } set(lo); };
-  var e5=0.005;
-  cut(function(){ return R.a1-e5; }, function(v){ R.a1=v; }, am, [function(v){ return [v,R.lo+e5]; },function(v){ return [v,R.hi-e5]; },function(v){ return [v,bm]; }]);
-  cut(function(){ return R.a0+e5; }, function(v){ R.a0=v; }, am, [function(v){ return [v,R.lo+e5]; },function(v){ return [v,R.hi-e5]; },function(v){ return [v,bm]; }]);
-  am=(R.a0+R.a1)/2;
-  cut(function(){ return R.hi-e5; }, function(v){ R.hi=v; }, bm, [function(v){ return [R.a0+e5,v]; },function(v){ return [R.a1-e5,v]; },function(v){ return [am,v]; }]);
-  cut(function(){ return R.lo+e5; }, function(v){ R.lo=v; }, bm, [function(v){ return [R.a0+e5,v]; },function(v){ return [R.a1-e5,v]; },function(v){ return [am,v]; }]);
+  var ok=function(a,b){ var y=hy(a,b); return y!=null && Math.abs(y-y0)<=0.04+0.03*(Math.abs(a-am)+Math.abs(b-bm)); };   /* 勾配ぶん（3%）は許す */
+  var cut=function(e,mid,good,set){ if(good(e)) return; if(!good(mid)) return; var lo=mid, hi=e; for(var k=0;k<9;k++){ var m=(lo+hi)/2; if(good(m)) lo=m; else hi=m; } set(lo); };
+  var e5=0.005, A=function(v){ return ok(am,v); };
+  if(!ok(am,bm)){ /* 幅のまん中が床でない＝半分以上が壁の下。床の側を探す */ var s1=ok(am,R.lo+e5), s2=ok(am,R.hi-e5); if(s1&&!s2) bm=R.lo+0.05; else if(s2&&!s1) bm=R.hi-0.05; else return R; }
+  cut(R.hi-e5, bm, A, function(v){ R.hi=v; }); cut(R.lo+e5, bm, A, function(v){ R.lo=v; });
+  bm=(R.lo+R.hi)/2; var B=function(v){ return ok(v,bm); };
+  cut(R.a1-e5, am, B, function(v){ R.a1=v; }); cut(R.a0+e5, am, B, function(v){ R.a0=v; });
   return R; }
 /* 立上りのシート：辺ごとに、縦の継目（シート幅−重ね の間隔・半ピッチずらし・角から0.3m以内は無し＝3Dの継目と同じ）で区切った1枚ずつ。
    1枚の形＝平場へ貼りかけ 0.12m ＋ 立上り（高さ h）＋ 天端（パラペットのとき 幅 w）。壁の内側の面の位置は、屋根の内側から壁へ向けて調べる */
-function tachiOf(pi){
+function tachiOf(pi, onlyEi){
   var S=state, s=S.scaleM||0.5, poly=S.polys[pi], ok=sheetOk(poly); if(ok.err) return ok;
   var P=poly.pts.map(function(q){ return {x:q.x*s,z:q.y*s}; }), N=P.length, lv=+poly.lv||0, out=[], t=TT();
   var pitch=Math.max(0.45,(ok.sp.sheetW||1.0)-(S.lapMm||100)/1000);
@@ -33687,7 +33686,7 @@ function tachiOf(pi){
        前は 貼りかけ・まっすぐな立上り・平らな天端 の3枚を寸法から組んでいたので、面取りの斜めの面に乗らず（長さにも入らず）、
        立上りの板を屋根の高さ（防水層の表面より下）から立てたため、下の端が貼りかけの板の裏へ回り込み、上の端は天端の板と重なって、透けた白が濃く見えていた。
        → 辺のまん中で、3Dの面を 1cm ごとに測って断面を作る：立上りは横から壁の面まで・天端は上から下へ・平場は防水層の表面。面取りも入隅もその形のまま。長さ＝断面に沿った長さ */
-    var PR=profileOf(M,n,lv,h,tw,CAND);
+    var PR=(onlyEi!=null&&i!==onlyEi)?{pts:[],L:0,ch:0}:profileOf(M,n,lv,h,tw,CAND);   /* ほかの辺は 枚数だけ（§1563） */
     var BD=[0]; for(var q=pitch*0.5, c=0; q<len-0.06 && c<4000; q+=pitch, c++){ if(q<0.30||q>len-0.30) continue; BD.push(q); } BD.push(len);
     var Pt=function(d,o,y){ return new THREE.Vector3(A.x+u.x*d+n.x*o, y, A.z+u.z*d+n.z*o); };
     /* ★2026-11-29zzzd 本人「サイドラップが反映されていない」（§1559）。前は継目から継目までで切っていたので、となりへの重ね（サイドラップ）が無かった。
@@ -33772,7 +33771,7 @@ function profileOf(M,n,lv,h,tw,cand){
   var off=pts.map(function(p,k){ var a=pts[Math.max(0,k-1)], b=pts[Math.min(pts.length-1,k+1)], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1; return [p[0]+dy/l*0.004, p[1]-dx/l*0.004]; });
   return {pts:off, L:L, ch:ch, ob:ob, yf:yf}; }
 /* 当たった点が、どの屋根のどの立上りか */
-function tachiAt(pt){
+function tachiAt(pt, vert){
   var S=state, s=S.scaleM||0.5, best=null;
   (S.polys||[]).forEach(function(poly,pi){ if(!poly||!poly.pts||poly.pts.length<3) return; var lv=+poly.lv||0, N=poly.pts.length;
     for(var i=0;i<N;i++){ var e=ek((poly.edges||[])[i]); if(e.profile||!(e.h>0)||!(e.k==='para'||e.k==='kabe')) continue;
@@ -33782,7 +33781,8 @@ function tachiAt(pt){
       if(d>Math.max(0.45,nnWallTh(e)+0.2)) continue; if(pt.y<lv-0.1||pt.y>lv+h+0.1) continue;
       if(!best||d<best.d) best={pi:pi, i:i, d:d, top:(pt.y>lv+h-0.03)}; } });
   if(!best) return null;
-  var T2=tachiOf(best.pi); if(T2.err) return T2;
+  if(vert===false && !best.top) return null;
+  var T2=tachiOf(best.pi, best.i); if(T2.err) return T2;   /* 断面を測るのは この辺だけ（§1563） */
   var S2=state.polys[best.pi], C=baseInfo(S2,best.pi,T2.ok,'立上り'); C.pi=best.pi; C.part='立上り'; C.top=best.top;
   var L=T2.list.filter(function(q){ return q.ei===best.i; }); if(!L.length) return null;
   var A=L[0].A, u=L[0].u, dd=(pt.x-A.x)*u.x+(pt.z-A.z)*u.z, hit=L[0];
