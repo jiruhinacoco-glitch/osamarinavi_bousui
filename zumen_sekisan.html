@@ -33548,8 +33548,12 @@ window.nnSheet1On=function(){ return mode==='one'; };
 window.nnSheetSelMode=function(){ return mode; };
 /* 面の高さ：上から下へ調べて、最初の横の面（無ければ y0） */
 function surfY(x,z,y0){ var t=TT(); try{ var rc=new THREE.Raycaster(new THREE.Vector3(x,y0+2,z), new THREE.Vector3(0,-1,0)), H=rc.intersectObjects(t.group.children,true);
+  /* ★2026-11-29zzzi 本人「入隅のまわりのエンドラップが天端まで斜めに空中のラップになっている」（§1564）。
+     最初に当たる横の面を採っていたので、壁の下にもぐった角は天端（床＋0.3m以内）を拾い、枠が斜めに持ち上がった → 床の高さ（y0）にいちばん近い横の面を採る */
+  var best=null, bd=1e9;
   for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face||!h.object.isMesh) continue; var n=h.face.normal.clone().transformDirection(h.object.matrixWorld);
-    if(Math.abs(n.y)>0.6 && Math.abs(h.point.y-y0)<0.3) return h.point.y; } }catch(_){} return y0; }   /* 0.6→0.3：立上りの天端を拾わない（§1555） */
+    var d=Math.abs(h.point.y-y0); if(Math.abs(n.y)>0.6 && d<0.3 && d<bd){ bd=d; best=h.point.y; } }
+  if(best!=null) return best; }catch(_){} return y0; }   /* 0.6→0.3：立上りの天端を拾わない（§1555） */
 /* 並び（列＝bands・1枚＝pieces）から、全部の1枚を順に並べる。描くときと同じ数え方 */
 function listOf(bands, clip){ var L=[];
   bands.forEach(function(b,bi){ var pi=0; b.segs.forEach(function(sg){ sg.pieces.forEach(function(pc){
