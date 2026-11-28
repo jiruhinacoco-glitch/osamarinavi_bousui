@@ -422,7 +422,7 @@ nav .ni:last-child{margin-right:auto;}
           </span>
           <span class="tbcluster" data-group="delete">
             <button class="tbtn warn" id="tl_del" onclick="smartDelete()" title="描きかけ／選択中のものを削除">🗑 削除</button>
-            <button class="tbtn warn" id="tl_rdel" style="display:none" onclick="rectDelete()">選択を削除</button>
+            <button class="tbtn warn" id="tl_rdel" style="display:none" onclick="nnSelDel()" title="囲んで選んだもの（頂点・役物）を消す。何も選んでいないときは、範囲選択に切り替わる">選択削除</button>
             <button class="tbtn warn" id="tl_clear" onclick="clearAll()">全削除</button>
           </span>
           <span class="tbcluster" data-group="edit">
@@ -3254,7 +3254,7 @@ function updateHint(){
         : '▭ 長方形：<b>1つ目の角</b>に照準を合わせて離す → 対角で確定。角を2回で屋根が1つ')
       : tool==='addpt' ? '⊕ <b>辺をタップ＝点を足す</b>／<b>頂点をタップ＝点を消す</b>／頂点は<b>つまんで動かせます</b>'
       : tool==='sel' ? '🖱 辺をタップ＝種別・立上り・天端を編集｜<b>寸法・角度の札をタップ＝数値で直す</b>｜選んだ辺はもう一度つかむとドラッグ'
-      : tool==='rect' ? '⬚ ドラッグで範囲選択（頂点と役物）→ 頂点はドラッグで移動｜「選択を削除」で削除'
+      : tool==='rect' ? '⬚ ドラッグで範囲選択（頂点と役物）→ 頂点はドラッグで移動｜「選択削除」で削除'
       : tool==='hole' ? '◻ 部位の内側をタップで頂点追加 → 始点タップで閉合'
       : tool==='split' ? (splitPts?'⛰ 内部の経由点をタップ → 反対側の外周をタップで分割':'⛰ まず外周の辺の上をタップして開始')
       : '';
@@ -3282,7 +3282,7 @@ function updateHint(){
     : tool==='sel'
     ? '🖱 辺をクリック＝種別・立上り・天端を編集｜<b>寸法・角度の札をクリック＝数値で直す</b>｜選んだ辺はもう一度つかむとドラッグで動かせます｜ホイール＝拡大縮小'
     : tool==='rect'
-    ? '⬚ ドラッグで範囲選択（頂点と<b>役物</b>）→ 頂点は<b>ドラッグで移動</b>／<b>「選択を削除」またはDeleteキー</b>で削除｜Esc＝解除'
+    ? '⬚ ドラッグで範囲選択（頂点と<b>役物</b>）→ 頂点は<b>ドラッグで移動</b>／<b>「選択削除」またはDeleteキー</b>で削除｜Esc＝解除'
     : tool==='hole'
     ? '◻ 中抜き：選択中の部位の<b>内側</b>をクリックで頂点追加 → 始点クリックで閉合（塔屋・ハト小屋・吹抜けなどの抜き）'
     : tool==='split'
@@ -3484,7 +3484,7 @@ function finishMarq(){
   marq=null;
   document.getElementById('tl_rdel').style.display=(rsel.length||psel.length)?'inline-block':'none';
   const msg=[rsel.length?(rsel.length+'頂点'):'', psel.length?(psel.length+'役物'):''].filter(Boolean).join('と');
-  if(msg)toast(msg+'を選択（「選択を削除」またはDeleteキーで削除）');
+  if(msg)toast(msg+'を選択（「選択削除」またはDeleteキーで削除）');
   draw();
 }
 addEventListener('mouseup',()=>{
@@ -3503,6 +3503,15 @@ function rselHit(gx,gy){
   const m=0.6;
   return gx>=x0-m&&gx<=x1+m&&gy>=y0-m&&gy<=y1+m;
 }
+/* ★2026-11-29zzi 「選択削除」ボタン（本人「削除するの大項目に、選択削除ボタンを追加して」・§1538）。
+   前は範囲で何か選んだときだけ出ていた。いつも出して、選んでいれば消す／何も選んでいなければ範囲選択に切り替えて案内する（図面の道具なので平面図へ） */
+function nnSelDel(){
+  if((rsel&&rsel.length)||(psel&&psel.length)){ rectDelete(); return; }
+  try{ if(typeof tab!=='undefined'&&tab!=='zu') setTab('zu'); }catch(_){}
+  if(tool!=='rect') setTool('rect',1);
+  toast('消したい所を ドラッグで四角く囲んでください。囲んだら もう一度「選択削除」（Deleteキーでも消せます）');
+}
+window.nnSelDel=nnSelDel;
 /* 範囲選択の削除：頂点を除去（3点未満になった部位は部位ごと削除） */
 function rectDelete(){
   /* ★2026-08-19f 役物だけを選んでいるときも消せるようにする */
@@ -33375,6 +33384,8 @@ if(typeof _sb==='function'){
    見本の実測：色の札（上が明るい・下が原色）＋黒い細枠＋白い太字。青 #2758b3／緑 #0faa54／赤 #e01010／水色 #46abdd／黒 #363636。
    選んでいる札は 黄色の枠で囲む（ほかの札は少し沈める）。 */
 #toolbar[data-nncat="kaku"] [data-nncats]:not([data-nncats~="kaku"]):not([data-nncats~="all"]){display:none !important;}
+#toolbar #tl_rdel{display:inline-block !important;}   /* ★2026-11-29zzi 選択削除はいつも出す（ほかの大項目ではまとまりごと隠れる）§1538 */
+#toolbar #tl_rdel.hasimg{display:inline-flex !important;}
 #toolbar[data-nncat="sentaku"] [data-nncats]:not([data-nncats~="sentaku"]):not([data-nncats~="all"]){display:none !important;}
 #toolbar[data-nncat="kakou"] [data-nncats]:not([data-nncats~="kakou"]):not([data-nncats~="all"]){display:none !important;}
 /* ★2026-11-29zzc 3Dの「押し出し」（#d3ext）はツールバーの外にあるので、ページ全体の印で「加工する」のときだけ出す（§1532） */
