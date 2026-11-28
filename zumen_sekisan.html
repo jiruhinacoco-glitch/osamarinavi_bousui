@@ -33633,16 +33633,40 @@ function flatCtx(pi, hp){
   var cut=nnInsetOutline(poly, poly.pts, poly.edges, s, 0), cutH=(poly.holes||[]).map(function(hh){ return nnInsetOutline(poly, hh.pts, hh.edges, s, 0); });
   var T2=function(q){ return dir==='v'?{x:q.y,y:q.x}:q; }, T3=function(q){ return dir==='v'?q:{x:q.y,y:q.x}; };
   var C2=cut.map(T2), H2=cutH.map(function(hh){ return hh.map(T2); }), C3=cut.map(T3), H3=cutH.map(function(hh){ return hh.map(T3); });
-  C.list.forEach(function(q){ q.L=q.a1-q.a0; q.W=q.hi-q.lo; var yc=(q.lo+q.hi)/2, Q=[];
+  C.y0=y0;
+  /* ★2026-11-29zzzg 本人「フリーズした・ラグもひどい」（§1562）。前は 全部の1枚（150〜246枚）に床で切る処理（trimFloor）をかけ、1回のタップで数千回 光線を飛ばしていた（2.7秒）。
+     → ここでは長方形（rects）だけ作り、床で切るのは描く1枚だけ（draw） */
+  C.list.forEach(function(q){ q.L=q.a1-q.a0; q.W=q.hi-q.lo; var yc=(q.lo+q.hi)/2, Q=[], RS=[];
     try{ scanSegsH(C2,H2,yc).forEach(function(sg){ var x0=Math.max(q.a0,sg[0]), x1=Math.min(q.a1,sg[1]); if(x1-x0<0.01) return;
         var lo=q.lo, hi=q.hi, am=(x0+x1)/2; scanSegsH(C3,H3,am).forEach(function(s3){ if(yc>=s3[0]-1e-6&&yc<=s3[1]+1e-6){ lo=Math.max(lo,s3[0]); hi=Math.min(hi,s3[1]); } });
-        if(hi-lo>0.01){ var R4=trimFloor(C,{a0:x0,a1:x1,lo:lo,hi:hi},y0); if(R4) Q.push(rectPts(C,R4)); } }); }catch(_){}
-    q.quads=Q.length?Q:[rectPts(C,q)]; });
+        if(hi-lo>0.01){ var R4={a0:x0,a1:x1,lo:lo,hi:hi}; RS.push(R4); Q.push(rectPts(C,R4)); } }); }catch(_){}
+    q.rects=RS; q.quads=Q.length?Q:[rectPts(C,q)]; });
   return C; }
 /* ★2026-11-29zzze 本人「改善されていない」（平場の1枚の先が パラペットの中まで伸び、光る枠が壁を透かして上に乗って見えた・§1560）。
    図面の線で切っても、3Dのパラペットは線より内側に立っている屋根がある（§1511）。光る枠は奥行きを見ずに描く（壁の向こうも透ける）ので、
    → 1枚の両端・両わきを、上から見て「最初に当たるのが平場の床か」で確かめ、床でない所（パラペット・壁の天端）は 2cm ずつ削る */
-function trimFloor(C,R,y0){ var t=TT(), G=[]; try{ G=t.group.children; }catch(_){ return R; }
+function trimFloor(C,R,y0){ var t=TT(), G=[]; if(!t||!t.group) return R;
+  /* 調べる相手は、この1枚のまわり（1m）の見えている形だけ（§1562・前は画面の全部が相手で重かった） */
+  var c0=W(C,R.a0,R.lo), c1=W(C,R.a1,R.hi), x0=Math.min(c0.x,c1.x)-1, x1=Math.max(c0.x,c1.x)+1, z0=Math.min(c0.z,c1.z)-1, z1=Math.max(c0.z,c1.z)+1;
+  try{ t.group.traverse(function(o){ if(!o.isMesh||!o.visible||!o.geometry) return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); var bs=o.geometry.boundingSphere; if(!bs) return;
+    var c=bs.center.clone().applyMatrix4(o.matrixWorld), rr=bs.radius*o.matrixWorld.getMaxScaleOnAxis();
+    if(c.x+rr<x0||c.x-rr>x1||c.z+rr<z0||c.z-rr>z1||c.y+rr<y0-1||c.y-rr>y0+4) return; G.push(o); }); }catch(_){ return R; }
+  var rc=new THREE.Raycaster(), dn=new THREE.Vector3(0,-1,0);
+  var hy=function(a,b){ var p=W(C,a,b); rc.set(new THREE.Vector3(p.x,y0+3,p.z),dn); var H=rc.intersectObjects(G,false);
+    for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face) continue; var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); return (Math.abs(n.y)>0.9)?h.point.y:null; } return null; };
+  var am=(R.a0+R.a1)/2, bm=(R.lo+R.hi)/2;
+  var ref=hy(am,bm); if(ref==null||Math.abs(ref-y0)>0.5) return R;
+  var ok=function(a,b){ var y=hy(a,b); return y!=null && y<=ref+0.04+0.03*(Math.abs(a-am)+Math.abs(b-bm)); };   /* 勾配ぶん（3%）は許す */
+  /* 端から まん中へ、床に当たる所を二分探索（2cm刻みで歩くより速い） */
+  var cut=function(get,set,mid,lines){ var e=get(); var good=function(v){ return lines.every(function(L){ return ok.apply(null,L(v)); }); };
+    if(good(e)) return; var lo=mid, hi=e; for(var k=0;k<9;k++){ var m=(lo+hi)/2; if(good(m)) lo=m; else hi=m; } set(lo); };
+  var e5=0.005;
+  cut(function(){ return R.a1-e5; }, function(v){ R.a1=v; }, am, [function(v){ return [v,R.lo+e5]; },function(v){ return [v,R.hi-e5]; },function(v){ return [v,bm]; }]);
+  cut(function(){ return R.a0+e5; }, function(v){ R.a0=v; }, am, [function(v){ return [v,R.lo+e5]; },function(v){ return [v,R.hi-e5]; },function(v){ return [v,bm]; }]);
+  am=(R.a0+R.a1)/2;
+  cut(function(){ return R.hi-e5; }, function(v){ R.hi=v; }, bm, [function(v){ return [R.a0+e5,v]; },function(v){ return [R.a1-e5,v]; },function(v){ return [am,v]; }]);
+  cut(function(){ return R.lo+e5; }, function(v){ R.lo=v; }, bm, [function(v){ return [R.a0+e5,v]; },function(v){ return [R.a1-e5,v]; },function(v){ return [am,v]; }]);
+  return R; }
   var rc=new THREE.Raycaster(), dn=new THREE.Vector3(0,-1,0);
   var hy=function(a,b){ var p=W(C,a,b); rc.set(new THREE.Vector3(p.x,y0+3,p.z),dn); var H=rc.intersectObjects(G,true);
     for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face||!h.object.isMesh) continue; var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); return (Math.abs(n.y)>0.9)?h.point.y:null; } return null; };
@@ -33786,6 +33810,8 @@ function draw(ctx,list){
   clearHL(); var t=TT(); if(!t) return; mats();
   HL=new THREE.Group(); HL.name='nnSheet1HL';
   var F=[], Lp=[];
+  if(list.length===1&&ctx.part==='平場'&&list[0].rects&&list[0].rects.length&&!list[0].trimmed){ var q1=list[0];
+    try{ q1.quads=q1.rects.map(function(r){ return rectPts(ctx,trimFloor(ctx,{a0:r.a0,a1:r.a1,lo:r.lo,hi:r.hi},ctx.y0)); }); q1.trimmed=1; }catch(_){} }
   list.forEach(function(q){ (q.quads||[rectPts(ctx,q)]).forEach(function(P){ F.push(P[0],P[1],P[2],P[0],P[2],P[3]); for(var k=0;k<4;k++){ Lp.push(P[k],P[(k+1)%4]); } }); });
   var fg=new THREE.BufferGeometry(); fg.setFromPoints(F); var fm=new THREE.Mesh(fg,list.length>1?FM2:FM); fm.renderOrder=20; fm.raycast=function(){}; HL.add(fm);
   var lg=new THREE.BufferGeometry(); lg.setFromPoints(Lp); var ln=new THREE.LineSegments(lg,LM); ln.renderOrder=21; ln.raycast=function(){}; HL.add(ln);
@@ -33802,7 +33828,7 @@ function lapQuads(ctx,q){ var R=[];
   if(q.a0==null||!ctx.list) return R;
   ctx.list.forEach(function(o){ if(o===q||!(o.no>q.no)) return; var a0=Math.max(q.a0,o.a0), a1=Math.min(q.a1,o.a1), lo=Math.max(q.lo,o.lo), hi=Math.min(q.hi,o.hi);
     if(a1-a0<0.01||hi-lo<0.01) return; var r={a0:a0,a1:a1,lo:lo,hi:hi};
-    if(ctx.part==='平場'&&ctx.p){ r=trimFloor(ctx,r,ctx.p.y); if(!r||r.a1-r.a0<0.01||r.hi-r.lo<0.01) return; }
+    if(ctx.part==='平場'&&ctx.y0!=null){ r=trimFloor(ctx,r,ctx.y0); if(!r||r.a1-r.a0<0.01||r.hi-r.lo<0.01) return; }
     R.push(rectPts(ctx,r).map(function(v){ v.y+=0.002; return v; })); });
   return R; }
 function card(html){ var b=ui(); if(!b) return; try{ if(window.nnRoofPinClose) nnRoofPinClose(); }catch(_){}   /* ★2026-11-29zzv 屋根の小窓と重ならないように閉じる（スマホで札が小窓の上に重なって読みにくかった・§1551） */
