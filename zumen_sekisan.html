@@ -33594,16 +33594,35 @@ function sheetOk(poly){ var S=state, sp=specOfPoly(poly), gk=(poly.genkyo==='new
   if(gk==='exist' && K && K.tex && K.tex!=='aged') return {err:'この屋根の既存防水（'+(K.n||'')+'）は、シートの並びを描いていません'};
   if(!sp||sp.type!=='sheet') return {err:'この屋根の仕様（'+((sp&&sp.code)||'')+'）はシート防水ではないので、シートは選べません'};
   return {sp:sp, gk:gk, K:K}; }
-function baseInfo(poly,pi,ok){ return {roof:poly.name||('屋根'+(pi+1)), gk:ok.gk,
+/* ★2026-11-29zzza 製品名（本人「材料が改質アスシートになっているが、田島だとポリマリットフェースでは？」→「出す」・§1556）。
+   図面・積算の仕様の一覧（SPECS）は国交省の記号だけでメーカーを持たない。仕様・材料（自社）にこの記号で登録した仕様があれば、その工程の材料から製品名を取る：
+   平場＝作り方が突きつけ・重ねの工程（無ければ シート／ルーフィング の工程のうち最後＝いちばん上の層）／立上り＝立上りの工程があればそれ。材料登録の名前とメーカー */
+function prodOf(code, part){
+  try{ var own=JSON.parse(localStorage.getItem('nn_specs_v1')||'null'); own=Array.isArray(own)?own:(own&&Array.isArray(own.items)?own.items:[]);
+    var sp=own.filter(function(x){ return x&&String(x.code)===String(code)&&Array.isArray(x.steps); }).sort(function(a,b){ return (+b.updatedAt||0)-(+a.updatedAt||0); })[0]; if(!sp) return null;
+    var M=JSON.parse(localStorage.getItem('nn_materials_v1')||'null'); M=Array.isArray(M)?M:(M&&Array.isArray(M.items)?M.items:[]);
+    var nm=function(st){ var m=st.matId?M.find(function(x){ return x&&x.id===st.matId; }):null; var n=(m&&(m.n||m.name))||st.matName||''; if(!n) return null;
+      var mk=m?String(m.maker||'').replace('（メーカー未設定）','').trim():''; return {n:String(n), maker:mk}; };
+    var isSheet=function(st){ var t=(st.matName||'')+' '+(st.w||''); return /シート|ルーフィング|フェース|ポリマリット|ガムクール|オルタック|バンクス|BANKS/i.test(t) && !/プライマー|テープ|シール|塗料|トップ|ドレン|増し?張り|接着剤/.test(t); };
+    var S=sp.steps.filter(function(st){ return st&&(st.matId||st.matName); });
+    var pick=null;
+    if(part==='立上り'){ for(var i=S.length-1;i>=0;i--){ var m1=S[i].mk||{}; if(m1.bu==='tachi'&&(m1.how==='tsuki'||m1.how==='kasane')&&nm(S[i])){ pick=S[i]; break; } } }
+    if(!pick) for(var j=S.length-1;j>=0;j--){ var m2=S[j].mk||{}; if(m2.bu!=='tachi'&&(m2.how==='tsuki'||m2.how==='kasane')&&nm(S[j])){ pick=S[j]; break; } }
+    if(!pick) for(var k=S.length-1;k>=0;k--){ if(isSheet(S[k])&&nm(S[k])){ pick=S[k]; break; } }
+    return pick?nm(pick):null; }catch(_){ return null; } }
+function baseInfo(poly,pi,ok,part){
+  var gen=(ok.sp.sheetName||ok.sp.name||'シート'), pr=(ok.gk==='exist')?null:prodOf(ok.sp.code, part);
+  return {roof:poly.name||('屋根'+(pi+1)), gk:ok.gk,
   title:(ok.gk==='exist'?('既存防水（'+((ok.K&&ok.K.n)||'')+'）'):('仕様 '+ok.sp.code)),
-  mat:(ok.gk==='exist'?'既存の砂付ルーフィング（割付は図面の仕様のシート幅で描いています）':(ok.sp.sheetName||ok.sp.name||'シート')),
+  mat:(ok.gk==='exist'?'既存の砂付ルーフィング（割付は図面の仕様のシート幅で描いています）':(pr?(pr.n+(pr.maker?'（'+pr.maker+'）':'')):gen)),
+  matNote:(ok.gk==='exist'?'':(pr?('仕様・材料（自社）の '+ok.sp.code+' に登録した材料'):('仕様・材料（自社）で '+ok.sp.code+' に材料を登録すると、製品名が出ます'))),
   rollL:+ok.sp.rollLen, rollW:+ok.sp.sheetW}; }
 /* 平場のシートの並び（3Dの継目と同じ wari） */
 function flatCtx(pi, hp){
   var S=state, s=S.scaleM||0.5, poly=S.polys[pi], ok=sheetOk(poly); if(ok.err) return ok;
   var ptsM=poly.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }), holesM=(poly.holes||[]).map(function(hh){ return hh.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }); });
   var dir=dirOf(poly), lay=wari(ptsM, holesM, ok.sp.sheetW, (S.lapMm||100)/1000, (S.endLapMm||100)/1000, ok.sp.rollLen, dir, S.chidori), y0=hp?hp.y:(+poly.lv||0);
-  var C=baseInfo(poly,pi,ok); C.pi=pi; C.part='平場'; C.title+='　平場のシート'; C.dir=dir; C.list=listOf(lay.bands,false); C.p=hp;
+  var C=baseInfo(poly,pi,ok,'平場'); C.pi=pi; C.part='平場'; C.title+='　平場のシート'; C.dir=dir; C.list=listOf(lay.bands,false); C.p=hp;
   C.Y=function(x,z){ return surfY(x,z,y0)+0.01; };
   /* ★2026-11-29zzz 光らせる枠は、3Dで見えている平場（立上りの内側の面まで）に切る。
      割付（数字）は図面の線（立上りの内側の面＝§1509）までだが、3Dはパラペットを線の内側に立てている（§1511・未着手）ので、
@@ -33651,7 +33670,7 @@ function tachiAt(pt){
       if(!best||d<best.d) best={pi:pi, i:i, d:d, top:(pt.y>lv+h-0.03)}; } });
   if(!best) return null;
   var T2=tachiOf(best.pi); if(T2.err) return T2;
-  var S2=state.polys[best.pi], C=baseInfo(S2,best.pi,T2.ok); C.pi=best.pi; C.part='立上り'; C.top=best.top;
+  var S2=state.polys[best.pi], C=baseInfo(S2,best.pi,T2.ok,'立上り'); C.pi=best.pi; C.part='立上り'; C.top=best.top;
   var L=T2.list.filter(function(q){ return q.ei===best.i; }); if(!L.length) return null;
   var A=L[0].A, u=L[0].u, dd=(pt.x-A.x)*u.x+(pt.z-A.z)*u.z, hit=L[0];
   L.forEach(function(q){ if(dd>=q.d0-1e-6&&dd<=q.d1+1e-6) hit=q; });
@@ -33676,7 +33695,7 @@ function card(html){ var b=ui(); if(!b) return; try{ if(window.nnRoofPinClose) n
 function showOne(ctx){
   if(ctx.kind==='tachi'){ var q=ctx.hit; draw(ctx,[q]);
     card('<div class="hd"><i></i><b>'+esc(ctx.roof)+'　'+esc(ctx.title)+'</b><button type="button" class="x" title="閉じる">✕</button></div>'
-      +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+'</td></tr>'
+      +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+(ctx.matNote?'<small>'+esc(ctx.matNote)+'</small>':'')+'</td></tr>'
       +'<tr><th>位置</th><td>辺'+(q.ei+1)+'の '+q.ej+'枚目（この辺 '+q.en+'枚・立上り全 '+ctx.all.length+'枚の '+q.no+'枚目）</td></tr>'
       +'<tr><th>寸法</th><td>幅 <b>'+f2(q.W)+'</b> m × 長さ <b>'+f2(q.L)+'</b> m<small>平場へ 0.12＋立上り '+f2(q.h)+(q.tw>0?'＋天端 '+f2(q.tw):'')+'（'+(q.k==='kabe'?'壁当り':'パラペット')+'）</small></td></tr>'
       +'<tr><th>面積</th><td><b>'+f2(q.W*q.L)+'</b> ㎡</td></tr></table>');
@@ -33688,7 +33707,7 @@ function showOne(ctx){
   draw(ctx,[hit]);
   var L=hit.a1-hit.a0, Wd=hit.hi-hit.lo, full=(ctx.rollL>0&&L>=ctx.rollL-0.01);
   card('<div class="hd"><i></i><b>'+esc(ctx.roof)+'　'+esc(ctx.title)+'</b><button type="button" class="x" title="閉じる">✕</button></div>'
-    +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+'</td></tr>'
+    +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+(ctx.matNote?'<small>'+esc(ctx.matNote)+'</small>':'')+'</td></tr>'
     +'<tr><th>位置</th><td>'+(hit.bi+1)+'列目の '+hit.pi+'枚目（全 '+ctx.list.length+'枚の '+hit.no+'枚目）</td></tr>'
     +'<tr><th>寸法</th><td><b>'+f2(Wd)+'</b> m × <b>'+f2(L)+'</b> m'+(full?'（真物まるごと）':(ctx.rollL>0?'（'+f2(ctx.rollL)+'m巻から切り）':''))+'</td></tr>'
     +'<tr><th>面積</th><td><b>'+f2(Wd*L)+'</b> ㎡'+((ctx.rollW>0&&ctx.rollL>0)?'　<small>材料 '+f2(ctx.rollW)+'×'+f2(ctx.rollL)+'m</small>':'')+'</td></tr></table>');
@@ -33703,7 +33722,7 @@ function showAll(ctx){
   var rolls=(ctx.rollL>0)?Math.ceil((Lf+Lt)/ctx.rollL-1e-9):0, nb=fl.reduce(function(m,q){ return Math.max(m,q.bi+1); },0);
   var t0=String(ctx.title).replace(/　(平場|立上り)のシート.*$/,'');
   card('<div class="hd"><i></i><b>'+esc(ctx.roof)+'　'+esc(t0)+'（全部）</b><button type="button" class="x" title="閉じる">✕</button></div>'
-    +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+'</td></tr>'
+    +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+(ctx.matNote?'<small>'+esc(ctx.matNote)+'</small>':'')+'</td></tr>'
     +'<tr><th>枚数</th><td><b>'+(fl.length+tl.length)+'</b> 枚（平場 '+fl.length+'枚・'+nb+'列'+(ctx.rollL>0?'・うち切ったもの '+cut+'枚':'')+'／立上り '+tl.length+'枚）</td></tr>'
     +'<tr><th>面積</th><td><b>'+f1(Af+At)+'</b> ㎡　<small>平場 '+f1(Af)+'・立上り '+f1(At)+'（重ねを含む・1枚ずつの合計）</small></td></tr>'
     +(ctx.rollL>0?'<tr><th>巻数</th><td><b>'+rolls+'</b> 巻の目安　<small>長さの合計 '+f1(Lf+Lt)+'m ÷ '+f2(ctx.rollL)+'m巻（立上りは幅で割り戻し・切れ端の使い回しなし）</small></td></tr>':'')+'</table>');
