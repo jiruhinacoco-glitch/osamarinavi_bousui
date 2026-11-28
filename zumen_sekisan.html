@@ -33519,7 +33519,7 @@ html[data-nnphone="1"] #nnSheet1Box{bottom:70px; font-size:11.5px; left:8px; rig
    ・mode：'one'＝1枚（寸法）／'all'＝その屋根のシートを全部（枚数・面積・巻数の目安） */
 (function(){
 "use strict";
-var mode='', dn=null, swallow=0, HL=null, LM=null, FM=null, FM2=null, box=null;
+var mode='', dn=null, swallow=0, HL=null, LM=null, FM=null, FM2=null, FM3=null, box=null;
 function TT(){ try{ return (typeof T!=='undefined')?T:null; }catch(_){ return null; } }
 function cvs(){ var t=TT(); return t&&t.renderer?t.renderer.domElement:null; }
 function bump(){ var t=TT(); if(t){ t.sig=''; t.rev=(t.rev|0)+1; } }
@@ -33682,7 +33682,7 @@ function tachiOf(pi){
     var LAP=Math.max(0,(S.lapMm||100)/1000);
     for(var j=0;j+1<BD.length;j++){ var d0=BD[j], d1=BD[j+1], lp=(j+2<BD.length)?Math.min(LAP,len-d1):0; d1+=lp; var Wd=d1-d0; if(Wd<0.01) continue;
       var Q=[]; for(var k2=0;k2+1<PR.pts.length;k2++){ var p0=PR.pts[k2], p1=PR.pts[k2+1]; Q.push([Pt(d0,p0[0],p0[1]),Pt(d1,p0[0],p0[1]),Pt(d1,p1[0],p1[1]),Pt(d0,p1[0],p1[1])]); }
-      out.push({ei:i, ej:j+1, en:BD.length-1, W:Wd, lap:lp, L:PR.L, up:PR.L-0.12, ch:PR.ch, h:h, tw:tw, k:e.k, quads:Q, A:A, u:u, n:n, d0:d0, d1:d1, lv:lv}); } }
+      out.push({ei:i, ej:j+1, en:BD.length-1, W:Wd, lap:lp, prof:PR.pts, L:PR.L, up:PR.L-0.12, ch:PR.ch, h:h, tw:tw, k:e.k, quads:Q, A:A, u:u, n:n, d0:d0, d1:d1, lv:lv}); } }
   out.forEach(function(q,ix){ q.no=ix+1; });
   return {list:out, ok:ok}; }
 /* 立下り：上の屋根の、段を下りる辺（数量・3Dと同じ nnSagariOf）。縦の継目は描いていないので、立上りと同じ間隔で区切った1枚ずつ（長さ＝段の高さ） */
@@ -33780,7 +33780,8 @@ function W(ctx,a,c){ return ctx.dir==='v'?{x:c,z:a}:{x:a,z:c}; }
 function rectPts(ctx,q){ return [W(ctx,q.a0,q.lo),W(ctx,q.a1,q.lo),W(ctx,q.a1,q.hi),W(ctx,q.a0,q.hi)].map(function(p){ return new THREE.Vector3(p.x,ctx.Y(p.x,p.z),p.z); }); }
 function mats(){ if(!LM){ LM=new THREE.LineBasicMaterial({color:0x39ff6a, depthTest:false}); LM.userData.nnShared=1;
   FM=new THREE.MeshBasicMaterial({color:0xfff6d8, transparent:true, opacity:0.6, depthTest:false, side:THREE.DoubleSide}); FM.userData.nnShared=1;
-  FM2=new THREE.MeshBasicMaterial({color:0xd8ffe0, transparent:true, opacity:0.28, depthTest:false, side:THREE.DoubleSide}); FM2.userData.nnShared=1; } }   /* 全部選ぶときは薄く（継目が見えるように） */
+  FM2=new THREE.MeshBasicMaterial({color:0xd8ffe0, transparent:true, opacity:0.28, depthTest:false, side:THREE.DoubleSide}); FM2.userData.nnShared=1;
+  FM3=new THREE.MeshBasicMaterial({color:0x7be38f, transparent:true, opacity:0.55, depthTest:false, side:THREE.DoubleSide}); FM3.userData.nnShared=1; } }   /* ラップ（重なり）＝薄い緑（§1561） */   /* 全部選ぶときは薄く（継目が見えるように） */
 function draw(ctx,list){
   clearHL(); var t=TT(); if(!t) return; mats();
   HL=new THREE.Group(); HL.name='nnSheet1HL';
@@ -33788,8 +33789,22 @@ function draw(ctx,list){
   list.forEach(function(q){ (q.quads||[rectPts(ctx,q)]).forEach(function(P){ F.push(P[0],P[1],P[2],P[0],P[2],P[3]); for(var k=0;k<4;k++){ Lp.push(P[k],P[(k+1)%4]); } }); });
   var fg=new THREE.BufferGeometry(); fg.setFromPoints(F); var fm=new THREE.Mesh(fg,list.length>1?FM2:FM); fm.renderOrder=20; fm.raycast=function(){}; HL.add(fm);
   var lg=new THREE.BufferGeometry(); lg.setFromPoints(Lp); var ln=new THREE.LineSegments(lg,LM); ln.renderOrder=21; ln.raycast=function(){}; HL.add(ln);
+  /* ★2026-11-29zzzf 本人「ラップ部分を薄く着色できる？」（§1561）。1枚だけ選んだとき、となりのシートと重なる所（サイドラップ・エンドラップ）を薄い緑で塗る */
+  if(list.length===1){ var LQ=[]; try{ LQ=lapQuads(ctx,list[0]); }catch(_){} if(LQ.length){ var F3=[]; LQ.forEach(function(P){ F3.push(P[0],P[1],P[2],P[0],P[2],P[3]); });
+    var g3=new THREE.BufferGeometry(); g3.setFromPoints(F3); var m3=new THREE.Mesh(g3,FM3); m3.renderOrder=22; m3.raycast=function(){}; HL.add(m3); } }
   t.scene.add(HL); bump();
 }
+/* 重なり（ラップ）の形：平場＝となりの1枚（同じ列の前後＝エンドラップ・となりの列＝サイドラップ）と重なる長方形／立上り＝同じ辺のとなりの1枚と重なる幅 */
+function lapQuads(ctx,q){ var R=[];
+  if(q.prof&&ctx.all){ ctx.all.forEach(function(o){ if(o===q||o.ei!==q.ei) return; var d0=Math.max(q.d0,o.d0), d1=Math.min(q.d1,o.d1); if(d1-d0<0.005) return;
+      var Pt=function(d,a){ return new THREE.Vector3(q.A.x+q.u.x*d+q.n.x*a[0], a[1]+0.002, q.A.z+q.u.z*d+q.n.z*a[0]); };
+      for(var k=0;k+1<q.prof.length;k++){ var p0=q.prof[k], p1=q.prof[k+1]; R.push([Pt(d0,p0),Pt(d1,p0),Pt(d1,p1),Pt(d0,p1)]); } }); return R; }
+  if(q.a0==null||!ctx.list) return R;
+  ctx.list.forEach(function(o){ if(o===q) return; var a0=Math.max(q.a0,o.a0), a1=Math.min(q.a1,o.a1), lo=Math.max(q.lo,o.lo), hi=Math.min(q.hi,o.hi);
+    if(a1-a0<0.01||hi-lo<0.01) return; var r={a0:a0,a1:a1,lo:lo,hi:hi};
+    if(ctx.part==='平場'&&ctx.p){ r=trimFloor(ctx,r,ctx.p.y); if(!r||r.a1-r.a0<0.01||r.hi-r.lo<0.01) return; }
+    R.push(rectPts(ctx,r).map(function(v){ v.y+=0.002; return v; })); });
+  return R; }
 function card(html){ var b=ui(); if(!b) return; try{ if(window.nnRoofPinClose) nnRoofPinClose(); }catch(_){}   /* ★2026-11-29zzv 屋根の小窓と重ならないように閉じる（スマホで札が小窓の上に重なって読みにくかった・§1551） */
   b.innerHTML=html; [].forEach.call(b.querySelectorAll('button'),function(x){ x.classList.add('nn-tall'); }); b.classList.add('on'); }
 function showOne(ctx){
