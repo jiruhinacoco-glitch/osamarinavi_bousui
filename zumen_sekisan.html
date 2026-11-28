@@ -33504,6 +33504,9 @@ addEventListener('load',function(){ apply(); setTimeout(apply,600); setTimeout(a
 #nnLookBar .pad .u{grid-column:2; grid-row:1;} #nnLookBar .pad .l{grid-column:1; grid-row:2;} #nnLookBar .pad .d{grid-column:2; grid-row:2;} #nnLookBar .pad .r{grid-column:3; grid-row:2;}
 #nnLookBar .bk{font-size:12px; padding:4px 8px; background:#fff;}
 #nnLookBar .mv{font-size:11px; padding:4px 6px; background:#bfe3ff;}
+#nnLookBar .dl{font-size:11px; padding:4px 6px; background:#e01010; color:#fff;}
+#nnPsn .x{position:absolute; right:-9px; top:-9px; width:16px; height:16px; border-radius:50%; background:#e01010; color:#fff; border:1.5px solid #fff; box-shadow:0 0 0 1px #7a0606;
+  font:900 9px/13px Arial,sans-serif; text-align:center; cursor:pointer;}
 html[data-nnphone="1"] #nnLookBar{bottom:70px; gap:4px;}
 html[data-nnphone="1"] #nnLookBar .pad{grid-template-columns:repeat(3,42px); grid-template-rows:repeat(2,38px);}
 html[data-nnphone="1"] #nnLookBar .lt{display:none;}
@@ -33549,29 +33552,45 @@ function floorAt(x,z,from){
       var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); if(Math.abs(n.y)>0.6) return h.point.y; } }catch(_){}
   return 0;
 }
-/* 人の形（3D）。材質は使い回す（§178） */
+/* 人の形（3D）。材質は使い回す（§178）。
+   ★2026-11-29zzl 本人の見本（ピクトグラム＝丸い頭・肩から下がる腕・2本の脚を、厚み 0.12m の板にしたもの）どおりに作り直し、全部青に（肌色なし）。
+   見ている向きは、足元から前へ広がる扇形（色を落とした赤・半透明）で示す（前は小さな黄色の矢じるし）§1541 */
+function rrect(x0,y0,x1,y1,r){ var sh=new THREE.Shape(); r=Math.min(r,(x1-x0)/2,(y1-y0)/2);
+  sh.moveTo(x0+r,y0); sh.lineTo(x1-r,y0); sh.quadraticCurveTo(x1,y0,x1,y0+r); sh.lineTo(x1,y1-r); sh.quadraticCurveTo(x1,y1,x1-r,y1);
+  sh.lineTo(x0+r,y1); sh.quadraticCurveTo(x0,y1,x0,y1-r); sh.lineTo(x0,y0+r); sh.quadraticCurveTo(x0,y0,x0+r,y0); return sh; }
 function person(){
   var t=TT(); if(!t||!t.scene||typeof THREE==='undefined') return null;
   if(G&&G.parent===t.scene) return G;
-  if(!mats){ mats={b:new THREE.MeshStandardMaterial({color:0x2a6fdb, roughness:0.7}), h:new THREE.MeshStandardMaterial({color:0xf1c9a5, roughness:0.8}),
-    y:new THREE.MeshBasicMaterial({color:0xffd400, side:THREE.DoubleSide})}; for(var k in mats) mats[k].userData.nnShared=1; }
+  if(!mats){ mats={b:new THREE.MeshStandardMaterial({color:0x2f6fe0, roughness:0.55}),
+    y:new THREE.MeshBasicMaterial({color:0xffd400, side:THREE.DoubleSide}),
+    f:new THREE.MeshBasicMaterial({color:0xc0505a, transparent:true, opacity:0.5, side:THREE.DoubleSide, depthWrite:false})}; for(var k in mats) mats[k].userData.nnShared=1; }
   G=new THREE.Group(); G.name='nnPerson';
-  var body=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.17,1.3,14), mats.b); body.position.y=0.65+0.05;
-  var head=new THREE.Mesh(new THREE.SphereGeometry(0.14,16,12), mats.h); head.position.y=1.52;
-  var ring=new THREE.Mesh(new THREE.RingGeometry(0.34,0.46,32), mats.y); ring.rotation.x=-Math.PI/2; ring.position.y=0.02;
-  var sh=new THREE.Shape(); sh.moveTo(0.62,0); sh.lineTo(0.42,0.12); sh.lineTo(0.42,-0.12); sh.lineTo(0.62,0);
-  var arw=new THREE.Mesh(new THREE.ShapeGeometry(sh), mats.y); arw.rotation.x=-Math.PI/2; arw.position.y=0.021;   /* 向いている方の矢じるし */
-  [body,head,ring,arw].forEach(function(m){ m.raycast=function(){}; m.castShadow=(m===body||m===head); G.add(m); });
+  var TH=0.12, ex={depth:TH, bevelEnabled:true, bevelThickness:0.012, bevelSize:0.012, bevelSegments:2, curveSegments:6};
+  /* 前から見た形（x＝左右・y＝高さ, m）。胴・両腕・両脚。頭は丸い板 */
+  var parts=[rrect(-0.15,0.93,0.15,1.40,0.06), rrect(0.17,0.80,0.245,1.37,0.035), rrect(-0.245,0.80,-0.17,1.37,0.035),
+             rrect(0.012,0.0,0.135,0.96,0.04), rrect(-0.135,0.0,-0.012,0.96,0.04)];
+  var body=new THREE.Group();
+  parts.forEach(function(sh){ var m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,ex), mats.b); m.position.z=-TH/2; body.add(m); });
+  var head=new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.115,TH+0.024,24), mats.b); head.rotation.x=Math.PI/2; head.position.y=1.55; body.add(head);
+  body.rotation.y=Math.PI/2;               /* 板の正面（+z）を、人の前（+x）へ向ける */
+  body.traverse(function(m){ if(m.isMesh){ m.raycast=function(){}; m.castShadow=true; } });
+  var ring=new THREE.Mesh(new THREE.RingGeometry(0.34,0.44,32), mats.y); ring.rotation.x=-Math.PI/2; ring.position.y=0.02;
+  var fan=new THREE.Mesh(new THREE.CircleGeometry(3.2,28,-Math.PI/6,Math.PI/3), mats.f); fan.rotation.x=-Math.PI/2; fan.position.y=0.025; fan.renderOrder=2;   /* 見ている向き（左右60度・3.2m） */
+  [ring,fan].forEach(function(m){ m.raycast=function(){}; });
+  G.add(body); G.add(ring); G.add(fan);
   t.scene.add(G); return G;
 }
+function killPerson(){ try{ if(G){ if(G.parent) G.parent.remove(G); G.traverse(function(m){ if(m.isMesh&&m.geometry) m.geometry.dispose(); }); } }catch(_){} G=null; }
 function place3(){ var g=person(); if(!g||!P) return; g.position.set(P.x, P.fy, P.z); g.rotation.y=-P.yaw; g.visible=(mode!==2); bump(); }
 function setFp(){ var t=TT(); if(!t||!P) return; t.fp={x:P.x, y:P.fy+EYE, z:P.z, yaw:P.yaw, pitch:(t.fp&&t.fp.pitch)||-0.05}; bump(); }
 function ui(){
   var w=wrap(); if(!w) return;
   if(!mk||!mk.isConnected){ mk=document.createElement('div'); mk.id='nnPsn'; mk.title='押す＝この人の目線で見る／つかんで動かす＝立つ場所を変える';
-    mk.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="4" fill="#fff"/><path d="M4 23c0-6 3.5-9.5 8-9.5s8 3.5 8 9.5z" fill="#fff"/></svg>'; w.appendChild(mk);
+    mk.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="4" fill="#fff"/><path d="M4 23c0-6 3.5-9.5 8-9.5s8 3.5 8 9.5z" fill="#fff"/></svg><b class="x" title="人を消す">✕</b>'; w.appendChild(mk);
     var md=null;
-    mk.addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); md={x:e.clientX,y:e.clientY,mv:false}; try{ mk.setPointerCapture(e.pointerId); }catch(_){} });
+    mk.addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation();
+      if(e.target.closest&&e.target.closest('.x')){ removeP(); return; }      /* ★2026-11-29zzl 札の右上の ✕＝人を消す（§1541） */
+      md={x:e.clientX,y:e.clientY,mv:false}; try{ mk.setPointerCapture(e.pointerId); }catch(_){} });
     mk.addEventListener('pointermove',function(e){ if(!md) return; e.stopPropagation(); if(Math.hypot(e.clientX-md.x,e.clientY-md.y)>6) md.mv=true; if(!md.mv) return;
       var q=ray(e.clientX,e.clientY); if(q&&P){ P.x=q.x; P.z=q.z; P.fy=q.fy; place3(); } });
     mk.addEventListener('pointerup',function(e){ if(!md) return; e.stopPropagation(); var mv=md.mv; md=null; if(!mv) enter(); });
@@ -33579,11 +33598,11 @@ function ui(){
   if(!bar||!bar.isConnected){ bar=document.createElement('div'); bar.id='nnLookBar';
     bar.innerHTML='<span class="lt">👤 人の目線</span><span class="pad"><button type="button" class="u" data-k="f" title="前へ（↑・W）">▲</button><button type="button" class="l" data-k="tl" title="左を向く（←）">◀</button>'
       +'<button type="button" class="d" data-k="b" title="後ろへ（↓・S）">▼</button><button type="button" class="r" data-k="tr" title="右を向く（→）">▶</button></span>'
-      +'<button type="button" class="mv" data-k="re" title="立つ場所を選び直す">立つ場所を変える</button><button type="button" class="bk" data-k="x" title="ふだんの3Dの見え方に戻る（Esc）">元の見え方に戻る</button>';
+      +'<button type="button" class="mv" data-k="re" title="立つ場所を選び直す">立つ場所を変える</button><button type="button" class="dl" data-k="del" title="人を消して、ふだんの3Dの見え方に戻る">人を消す</button><button type="button" class="bk" data-k="x" title="ふだんの3Dの見え方に戻る（Esc）">元の見え方に戻る</button>';
     w.appendChild(bar);
     var stopH=function(){ if(held){ clearInterval(held); held=null; } };
     bar.addEventListener('pointerdown',function(e){ e.stopPropagation(); var b=e.target.closest&&e.target.closest('button[data-k]'); if(!b) return; e.preventDefault(); var k=b.getAttribute('data-k');
-      if(k==='x'){ leave(); return; } if(k==='re'){ leave(); start(); return; }
+      if(k==='x'){ leave(); return; } if(k==='re'){ leave(); start(); return; } if(k==='del'){ removeP(); return; }
       act(k); stopH(); held=setInterval(function(){ act(k); },110); });
     ['pointerup','pointercancel','pointerleave'].forEach(function(ev){ bar.addEventListener(ev,stopH); });
     ['mousedown','click','dblclick','touchstart','wheel'].forEach(function(ev){ bar.addEventListener(ev,function(e){ e.stopPropagation(); },{passive:true}); }); }
@@ -33608,6 +33627,8 @@ function start(){
 function enter(){ if(!P) return; mode=2; setFp(); place3(); btn(); ui(); document.documentElement.classList.add('nnfp');
   try{ toast('👤 人の目線：ドラッグで見回す／↑↓で歩く／←→で向きを変える'); }catch(_){} }
 function leave(){ var t=TT(); if(t) t.fp=null; mode=0; place3(); btn(); ui(); bump(); document.documentElement.classList.remove('nnfp'); }
+function removeP(){ var t=TT(); if(t) t.fp=null; mode=0; P=null; killPerson(); btn(); ui(); bump(); document.documentElement.classList.remove('nnfp'); try{ toast('人を消しました'); }catch(_){} }
+window.nnLookRemove=removeP;
 window.nnLookStart=function(){ if(mode===1){ mode=0; btn(); ui(); return; } if(mode===2){ leave(); return; } start(); };
 window.nnLookLeave=leave;
 window.nnLookState=function(){ var t=TT(); return {mode:mode, P:P?{x:P.x,z:P.z,fy:P.fy,yaw:P.yaw}:null, fp:t&&t.fp?{x:t.fp.x,y:t.fp.y,z:t.fp.z,yaw:t.fp.yaw,pitch:t.fp.pitch}:null}; };
@@ -33619,7 +33640,7 @@ document.addEventListener('pointerdown',function(e){ if(!mode||!onCv(e)) return;
   e.stopPropagation(); e.preventDefault(); drag={id:e.pointerId,x:e.clientX,y:e.clientY}; try{ cvs().setPointerCapture(e.pointerId); }catch(_){} },true);
 document.addEventListener('pointermove',function(e){ if(mode!==2||!onCv(e)) return; e.stopPropagation(); e.preventDefault();
   if(!drag||e.pointerId!==drag.id) return; var dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
-  var t=TT(); if(!t||!t.fp||!P) return; P.yaw+=dx*0.005; t.fp.yaw=P.yaw; t.fp.pitch=Math.max(-1.3,Math.min(1.3,t.fp.pitch-dy*0.004)); place3(); bump(); },true);
+  var t=TT(); if(!t||!t.fp||!P) return; P.yaw-=dx*0.005; t.fp.yaw=P.yaw; t.fp.pitch=Math.max(-1.3,Math.min(1.3,t.fp.pitch+dy*0.004));   /* ★2026-11-29zzl 本人「ドラッグの上下左右を今の逆に（カメラの操作と違ってやりにくい）」＝絵をつかんで動かす向き（§1541） */ place3(); bump(); },true);
 document.addEventListener('pointerup',function(e){
   if(mode===2&&onCv(e)){ e.stopPropagation(); drag=null; return; }
   if(mode===1&&dn&&onCv(e)){ var far=Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>6; dn=null; if(far) return;
