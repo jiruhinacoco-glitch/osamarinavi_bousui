@@ -33530,11 +33530,13 @@ function ray(cx,cy){
   var v=new THREE.Vector2((cx-r.left)/r.width*2-1, -((cy-r.top)/r.height)*2+1), rc=new THREE.Raycaster();
   rc.setFromCamera(v, t.camera);
   /* 最初に当たった面で決める：横の面（屋根・天端・地面。裏向きに作られた面もあるので向きの上下は問わない）なら そこに立つ／壁なら立てない（奥の地面へ抜けない） */
-  try{ var H=rc.intersectObjects(t.group.children,true);
+  /* 小さな部品（脱気筒など）の側面に先に当たることがある → 縦の面の奥 1m 以内に横の面があれば そこに立つ。奥が遠ければ壁として断る */
+  try{ var H=rc.intersectObjects(t.group.children,true), v0=-1;
     for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face||!h.object||!h.object.isMesh) continue;
       var n=h.face.normal.clone().transformDirection(h.object.matrixWorld);
-      if(Math.abs(n.y)>0.6) return {x:h.point.x, z:h.point.z, fy:h.point.y};
-      return null; } }catch(_){}
+      if(Math.abs(n.y)>0.6){ if(v0<0||h.distance-v0<1.0) return {x:h.point.x, z:h.point.z, fy:h.point.y}; return null; }
+      if(v0<0) v0=h.distance; }
+    if(v0>=0) return null; }catch(_){}
   var o=rc.ray.origin, d=rc.ray.direction; if(d.y>-1e-4) return null;
   var k=-o.y/d.y; return {x:o.x+d.x*k, z:o.z+d.z*k, fy:0};
 }
