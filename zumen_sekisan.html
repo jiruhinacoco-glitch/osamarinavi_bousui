@@ -439,6 +439,7 @@ nav .ni:last-child{margin-right:auto;}
                       </select>
             <button class="tbtn" id="tl_pan" onclick="setTool('pan',1)">✋ 移動</button>
             <button class="tbtn" id="tl_2pane" onclick="nnSplitToggle()" title="下半分に3Dを出し、かいた図面が即時に反映されます">⿻ 2画面</button>
+            <button class="tbtn" id="tl_look" onclick="nnLookStart()" title="人の目線で見る：押してから、立つ場所（屋根の上や地面）をタップ">👤 見る</button>
             <span class="tbmenuwrap"><button class="tbtn" id="tl_more" onclick="nnTbMenuToggle('nnMoreMenu',event)">⋯ その他</button>
               <span class="tbpulldown" id="nnMoreMenu"><button class="tbtn" id="tl_fit" onclick="nnFitView();nnTbMenusClose()" title="かいた図面ぜんぶが入る表示に戻す">⊡ 全体表示</button><span class="tbmenulabel">割付図のシート寸法</span><button class="tbtn" id="tl_wfdim" onclick="nnToggleWfDim();nnTbMenusClose()" title="割付図でシート寸法を表示・非表示にする">📏 寸法なし</button></span>
             </span>
@@ -4716,11 +4717,17 @@ function init3D(){
     }        /* 2コマ描くのは保険（1コマだと取りこぼす端末がある） */
     if(!(T.draw>0))return;
     T.draw--;
+    if(T.fp){   /* ★2026-11-29zzh 人の目線（§1537）。目の位置から、向いている方（yaw＝左右・pitch＝上下）を見る。ふだんの回る視点（theta/phi/r/tx/tz）はそのまま残す */
+      const f=T.fp, cp=Math.cos(f.pitch);
+      camera.position.set(f.x, f.y, f.z);
+      camera.lookAt(f.x+cp*Math.cos(f.yaw), f.y+Math.sin(f.pitch), f.z+cp*Math.sin(f.yaw));
+    } else {
     camera.position.set(
       T.tx + T.r*Math.sin(T.phi)*Math.cos(T.theta),
       0.4 + T.r*Math.cos(T.phi),   /* ★2026-08-13d 注視点(0.4m)を中心に回る。足さないと寄ったとき見上げになる */
       T.tz + T.r*Math.sin(T.phi)*Math.sin(T.theta));
     camera.lookAt(T.tx,0.4,T.tz);
+    }
     renderer.render(scene,camera);
   })();
 }
@@ -33457,6 +33464,174 @@ window.nnTbCat=function(c){
 window.nnTbCatNow=function(){ return cat; };
 apply();
 addEventListener('load',function(){ apply(); setTimeout(apply,600); setTimeout(apply,2000); });   /* あとから足されるボタンにも印を付ける */
+})();
+</script>
+
+<!-- ============================================================
+   ★2026-11-29zzh 人の目線で見る（本人「見るボタンを追加し、ゲームの3DRPGのように、人間視点で位置を決めて、そこに人が見た場合の視点に。実際に人のアイコンが作られる感じ」→「この案で作る」・§1537）
+   ・「👤 見る」（表示する）→ 立つ場所（屋根の上・地面）をタップ → そこに人が立ち、その人の目（足元＋1.6m）で見る。
+   ・人の目線の間：ドラッグ＝見回す／↑↓（W・S）＝前・後ろへ歩く／←→＝向きを変える／A・D＝横へ／ホイール＝前後。画面の下の十字ボタンでも同じ。
+     歩くと足元の高さ（屋根の上か地面か）を下向きに調べて合わせる（壁の通り抜けは止めない）。
+   ・「元の見え方に戻る」（Esc）でふだんの3Dへ。人はその場に残り、頭の上の 👤 の札を押すと また その人の目線に。札をつかんで動かすと立つ場所が変わる。
+   ・カメラは build3D の描く所（T.fp があれば目線で置く）だけ。ふだんの視点の値は触らないので、戻るとそのまま。
+   ・人の目線・置く間は、3Dの絵への押す操作を先に受け取って止める（ほかの道具が動かないように・§164 の「先に始めない」）。
+   ============================================================ -->
+<style id="nn-look-css">
+#nnPsn{position:absolute; z-index:7; width:30px; height:30px; margin:-38px 0 0 -15px; border-radius:50%; box-sizing:border-box; display:none; cursor:grab; touch-action:none;
+  background:#2a6fdb; border:2.5px solid #fff; box-shadow:0 0 0 1.5px #0c2f6b, 0 2px 0 #0c2f6b; align-items:center; justify-content:center;}
+#nnPsn svg{width:18px; height:18px; display:block; pointer-events:none;}
+#nnPsn:after{content:''; position:absolute; left:50%; top:100%; width:2px; height:8px; margin-left:-1px; background:#0c2f6b;}
+#nnPsn.on{display:flex;}
+#nnLookBar{position:absolute; z-index:8; left:50%; bottom:12px; transform:translateX(-50%); display:none; align-items:center; gap:6px; padding:5px 6px;
+  background:#14351f; border:2px solid #000; box-shadow:0 3px 0 #000; border-radius:4px; font-weight:900; color:#fff; white-space:nowrap;}
+#nnLookBar.on{display:flex;}
+#nnLookBar .lt{font-size:12px; padding:0 4px; letter-spacing:.04em;}
+#nnLookBar .pad{display:grid; grid-template-columns:repeat(3,34px); grid-template-rows:repeat(2,30px); gap:3px;}
+#nnLookBar button{font:inherit; font-weight:900; cursor:pointer; border:2px solid #000; border-radius:3px; color:#14351f; background:#ffe000; box-shadow:0 2px 0 #000; padding:0; touch-action:none;}
+#nnLookBar button:active{transform:translateY(2px); box-shadow:none;}
+#nnLookBar .pad button{font-size:15px; line-height:1;}
+#nnLookBar .pad .u{grid-column:2; grid-row:1;} #nnLookBar .pad .l{grid-column:1; grid-row:2;} #nnLookBar .pad .d{grid-column:2; grid-row:2;} #nnLookBar .pad .r{grid-column:3; grid-row:2;}
+#nnLookBar .bk{font-size:12px; padding:4px 8px; background:#fff;}
+#nnLookBar .mv{font-size:11px; padding:4px 6px; background:#bfe3ff;}
+html[data-nnphone="1"] #nnLookBar{bottom:70px; gap:4px;}
+html[data-nnphone="1"] #nnLookBar .pad{grid-template-columns:repeat(3,42px); grid-template-rows:repeat(2,38px);}
+html[data-nnphone="1"] #nnLookBar .lt{display:none;}
+#toolbar #tl_look.on{background:#ffe000; color:#14351f;}
+</style>
+<script id="nn-look-js">
+(function(){
+"use strict";
+var EYE=1.6, STEP=0.5, TURN=0.07;
+var mode=0;             /* 0＝なし／1＝立つ場所を選んでいる／2＝人の目線 */
+var P=null;             /* 人：{x,z,fy（足元の高さ）,yaw} */
+var mats=null, G=null, mk=null, bar=null, dn=null, swallow=0, held=null;
+function TT(){ try{ return (typeof T!=='undefined')?T:null; }catch(_){ return null; } }
+function cvs(){ var t=TT(); return t&&t.renderer?t.renderer.domElement:null; }
+function wrap(){ return document.getElementById('three-wrap'); }
+function bump(){ var t=TT(); if(t){ t.sig=''; t.rev=(t.rev|0)+1; } }
+function btn(){ var b=document.getElementById('tl_look'); if(b) b.classList.toggle('on', mode>0); }
+/* 3Dの絵の上の点 → 立てる面（上向きの面）の点。屋根・パラペットの天端・地面。無ければ地面（高さ0）の点 */
+function ray(cx,cy){
+  var t=TT(), el=cvs(); if(!t||!el||typeof THREE==='undefined') return null;
+  var r=el.getBoundingClientRect(); if(!r.width) return null;
+  var v=new THREE.Vector2((cx-r.left)/r.width*2-1, -((cy-r.top)/r.height)*2+1), rc=new THREE.Raycaster();
+  rc.setFromCamera(v, t.camera);
+  var hit=null; try{ var H=rc.intersectObjects(t.group.children,true);
+    for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face||!h.object||!h.object.isMesh) continue;
+      var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); if(n.y>0.6){ hit=h.point; break; } } }catch(_){}
+  if(hit) return {x:hit.x, z:hit.z, fy:hit.y};
+  var o=rc.ray.origin, d=rc.ray.direction; if(d.y>-1e-4) return null;
+  var k=-o.y/d.y; return {x:o.x+d.x*k, z:o.z+d.z*k, fy:0};
+}
+/* 足元の高さ：その場所の上から下へ調べ、最初に当たる上向きの面（無ければ地面） */
+function floorAt(x,z,from){
+  var t=TT(); if(!t||typeof THREE==='undefined') return 0;
+  var rc=new THREE.Raycaster(new THREE.Vector3(x,from,z), new THREE.Vector3(0,-1,0));
+  try{ var H=rc.intersectObjects(t.group.children,true);
+    for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face||!h.object||!h.object.isMesh) continue;
+      var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); if(n.y>0.6) return h.point.y; } }catch(_){}
+  return 0;
+}
+/* 人の形（3D）。材質は使い回す（§178） */
+function person(){
+  var t=TT(); if(!t||!t.scene||typeof THREE==='undefined') return null;
+  if(G&&G.parent===t.scene) return G;
+  if(!mats){ mats={b:new THREE.MeshStandardMaterial({color:0x2a6fdb, roughness:0.7}), h:new THREE.MeshStandardMaterial({color:0xf1c9a5, roughness:0.8}),
+    y:new THREE.MeshBasicMaterial({color:0xffd400, side:THREE.DoubleSide})}; for(var k in mats) mats[k].userData.nnShared=1; }
+  G=new THREE.Group(); G.name='nnPerson';
+  var body=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.17,1.3,14), mats.b); body.position.y=0.65+0.05;
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.14,16,12), mats.h); head.position.y=1.52;
+  var ring=new THREE.Mesh(new THREE.RingGeometry(0.34,0.46,32), mats.y); ring.rotation.x=-Math.PI/2; ring.position.y=0.02;
+  var sh=new THREE.Shape(); sh.moveTo(0.62,0); sh.lineTo(0.42,0.12); sh.lineTo(0.42,-0.12); sh.lineTo(0.62,0);
+  var arw=new THREE.Mesh(new THREE.ShapeGeometry(sh), mats.y); arw.rotation.x=-Math.PI/2; arw.position.y=0.021;   /* 向いている方の矢じるし */
+  [body,head,ring,arw].forEach(function(m){ m.raycast=function(){}; m.castShadow=(m===body||m===head); G.add(m); });
+  t.scene.add(G); return G;
+}
+function place3(){ var g=person(); if(!g||!P) return; g.position.set(P.x, P.fy, P.z); g.rotation.y=-P.yaw; g.visible=(mode!==2); bump(); }
+function setFp(){ var t=TT(); if(!t||!P) return; t.fp={x:P.x, y:P.fy+EYE, z:P.z, yaw:P.yaw, pitch:(t.fp&&t.fp.pitch)||-0.05}; bump(); }
+function ui(){
+  var w=wrap(); if(!w) return;
+  if(!mk||!mk.isConnected){ mk=document.createElement('div'); mk.id='nnPsn'; mk.title='押す＝この人の目線で見る／つかんで動かす＝立つ場所を変える';
+    mk.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="4" fill="#fff"/><path d="M4 23c0-6 3.5-9.5 8-9.5s8 3.5 8 9.5z" fill="#fff"/></svg>'; w.appendChild(mk);
+    var md=null;
+    mk.addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); md={x:e.clientX,y:e.clientY,mv:false}; try{ mk.setPointerCapture(e.pointerId); }catch(_){} });
+    mk.addEventListener('pointermove',function(e){ if(!md) return; e.stopPropagation(); if(Math.hypot(e.clientX-md.x,e.clientY-md.y)>6) md.mv=true; if(!md.mv) return;
+      var q=ray(e.clientX,e.clientY); if(q&&P){ P.x=q.x; P.z=q.z; P.fy=q.fy; place3(); } });
+    mk.addEventListener('pointerup',function(e){ if(!md) return; e.stopPropagation(); var mv=md.mv; md=null; if(!mv) enter(); });
+    ['mousedown','click','dblclick','touchstart','wheel'].forEach(function(ev){ mk.addEventListener(ev,function(e){ e.stopPropagation(); },{passive:true}); }); }
+  if(!bar||!bar.isConnected){ bar=document.createElement('div'); bar.id='nnLookBar';
+    bar.innerHTML='<span class="lt">👤 人の目線</span><span class="pad"><button type="button" class="u" data-k="f" title="前へ（↑・W）">▲</button><button type="button" class="l" data-k="tl" title="左を向く（←）">◀</button>'
+      +'<button type="button" class="d" data-k="b" title="後ろへ（↓・S）">▼</button><button type="button" class="r" data-k="tr" title="右を向く（→）">▶</button></span>'
+      +'<button type="button" class="mv" data-k="re" title="立つ場所を選び直す">立つ場所を変える</button><button type="button" class="bk" data-k="x" title="ふだんの3Dの見え方に戻る（Esc）">元の見え方に戻る</button>';
+    w.appendChild(bar);
+    var stopH=function(){ if(held){ clearInterval(held); held=null; } };
+    bar.addEventListener('pointerdown',function(e){ e.stopPropagation(); var b=e.target.closest&&e.target.closest('button[data-k]'); if(!b) return; e.preventDefault(); var k=b.getAttribute('data-k');
+      if(k==='x'){ leave(); return; } if(k==='re'){ leave(); start(); return; }
+      act(k); stopH(); held=setInterval(function(){ act(k); },110); });
+    ['pointerup','pointercancel','pointerleave'].forEach(function(ev){ bar.addEventListener(ev,stopH); });
+    ['mousedown','click','dblclick','touchstart','wheel'].forEach(function(ev){ bar.addEventListener(ev,function(e){ e.stopPropagation(); },{passive:true}); }); }
+  mk.classList.toggle('on', !!P && mode!==2);
+  bar.classList.toggle('on', mode===2);
+}
+function act(k){ if(mode!==2||!P) return;
+  if(k==='tl'){ P.yaw-=TURN; } else if(k==='tr'){ P.yaw+=TURN; }
+  else { var sg=(k==='f')?1:(k==='b'?-1:0), sd=(k==='sl')?-1:(k==='sr'?1:0);
+    var nx=P.x+(Math.cos(P.yaw)*sg - Math.sin(P.yaw)*sd)*STEP, nz=P.z+(Math.sin(P.yaw)*sg + Math.cos(P.yaw)*sd)*STEP;
+    P.x=nx; P.z=nz; P.fy=floorAt(nx,nz,P.fy+1.2); }
+  var t=TT(); if(t&&t.fp){ t.fp.x=P.x; t.fp.z=P.z; t.fp.y=P.fy+EYE; t.fp.yaw=P.yaw; } place3(); bump(); }
+function aimYaw(q){ var t=TT(), tx=t?t.tx:0, tz=t?t.tz:0;
+  if(Math.hypot(tx-q.x,tz-q.z)<2){ try{ var s=state.scaleM, n=0, cx=0, cz=0; state.polys.forEach(function(pp){ (pp.pts||[]).forEach(function(v){ cx+=v.x*s; cz+=v.y*s; n++; }); }); if(n){ tx=cx/n; tz=cz/n; } }catch(_){} }
+  return Math.atan2(tz-q.z, tx-q.x); }
+function start(){
+  try{ if(typeof tab!=='undefined'&&tab!=='d3') setTab('d3'); }catch(_){}
+  try{ if(window.nnDrawStop) nnDrawStop(); }catch(_){}
+  mode=1; btn(); ui();
+  try{ toast('👤 立つ場所（屋根の上や地面）をタップしてください。やめるときは もう一度「見る」'); }catch(_){}
+}
+function enter(){ if(!P) return; mode=2; setFp(); place3(); btn(); ui();
+  try{ toast('👤 人の目線：ドラッグで見回す／↑↓で歩く／←→で向きを変える'); }catch(_){} }
+function leave(){ var t=TT(); if(t) t.fp=null; mode=0; place3(); btn(); ui(); bump(); }
+window.nnLookStart=function(){ if(mode===1){ mode=0; btn(); ui(); return; } if(mode===2){ leave(); return; } start(); };
+window.nnLookLeave=leave;
+window.nnLookState=function(){ var t=TT(); return {mode:mode, P:P?{x:P.x,z:P.z,fy:P.fy,yaw:P.yaw}:null, fp:t&&t.fp?{x:t.fp.x,y:t.fp.y,z:t.fp.z,yaw:t.fp.yaw,pitch:t.fp.pitch}:null}; };
+/* 3Dの絵への操作を先に受け取る（人の目線・置く間だけ） */
+var drag=null;
+function onCv(e){ var el=cvs(); return el&&e.target===el; }
+document.addEventListener('pointerdown',function(e){ if(!mode||!onCv(e)) return;
+  if(mode===1){ dn={x:e.clientX,y:e.clientY}; return; }     /* 置く：押しただけでは止めない（ずらせば今までどおり視点が動く） */
+  e.stopPropagation(); e.preventDefault(); drag={id:e.pointerId,x:e.clientX,y:e.clientY}; try{ cvs().setPointerCapture(e.pointerId); }catch(_){} },true);
+document.addEventListener('pointermove',function(e){ if(mode!==2||!onCv(e)) return; e.stopPropagation(); e.preventDefault();
+  if(!drag||e.pointerId!==drag.id) return; var dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
+  var t=TT(); if(!t||!t.fp||!P) return; P.yaw+=dx*0.005; t.fp.yaw=P.yaw; t.fp.pitch=Math.max(-1.3,Math.min(1.3,t.fp.pitch-dy*0.004)); place3(); bump(); },true);
+document.addEventListener('pointerup',function(e){
+  if(mode===2&&onCv(e)){ e.stopPropagation(); drag=null; return; }
+  if(mode===1&&dn&&onCv(e)){ var far=Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>6; dn=null; if(far) return;
+    e.stopPropagation(); swallow=performance.now();
+    var q=ray(e.clientX,e.clientY); if(!q){ try{ toast('そこには立てません。屋根の上か地面をタップしてください'); }catch(_){} return; }
+    P={x:q.x, z:q.z, fy:q.fy, yaw:aimYaw(q)}; enter(); } },true);
+['mousedown','mouseup','click','dblclick','touchstart','contextmenu'].forEach(function(ev){
+  document.addEventListener(ev,function(e){ if(!onCv(e)) return;
+    if(mode===2 || performance.now()-swallow<500){ e.stopPropagation(); if(ev!=='touchstart') e.preventDefault(); } },{capture:true, passive:false}); });
+document.addEventListener('wheel',function(e){ if(mode!==2||!onCv(e)) return; e.stopPropagation(); e.preventDefault(); act(e.deltaY<0?'f':'b'); },{capture:true, passive:false});
+document.addEventListener('keydown',function(e){ if(!mode) return; var a=document.activeElement; if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;
+  if(e.key==='Escape'){ if(mode===2) leave(); else { mode=0; btn(); ui(); } e.preventDefault(); e.stopPropagation(); return; }
+  if(mode!==2) return;
+  var k={ArrowUp:'f',w:'f',W:'f',ArrowDown:'b',s:'b',S:'b',ArrowLeft:'tl',ArrowRight:'tr',a:'sl',A:'sl',d:'sr',D:'sr'}[e.key];
+  if(!k) return; e.preventDefault(); e.stopPropagation(); act(k); },true);
+/* 頭の上の札を、人の頭の上へ置く（毎コマ。人がいて3Dが出ているときだけ） */
+(function loop(){ requestAnimationFrame(loop);
+  try{ var t=TT(); if(!mk||!P||mode===2||!t||!t.camera){ return; }
+    var on=(typeof tab!=='undefined'&&tab==='d3'); if(!on){ mk.classList.remove('on'); return; }
+    if(!G||G.parent!==t.scene) place3();
+    var el=cvs(), v=new THREE.Vector3(P.x, P.fy+1.75, P.z).project(t.camera);
+    if(!(v.z>-1&&v.z<1)){ mk.classList.remove('on'); return; }
+    mk.classList.add('on');
+    mk.style.left=(((v.x+1)/2*el.clientWidth)+(el.offsetLeft||0)).toFixed(1)+'px';
+    mk.style.top=(((1-v.y)/2*el.clientHeight)+(el.offsetTop||0)).toFixed(1)+'px';
+  }catch(_){} })();
+/* 3D以外へ移ったら、人の目線・置くのをやめる */
+var _st=window.setTab;
+if(typeof _st==='function'){ window.setTab=function(tb){ var r=_st.apply(this,arguments); try{ if(tb!=='d3'&&mode){ if(mode===2) leave(); else { mode=0; btn(); ui(); } } }catch(_){} return r; }; }
 })();
 </script>
 
