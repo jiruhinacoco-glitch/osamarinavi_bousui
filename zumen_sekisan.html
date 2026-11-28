@@ -1084,6 +1084,10 @@ function nnYakuAreas(){
   return out;
 }
 window.nnYakuAreas=nnYakuAreas;
+/* ★2026-11-29zy 屋根1つの役物まわりの面積（書類の屋根ごとの欄に使う・§1528） */
+function nnYakuOfRoof(i){ try{ const R=window.nnRoofInfo?nnRoofInfo(i):null; if(!R||!R.partKinds) return 0;
+  return R.partKinds.reduce((a,k)=>a+(+k.c||0)*(+k.a||0),0); }catch(_){ return 0; } }
+window.nnYakuOfRoof=nnYakuOfRoof;
 function quantities(poly, s){
   let tachi=0, tenba=0, kabe=0, agoL=0, per=0, sagari=0;
   ringsOf(poly).forEach(ring=>{
@@ -1151,16 +1155,12 @@ const SPECS=[
  {code:'AS-J3', grp:'改質アスファルトシート防水', kou:'nenchaku', name:'改質アスファルトシート防水 常温粘着工法', type:'sheet',
   sheetW:1.0, rollLen:15, color:'#4a4a55', fill:'#7d7d8c',
   prices:{hira:6300, tachi:7400, tenba:7600}, sheetName:'粘着層付改質アスシート 1.0m×15m'},
- {code:'AS-1', grp:'改質アスファルトシート防水', kou:'nenchaku', name:'改質アスファルトシート防水 常温粘着工法（絶縁・複層）', type:'sheet',
-  sheetW:1.0, rollLen:15, color:'#4a4a55', fill:'#7d7d8c',
-  prices:{hira:6700, tachi:7800, tenba:8000}, sheetName:'粘着層付改質アスシート 1.0m×15m'},
+ /* ★2026-11-29zy「AS-1」は国交省の仕様に無い記号（本人「AS-N とか AS-1 という仕様は存在しません」・§1528）。外した。常温粘着の絶縁は AS-J1〜J3・ASI-J1 */
  {code:'ASI-J1', grp:'改質アスファルトシート防水', kou:'nenchaku', ins:1, name:'改質アスファルトシート防水 常温粘着工法（絶縁断熱）', type:'sheet',
   sheetW:1.0, rollLen:15, color:'#4a4a55', fill:'#7d7d8c',
   prices:{hira:8900, tachi:10000, tenba:10300}, sheetName:'粘着層付改質アスシート 1.0m×15m'},
  /* ── アスファルト防水（熱工法） ── */
- {code:'AS-N', grp:'アスファルト防水（熱工法）', kou:'netsu', name:'アスファルト防水 熱工法（密着）', type:'sheet',
-  sheetW:1.0, rollLen:21, color:'#3c3835', fill:'#6b6560',
-  prices:{hira:6800, tachi:8100, tenba:8300}, sheetName:'アスファルトルーフィング 1.0m×21m'},
+ /* ★2026-11-29zy「AS-N」も国交省の仕様に無い記号（§1528）。外した。熱工法は A・AI・B・BI・D・DI・E の記号 */
  {code:'A-1', grp:'アスファルト防水（熱工法）', kou:'netsu', roof:'osae', name:'アスファルト防水 熱工法 保護密着（A-1）', type:'sheet',
   sheetW:1.0, rollLen:21, color:'#8a8d86', fill:'#b9bcb4',
   prices:{hira:7200, tachi:8300, tenba:8500}, sheetName:'アスファルトルーフィング 1.0m×21m'},
@@ -8515,6 +8515,12 @@ header button.nn-back.nn-backimg::after{
       A.text(cxs[0]+1.5, by+3.5, A.fit('立下り（段の側面）', 2.5, bw*0.62), 2.5,'start','#111',true);
       A.text(bx0+bw-1.5, by+3.5, f1(tS)+' ㎡', 2.6,'end','#111',true);
       by+=th; }
+    /* ★2026-11-29zy 役物まわり（屋根の小窓で入れた面積）があるときだけ1行（§1528） */
+    const tY=(window.nnYakuAreas?nnYakuAreas():[]).reduce((a,g)=>a+g.area,0);
+    if(tY>0.0005){ A.rect(bx0, by, bw, th, 0.18);
+      A.text(cxs[0]+1.5, by+3.5, A.fit('役物まわり', 2.5, bw*0.62), 2.5,'start','#111',true);
+      A.text(bx0+bw-1.5, by+3.5, f1(tY)+' ㎡', 2.6,'end','#111',true);
+      by+=th; }
     by+=7;
     A.text(bx0, by, '注 記', 3.6,'start','#111',true); by+=4.5;
     ['1. 本図は現地実測にもとづく防水施工用の平面図である。',
@@ -14554,6 +14560,9 @@ window.nnMitsuPDF=function(opt){
   /* ★2026-11-29zr 立下りがあるときだけ（§1521） */
   +((+D.sagari||0)>0.0005?'<tr><td class="r">立下り</td><td colspan="4">'+f1(D.sagari)+' ㎡　（屋根の上にのる屋根の、段の側面。辺の長さ × 段の高さ。'
       +(D.polys||[]).filter(function(x){ return (+x.sagari||0)>0.0005; }).map(function(x){ return nnEsc(x.name||'屋根')+' '+f1(x.sagari)+'㎡'; }).join('・')+'）</td></tr>':'')
+  /* ★2026-11-29zy 役物まわり（§1528） */
+  +((+D.yaku||0)>0.0005?'<tr><td class="r">役物まわり</td><td colspan="4">'+f1(D.yaku)+' ㎡　（屋根の小窓で入れた 1個あたりの面積 × 数。'
+      +(D.yakuA||[]).map(function(g){ return g.parts.map(function(x){ return nnEsc(x.roof)+'・'+nnEsc(x.n)+' '+x.c+'個×'+f1(x.a)+'㎡'; }).join('、')+'＝'+nnEsc(g.code)+' '+f1(g.area)+'㎡'; }).join('／')+'）</td></tr>':'')
   +'</table>'
   +waHtml
   +(window.nnRepairEvidenceHTML?nnRepairEvidenceHTML():'')
@@ -29667,7 +29676,7 @@ html[data-nntheme="dark"] body #polylist .dl[title*="削除"]{color:#ff8f80;}   
 #nnRoofBox table.rt td .na{color:#8a948d; font-weight:800;}
 #nnRoofBox table.rt td .pn{font-size:11px; font-weight:800; color:#33433a;}
 #nnRoofBox table.rt td .tot{font-size:11.5px; font-weight:900; margin-left:1px;}
-#nnRoofBox table.rt .spc.none{background:#fff !important; color:#6b756e; border:1.5px dashed #9aa39c; box-shadow:none;}
+#nnRoofBox table.rt .spc.none{background:#fff !important; color:#6b756e; border:1.5px dashed #9aa39c; box-shadow:none; text-shadow:none;}
 #nnRoofBox table.rt td .ya{display:flex; align-items:center; gap:4px; margin-top:3px; font-size:10.5px; font-weight:800; color:#33433a;}
 #nnRoofBox table.rt td .ya input{width:62px; font:inherit; font-weight:900; font-size:12px; padding:1px 4px; min-height:24px; box-sizing:border-box; text-align:right; background:#fffbe6; border:1.5px solid #c9a227; border-radius:3px; color:#111;}
 #nnRoofBox table.rt td.yl{background:#fde9de;}
@@ -29675,8 +29684,12 @@ html[data-nntheme="dark"] body #polylist .dl[title*="削除"]{color:#ff8f80;}   
 #nnRoofBox table.rt td.yl input{width:100%; font:inherit; font-weight:900; font-size:12.5px; padding:2px 4px; min-height:26px; box-sizing:border-box; text-align:center; background:#fffbe6; border:1.5px solid #c9a227; border-radius:3px; color:#111 !important;}
 #nnRoofBox table.rt .sg{display:block;}
 #nnRoofBox table.rt .dnb{width:100%; font:inherit; font-weight:900; font-size:12.5px; padding:2px 4px; min-height:26px; cursor:pointer; background:#fffbe6; border:1.5px solid #c9a227; border-radius:3px; color:#111;}
-#nnRoofBox table.rt .spc{position:relative; display:inline-block; vertical-align:middle; margin-right:4px; padding:1px 7px; border-radius:3px; background:var(--c,#a83232); color:#fff; font-weight:900; font-size:11.5px;
-  border:1.5px solid rgba(0,0,0,.35); box-shadow:0 2px 0 rgba(0,0,0,.35); cursor:pointer;}
+/* ★2026-11-29zy 仕様の札は、現場記録帳の札（kirokucho_demo.html の .badge・2026-11-01f）と同じ形と色（本人「防水仕様のタブの色が現場記録帳と同じではないので、全く同じものに」・§1528）。
+   面も枠も上が明るいグラデーション・白い文字・角は4px。色は記号の頭で決める（nnSpecTone）：改質アス AS＝赤／ウレタン X＝青／シート S＝緑／熱アス露出 D＝黒／ほか＝灰 */
+#nnRoofBox table.rt .spc{position:relative; display:inline-block; vertical-align:middle; margin-right:4px; padding:0 6px; height:22px; line-height:19px; box-sizing:border-box; font-size:12px; letter-spacing:.04em; cursor:pointer;
+  color:#fff; border:1.5px solid transparent; border-radius:4px; font-weight:900; text-shadow:0 1px 0 rgba(0,0,0,.35);
+  background:linear-gradient(180deg,var(--t1,#7a8591),var(--t2,#3d4650)) padding-box, linear-gradient(180deg,var(--b1,#5a6570),var(--b2,#232a31)) border-box;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.38), 0 1px 0 var(--b2,#232a31);}
 #nnRoofBox table.rt .spc select{color:#111;position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px;}
 #nnRoofBox table.rt .mkr{display:inline-block; vertical-align:middle; padding:0 6px; border:1px solid #c9a227; background:#fff6c8; color:#4a3a00; font-weight:800; font-size:10.5px; border-radius:2px;}
 #nnRoofBox .gs{margin-top:5px;}
@@ -29798,6 +29811,14 @@ html:not([data-nnphone="1"]) #nnRoofBox .er.er2 input{flex-basis:46px;}
     if(/^D/.test(code))  return '#2a2a2a';       /* 熱アス */
     return '#5c6670'; };
   function specOf(p){ try{ return specOfPoly(p); }catch(_){ return null; } }
+  /* ★2026-11-29zy 現場記録帳の badgeCls と同じ決まり・同じ色（§1528） */
+  window.nnSpecTone=function(code){ code=String(code||'');
+    var t=code.indexOf('AS')===0?['#b84f4f','#8c2f2f','#a03c3c','#561919']
+      :code.indexOf('X')===0?['#5aa6ee','#1f66c0','#3b84d8','#123f7a']
+      :code.indexOf('S')===0?['#8fdc9f','#3a9f56','#4fb56b','#1a6b35']
+      :code.indexOf('D')===0?['#5c5c5c','#1c1c1c','#4a4a4a','#000']
+      :['#7a8591','#3d4650','#5a6570','#232a31'];
+    return '--t1:'+t[0]+';--t2:'+t[1]+';--b1:'+t[2]+';--b2:'+t[3]; };
   /* ピンを立てる場所：重心。へこんだ形で重心が屋根の外に出るときは、中に入る点を探す */
   function anchor(poly){
     var P=poly.pts, n=P.length, a=0, cx=0, cy=0, mx=0, my=0;
@@ -30059,7 +30080,7 @@ html:not([data-nnphone="1"]) #nnRoofBox .er.er2 input{flex-basis:46px;}
     /* ★2026-11-28a まとまりの見出し（押すと開く・閉じる）。閉じていても、いまの値が見出しの右に1行で読める */
     var grp=function(k,title,sum,inner){ return '<div class="gs'+(sec[k]?' op':'')+'"><button type="button" class="gh'+(k==='mkq'?' ro':'')+'" data-g="'+k+'"><b>'+title+'</b><span>'+sum+'</span><i>'+(sec[k]?'▾':'▸')+'</i></button><div class="gb">'+inner+'</div></div>'; };
     var yOptBase=SPECS.map(function(sx){ return '<option value="'+esc(sx.code)+'">'+esc(sx.code)+'　'+esc(sx.name||'')+'</option>'; }).join('');
-    var specChip='<span class="spc" style="--c:'+nnPinCol(R.spec)+'" title="押すと改修仕様を選べます">'+esc(R.spec||'未設定')+'<select data-f="spec" aria-label="改修仕様">'+sOpt+'</select></span>';
+    var specChip='<span class="spc" style="'+nnSpecTone(R.spec)+'" title="押すと改修仕様を選べます">'+esc(R.spec||'未設定')+'<select data-f="spec" aria-label="改修仕様">'+sOpt+'</select></span>';
     var makerTag=(function(){ try{
       var own=JSON.parse(localStorage.getItem('nn_specs_v1')||'null'); own=Array.isArray(own)?own:(own&&Array.isArray(own.items)?own.items:[]);
       var sp1=own.filter(function(x){ return x&&String(x.code)===String(R.spec)&&Array.isArray(x.steps); }).sort(function(a,b){ return (+b.updatedAt||0)-(+a.updatedAt||0); })[0];
@@ -30093,7 +30114,7 @@ html:not([data-nnphone="1"]) #nnRoofBox .er.er2 input{flex-basis:46px;}
           /* ★2026-11-29zw 役物の行：個数（計 ◯㎡）・仕様の札（押すと選べる）・名前、2段目に「1個あたり ◯㎡」を入れる欄（§1526） */
           var tot=k.c*k.a, ysOpt='<option value="">（仕様なし）</option>'+yOptBase.replace(new RegExp('value="'+(k.sp||'\u0000').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'"'),'value="'+esc(k.sp)+'" selected');
           return '<tr><th>'+(R.partKinds.length>1?('役物'+String.fromCharCode(65+ki)):'役物')+'</th><td colspan="3"><b class="big">'+k.c+'個'+(tot>0?'<span class="tot">（計'+f1(tot)+'㎡）</span>':'')+'</b>'
-            +'<span class="spc'+(k.sp?'':' none')+'" style="--c:'+(k.sp?nnPinCol(k.sp):'#9aa39c')+'" title="押すと、この役物まわりの防水の仕様を選べます">'+esc(k.sp||'仕様')+'<select data-f="ySp" data-k="'+esc(k.n)+'" aria-label="役物の仕様">'+ysOpt+'</select></span>'
+            +'<span class="spc'+(k.sp?'':' none')+'" style="'+(k.sp?nnSpecTone(k.sp):'')+'" title="押すと、この役物まわりの防水の仕様を選べます">'+esc(k.sp||'仕様')+'<select data-f="ySp" data-k="'+esc(k.n)+'" aria-label="役物の仕様">'+ysOpt+'</select></span>'
             +'<span class="pn">'+esc(k.n)+'</span>'
             +'<span class="ya">1個あたり<input type="number" inputmode="decimal" data-f="yA" data-k="'+esc(k.n)+'" min="0" max="1000" step="0.1" value="'+(k.a>0?(Math.round(k.a*1000)/1000):'')+'" placeholder="0">㎡</span></td></tr>'; }).join('')
         :'<tr><th>役物</th><td colspan="3"><span class="na">なし</span></td></tr>')
@@ -32817,7 +32838,7 @@ html[data-nnphone="1"] #nnGoShape.lost{font-size:17px; padding:14px 16px; right:
     var kub=(st.kubun==='kaishu')?'改修':'新築', pins=Array.isArray(st.photos)?st.photos:[];
     var rows=polys.map(function(p,i){ var q={}, sp={}; try{ q=quantities(p,s); }catch(_){} try{ sp=specOfPoly(p); }catch(_){}
       var hs={}; (p.edges||[]).forEach(function(e){ try{ var k=ek(e); if(k&&k.h>0) hs[k.h]=1; }catch(_){} });
-      return {i:i, p:p, name:String(p.name||('屋根'+(i+1))), hira:areaM(p,s), tachi:+q.tachi||0, tenba:+q.tenba||0, sagari:+q.sagari||0, per:+q.per||0, code:String(sp.code||''), sname:String(sp.name||''), kou:String(sp.kou||''),
+      return {i:i, p:p, name:String(p.name||('屋根'+(i+1))), hira:areaM(p,s), tachi:+q.tachi||0, tenba:+q.tenba||0, sagari:+q.sagari||0, yaku:(window.nnYakuOfRoof?nnYakuOfRoof(i):0), per:+q.per||0, code:String(sp.code||''), sname:String(sp.name||''), kou:String(sp.kou||''),
         kz:(function(){ try{ return (st.kubun==='kaishu')?nnKizonOf(p.kizon||st.kizon||'fumei').n:'（新築）'; }catch(_){ return kz; } })(),   /* ★2026-11-28m 屋根ごとの既存防水 */
         hs:Object.keys(hs).map(Number).sort(function(a,b){ return a-b; }), ph:pins.filter(function(pn){ return pn&&inP(p.pts,+pn.x,+pn.y); }) }; });
     var d=new Date(), today=d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate(), v=(typeof NN_VER!=='undefined'?NN_VER:'');
@@ -32827,14 +32848,14 @@ html[data-nnphone="1"] #nnGoShape.lost{font-size:17px; padding:14px 16px; right:
     var p1='<div class="paper">'+head('提案書　1／'+(rows.length+1))
       +'<div class="cols"><div class="lf"><div class="box" style="height:100%">'+svg(polys,polys,760,520,false,s)+'</div></div>'
       +'<div class="rg"><table><tr><th style="width:9mm">番号</th><th>屋根</th><th>数量</th><th>改修仕様</th><th>既存防水</th></tr>'
-      +rows.map(function(r){ return '<tr><td class="n">'+no(r.i)+'</td><td class="nm">'+E(r.name)+'</td><td class="r">平場 '+f1(r.hira)+'㎡<br>立上り '+f1(r.tachi)+'㎡'+(r.sagari>0.0005?'<br>立下り '+f1(r.sagari)+'㎡':'')+'</td><td><b>'+E(r.code)+'</b></td><td>'+E(r.kz)+'</td></tr>'; }).join('')
+      +rows.map(function(r){ return '<tr><td class="n">'+no(r.i)+'</td><td class="nm">'+E(r.name)+'</td><td class="r">平場 '+f1(r.hira)+'㎡<br>立上り '+f1(r.tachi)+'㎡'+(r.sagari>0.0005?'<br>立下り '+f1(r.sagari)+'㎡':'')+(r.yaku>0.0005?'<br>役物まわり '+f1(r.yaku)+'㎡':'')+'</td><td><b>'+E(r.code)+'</b></td><td>'+E(r.kz)+'</td></tr>'; }).join('')
       +'<tr class="sum"><td colspan="2" class="r">合計</td><td class="r">平場 '+f1(tot.hira)+'㎡<br>立上り '+f1(tot.tachi)+'㎡</td><td colspan="2"></td></tr></table>'
       +'<div class="memo"><i>備考</i><span contenteditable="true" class="ed" data-ph="（全体についての説明・お願い事項など）"></span></div></div></div></div>';
     var pages=rows.map(function(r){ var S=steps(r.code), ph=r.ph.slice(0,8), cells='';
       for(var k=0;k<8;k++){ var src=ph[k]?(window.nnSitePhotoData?nnSitePhotoData(ph[k].id):''):''; cells+='<div class="pc">'+(src?'<img src="'+src+'">'+(ph[k].memo?'<em>'+E(ph[k].memo)+'</em>':''):'')+'</div>'; }
       return '<div class="paper">'+head('提案書　'+(r.i+2)+'／'+(rows.length+1))
         +'<div class="cols"><div class="lf2"><div class="ttl">'+no(r.i)+'　'+E(r.name)+'</div><div class="box" style="flex:1 1 0; min-height:0;">'+svg([r.p],polys,420,330,true,s)+'</div>'
-        +'<table style="margin-top:2mm"><tr><th style="width:24mm">数量</th><td style="white-space:nowrap; font-size:10px">平場 <b>'+f1(r.hira)+'</b>㎡　立上り <b>'+f1(r.tachi)+'</b>㎡'+(r.tenba>0?'　天端 <b>'+f1(r.tenba)+'</b>㎡':'')+(r.sagari>0.0005?'　立下り <b>'+f1(r.sagari)+'</b>㎡':'')+'　外周 '+f1(r.per)+'m</td></tr>'
+        +'<table style="margin-top:2mm"><tr><th style="width:24mm">数量</th><td style="white-space:nowrap; font-size:10px">平場 <b>'+f1(r.hira)+'</b>㎡　立上り <b>'+f1(r.tachi)+'</b>㎡'+(r.tenba>0?'　天端 <b>'+f1(r.tenba)+'</b>㎡':'')+(r.sagari>0.0005?'　立下り <b>'+f1(r.sagari)+'</b>㎡':'')+(r.yaku>0.0005?'　役物まわり <b>'+f1(r.yaku)+'</b>㎡':'')+'　外周 '+f1(r.per)+'m</td></tr>'
         +'<tr><th>立上り高さ</th><td>'+(r.hs.length?r.hs.map(function(h){ return 'H'+h; }).join('・')+' mm':'—')+'</td></tr>'
         +'<tr><th>工事区分</th><td>'+kub+'</td></tr><tr><th>既存防水</th><td>'+E(r.kz)+'</td></tr>'
         +'<tr><th>改修仕様</th><td><b>'+E(r.code)+'</b>　'+E(r.sname)+'</td></tr>'
@@ -32891,10 +32912,10 @@ html[data-nnphone="1"] #nnGoShape.lost{font-size:17px; padding:14px 16px; right:
       var hs={}, ago=0; (p.edges||[]).forEach(function(e){ try{ var k=ek(e); if(k&&k.h>0){ hs[k.h]=1; if(k.ago) ago++; } }catch(_){} });
       var kz='—'; try{ kz=kai?nnKizonOf(p.kizon||st.kizon||'fumei').n:'（新築）'; }catch(_){}
       var dn=(p.dannetsu!=null)?!!p.dannetsu:!!st.dannetsu, dt=+p.dannetsuT||+st.dannetsuT||50;
-      return {i:i, p:p, name:String(p.name||('屋根'+(i+1))), hira:areaM(p,s), tachi:+q.tachi||0, tenba:+q.tenba||0, sagari:+q.sagari||0, iri:info?+info.iri||0:(+q.per||0),
+      return {i:i, p:p, name:String(p.name||('屋根'+(i+1))), hira:areaM(p,s), tachi:+q.tachi||0, tenba:+q.tenba||0, sagari:+q.sagari||0, yaku:(window.nnYakuOfRoof?nnYakuOfRoof(i):0), iri:info?+info.iri||0:(+q.per||0),
         code:String(sp.code||''), sname:String(sp.name||''), kou:String(sp.kou||''), kz:kz, kzo:KZS[p.kouzou||st.kouzou||'rc']||'',
         dn:(kai&&dn)?('あり '+dt+'mm'):'なし', ago:ago, hs:Object.keys(hs).map(Number).sort(function(a,b){ return a-b; }) }; });
-    var tot={hira:0,tachi:0,tenba:0,iri:0,sagari:0}; rows.forEach(function(r){ tot.hira+=r.hira; tot.tachi+=r.tachi; tot.tenba+=r.tenba; tot.iri+=r.iri; tot.sagari+=r.sagari; });
+    var tot={hira:0,tachi:0,tenba:0,iri:0,sagari:0,yaku:0}; rows.forEach(function(r){ tot.hira+=r.hira; tot.tachi+=r.tachi; tot.tenba+=r.tenba; tot.iri+=r.iri; tot.sagari+=r.sagari; tot.yaku+=r.yaku; });
     var codes=[]; rows.forEach(function(r){ if(r.code&&codes.indexOf(r.code)<0) codes.push(r.code); });
     var d=new Date(), today=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日';
     var siteV=(LB&&LB.name)||PL.title||'', addrV=(LB&&LB.addr)||PL.addr||'', motoV=(LB&&LB.moto)||PL.client||'';
@@ -32914,23 +32935,23 @@ html[data-nnphone="1"] #nnGoShape.lost{font-size:17px; padding:14px 16px; right:
     var p2='<div class="paper">'+h2('1．工事概要')
       +'<table><tr><th style="width:26mm">工事名</th><td>'+E(siteV)+(siteV?'':ed('（工事名）','',70))+'</td><th style="width:22mm">工事区分</th><td style="width:30mm">'+kub+'</td></tr>'
       +'<tr><th>工事場所</th><td colspan="3">'+E(addrV)+(addrV?'':ed('（場所）','',90))+'</td></tr>'
-      +'<tr><th>施工面積</th><td colspan="3">平場 <b>'+f1(tot.hira)+'</b>㎡　／　立上り <b>'+f1(tot.tachi)+'</b>㎡　／　天端 <b>'+f1(tot.tenba)+'</b>㎡'+(tot.sagari>0.0005?'　／　立下り <b>'+f1(tot.sagari)+'</b>㎡':'')+'　（屋根 '+rows.length+'面）</td></tr>'
+      +'<tr><th>施工面積</th><td colspan="3">平場 <b>'+f1(tot.hira)+'</b>㎡　／　立上り <b>'+f1(tot.tachi)+'</b>㎡　／　天端 <b>'+f1(tot.tenba)+'</b>㎡'+(tot.sagari>0.0005?'　／　立下り <b>'+f1(tot.sagari)+'</b>㎡':'')+(tot.yaku>0.0005?'　／　役物まわり <b>'+f1(tot.yaku)+'</b>㎡':'')+'　（屋根 '+rows.length+'面）</td></tr>'
       +'<tr><th>改修仕様</th><td colspan="3">'+codes.map(function(c){ var r=rows.filter(function(x){ return x.code===c; }); return '<b>'+E(c)+'</b>　'+E(r[0].sname)+'（'+r.map(function(x){ return no(x.i); }).join('')+'）'; }).join('<br>')+'</td></tr></table>'
       +h2('2．施工範囲（屋根の一覧）')
       +'<div class="box plan">'+svg(polys,polys,720,400,false,s)+'</div>'
       +'<table class="rt2"><tr><th style="width:8mm">番号</th><th>屋根</th><th>平場㎡</th><th>立上り㎡</th><th>天端㎡</th><th>入隅m</th><th>立上り高さ</th><th>下地</th>'+(kai?'<th>既存防水</th><th>既存断熱材</th>':'')+'<th>改修仕様</th></tr>'
-      +rows.map(function(r){ return '<tr><td class="n">'+no(r.i)+'</td><td>'+E(r.name)+'</td><td class="r">'+f1(r.hira)+'</td><td class="r">'+f1(r.tachi)+(r.sagari>0.0005?'<br><small>立下り '+f1(r.sagari)+'</small>':'')+'</td><td class="r">'+f1(r.tenba)+'</td><td class="r">'+f1(r.iri)+'</td>'
+      +rows.map(function(r){ return '<tr><td class="n">'+no(r.i)+'</td><td>'+E(r.name)+'</td><td class="r">'+f1(r.hira)+'</td><td class="r">'+f1(r.tachi)+(r.sagari>0.0005?'<br><small>立下り '+f1(r.sagari)+'</small>':'')+(r.yaku>0.0005?'<br><small>役物まわり '+f1(r.yaku)+'</small>':'')+'</td><td class="r">'+f1(r.tenba)+'</td><td class="r">'+f1(r.iri)+'</td>'
         +'<td>'+(r.hs.length?r.hs.map(function(h){ return 'H'+h; }).join('・')+(r.ago?'（アゴあり）':''):'—')+'</td><td>'+E(r.kzo)+'</td>'+(kai?'<td>'+E(r.kz)+'</td><td>'+E(r.dn)+'</td>':'')+'<td><b>'+E(r.code)+'</b></td></tr>'; }).join('')
-      +'<tr class="sum"><td colspan="2" class="r">合計</td><td class="r">'+f1(tot.hira)+'</td><td class="r">'+f1(tot.tachi)+(tot.sagari>0.0005?'<br><small>立下り '+f1(tot.sagari)+'</small>':'')+'</td><td class="r">'+f1(tot.tenba)+'</td><td class="r">'+f1(tot.iri)+'</td><td colspan="'+(kai?5:3)+'"></td></tr></table>'
+      +'<tr class="sum"><td colspan="2" class="r">合計</td><td class="r">'+f1(tot.hira)+'</td><td class="r">'+f1(tot.tachi)+(tot.sagari>0.0005?'<br><small>立下り '+f1(tot.sagari)+'</small>':'')+(tot.yaku>0.0005?'<br><small>役物まわり '+f1(tot.yaku)+'</small>':'')+'</td><td class="r">'+f1(tot.tenba)+'</td><td class="r">'+f1(tot.iri)+'</td><td colspan="'+(kai?5:3)+'"></td></tr></table>'
       +'<div class="nt">※数量は図面（実測にもとづく作図）からの計算値です。入隅＝立上りのある辺の長さの合計。</div>'+foot()+'</div>';
     /* 3枚目〜：施工方法（改修仕様ごと） */
-    var p3=codes.map(function(c,ci){ var rs=rows.filter(function(x){ return x.code===c; }), S=steps(c), a={hira:0,tachi:0,tenba:0,sagari:0};
-      rs.forEach(function(r){ a.hira+=r.hira; a.tachi+=r.tachi; a.tenba+=r.tenba; a.sagari+=r.sagari; });
+    var p3=codes.map(function(c,ci){ var rs=rows.filter(function(x){ return x.code===c; }), S=steps(c), a={hira:0,tachi:0,tenba:0,sagari:0,yaku:0};
+      rs.forEach(function(r){ a.hira+=r.hira; a.tachi+=r.tachi; a.tenba+=r.tenba; a.sagari+=r.sagari; a.yaku+=r.yaku; });
       var fire=/torch|netsu/.test(rs[0].kou||'');
       return '<div class="paper">'+h2('3．施工方法'+(codes.length>1?'（'+(ci+1)+'／'+codes.length+'）':''))
         +'<table><tr><th style="width:26mm">改修仕様</th><td><b>'+E(c)+'</b>　'+E(rs[0].sname)+'</td></tr>'
         +'<tr><th>使う屋根</th><td>'+rs.map(function(r){ return no(r.i)+' '+E(r.name); }).join('　')+'</td></tr>'
-        +'<tr><th>施工面積</th><td>平場 <b>'+f1(a.hira)+'</b>㎡　／　立上り <b>'+f1(a.tachi)+'</b>㎡　／　天端 <b>'+f1(a.tenba)+'</b>㎡'+(a.sagari>0.0005?'　／　立下り <b>'+f1(a.sagari)+'</b>㎡':'')+'</td></tr></table>'
+        +'<tr><th>施工面積</th><td>平場 <b>'+f1(a.hira)+'</b>㎡　／　立上り <b>'+f1(a.tachi)+'</b>㎡　／　天端 <b>'+f1(a.tenba)+'</b>㎡'+(a.sagari>0.0005?'　／　立下り <b>'+f1(a.sagari)+'</b>㎡':'')+(a.yaku>0.0005?'　／　役物まわり <b>'+f1(a.yaku)+'</b>㎡':'')+'</td></tr></table>'
         +'<h3>施工の手順と使用材料</h3>'
         +'<table><tr><th style="width:9mm">順</th><th style="width:62mm">工程</th><th>使用材料</th><th style="width:44mm">確認すること（記入）</th></tr>'
         +(S.length?S.map(function(x,i){ return '<tr><td class="n">'+(i+1)+'</td><td>'+E(x[0])+'</td><td>'+E(x[1])+'</td><td>'+ed('','',38)+'</td></tr>'; }).join('')
