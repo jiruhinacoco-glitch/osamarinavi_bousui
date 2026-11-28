@@ -442,6 +442,7 @@ nav .ni:last-child{margin-right:auto;}
             <button class="tbtn" id="tl_pan" onclick="setTool('pan',1)">✋ 移動</button>
             <button class="tbtn" id="tl_2pane" onclick="nnSplitToggle()" title="下半分に3Dを出し、かいた図面が即時に反映されます">⿻ 2画面</button>
             <button class="tbtn" id="tl_look" onclick="nnLookStart()" title="人の目線で見る：押してから、立つ場所（屋根の上や地面）をタップ">👤 見る</button>
+            <button class="tbtn" id="tl_look_del" onclick="if(window.nnLookRemove)nnLookRemove()" title="置いた人を消す">✕ 人を消す</button>
             <span class="tbmenuwrap"><button class="tbtn" id="tl_more" onclick="nnTbMenuToggle('nnMoreMenu',event)">⋯ その他</button>
               <span class="tbpulldown" id="nnMoreMenu"><button class="tbtn" id="tl_fit" onclick="nnFitView();nnTbMenusClose()" title="かいた図面ぜんぶが入る表示に戻す">⊡ 全体表示</button><span class="tbmenulabel">割付図のシート寸法</span><button class="tbtn" id="tl_wfdim" onclick="nnToggleWfDim();nnTbMenusClose()" title="割付図でシート寸法を表示・非表示にする">📏 寸法なし</button></span>
             </span>
@@ -33401,6 +33402,7 @@ html[data-nntbcat]:not([data-nntbcat="kakou"]) #d3ext{display:none !important;}
 #toolbar[data-nncat="sakujo"] [data-nncats]:not([data-nncats~="sakujo"]):not([data-nncats~="all"]){display:none !important;}
 #toolbar[data-nncat="secchi"] [data-nncats]:not([data-nncats~="secchi"]):not([data-nncats~="all"]){display:none !important;}
 #toolbar[data-nncat="hyouji"] [data-nncats]:not([data-nncats~="hyouji"]):not([data-nncats~="all"]){display:none !important;}
+#toolbar[data-nncat="miru"] [data-nncats]:not([data-nncats~="miru"]):not([data-nncats~="all"]){display:none !important;}
 #nnTbTabs{gap:4px; align-items:center;}
 #nnTbTabs .tbtab{--c:#2758b3; --d:#16336b; font:inherit; font-size:14px; line-height:1.35; padding:2px 8px; border:1.5px solid #000; border-radius:2px; color:#fff; font-weight:900; letter-spacing:.04em;
   background:linear-gradient(180deg, color-mix(in srgb, var(--c) 55%, #fff) 0 30%, var(--c) 30% 100%);
@@ -33413,6 +33415,7 @@ html[data-nntbcat]:not([data-nntbcat="kakou"]) #d3ext{display:none !important;}
 #nnTbTabs .tbtab[data-c="sakujo"]{--c:#e01010; --d:#7a0606;}
 #nnTbTabs .tbtab[data-c="secchi"]{--c:#46abdd; --d:#1d6288;}
 #nnTbTabs .tbtab[data-c="hyouji"]{--c:#363636; --d:#000;}
+#nnTbTabs .tbtab[data-c="miru"]{--c:#be87ee; --d:#5e2f8f;}   /* ★2026-11-29zzx「見る」＝2画面の絵と同じ薄紫（本人・§1553） */
 #nnTbTabs .tbtab:not(.on){filter:saturate(.55) brightness(.92);}
 /* ★2026-11-29zzd 本人「選択中の黄色枠が変だから、黄色く光る感じに」→ 黒と黄色の二重枠をやめ、細い黄色のふち＋まわりに黄色い光（§1533） */
 #nnTbTabs .tbtab.on{border-color:#fff27a; box-shadow:0 3px 0 var(--d), 0 0 0 1.5px #ffd400, 0 0 9px 3px rgba(255,214,0,.9), 0 0 18px 6px rgba(255,214,0,.45); position:relative; z-index:1;}
@@ -33437,13 +33440,14 @@ html[data-nnphone="1"] #nnTbTabs .tbtab i{display:none;}
    設置する の「押出し」（ハト小屋などの箱を置く）は形を変えるものではないので 設置する のまま。 */
 var TABS=[['kaku','描く','形を作る：描画・長方形・円・サンプル・地図から作成・下絵'],['sentaku','選択する','選ぶ：点・面・辺・範囲の選択'],
           ['kakou','加工する','形を変える：中抜き・頂点追加・段差ライン・辺の形・勾配・弧・押し出し（3D）'],
-          ['sakujo','削除する','消す：削除・選択を削除・全削除'],['secchi','設置する','置く・決める：笠木・脱気筒・改修ドレン・ドレン穴・引込み・押出し・設備・登録役物・割付・取り合い'],['hyouji','表示する','見え方：マス・寸法・角度・1マスの大きさ・移動・2画面・全体表示']];
+          ['sakujo','削除する','消す：削除・選択を削除・全削除'],['secchi','設置する','置く・決める：笠木・脱気筒・改修ドレン・ドレン穴・引込み・押出し・設備・登録役物・割付・取り合い'],['hyouji','表示する','見え方：マス・寸法・角度・1マスの大きさ・移動・2画面・全体表示'],
+          ['miru','見る','人の目線で見る：人を置いて、その人の目で見る・人を消す']];   /* ★2026-11-29zzx 本人「見るボタンを独立させて大項目に」§1553 */
 /* まとまり → タブ。2つ書いてあるものは混ざり */
-var CL={history:'all', draw:'kaku kakou', display:'hyouji', selection:'sentaku', 'delete':'sakujo', edit:'kakou secchi', view:'hyouji', sample:'kaku', layout:'secchi', openings:'kakou secchi', parts:'secchi', trace:'kaku', finishing:'secchi'};
-var DEF={edit:'kakou', openings:'secchi', draw:'kaku'};                                   /* 混ざりのまとまりの、ふつうのボタン */
-var BT={tl_drain_hole:'secchi', tl_hole:'kakou', tl_p_hikomi:'secchi', tl_p_oshidashi:'secchi', tl_arc:'kakou'};
+var CL={history:'all', draw:'kaku kakou', display:'hyouji', selection:'sentaku', 'delete':'sakujo', edit:'kakou secchi', view:'hyouji miru', sample:'kaku', layout:'secchi', openings:'kakou secchi', parts:'secchi', trace:'kaku', finishing:'secchi'};
+var DEF={edit:'kakou', openings:'secchi', draw:'kaku', view:'hyouji'};                                   /* 混ざりのまとまりの、ふつうのボタン */
+var BT={tl_drain_hole:'secchi', tl_hole:'kakou', tl_p_hikomi:'secchi', tl_p_oshidashi:'secchi', tl_arc:'kakou', tl_look:'miru', tl_look_del:'miru'};
 var KEY='nn_zumen_tbcat', cat='kaku';
-var OLD={kaku:'kaku', naosu:'sentaku', oku:'secchi', shiage:'secchi', miru:'hyouji'};     /* 前の版で覚えていたタブ → いまのタブ */
+var OLD={kaku:'kaku', naosu:'sentaku', oku:'secchi', shiage:'secchi'};   /* ★2026-11-29zzx miru は「見る」の大項目になったので読み替えない（§1553） */     /* 前の版で覚えていたタブ → いまのタブ */
 try{ var v0=localStorage.getItem(KEY); if(OLD[v0]) v0=OLD[v0]; if(TABS.some(function(t){ return t[0]===v0; })) cat=v0; }catch(_){}
 function mark(){
   var tb=document.getElementById('toolbar'); if(!tb) return null;
