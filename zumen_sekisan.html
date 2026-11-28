@@ -5420,6 +5420,14 @@ function build3D(){
           });
         });
       });
+      /* ★2026-11-29zzzj 本人「立上りの防水層が平場に重なる線に、ルーフィングの溶融アスの継目がない」（§1565）。
+         立上りのシートは平場へ 0.12m 貼りかかる。その下の端（cutPts＝線から 壁の厚み＋0.12 内側）に、平場の継目と同じはみ出しアスを描く。壁の無い辺は描かない */
+      try{ const RG=[{pts:poly.pts, edges:poly.edges, cut:cutPts}].concat((poly.holes||[]).map((hh,k)=>({pts:hh.pts, edges:hh.edges, cut:cutHoles[k]})));
+        RG.forEach(R=>{ const C=R.cut, n=(R.pts||[]).length; if(!C||C.length!==n) return;
+          for(let i=0;i<n;i++){ const e=ek((R.edges||[])[i]); if(e.profile||!(e.h>0)) continue;
+            const A=C[i], B=C[(i+1)%n], dx=B.x-A.x, dz=B.y-A.y, len=Math.hypot(dx,dz); if(len<0.1) continue;
+            const cx=(A.x+B.x)/2, cz=(A.y+B.y)/2, m=seamBead(len, true, cx, dkY(cx,cz)+0.016, cz, 0);
+            if(m){ m.rotation.y=-Math.atan2(dz,dx); m.name='nnTachiLapSeam'; } } }); }catch(_e){}
     }
     /* ★2026-11-19c 作り方（自社仕様の工程ごとの決まり）の層を描く（nn-mk-js）。工程を選んでいないときは何もしない */
     try{ if(window.nnMkDraw) nnMkDraw({g:g, poly:poly, s:s, ptsM:ptsM, dkY:dkY}); }catch(_e){ console.warn('nnMkDraw',_e); }
@@ -33822,6 +33830,20 @@ function lapQuads(ctx,q){ var R=[];
       var Pt=function(d,a){ return new THREE.Vector3(q.A.x+q.u.x*d+q.n.x*a[0], a[1]+0.002, q.A.z+q.u.z*d+q.n.z*a[0]); };
       for(var k=0;k+1<q.prof.length;k++){ var p0=q.prof[k], p1=q.prof[k+1]; R.push([Pt(d0,p0),Pt(d1,p0),Pt(d1,p1),Pt(d0,p1)]); } }); return R; }
   if(q.a0==null||!ctx.list) return R;
+  /* ★2026-11-29zzzj 本人「ここにラップ幅がない。表層は立上りの防水層なので、ラップされる側のルーフィングの色がない」（§1565）。
+     立上りのシートは平場へ 0.12m かぶさる（あとから貼る＝この1枚の上）。見えている床（線から壁の厚み）〜その 0.12 内側 の間を塗る */
+  try{ if(ctx.part==='平場'&&ctx.pi!=null&&q.rects){ var poly=state.polys[ctx.pi], s=state.scaleM||0.5;
+      var c12=nnInsetOutline(poly, poly.pts, poly.edges, s, 0.12), h12=(poly.holes||[]).map(function(hh){ return nnInsetOutline(poly, hh.pts, hh.edges, s, 0.12); });
+      var inLap=function(a,b){ var w=W(ctx,a,b); if(!pointInPoly(c12,w.x,w.z)) return true; for(var k=0;k<h12.length;k++){ if(pointInPoly(h12[k],w.x,w.z)) return true; } return false; };
+      var ST=0.02;
+      q.rects.forEach(function(r){ var na=Math.max(1,Math.round((r.a1-r.a0)/ST)), nb=Math.max(1,Math.round((r.hi-r.lo)/ST)); if(na*nb>60000) return;
+        var da=(r.a1-r.a0)/na, db=(r.hi-r.lo)/nb, prev=null, start=0;
+        var rowRuns=function(j){ var b=r.lo+(j+0.5)*db, runs=[], i0=-1; for(var i=0;i<=na;i++){ var on=(i<na)&&inLap(r.a0+(i+0.5)*da,b); if(on&&i0<0) i0=i; if(!on&&i0>=0){ runs.push([i0,i]); i0=-1; } } return runs; };
+        var flush=function(j1){ if(!prev) return; prev.forEach(function(u){ var rr={a0:r.a0+u[0]*da, a1:r.a0+u[1]*da, lo:r.lo+start*db, hi:r.lo+j1*db};
+          if(ctx.y0!=null){ rr=trimFloor(ctx,rr,ctx.y0); if(!rr||rr.a1-rr.a0<0.01||rr.hi-rr.lo<0.01) return; }
+          R.push(rectPts(ctx,rr).map(function(v){ v.y+=0.002; return v; })); }); };
+        for(var j=0;j<nb;j++){ var cur=rowRuns(j); if(prev&&JSON.stringify(cur)===JSON.stringify(prev)) continue; flush(j); prev=cur.length?cur:null; start=j; }
+        flush(nb); }); } }catch(_){}
   ctx.list.forEach(function(o){ if(o===q||!(o.no>q.no)) return; var a0=Math.max(q.a0,o.a0), a1=Math.min(q.a1,o.a1), lo=Math.max(q.lo,o.lo), hi=Math.min(q.hi,o.hi);
     if(a1-a0<0.01||hi-lo<0.01) return; var r={a0:a0,a1:a1,lo:lo,hi:hi};
     if(ctx.part==='平場'&&ctx.y0!=null){ r=trimFloor(ctx,r,ctx.y0); if(!r||r.a1-r.a0<0.01||r.hi-r.lo<0.01) return; }
