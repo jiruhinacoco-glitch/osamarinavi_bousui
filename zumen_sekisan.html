@@ -33516,10 +33516,12 @@ function ray(cx,cy){
   var r=el.getBoundingClientRect(); if(!r.width) return null;
   var v=new THREE.Vector2((cx-r.left)/r.width*2-1, -((cy-r.top)/r.height)*2+1), rc=new THREE.Raycaster();
   rc.setFromCamera(v, t.camera);
-  var hit=null; try{ var H=rc.intersectObjects(t.group.children,true);
+  /* 最初に当たった面で決める：横の面（屋根・天端・地面。裏向きに作られた面もあるので向きの上下は問わない）なら そこに立つ／壁なら立てない（奥の地面へ抜けない） */
+  try{ var H=rc.intersectObjects(t.group.children,true);
     for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face||!h.object||!h.object.isMesh) continue;
-      var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); if(n.y>0.6){ hit=h.point; break; } } }catch(_){}
-  if(hit) return {x:hit.x, z:hit.z, fy:hit.y};
+      var n=h.face.normal.clone().transformDirection(h.object.matrixWorld);
+      if(Math.abs(n.y)>0.6) return {x:h.point.x, z:h.point.z, fy:h.point.y};
+      return null; } }catch(_){}
   var o=rc.ray.origin, d=rc.ray.direction; if(d.y>-1e-4) return null;
   var k=-o.y/d.y; return {x:o.x+d.x*k, z:o.z+d.z*k, fy:0};
 }
@@ -33529,7 +33531,7 @@ function floorAt(x,z,from){
   var rc=new THREE.Raycaster(new THREE.Vector3(x,from,z), new THREE.Vector3(0,-1,0));
   try{ var H=rc.intersectObjects(t.group.children,true);
     for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face||!h.object||!h.object.isMesh) continue;
-      var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); if(n.y>0.6) return h.point.y; } }catch(_){}
+      var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); if(Math.abs(n.y)>0.6) return h.point.y; } }catch(_){}
   return 0;
 }
 /* 人の形（3D）。材質は使い回す（§178） */
@@ -33607,7 +33609,7 @@ document.addEventListener('pointerup',function(e){
   if(mode===2&&onCv(e)){ e.stopPropagation(); drag=null; return; }
   if(mode===1&&dn&&onCv(e)){ var far=Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>6; dn=null; if(far) return;
     e.stopPropagation(); swallow=performance.now();
-    var q=ray(e.clientX,e.clientY); if(!q){ try{ toast('そこには立てません。屋根の上か地面をタップしてください'); }catch(_){} return; }
+    var q=ray(e.clientX,e.clientY); if(!q){ try{ toast('そこ（壁）には立てません。屋根の上か地面をタップしてください'); }catch(_){} return; }
     P={x:q.x, z:q.z, fy:q.fy, yaw:aimYaw(q)}; enter(); } },true);
 ['mousedown','mouseup','click','dblclick','touchstart','contextmenu'].forEach(function(ev){
   document.addEventListener(ev,function(e){ if(!onCv(e)) return;
