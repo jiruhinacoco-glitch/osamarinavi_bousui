@@ -11538,6 +11538,9 @@ html[data-nnphone="1"] #d3edit .d3e-kind button{font-size:9.5px; padding:5px 1px
     el.addEventListener('pointerup',function(e){
       if(window._nnAimUsedId===e.pointerId){ dp=null; return; }  /* ★スマホの照準が処理ずみ（2026-08-23d） */
       if(!dp)return;
+      /* ★2026-11-29zzu 防水層の単体・全体選択、人を置くとき（👤見る）は、そちらがタップを使う → ここは先に始めない（§1550）。
+         前はそちらが「離した合図」を止めていたため、視点の操作（離した合図で つかみを終える）まで止まり、離したあとも視点が動き続けた */
+      if((window.nnSheetSelMode&&nnSheetSelMode()) || (window.nnLookState&&nnLookState().mode===1)){ dp=null; return; }
       var moved=Math.hypot(e.clientX-dp[0], e.clientY-dp[1]); dp=null;
       if(moved>8 || Date.now()-dt>700)return;      /* ドラッグ・長押しは視点操作 */
       if(window._nnExtOn)return;                    /* 「押し出し」中は譲る */
@@ -33625,12 +33628,12 @@ function showAll(ctx){
 function onCv(e){ var el=cvs(); return el&&e.target===el; }
 document.addEventListener('pointerdown',function(e){ if(!mode||!onCv(e)) return; dn={x:e.clientX,y:e.clientY}; },true);
 document.addEventListener('pointerup',function(e){ if(!mode||!dn||!onCv(e)) return; var far=Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>6; dn=null; if(far) return;
-  e.stopPropagation(); swallow=performance.now();
+  swallow=performance.now();      /* ★2026-11-29zzu 離した合図は止めない（止めると視点がつかまれたまま残る・§1550） */
   var ctx=ctxAt(e.clientX,e.clientY);
   if(!ctx) return;
   if(ctx.err){ try{ toast(ctx.err); }catch(_){} return; }
   if(mode==='one') showOne(ctx); else showAll(ctx); },true);
-['mouseup','click','dblclick'].forEach(function(ev){ document.addEventListener(ev,function(e){ if(!mode||!onCv(e)) return; if(performance.now()-swallow<500){ e.stopPropagation(); e.preventDefault(); } },true); });
+['click','dblclick'].forEach(function(ev){ document.addEventListener(ev,function(e){ if(!mode||!onCv(e)) return; if(performance.now()-swallow<500){ e.stopPropagation(); e.preventDefault(); } },true); });
 document.addEventListener('keydown',function(e){ if(mode&&e.key==='Escape'){ setMode(''); } },true);
 /* ほかの道具を選んだ・3D以外へ移ったら、やめる */
 var _st=window.setTool; if(typeof _st==='function'){ window.setTool=function(){ if(mode) setMode(''); return _st.apply(this,arguments); }; }
@@ -33824,12 +33827,12 @@ document.addEventListener('pointermove',function(e){ if(mode!==2||!onCv(e)) retu
 document.addEventListener('pointerup',function(e){
   if(mode===2&&onCv(e)){ e.stopPropagation(); drag=null; return; }
   if(mode===1&&dn&&onCv(e)){ var far=Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>6; dn=null; if(far) return;
-    e.stopPropagation(); swallow=performance.now();
+    swallow=performance.now();      /* ★2026-11-29zzu 離した合図は止めない（§1550） */
     var q=ray(e.clientX,e.clientY); if(!q){ try{ toast('そこ（壁）には立てません。屋根の上か地面をタップしてください'); }catch(_){} return; }
     P={x:q.x, z:q.z, fy:q.fy, yaw:aimYaw(q), pitch:-0.05}; enter(); } },true);
 ['mousedown','mouseup','click','dblclick','touchstart','contextmenu'].forEach(function(ev){
   document.addEventListener(ev,function(e){ if(!onCv(e)) return;
-    if(mode===2 || performance.now()-swallow<500){ e.stopPropagation(); if(ev!=='touchstart') e.preventDefault(); } },{capture:true, passive:false}); });
+    if(mode===2 || (ev!=='mouseup' && performance.now()-swallow<500)){ e.stopPropagation(); if(ev!=='touchstart') e.preventDefault(); } },{capture:true, passive:false}); });   /* mouseup は止めない（視点のつかみを終える合図・§1550） */
 document.addEventListener('wheel',function(e){ if(mode!==2||!onCv(e)) return; e.stopPropagation(); e.preventDefault(); act(e.deltaY<0?'f':'b'); },{capture:true, passive:false});
 document.addEventListener('keydown',function(e){ if(!mode) return; var a=document.activeElement; if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;
   if(e.key==='Escape'){ if(mode===2) leave(); else { mode=0; btn(); ui(); } e.preventDefault(); e.stopPropagation(); return; }
