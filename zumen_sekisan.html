@@ -1063,6 +1063,27 @@ function nnSagariOf(poly, ring, i, s, lvIn){
   }catch(_){ return null; }
 }
 window.nnSagariOf=nnSagariOf;
+/* ★2026-11-29zx 役物まわりの防水の面積を、仕様ごとに集める（本人「役物の面積を見積と材料の数にも入れる」・§1527）。
+   屋根の小窓で入れた「1個あたり㎡」×その屋根の役物の数。仕様が未設定の役物は、その屋根の平場の仕様で数える。
+   返り値：[{code, sp(SPECSの1つ), area, parts:[{roof, n, c, a}]}]（仕様が出てきた順）。面積0のものは入れない。 */
+function nnYakuAreas(){
+  const out=[], idx={};
+  try{
+    const P=(typeof state!=='undefined'&&state&&state.polys)||[];
+    P.forEach((poly,i)=>{
+      if(!poly||!poly.yaku||typeof poly.yaku!=='object') return;
+      const R=window.nnRoofInfo?nnRoofInfo(i):null; if(!R||!R.partKinds) return;
+      R.partKinds.forEach(k=>{ const a=+k.a||0; if(!(a>0)||!(k.c>0)) return;
+        let sp=null; try{ sp=k.sp?SPECS.find(x=>x.code===k.sp):null; }catch(_){}
+        if(!sp){ try{ sp=specOfPoly(poly); }catch(_){ sp=null; } }
+        if(!sp) return;
+        let g=idx[sp.code]; if(!g){ g=idx[sp.code]={code:sp.code, sp:sp, area:0, parts:[]}; out.push(g); }
+        g.area+=k.c*a; g.parts.push({roof:poly.name||('屋根'+(i+1)), n:k.n, c:k.c, a:a}); });
+    });
+  }catch(_){}
+  return out;
+}
+window.nnYakuAreas=nnYakuAreas;
 function quantities(poly, s){
   let tachi=0, tenba=0, kabe=0, agoL=0, per=0, sagari=0;
   ringsOf(poly).forEach(ring=>{
@@ -4292,6 +4313,9 @@ function recalc(){
     if(g.kabe>0) rows.push(['端末金物（壁当り）'+tag, g.kabe, 'm', TERM_PRICE]);
     if(g.agoL>0) rows.push(['端末押え金物・シール（アゴ裏）'+tag, g.agoL, 'm', TERM_PRICE]);
   });
+  /* ★2026-11-29zx 役物まわりの防水（屋根の小窓で入れた面積）。単価は その仕様の立上りの単価（細かい納まりの手間が近いため）§1527 */
+  const yakuA=nnYakuAreas();
+  yakuA.forEach(g=>rows.push(['役物まわり（'+g.code+'）', g.area, '㎡', g.sp.prices.tachi]));
   /* ★2026-08-27c 取り合い（仕様の違う屋根どうしの境界）の処理を計上する */
   try{ if(window.nnKasagiRows) nnKasagiRows().forEach(r=>rows.push(r)); }catch(_){}
   try{ if(window.nnTesuriRows) nnTesuriRows().forEach(r=>rows.push(r)); }catch(_){}
@@ -4321,7 +4345,7 @@ function recalc(){
     }else{
       matHtml+=`<div class="matline">主材（塗膜・平場${f1(hira)}㎡）<span class="v">概算 ${Math.ceil(hira*3.0/18)} 缶(18kg)</span></div>`;
     }
-    const primer=Math.ceil((hira+tachi+tenba+vOrd.reduce((a,g)=>a+(g.sagari||0),0))*0.2/16*10)/10;
+    const primer=Math.ceil((hira+tachi+tenba+vOrd.reduce((a,g)=>a+(g.sagari||0),0)+yakuA.reduce((a,g)=>a+g.area,0))*0.2/16*10)/10;
     matHtml+=`<div class="matline">プライマー（0.2kg/㎡・16kg缶）<span class="v">${Math.ceil(primer)} 缶</span></div>`;
   }
 
@@ -14306,6 +14330,8 @@ window.nnEstimateData=function(){
     rowsAll.push({n:'立下り防水'+tag, q:r1(g.sagari||0), u:'㎡', p:g.sp.prices.tachi});      /* ★2026-11-29zq 0 のときは下の q>0 で落ちる（§1520） */
     if(g.agoL>0) rowsAll.push({n:'端末押え金物・シール（アゴ裏）'+tag, q:r1(g.agoL), u:'m', p:TERM_PRICE});
   });
+  const yakuA=nnYakuAreas();                       /* ★2026-11-29zx 役物まわりの防水（§1527） */
+  yakuA.forEach(g=>rowsAll.push({n:'役物まわり防水（'+g.code+'）', q:r1(g.area), u:'㎡', p:g.sp.prices.tachi}));
   const rows=rowsAll.filter(r=>r.q>0);
   if(kabe>0) rows.push({n:'端末金物（押え金物＋シール）', q:r1(kabe), u:'m', p:TERM_PRICE});
   /* 役物（置いた数×登録単価） */
@@ -14319,7 +14345,7 @@ window.nnEstimateData=function(){
   Object.keys(cnt).forEach(k=>{ parts.push({n:eff[k].name, q:cnt[k], u:'個', p:+eff[k].price||0}); });
   const wa=wariAgg();   /* ★2026-11-28r 屋根ごとの仕様で（シート系の屋根が無ければ null）§1473 */
   return {sp:sp, rows:rows, parts:parts, wa:wa, per:per, polys:polys,
-          hira:hira, tachi:tachi, tenba:tenba, sagari:vOrd.reduce((a,g)=>a+(g.sagari||0),0)};
+          hira:hira, tachi:tachi, tenba:tenba, sagari:vOrd.reduce((a,g)=>a+(g.sagari||0),0), yaku:yakuA.reduce((a,g)=>a+g.area,0), yakuA:yakuA};
 };
 
 /* ---------- 入口の窓 ---------- */
@@ -30731,9 +30757,9 @@ function mashiArea(){
 window.nnMatQtyCalc=function(){
   var D=null; try{ D=window.nnEstimateData?nnEstimateData():null; }catch(_){}
   if(!D||!D.sp) return null;
-  var A=num(D.hira)+num(D.tachi)+num(D.tenba)+num(D.sagari), code=D.sp.code;
+  var A=num(D.hira)+num(D.tachi)+num(D.tenba)+num(D.sagari)+num(D.yaku), code=D.sp.code;      /* ★2026-11-29zx 役物まわりも（§1527） */
   var S=stepsOf(code);
-  var out={code:code, area:A, hira:num(D.hira), tachi:num(D.tachi), tenba:num(D.tenba), sagari:num(D.sagari), src:S?S.src:'', items:[], miss:[], mashi:null};
+  var out={code:code, area:A, hira:num(D.hira), tachi:num(D.tachi), tenba:num(D.tenba), sagari:num(D.sagari), yaku:num(D.yaku), src:S?S.src:'', items:[], miss:[], mashi:null};
   if(!S) return out;
   var by={}, order=[];
   S.steps.forEach(function(st){
@@ -30797,7 +30823,7 @@ function render(){
         +'<td class="r">'+f1(r.need)+esc(r.cu)+'<br><b>'+r.qty+esc(r.ou)+'</b></td></tr>'; }).join('')
     +'<tr><td>増し張り'+(m&&m.n?'<br><span style="color:#6b776e">'+esc(m.n)+'で計算</span>':'')+'</td><td class="r">'+f1(m?m.area:0)+'㎡'
     +((m&&m.qty!=null)?'<br><b>'+m.qty+esc(m.ou)+'</b>':'')+'</td></tr></table>'
-    +'<div class="nt">面積 '+f1(R.area)+'㎡（平場'+f1(R.hira)+'＋立上り'+f1(R.tachi)+'＋天端'+f1(R.tenba)+((R.sagari||0)>0.0005?('＋立下り'+f1(R.sagari)):'')+'）×使用量 ÷ 荷姿。'
+    +'<div class="nt">面積 '+f1(R.area)+'㎡（平場'+f1(R.hira)+'＋立上り'+f1(R.tachi)+'＋天端'+f1(R.tenba)+((R.sagari||0)>0.0005?('＋立下り'+f1(R.sagari)):'')+((R.yaku||0)>0.0005?('＋役物まわり'+f1(R.yaku)):'')+'）×使用量 ÷ 荷姿。'
     +'シートは重ね代1割増し。仕様：'+esc(R.src)+'</div>'
     +(R.miss.length?'<div class="nt">★数量を出せない工程：'+esc(R.miss.join('／'))+'（材料登録に荷姿・使用量が無い）</div>':'');
   var html='<div class="mh"><span class="mv" title="ドラッグで移動（2回タップで元の位置へ）">✥</span><b>材料 '+esc(R.code)+'（'+f1(R.area)+'㎡）</b><i>'+(mode==='open'?'▲':(mode==='mini'?'▼ ひらく':'▼ くわしく'))+'</i></div>'
