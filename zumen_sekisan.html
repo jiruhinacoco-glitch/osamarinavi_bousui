@@ -419,7 +419,8 @@ nav .ni:last-child{margin-right:auto;}
             <button class="tbtn" id="tl_sel_face" onclick="setTool('selface',1)" title="屋根の面を選択する">▰ 面選択</button>
             <button class="tbtn" id="tl_sel" onclick="setTool('sel',1)" title="辺を選択して編集する">╱ 辺選択</button>
             <button class="tbtn" id="tl_rect" onclick="setTool('rect',1)">⬚ 範囲選択</button>
-            <button class="tbtn" id="tl_sel_sheet" onclick="nnSheet1Toggle()" title="3Dで、作り方のシート（防水層）を1枚だけ選んで寸法を見る">▤ 防水層単体選択</button>
+            <button class="tbtn" id="tl_sel_sheet" onclick="nnSheet1Toggle()" title="3Dで、屋根のシート（防水層）を1枚だけ選んで寸法を見る">▤ 防水層単体選択</button>
+            <button class="tbtn" id="tl_sel_sheetall" onclick="nnSheetAllToggle()" title="3Dで、屋根をタップすると、その屋根のシート（防水層）を全部選んで枚数・面積を見る">▦ 防水層全体選択</button>
           </span>
           <span class="tbcluster" data-group="delete">
             <button class="tbtn warn" id="tl_del" onclick="smartDelete()" title="描きかけ／選択中のものを削除">🗑 削除</button>
@@ -6448,7 +6449,7 @@ window.NN_TB_ICONS=[
   ['tl_night','btn_night'],         ['tl_day','btn_day'],
   /* ★2026-08-26a 作図の操作性①〜④で増えたボタン（絵が届いたら置くだけで差し替わる） */
   ['tl_box','btn_box'], ['tl_circle','btn_circle'], ['tl_addpt','btn_addpt','2026-09-24k'],
-  ['tl_sel_sheet','btn_sel_sheet'],   /* ★2026-11-29zzq 防水層単体選択（絵が届いたら icons/btn_sel_sheet.png を置くだけ） */
+  ['tl_sel_sheet','btn_sel_sheet'], ['tl_sel_sheetall','btn_sel_sheetall'],   /* ★2026-11-29zzq 防水層単体選択（絵が届いたら icons/btn_sel_sheet.png を置くだけ） */
   /* ★2026-08-28d 弧・階段 */
   ['tl_arc','btn_arc'], ['tl_p_kaidan','btn_p_kaidan'],
   /* ★2026-09-08e 設備・下絵・取り合い・手すり（本人が絵を作成中） */
@@ -33489,7 +33490,7 @@ addEventListener('load',function(){ apply(); setTimeout(apply,600); setTimeout(a
    ・タップは先に受け取る（人の目線と同じ。ずらせば今までどおり視点が動く）。もう一度押す・Esc・ほかの道具・3D以外のタブでやめる。
    ============================================================ -->
 <style id="nn-sheet1-css">
-#toolbar #tl_sel_sheet.on{background:#1c6b3c; color:#fff;}
+#toolbar #tl_sel_sheet.on, #toolbar #tl_sel_sheetall.on{background:#1c6b3c; color:#fff;}
 #nnSheet1Box{position:absolute; z-index:30; left:50%; bottom:12px; transform:translateX(-50%); display:none; background:#fff; border:2px solid #14351f; box-shadow:0 3px 0 #14351f;
   border-radius:3px; padding:3px 4px; font-size:11px; color:#14351f; min-width:250px; max-width:calc(100% - 16px); box-sizing:border-box;}
 #nnSheet1Box.on{display:block;}
@@ -33505,15 +33506,19 @@ addEventListener('load',function(){ apply(); setTimeout(apply,600); setTimeout(a
 html[data-nnphone="1"] #nnSheet1Box{bottom:70px; font-size:11.5px;}
 </style>
 <script id="nn-sheet1-js">
+/* ★2026-11-29zzt 作り直し（§1549）。本人「表面にある1枚の砂付ルーフィングを選択したのに選択できない」「防水層全体選択ボタンも」。
+   ・前は「作り方」の層だけを見ていた。作り方が無い屋根のシート（施工後の仕様のシート・既存防水の砂付ルーフィング）は、3Dの継目と同じ割付の計算（wari）で並びを出し直して引き当てる。
+   ・mode：'one'＝1枚（寸法）／'all'＝その屋根のシートを全部（枚数・面積・巻数の目安） */
 (function(){
 "use strict";
-var on=false, dn=null, swallow=0, HL=null, LM=null, FM=null, box=null;
+var mode='', dn=null, swallow=0, HL=null, LM=null, FM=null, box=null;
 function TT(){ try{ return (typeof T!=='undefined')?T:null; }catch(_){ return null; } }
 function cvs(){ var t=TT(); return t&&t.renderer?t.renderer.domElement:null; }
 function bump(){ var t=TT(); if(t){ t.sig=''; t.rev=(t.rev|0)+1; } }
 function f2(v){ return (Math.round(v*100)/100).toFixed(2); }
+function f1(v){ return (Math.round(v*10)/10).toFixed(1); }
 function esc(v){ return window.nnEsc?nnEsc(v):String(v==null?'':v); }
-function btn(){ var b=document.getElementById('tl_sel_sheet'); if(b) b.classList.toggle('on',on); }
+function btn(){ var b=document.getElementById('tl_sel_sheet'); if(b) b.classList.toggle('on',mode==='one'); var c=document.getElementById('tl_sel_sheetall'); if(c) c.classList.toggle('on',mode==='all'); }
 function clearHL(){ try{ if(HL){ if(HL.parent) HL.parent.remove(HL); HL.traverse(function(m){ if(m.geometry) m.geometry.dispose(); }); } }catch(_){} HL=null; bump(); }
 function hideBox(){ if(box) box.classList.remove('on'); }
 function ui(){
@@ -33523,75 +33528,113 @@ function ui(){
       if(ev==='pointerdown'&&e.target.closest&&e.target.closest('.x')){ clearHL(); hideBox(); } },{passive:true}); }); }
   return box;
 }
-function setOn(v){
-  if(v){ on=false; try{ if(typeof tab!=='undefined'&&tab!=='d3') setTab('d3'); }catch(_){} try{ if(window.nnDrawStop) nnDrawStop(); }catch(_){} }   /* 先に道具を外す（setTool の見張りで自分が消えないように） */
-  on=!!v; btn();
-  if(on){
-    var any=false; try{ TT().scene.traverse(function(o){ if(o.name==='nnMkLayer'&&o.userData.mk1) any=true; }); }catch(_){}
-    try{ toast(any?'▤ シートを1枚タップすると、寸法が出ます（やめるときは もう一度「防水層単体選択」）'
-                  :'▤ シートが3Dに出ていません。屋根の小窓の「見せる状態」で、作り方の工程（シートを張る工程）を選んでください'); }catch(_){} }
-  else { clearHL(); hideBox(); }
+function setMode(m){
+  if(m){ mode=''; try{ if(typeof tab!=='undefined'&&tab!=='d3') setTab('d3'); }catch(_){} try{ if(window.nnDrawStop) nnDrawStop(); }catch(_){} }   /* 先に道具を外す（setTool の見張りで自分が消えないように） */
+  mode=m||''; btn(); clearHL(); hideBox();
+  if(mode==='one'){ try{ toast('▤ 屋根のシートを1枚タップすると、寸法が出ます（やめるときは もう一度押す）'); }catch(_){} }
+  if(mode==='all'){ try{ toast('▦ 屋根をタップすると、その屋根のシートを全部選んで、枚数と面積が出ます（やめるときは もう一度押す）'); }catch(_){} }
 }
-window.nnSheet1Toggle=function(){ setOn(!on); };
-window.nnSheet1On=function(){ return on; };
-/* タップした点 → その1枚 */
-function pick(cx,cy){
+window.nnSheet1Toggle=function(){ setMode(mode==='one'?'':'one'); };
+window.nnSheetAllToggle=function(){ setMode(mode==='all'?'':'all'); };
+window.nnSheet1On=function(){ return mode==='one'; };
+window.nnSheetSelMode=function(){ return mode; };
+/* 面の高さ：上から下へ調べて、最初の横の面（無ければ y0） */
+function surfY(x,z,y0){ var t=TT(); try{ var rc=new THREE.Raycaster(new THREE.Vector3(x,y0+2,z), new THREE.Vector3(0,-1,0)), H=rc.intersectObjects(t.group.children,true);
+  for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face||!h.object.isMesh) continue; var n=h.face.normal.clone().transformDirection(h.object.matrixWorld);
+    if(Math.abs(n.y)>0.6 && Math.abs(h.point.y-y0)<0.6) return h.point.y; } }catch(_){} return y0; }
+/* 並び（列＝bands・1枚＝pieces）から、全部の1枚を順に並べる。描くときと同じ数え方 */
+function listOf(bands, clip){ var L=[];
+  bands.forEach(function(b,bi){ var pi=0; b.segs.forEach(function(sg){ sg.pieces.forEach(function(pc){
+    var a0=clip?Math.max(pc.s,sg.a):pc.s, a1=clip?Math.min(pc.e,sg.b):pc.e; if(!(a1-a0>0.01)) return; pi++;
+    L.push({a0:a0, a1:a1, lo:b.lo, hi:b.hi, bi:bi, pi:pi, no:L.length+1}); }); }); });
+  return L; }
+/* タップした点 → その屋根のシートの並び（ctx） */
+function ctxAt(cx,cy){
   var t=TT(), el=cvs(); if(!t||!el||typeof THREE==='undefined') return null;
   var r=el.getBoundingClientRect(); if(!r.width) return null;
   var rc=new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1, -((cy-r.top)/r.height)*2+1), t.camera);
-  var L=[]; t.scene.traverse(function(o){ if(o.isMesh&&o.name==='nnMkLayer'&&o.userData.mk1&&o.visible) L.push(o); });
-  if(!L.length) return {none:true};
-  var H=rc.intersectObjects(L,false); if(!H.length) return null;
-  var h=H[0], D=h.object.userData.mk1, st=D.st||{}, o=D.o;
-  if(st.bu!=='hira'||!(st.how==='tsuki'||st.how==='kasane'||st.how==='ita')) return {kind:true, st:st};
-  var a=(D.dir==='v')?h.point.z:h.point.x, c=(D.dir==='v')?h.point.x:h.point.z;
-  var no=0, hit=null, total=0;
-  o.bands.forEach(function(b,bi){ var pi=0; b.segs.forEach(function(sg){ sg.pieces.forEach(function(pc){
-    var a0=(st.how==='ita')?pc.s:Math.max(pc.s,sg.a), a1=(st.how==='ita')?pc.e:Math.min(pc.e,sg.b); if(!(a1-a0>0.01)) return;
-    total++; pi++;
-    if(!hit && c>=b.lo-1e-6 && c<=b.hi+1e-6 && a>=a0-1e-6 && a<=a1+1e-6) hit={b:b, bi:bi, pi:pi, no:total, a0:a0, a1:a1}; }); }); });
-  if(!hit) return null;
-  hit.total=total; hit.D=D; hit.st=st; hit.y=h.point.y; hit.base=D.dkY?(function(){ var x=h.point.x, z=h.point.z; return h.point.y-D.dkY(x,z); })():0;
-  return hit;
+  /* ① 作り方の層 */
+  var ML=[]; t.scene.traverse(function(o){ if(o.isMesh&&o.name==='nnMkLayer'&&o.userData.mk1&&o.visible) ML.push(o); });
+  var H1=ML.length?rc.intersectObjects(ML,false):[];
+  if(H1.length){ var h=H1[0], D=h.object.userData.mk1, st=D.st||{};
+    if(st.bu!=='hira'||!(st.how==='tsuki'||st.how==='kasane'||st.how==='ita')) return {err:'この工程（'+(st.w||'')+'）はシートを並べる工程ではないので、選べません'};
+    var base=h.point.y-(D.dkY?D.dkY(h.point.x,h.point.z):h.point.y);
+    return {roof:(D.poly&&D.poly.name)||'屋根', title:'工程'+(st.no||D.n)+'. '+(st.w||''), mat:(st.mat||st.w||'防水層'), dir:D.dir, list:listOf(D.o.bands, st.how!=='ita'),
+      rollL:(st.how!=='ita'?+st.sl:0), rollW:+st.sw, Y:function(x,z){ return (D.dkY?D.dkY(x,z):h.point.y)+base+0.006; }, p:h.point}; }
+  /* ② 屋根そのものに描いているシート（施工後の仕様・既存防水） */
+  var H=[]; try{ H=rc.intersectObjects(t.group.children,true); }catch(_){}
+  var hp=null; for(var i=0;i<H.length;i++){ var o=H[i]; if(!o.face||!o.object.isMesh) continue; var n=o.face.normal.clone().transformDirection(o.object.matrixWorld);
+    if(Math.abs(n.y)>0.6){ hp=o.point; break; } }
+  if(!hp) return null;
+  var S=state, s=S.scaleM||0.5, best=-1, bd=1e9;
+  (S.polys||[]).forEach(function(pp,pi){ if(!pp||!pp.pts||pp.pts.length<3) return; if(!pointInPoly(pp.pts,hp.x/s,hp.z/s)) return;
+    if((pp.holes||[]).some(function(hh){ return hh&&hh.pts&&pointInPoly(hh.pts,hp.x/s,hp.z/s); })) return;
+    var d=Math.abs((+pp.lv||0)-hp.y); if(d<bd){ bd=d; best=pi; } });
+  if(best<0||bd>2.5) return {err:'屋根の上をタップしてください'};
+  var poly=S.polys[best], sp=specOfPoly(poly), gk=(poly.genkyo==='new')?'':(poly.genkyo||S.genkyo||'');
+  if(gk==='body') return {err:'「下地」を見せている屋根には、シートがありません'};
+  var K=null; try{ K=nnKizonOf(poly.kizon||S.kizon||'fumei'); }catch(_){}
+  if(gk==='exist' && K && K.tex && K.tex!=='aged') return {err:'この屋根の既存防水（'+(K.n||'')+'）は、シートの並びを描いていません'};
+  if(!sp||sp.type!=='sheet') return {err:'この屋根の仕様（'+((sp&&sp.code)||'')+'）はシート防水ではないので、シートは選べません'};
+  var ptsM=poly.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }), holesM=(poly.holes||[]).map(function(hh){ return hh.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }); });
+  var dir=dirOf(poly), lay=wari(ptsM, holesM, sp.sheetW, (S.lapMm||100)/1000, (S.endLapMm||100)/1000, sp.rollLen, dir, S.chidori);
+  var y0=hp.y;
+  return {roof:poly.name||('屋根'+(best+1)), title:(gk==='exist'?('既存防水（'+((K&&K.n)||'')+'）'):('仕様 '+sp.code+'　平場のシート')),
+    mat:(gk==='exist'?'既存の砂付ルーフィング（割付は図面の仕様のシート幅で描いています）':(sp.sheetName||sp.name||'シート')), dir:dir, list:listOf(lay.bands,false),
+    rollL:+sp.rollLen, rollW:+sp.sheetW, Y:function(x,z){ return surfY(x,z,y0)+0.01; }, p:hp};
 }
-function show(q){
-  clearHL();
-  var t=TT(); if(!t) return;
-  var D=q.D, W=function(a,c){ return D.dir==='v'?{x:c,z:a}:{x:a,z:c}; }, Y=function(p){ return (D.dkY?D.dkY(p.x,p.z):q.y)+q.base+0.006; };
-  var P=[W(q.a0,q.b.lo),W(q.a1,q.b.lo),W(q.a1,q.b.hi),W(q.a0,q.b.hi)].map(function(p){ return new THREE.Vector3(p.x,Y(p),p.z); });
-  if(!LM){ LM=new THREE.LineBasicMaterial({color:0x39ff6a, depthTest:false}); LM.userData.nnShared=1;
-           FM=new THREE.MeshBasicMaterial({color:0xfff6d8, transparent:true, opacity:0.75, depthTest:false, side:THREE.DoubleSide}); FM.userData.nnShared=1; }
-  HL=new THREE.Group(); HL.name='nnSheet1HL'; HL.renderOrder=20;
-  var fg=new THREE.BufferGeometry(); fg.setFromPoints([P[0],P[1],P[2],P[0],P[2],P[3]]); var fm=new THREE.Mesh(fg,FM); fm.renderOrder=20; fm.raycast=function(){}; HL.add(fm);
-  for(var k=0;k<3;k++){ var e=0.012*k, lg=new THREE.BufferGeometry(); lg.setFromPoints(P.concat([P[0]]).map(function(v){ return v.clone().add(new THREE.Vector3(0,e*0.3,0)); }));
-    var ln=new THREE.Line(lg,LM); ln.renderOrder=21; ln.raycast=function(){}; HL.add(ln); }
+function W(ctx,a,c){ return ctx.dir==='v'?{x:c,z:a}:{x:a,z:c}; }
+function rectPts(ctx,q){ return [W(ctx,q.a0,q.lo),W(ctx,q.a1,q.lo),W(ctx,q.a1,q.hi),W(ctx,q.a0,q.hi)].map(function(p){ return new THREE.Vector3(p.x,ctx.Y(p.x,p.z),p.z); }); }
+function mats(){ if(!LM){ LM=new THREE.LineBasicMaterial({color:0x39ff6a, depthTest:false}); LM.userData.nnShared=1;
+  FM=new THREE.MeshBasicMaterial({color:0xfff6d8, transparent:true, opacity:0.6, depthTest:false, side:THREE.DoubleSide}); FM.userData.nnShared=1; } }
+function draw(ctx,list){
+  clearHL(); var t=TT(); if(!t) return; mats();
+  HL=new THREE.Group(); HL.name='nnSheet1HL';
+  var F=[], Lp=[];
+  list.forEach(function(q){ var P=rectPts(ctx,q); F.push(P[0],P[1],P[2],P[0],P[2],P[3]); for(var k=0;k<4;k++){ Lp.push(P[k],P[(k+1)%4]); } });
+  var fg=new THREE.BufferGeometry(); fg.setFromPoints(F); var fm=new THREE.Mesh(fg,FM); fm.renderOrder=20; fm.raycast=function(){}; HL.add(fm);
+  var lg=new THREE.BufferGeometry(); lg.setFromPoints(Lp); var ln=new THREE.LineSegments(lg,LM); ln.renderOrder=21; ln.raycast=function(){}; HL.add(ln);
   t.scene.add(HL); bump();
-  var st=q.st, L=q.a1-q.a0, Wd=q.b.hi-q.b.lo, roof=(D.poly&&D.poly.name)||'屋根';
-  var nm=(st.mat||st.w||'防水層'), full=(st.how!=='ita'&&+st.sl>0&&L>=+st.sl-0.01);
-  var b=ui(); if(!b) return;
-  b.innerHTML='<div class="hd"><i></i><b>'+esc(roof)+'　工程'+esc(st.no||D.n)+'. '+esc(st.w||'')+'</b><button type="button" class="x" title="閉じる">✕</button></div>'
-    +'<table><tr><th>材料</th><td>'+esc(nm)+'</td></tr>'
-    +'<tr><th>位置</th><td>'+(q.bi+1)+'列目の '+q.pi+'枚目（全 '+q.total+'枚の '+q.no+'枚目）</td></tr>'
-    +'<tr><th>寸法</th><td><b>'+f2(Wd)+'</b> m × <b>'+f2(L)+'</b> m'+(full?'（1巻まるごと）':((+st.sl>0&&st.how!=='ita')?'（'+f2(+st.sl)+'m巻から切り）':''))+'</td></tr>'
-    +'<tr><th>面積</th><td><b>'+f2(Wd*L)+'</b> ㎡'+((+st.sw>0&&+st.sl>0)?'　<small>材料 '+f2(+st.sw)+'×'+f2(+st.sl)+'m</small>':'')+'</td></tr></table>';
-  [].forEach.call(b.querySelectorAll('button'),function(x){ x.classList.add('nn-tall'); });
-  b.classList.add('on');
+}
+function card(html){ var b=ui(); if(!b) return; b.innerHTML=html; [].forEach.call(b.querySelectorAll('button'),function(x){ x.classList.add('nn-tall'); }); b.classList.add('on'); }
+function showOne(ctx){
+  var a=(ctx.dir==='v')?ctx.p.z:ctx.p.x, c=(ctx.dir==='v')?ctx.p.x:ctx.p.z, hit=null;
+  /* 重なり（サイドラップ・エンドラップ）では、あとの1枚が上に載る → 当たるもののうち いちばん後ろの番号 */
+  ctx.list.forEach(function(q){ if(c>=q.lo-1e-6&&c<=q.hi+1e-6&&a>=q.a0-1e-6&&a<=q.a1+1e-6) hit=q; });
+  if(!hit){ try{ toast('シートの上をタップしてください'); }catch(_){} return; }
+  draw(ctx,[hit]);
+  var L=hit.a1-hit.a0, Wd=hit.hi-hit.lo, full=(ctx.rollL>0&&L>=ctx.rollL-0.01);
+  card('<div class="hd"><i></i><b>'+esc(ctx.roof)+'　'+esc(ctx.title)+'</b><button type="button" class="x" title="閉じる">✕</button></div>'
+    +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+'</td></tr>'
+    +'<tr><th>位置</th><td>'+(hit.bi+1)+'列目の '+hit.pi+'枚目（全 '+ctx.list.length+'枚の '+hit.no+'枚目）</td></tr>'
+    +'<tr><th>寸法</th><td><b>'+f2(Wd)+'</b> m × <b>'+f2(L)+'</b> m'+(full?'（1巻まるごと）':(ctx.rollL>0?'（'+f2(ctx.rollL)+'m巻から切り）':''))+'</td></tr>'
+    +'<tr><th>面積</th><td><b>'+f2(Wd*L)+'</b> ㎡'+((ctx.rollW>0&&ctx.rollL>0)?'　<small>材料 '+f2(ctx.rollW)+'×'+f2(ctx.rollL)+'m</small>':'')+'</td></tr></table>');
+}
+function showAll(ctx){
+  if(!ctx.list.length){ try{ toast('この屋根にはシートがありません'); }catch(_){} return; }
+  draw(ctx,ctx.list);
+  var A=0, Ln=0, cut=0; ctx.list.forEach(function(q){ var L=q.a1-q.a0; A+=(q.hi-q.lo)*L; Ln+=L; if(!(ctx.rollL>0&&L>=ctx.rollL-0.01)) cut++; });
+  var rolls=(ctx.rollL>0)?Math.ceil(Ln/ctx.rollL-1e-9):0, nb=ctx.list.reduce(function(m,q){ return Math.max(m,q.bi+1); },0);
+  card('<div class="hd"><i></i><b>'+esc(ctx.roof)+'　'+esc(ctx.title)+'（全部）</b><button type="button" class="x" title="閉じる">✕</button></div>'
+    +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+'</td></tr>'
+    +'<tr><th>枚数</th><td><b>'+ctx.list.length+'</b> 枚（'+nb+'列'+(ctx.rollL>0?'・うち切ったもの '+cut+'枚':'')+'）</td></tr>'
+    +'<tr><th>面積</th><td><b>'+f1(A)+'</b> ㎡　<small>重ねを含む・1枚ずつの合計</small></td></tr>'
+    +(ctx.rollL>0?'<tr><th>巻数</th><td><b>'+rolls+'</b> 巻の目安　<small>長さの合計 '+f1(Ln)+'m ÷ '+f2(ctx.rollL)+'m巻（切れ端の使い回しなし）</small></td></tr>':'')+'</table>');
 }
 function onCv(e){ var el=cvs(); return el&&e.target===el; }
-document.addEventListener('pointerdown',function(e){ if(!on||!onCv(e)) return; dn={x:e.clientX,y:e.clientY}; },true);
-document.addEventListener('pointerup',function(e){ if(!on||!dn||!onCv(e)) return; var far=Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>6; dn=null; if(far) return;
+document.addEventListener('pointerdown',function(e){ if(!mode||!onCv(e)) return; dn={x:e.clientX,y:e.clientY}; },true);
+document.addEventListener('pointerup',function(e){ if(!mode||!dn||!onCv(e)) return; var far=Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>6; dn=null; if(far) return;
   e.stopPropagation(); swallow=performance.now();
-  var q=pick(e.clientX,e.clientY);
-  if(!q){ return; }
-  if(q.none){ try{ toast('▤ シートが3Dに出ていません。屋根の小窓の「見せる状態」で、作り方の工程を選んでください'); }catch(_){} return; }
-  if(q.kind){ try{ toast('この工程（'+((q.st&&q.st.w)||'')+'）はシートを並べる工程ではないので、1枚ずつは選べません'); }catch(_){} return; }
-  show(q); },true);
-['mouseup','click','dblclick'].forEach(function(ev){ document.addEventListener(ev,function(e){ if(!on||!onCv(e)) return; if(performance.now()-swallow<500){ e.stopPropagation(); e.preventDefault(); } },true); });
-document.addEventListener('keydown',function(e){ if(on&&e.key==='Escape'){ setOn(false); } },true);
+  var ctx=ctxAt(e.clientX,e.clientY);
+  if(!ctx) return;
+  if(ctx.err){ try{ toast(ctx.err); }catch(_){} return; }
+  if(mode==='one') showOne(ctx); else showAll(ctx); },true);
+['mouseup','click','dblclick'].forEach(function(ev){ document.addEventListener(ev,function(e){ if(!mode||!onCv(e)) return; if(performance.now()-swallow<500){ e.stopPropagation(); e.preventDefault(); } },true); });
+document.addEventListener('keydown',function(e){ if(mode&&e.key==='Escape'){ setMode(''); } },true);
 /* ほかの道具を選んだ・3D以外へ移ったら、やめる */
-var _st=window.setTool; if(typeof _st==='function'){ window.setTool=function(){ if(on) setOn(false); return _st.apply(this,arguments); }; }
-var _tb=window.setTab; if(typeof _tb==='function'){ window.setTab=function(tb){ var r=_tb.apply(this,arguments); try{ if(on&&tb!=='d3') setOn(false); }catch(_){} return r; }; }
-/* 作り直し（build3D）で枠の下の形が変わったら、枠も消す */
+var _st=window.setTool; if(typeof _st==='function'){ window.setTool=function(){ if(mode) setMode(''); return _st.apply(this,arguments); }; }
+var _tb=window.setTab; if(typeof _tb==='function'){ window.setTab=function(tb){ var r=_tb.apply(this,arguments); try{ if(mode&&tb!=='d3') setMode(''); }catch(_){} return r; }; }
+/* 作り直し（build3D）で下の形が変わったら、枠も消す */
 var _b3=window.build3D; if(typeof _b3==='function'){ window.build3D=function(){ var r=_b3.apply(this,arguments); try{ if(HL){ clearHL(); hideBox(); } }catch(_){} return r; }; }
 })();
 </script>
