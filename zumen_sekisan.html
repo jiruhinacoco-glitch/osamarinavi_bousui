@@ -29640,6 +29640,10 @@ html[data-nntheme="dark"] body #polylist .dl[title*="削除"]{color:#ff8f80;}   
 #nnRoofBox table.rt td small{display:block; font-size:10.5px; font-weight:800; color:#333; margin-top:1px;}
 #nnRoofBox table.rt td .na{color:#8a948d; font-weight:800;}
 #nnRoofBox table.rt td .pn{font-size:11px; font-weight:800; color:#33433a;}
+#nnRoofBox table.rt td .tot{font-size:11.5px; font-weight:900; margin-left:1px;}
+#nnRoofBox table.rt .spc.none{background:#fff !important; color:#6b756e; border:1.5px dashed #9aa39c; box-shadow:none;}
+#nnRoofBox table.rt td .ya{display:flex; align-items:center; gap:4px; margin-top:3px; font-size:10.5px; font-weight:800; color:#33433a;}
+#nnRoofBox table.rt td .ya input{width:62px; font:inherit; font-weight:900; font-size:12px; padding:1px 4px; min-height:24px; box-sizing:border-box; text-align:right; background:#fffbe6; border:1.5px solid #c9a227; border-radius:3px; color:#111;}
 #nnRoofBox table.rt td.yl{background:#fde9de;}
 #nnRoofBox table.rt td.yl select{width:100%; font:inherit; font-weight:800; font-size:11.5px; padding:3px 2px; min-height:28px; box-sizing:border-box; background:#fffbe6; border:1.5px solid #c9a227; border-radius:3px; color:#111 !important;}
 #nnRoofBox table.rt td.yl input{width:100%; font:inherit; font-weight:900; font-size:12.5px; padding:2px 4px; min-height:26px; box-sizing:border-box; text-align:center; background:#fffbe6; border:1.5px solid #c9a227; border-radius:3px; color:#111 !important;}
@@ -29814,7 +29818,11 @@ html:not([data-nnphone="1"]) #nnRoofBox .er.er2 input{flex-basis:46px;}
     var H=common(W.map(function(e){ return +e.h; })), Wd=common(para.map(function(e){ return +e.w||0; }));
     var ag=para.filter(function(e){ return !!e.ago; }).length;
     return {name:poly.name||('屋根'+(i+1)), hira:q.hira, tachi:q.tachi, tenba:q.tenba, sagari:(+q.sagari||0), iri:iri, parts:parts,
-            per:+q.per||0, partKinds:pko.map(function(n){ return {n:n, c:pk[n]}; }),
+            per:+q.per||0, partKinds:pko.map(function(n){
+              /* ★2026-11-29zw 役物の種類ごとの 面積（1個あたり㎡）と 仕様（§1526）。屋根ごとに poly.yaku[名前]={a,sp} で持つ（保存は図面の中＝nn_zumen_v1） */
+              var y=(poly.yaku&&typeof poly.yaku==='object'&&poly.yaku[n]&&typeof poly.yaku[n]==='object')?poly.yaku[n]:{};
+              var a=+y.a; a=(isFinite(a)&&a>0)?Math.min(1000,a):0;
+              return {n:n, c:pk[n], a:a, sp:(typeof y.sp==='string')?y.sp:''}; }),
             spec:sp?sp.code:'', specName:sp?(sp.name||''):'', kizon:kz.k, kizonName:kz.n,
             kouzou:poly.kouzou||s.kouzou||'rc',
             h:W.length?H.v:0, hMixed:H.mixed, w:para.length?Wd.v:0, wMixed:Wd.mixed, walls:W.length,
@@ -29920,6 +29928,13 @@ html:not([data-nnphone="1"]) #nnRoofBox .er.er2 input{flex-basis:46px;}
           if(e3) e3[k2]=Math.max(lm[0],Math.min(lm[1],+t.value||lm[2])); }
         else if(f==='h') setH(poly, t.value);
         else if(f==='w') setW(poly, t.value);
+        else if(f==='yA'||f==='ySp'){ var yk=t.getAttribute('data-k')||''; if(!yk) return;      /* ★2026-11-29zw 役物の面積・仕様（§1526） */
+          if(!poly.yaku||typeof poly.yaku!=='object'||Array.isArray(poly.yaku)) poly.yaku={};
+          var yo=(poly.yaku[yk]&&typeof poly.yaku[yk]==='object')?poly.yaku[yk]:{};
+          if(f==='yA'){ var av=+t.value; if(isFinite(av)&&av>0) yo.a=Math.min(1000,Math.round(av*1000)/1000); else delete yo.a; }
+          else { if(t.value) yo.sp=String(t.value); else delete yo.sp; }
+          if(yo.a==null&&yo.sp==null) delete poly.yaku[yk]; else poly.yaku[yk]=yo;
+          if(!Object.keys(poly.yaku).length) delete poly.yaku; }
         else return;
         redo();
       });
@@ -30017,6 +30032,7 @@ html:not([data-nnphone="1"]) #nnRoofBox .er.er2 input{flex-basis:46px;}
       sumQ=(mkSel>=0)?(esc(mkQ.Q[mkSel].st.no)+'. '+esc(mkQ.Q[mkSel].st.w||'')+'：'+qv(mkQ.Q[mkSel])[0].replace(/<[^>]+>/g,'')):(mkQ.Q.length+'工程'); }
     /* ★2026-11-28a まとまりの見出し（押すと開く・閉じる）。閉じていても、いまの値が見出しの右に1行で読める */
     var grp=function(k,title,sum,inner){ return '<div class="gs'+(sec[k]?' op':'')+'"><button type="button" class="gh'+(k==='mkq'?' ro':'')+'" data-g="'+k+'"><b>'+title+'</b><span>'+sum+'</span><i>'+(sec[k]?'▾':'▸')+'</i></button><div class="gb">'+inner+'</div></div>'; };
+    var yOptBase=SPECS.map(function(sx){ return '<option value="'+esc(sx.code)+'">'+esc(sx.code)+'　'+esc(sx.name||'')+'</option>'; }).join('');
     var specChip='<span class="spc" style="--c:'+nnPinCol(R.spec)+'" title="押すと改修仕様を選べます">'+esc(R.spec||'未設定')+'<select data-f="spec" aria-label="改修仕様">'+sOpt+'</select></span>';
     var makerTag=(function(){ try{
       var own=JSON.parse(localStorage.getItem('nn_specs_v1')||'null'); own=Array.isArray(own)?own:(own&&Array.isArray(own.items)?own.items:[]);
@@ -30047,7 +30063,13 @@ html:not([data-nnphone="1"]) #nnRoofBox .er.er2 input{flex-basis:46px;}
       +'<tr><th>立上り・天端</th><td colspan="3"><b class="big">'+f1(R.tachi+R.tenba)+'㎡</b>'+specChip+makerTag+'<small>（立上り '+f1(R.tachi)+'／天端 '+f1(R.tenba)+'）</small></td></tr>'
       +((R.sagari||0)>0.0005?'<tr><th>立下り</th><td colspan="3"><b class="big">'+f1(R.sagari)+'㎡</b>'+specChip+makerTag+'<small>（下の屋根へ下りる段の側面）</small></td></tr>':'')
       +'<tr><th>外周</th><td colspan="3"><b class="big">'+f1(R.per)+'m</b>'+(Math.abs(R.per-R.iri)>0.05?'<small>（立上りのある辺 '+f1(R.iri)+'m）</small>':'')+'</td></tr>'
-      +(R.partKinds.length?R.partKinds.map(function(k,ki){ return '<tr><th>'+(R.partKinds.length>1?('役物'+String.fromCharCode(65+ki)):'役物')+'</th><td colspan="3"><b class="big">'+k.c+'個</b><span class="pn">'+esc(k.n)+'</span></td></tr>'; }).join('')
+      +(R.partKinds.length?R.partKinds.map(function(k,ki){
+          /* ★2026-11-29zw 役物の行：個数（計 ◯㎡）・仕様の札（押すと選べる）・名前、2段目に「1個あたり ◯㎡」を入れる欄（§1526） */
+          var tot=k.c*k.a, ysOpt='<option value="">（仕様なし）</option>'+yOptBase.replace(new RegExp('value="'+(k.sp||'\u0000').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'"'),'value="'+esc(k.sp)+'" selected');
+          return '<tr><th>'+(R.partKinds.length>1?('役物'+String.fromCharCode(65+ki)):'役物')+'</th><td colspan="3"><b class="big">'+k.c+'個'+(tot>0?'<span class="tot">（計'+f1(tot)+'㎡）</span>':'')+'</b>'
+            +'<span class="spc'+(k.sp?'':' none')+'" style="--c:'+(k.sp?nnPinCol(k.sp):'#9aa39c')+'" title="押すと、この役物まわりの防水の仕様を選べます">'+esc(k.sp||'仕様')+'<select data-f="ySp" data-k="'+esc(k.n)+'" aria-label="役物の仕様">'+ysOpt+'</select></span>'
+            +'<span class="pn">'+esc(k.n)+'</span>'
+            +'<span class="ya">1個あたり<input type="number" inputmode="decimal" data-f="yA" data-k="'+esc(k.n)+'" min="0" max="1000" step="0.1" value="'+(k.a>0?(Math.round(k.a*1000)/1000):'')+'" placeholder="0">㎡</span></td></tr>'; }).join('')
         :'<tr><th>役物</th><td colspan="3"><span class="na">なし</span></td></tr>')
       +'<tr><th>見せる状態</th><td colspan="3" class="yl"><select data-f="view">'+vOpt+'</select></td></tr>'
       +'</table>'
