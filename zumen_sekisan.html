@@ -33565,24 +33565,31 @@ function person(){
     y:new THREE.MeshBasicMaterial({color:0xffd400, side:THREE.DoubleSide}),
     f:new THREE.MeshBasicMaterial({color:0xc0505a, transparent:true, opacity:0.5, side:THREE.DoubleSide, depthWrite:false})}; for(var k in mats) mats[k].userData.nnShared=1; }
   G=new THREE.Group(); G.name='nnPerson';
-  var TH=0.12, ex={depth:TH, bevelEnabled:true, bevelThickness:0.012, bevelSize:0.012, bevelSegments:2, curveSegments:6};
-  /* 前から見た形（x＝左右・y＝高さ, m）。胴・両腕・両脚。頭は丸い板 */
-  var parts=[rrect(-0.15,0.93,0.15,1.40,0.06), rrect(0.17,0.80,0.245,1.37,0.035), rrect(-0.245,0.80,-0.17,1.37,0.035),
-             rrect(0.012,0.0,0.135,0.96,0.04), rrect(-0.135,0.0,-0.012,0.96,0.04)];
+  /* ★2026-11-29zzm 本人「ピクトグラムがカクカクすぎる。もう少し丸く立体的に」→ 板をやめ、丸い棒（両はしが半球）で組む（§1542）。
+     頭＝球／胴＝平たくつぶした丸い棒／腕・脚＝細い丸い棒。全部同じ青。前（+z）を人の前（+x）へ向ける */
+  function cap(r,len,x,y,sz){ var g=new THREE.Group(), c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,20,1,true), mats.b);
+    var s1=new THREE.Mesh(new THREE.SphereGeometry(r,20,12), mats.b), s2=new THREE.Mesh(new THREE.SphereGeometry(r,20,12), mats.b);
+    s1.position.y=len/2; s2.position.y=-len/2; g.add(c); g.add(s1); g.add(s2); g.position.set(x,y,0); if(sz) g.scale.z=sz; return g; }
   var body=new THREE.Group();
-  parts.forEach(function(sh){ var m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,ex), mats.b); m.position.z=-TH/2; body.add(m); });
-  var head=new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.115,TH+0.024,24), mats.b); head.rotation.x=Math.PI/2; head.position.y=1.55; body.add(head);
-  body.rotation.y=Math.PI/2;               /* 板の正面（+z）を、人の前（+x）へ向ける */
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.12,24,16), mats.b); head.position.y=1.57; body.add(head);
+  body.add(cap(0.145,0.30,0,1.17,0.62));                 /* 胴（厚みは幅の6割） */
+  body.add(cap(0.052,0.46,0.205,1.09)); body.add(cap(0.052,0.46,-0.205,1.09));   /* 腕 */
+  body.add(cap(0.066,0.76,0.074,0.45)); body.add(cap(0.066,0.76,-0.074,0.45));  /* 脚（足の裏 0.0m） */
+  body.rotation.y=Math.PI/2;
   body.traverse(function(m){ if(m.isMesh){ m.raycast=function(){}; m.castShadow=true; } });
   var ring=new THREE.Mesh(new THREE.RingGeometry(0.34,0.44,32), mats.y); ring.rotation.x=-Math.PI/2; ring.position.y=0.02;
-  var fan=new THREE.Mesh(new THREE.CircleGeometry(3.2,28,-Math.PI/6,Math.PI/3), mats.f); fan.rotation.x=-Math.PI/2; fan.position.y=0.025; fan.renderOrder=2;   /* 見ている向き（左右60度・3.2m） */
-  [ring,fan].forEach(function(m){ m.raycast=function(){}; });
-  G.add(body); G.add(ring); G.add(fan);
+  /* 見ている向き：足元の扇形（左右60度）＋ 目の高さから前へ出る上下の扇形（上下44度。見上げ・見下ろしに合わせて傾く）。
+     ★2026-11-29zzm 本人「視界範囲が長すぎるので短く」→ 3.2m を 1.5m に。「視界に高さの概念を」→ 目の高さの上下の扇形を足した（§1542） */
+  var FL=1.5, fan=new THREE.Mesh(new THREE.CircleGeometry(FL,24,-Math.PI/6,Math.PI/3), mats.f); fan.rotation.x=-Math.PI/2; fan.position.y=0.025; fan.renderOrder=2;
+  var vf=new THREE.Mesh(new THREE.CircleGeometry(FL,20,-0.384,0.768), mats.f); vf.position.y=1.57; vf.renderOrder=2;
+  [ring,fan,vf].forEach(function(m){ m.raycast=function(){}; });
+  G.add(body); G.add(ring); G.add(fan); G.add(vf); G.userData.vf=vf;
   t.scene.add(G); return G;
 }
 function killPerson(){ try{ if(G){ if(G.parent) G.parent.remove(G); G.traverse(function(m){ if(m.isMesh&&m.geometry) m.geometry.dispose(); }); } }catch(_){} G=null; }
-function place3(){ var g=person(); if(!g||!P) return; g.position.set(P.x, P.fy, P.z); g.rotation.y=-P.yaw; g.visible=(mode!==2); bump(); }
-function setFp(){ var t=TT(); if(!t||!P) return; t.fp={x:P.x, y:P.fy+EYE, z:P.z, yaw:P.yaw, pitch:(t.fp&&t.fp.pitch)||-0.05}; bump(); }
+function place3(){ var g=person(); if(!g||!P) return; g.position.set(P.x, P.fy, P.z); g.rotation.y=-P.yaw; g.visible=(mode!==2);
+  try{ if(g.userData.vf) g.userData.vf.rotation.z=(P.pitch!=null?P.pitch:-0.05); }catch(_){} bump(); }      /* 上下の扇形は、見上げ・見下ろしに合わせる */
+function setFp(){ var t=TT(); if(!t||!P) return; t.fp={x:P.x, y:P.fy+EYE, z:P.z, yaw:P.yaw, pitch:(P.pitch!=null?P.pitch:-0.05)}; bump(); }
 function ui(){
   var w=wrap(); if(!w) return;
   if(!mk||!mk.isConnected){ mk=document.createElement('div'); mk.id='nnPsn'; mk.title='押す＝この人の目線で見る／つかんで動かす＝立つ場所を変える';
@@ -33640,13 +33647,13 @@ document.addEventListener('pointerdown',function(e){ if(!mode||!onCv(e)) return;
   e.stopPropagation(); e.preventDefault(); drag={id:e.pointerId,x:e.clientX,y:e.clientY}; try{ cvs().setPointerCapture(e.pointerId); }catch(_){} },true);
 document.addEventListener('pointermove',function(e){ if(mode!==2||!onCv(e)) return; e.stopPropagation(); e.preventDefault();
   if(!drag||e.pointerId!==drag.id) return; var dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
-  var t=TT(); if(!t||!t.fp||!P) return; P.yaw-=dx*0.005; t.fp.yaw=P.yaw; t.fp.pitch=Math.max(-1.3,Math.min(1.3,t.fp.pitch+dy*0.004));   /* ★2026-11-29zzl 本人「ドラッグの上下左右を今の逆に（カメラの操作と違ってやりにくい）」＝絵をつかんで動かす向き（§1541） */ place3(); bump(); },true);
+  var t=TT(); if(!t||!t.fp||!P) return; P.yaw-=dx*0.005; t.fp.yaw=P.yaw; t.fp.pitch=Math.max(-1.3,Math.min(1.3,t.fp.pitch+dy*0.004)); P.pitch=t.fp.pitch;   /* ★2026-11-29zzl 本人「ドラッグの上下左右を今の逆に（カメラの操作と違ってやりにくい）」＝絵をつかんで動かす向き（§1541） */ place3(); bump(); },true);
 document.addEventListener('pointerup',function(e){
   if(mode===2&&onCv(e)){ e.stopPropagation(); drag=null; return; }
   if(mode===1&&dn&&onCv(e)){ var far=Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>6; dn=null; if(far) return;
     e.stopPropagation(); swallow=performance.now();
     var q=ray(e.clientX,e.clientY); if(!q){ try{ toast('そこ（壁）には立てません。屋根の上か地面をタップしてください'); }catch(_){} return; }
-    P={x:q.x, z:q.z, fy:q.fy, yaw:aimYaw(q)}; enter(); } },true);
+    P={x:q.x, z:q.z, fy:q.fy, yaw:aimYaw(q), pitch:-0.05}; enter(); } },true);
 ['mousedown','mouseup','click','dblclick','touchstart','contextmenu'].forEach(function(ev){
   document.addEventListener(ev,function(e){ if(!onCv(e)) return;
     if(mode===2 || performance.now()-swallow<500){ e.stopPropagation(); if(ev!=='touchstart') e.preventDefault(); } },{capture:true, passive:false}); });
