@@ -2630,9 +2630,23 @@ window.nnAskPick=function(title, items, cb){
     +'min-height:40px;border:2px solid #b9c2b6;border-radius:4px;background:#fff;color:#5b6b5e;cursor:pointer;">やめる</button>';
   pn.innerHTML=h; w.appendChild(pn); document.body.appendChild(w);
   var t0=Date.now();
-  var esc=function(e){ if(e.key==='Escape') done(''); };
-  function done(k){ try{ w.remove(); }catch(_){} document.removeEventListener('keydown',esc); cb(k||null); }
-  document.addEventListener('keydown',esc);
+  /* ★2026-11-29zza キーボードの ↑↓ で選ぶ札を替え、Enter で決める（本人「こういう選択画面はキーボードの上下でも選択が切り替わるように」・§1530）。
+     黄色の札＝いま選んでいる札（開いたときは今までどおり 1つ目）。「やめる」まで行ける。端まで行ったら反対の端へ回る。
+     キーは先に受けて止める（3Dの視点や図面の道具が ↑↓・Enter で動かないように）。 */
+  var BB=Array.prototype.slice.call(pn.querySelectorAll('button[data-k]')), cur=0;
+  function paint(){ BB.forEach(function(b,i){ var on=(i===cur), q=(b.getAttribute('data-k')==='');
+    b.style.background=on?'#ffe000':'#fff'; b.style.boxShadow='0 3px 0 '+(on?'#b08c00':'#b9c2b6');
+    if(q){ b.style.borderColor=on?'#b08c00':'#b9c2b6'; b.style.color=on?'#153f25':'#5b6b5e'; } });
+    try{ BB[cur].focus({preventScroll:true}); BB[cur].scrollIntoView({block:'nearest'}); }catch(_){} }
+  var esc=function(e){
+    if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); done(''); return; }
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); e.stopPropagation();
+      cur=(cur+(e.key==='ArrowDown'?1:-1)+BB.length)%BB.length; paint(); return; }
+    if(e.key==='Enter'||e.key===' '){ e.preventDefault(); e.stopPropagation(); if(!e.repeat) done(BB[cur].getAttribute('data-k')); }
+  };
+  function done(k){ try{ w.remove(); }catch(_){} document.removeEventListener('keydown',esc,true); cb(k||null); }
+  document.addEventListener('keydown',esc,true);
+  paint();
   w.addEventListener('click',function(e){
     /* ★開いた直後（指を離したあとブラウザが出す click）で閉じない。
        入れないと、スマホでは窓が一瞬で消える（§315と同じ罠）。 */
