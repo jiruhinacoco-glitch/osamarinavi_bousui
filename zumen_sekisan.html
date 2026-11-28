@@ -33636,9 +33636,24 @@ function flatCtx(pi, hp){
   C.list.forEach(function(q){ q.L=q.a1-q.a0; q.W=q.hi-q.lo; var yc=(q.lo+q.hi)/2, Q=[];
     try{ scanSegsH(C2,H2,yc).forEach(function(sg){ var x0=Math.max(q.a0,sg[0]), x1=Math.min(q.a1,sg[1]); if(x1-x0<0.01) return;
         var lo=q.lo, hi=q.hi, am=(x0+x1)/2; scanSegsH(C3,H3,am).forEach(function(s3){ if(yc>=s3[0]-1e-6&&yc<=s3[1]+1e-6){ lo=Math.max(lo,s3[0]); hi=Math.min(hi,s3[1]); } });
-        if(hi-lo>0.01) Q.push(rectPts(C,{a0:x0,a1:x1,lo:lo,hi:hi})); }); }catch(_){}
+        if(hi-lo>0.01){ var R4=trimFloor(C,{a0:x0,a1:x1,lo:lo,hi:hi},y0); if(R4) Q.push(rectPts(C,R4)); } }); }catch(_){}
     q.quads=Q.length?Q:[rectPts(C,q)]; });
   return C; }
+/* ★2026-11-29zzze 本人「改善されていない」（平場の1枚の先が パラペットの中まで伸び、光る枠が壁を透かして上に乗って見えた・§1560）。
+   図面の線で切っても、3Dのパラペットは線より内側に立っている屋根がある（§1511）。光る枠は奥行きを見ずに描く（壁の向こうも透ける）ので、
+   → 1枚の両端・両わきを、上から見て「最初に当たるのが平場の床か」で確かめ、床でない所（パラペット・壁の天端）は 2cm ずつ削る */
+function trimFloor(C,R,y0){ var t=TT(), G=[]; try{ G=t.group.children; }catch(_){ return R; }
+  var rc=new THREE.Raycaster(), dn=new THREE.Vector3(0,-1,0);
+  var hy=function(a,b){ var p=W(C,a,b); rc.set(new THREE.Vector3(p.x,y0+3,p.z),dn); var H=rc.intersectObjects(G,true);
+    for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.face||!h.object.isMesh) continue; var n=h.face.normal.clone().transformDirection(h.object.matrixWorld); return (Math.abs(n.y)>0.9)?h.point.y:null; } return null; };
+  var ref=hy((R.a0+R.a1)/2,(R.lo+R.hi)/2); if(ref==null||Math.abs(ref-y0)>0.5) return R;
+  var am=(R.a0+R.a1)/2, bm=(R.lo+R.hi)/2, ST=0.02, k;
+  var ok=function(a,b){ var y=hy(a,b); return y!=null && y<=ref+0.04+0.03*(Math.abs(a-am)+Math.abs(b-bm)); };   /* 勾配ぶん（3%）は許す */
+  for(k=0;k<100&&R.a1-R.a0>0.05&&!(ok(R.a1-0.005,R.lo+0.005,R.a1-am)&&ok(R.a1-0.005,R.hi-0.005,R.a1-am)&&ok(R.a1-0.005,bm,R.a1-am));k++) R.a1-=ST;
+  for(k=0;k<100&&R.a1-R.a0>0.05&&!(ok(R.a0+0.005,R.lo+0.005,am-R.a0)&&ok(R.a0+0.005,R.hi-0.005,am-R.a0)&&ok(R.a0+0.005,bm,am-R.a0));k++) R.a0+=ST;
+  for(k=0;k<60&&R.hi-R.lo>0.05&&!(ok(R.a0+0.005,R.hi-0.005,0)&&ok(R.a1-0.005,R.hi-0.005,0)&&ok(am,R.hi-0.005,0));k++) R.hi-=ST;
+  for(k=0;k<60&&R.hi-R.lo>0.05&&!(ok(R.a0+0.005,R.lo+0.005,0)&&ok(R.a1-0.005,R.lo+0.005,0)&&ok(am,R.lo+0.005,0));k++) R.lo+=ST;
+  return R; }
 /* 立上りのシート：辺ごとに、縦の継目（シート幅−重ね の間隔・半ピッチずらし・角から0.3m以内は無し＝3Dの継目と同じ）で区切った1枚ずつ。
    1枚の形＝平場へ貼りかけ 0.12m ＋ 立上り（高さ h）＋ 天端（パラペットのとき 幅 w）。壁の内側の面の位置は、屋根の内側から壁へ向けて調べる */
 function tachiOf(pi){
