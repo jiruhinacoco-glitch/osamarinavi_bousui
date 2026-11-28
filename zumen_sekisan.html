@@ -33575,9 +33575,12 @@ function ctxAt(cx,cy){
   var h0=null; for(var i=0;i<H.length;i++){ if(H[i].face&&H[i].object.isMesh){ h0=H[i]; break; } }
   if(!h0) return null;
   var n0=h0.face.normal.clone().transformDirection(h0.object.matrixWorld), vert=Math.abs(n0.y)<=0.6;
+  /* ★2026-11-29zzzc 本人「立下りや役物まわりの防水層も選択できるように」（§1558）。役物（ドレン・脱気筒など）に当たったら、そのまわりの増張り */
+  var oo=h0.object; while(oo&&(!oo.userData||oo.userData.partIdx==null)&&oo.parent) oo=oo.parent;
+  if(oo&&oo.userData&&oo.userData.partIdx!=null){ var YK=yakuCtx(+oo.userData.partIdx); if(YK) return YK; }
   var TA=tachiAt(h0.point);
   if(TA && (vert || TA.top)) return TA;
-  if(vert) return {err:'そこ（壁）には防水層がありません'};
+  if(vert){ var SG=sagariAt(h0.point); if(SG) return SG; return {err:'そこ（壁）には防水層がありません'}; }
   var hp=h0.point, PI=polyAt(hp); if(PI<0) return {err:'屋根の上をタップしてください'};
   return flatCtx(PI, hp);
 }
@@ -33658,6 +33661,56 @@ function tachiOf(pi){
       out.push({ei:i, ej:j+1, en:BD.length-1, W:Wd, L:0.12+h+tw, h:h, tw:tw, k:e.k, quads:Q, A:A, u:u, n:n, d0:d0, d1:d1, off:off, lv:lv}); } }
   out.forEach(function(q,ix){ q.no=ix+1; });
   return {list:out, ok:ok}; }
+/* 立下り：上の屋根の、段を下りる辺（数量・3Dと同じ nnSagariOf）。縦の継目は描いていないので、立上りと同じ間隔で区切った1枚ずつ（長さ＝段の高さ） */
+function sagariOf(pi){
+  var S=state, s=S.scaleM||0.5, poly=S.polys[pi], ok=sheetOk(poly); if(ok.err) return ok;
+  var R=null; try{ R=(ringsOf(poly)||[]).filter(function(r){ return r&&r.r<0; })[0]; }catch(_){} if(!R) return {list:[], ok:ok};
+  var P=R.pts, N=P.length, lv=+poly.lv||0, out=[], pitch=Math.max(0.45,(ok.sp.sheetW||1.0)-(S.lapMm||100)/1000);
+  for(var i=0;i<N;i++){ var sg=nnSagariOf(poly, R, i, s, lv); if(!sg) continue;
+    var A={x:P[i].x*s, z:P[i].y*s}, B={x:P[(i+1)%N].x*s, z:P[(i+1)%N].y*s}, len=Math.hypot(B.x-A.x,B.z-A.z); if(len<0.05) continue;
+    var u={x:(B.x-A.x)/len, z:(B.z-A.z)/len}, nr=ringNormal(poly, P, P[i], P[(i+1)%N]), no={x:-nr.x, z:-nr.y};      /* 外向き */
+    var BD=[0]; for(var q=pitch*0.5, c=0; q<len-0.06 && c<4000; q+=pitch, c++){ if(q<0.30||q>len-0.30) continue; BD.push(q); } BD.push(len);
+    var Pt=function(d,y){ return new THREE.Vector3(A.x+u.x*d+no.x*0.012, y, A.z+u.z*d+no.z*0.012); };
+    for(var j=0;j+1<BD.length;j++){ var d0=BD[j], d1=BD[j+1]; if(d1-d0<0.01) continue;
+      out.push({ei:i, ej:j+1, en:BD.length-1, W:d1-d0, L:sg.dh, lo:sg.lo, quads:[[Pt(d0,sg.lo),Pt(d1,sg.lo),Pt(d1,sg.lo+sg.dh),Pt(d0,sg.lo+sg.dh)]], A:A, u:u, d0:d0, d1:d1}); } }
+  out.forEach(function(q,ix){ q.no=ix+1; });
+  return {list:out, ok:ok}; }
+function sagariAt(pt){
+  var S=state, s=S.scaleM||0.5, best=null;
+  (S.polys||[]).forEach(function(poly,pi){ var R=null; try{ R=(ringsOf(poly)||[]).filter(function(r){ return r&&r.r<0; })[0]; }catch(_){} if(!R) return;
+    var P=R.pts, N=P.length, lv=+poly.lv||0;
+    for(var i=0;i<N;i++){ var sg=nnSagariOf(poly, R, i, s, lv); if(!sg) continue;
+      var A={x:P[i].x*s,z:P[i].y*s}, B={x:P[(i+1)%N].x*s,z:P[(i+1)%N].y*s}, dx=B.x-A.x, dz=B.z-A.z, L2=dx*dx+dz*dz; if(L2<1e-6) continue;
+      var tt=((pt.x-A.x)*dx+(pt.z-A.z)*dz)/L2; if(tt<-0.01||tt>1.01) continue;
+      var d=Math.hypot(pt.x-(A.x+dx*tt), pt.z-(A.z+dz*tt)); if(d>0.2) continue; if(pt.y<sg.lo-0.05||pt.y>lv+0.05) continue;
+      if(!best||d<best.d) best={pi:pi, i:i, d:d}; } });
+  if(!best) return null;
+  var SG=sagariOf(best.pi); if(SG.err) return SG;
+  var C=baseInfo(S.polys[best.pi],best.pi,SG.ok,'平場'); C.pi=best.pi; C.part='立下り';
+  var L=SG.list.filter(function(q){ return q.ei===best.i; }); if(!L.length) return null;
+  var dd=(pt.x-L[0].A.x)*L[0].u.x+(pt.z-L[0].A.z)*L[0].u.z, hit=L[0]; L.forEach(function(q){ if(dd>=q.d0-1e-6&&dd<=q.d1+1e-6) hit=q; });
+  C.kind='sagari'; C.hit=hit; C.all=SG.list; C.title+='　立下りのシート（辺'+(best.i+1)+'）'; return C; }
+/* 役物まわり：役物のまわりの増張り（つばの外へ 225mm ずつ＝ドレンの決まり・§73）。面積＝屋根の小窓で入れた 1個あたり（§1526）、無ければ役物の登録の増し貼り面積 */
+function yakuOne(idx){
+  var S=state, s=S.scaleM||0.5, it=(S.parts||[])[idx]; if(!it) return null;
+  var P=null; try{ P=(window.nnPartsLib?nnPartsLib():[]).find(function(x){ return x.id===it.p; }); }catch(_){} if(!P||P.kind==='nizumi') return null;
+  var E=null; try{ E=window.nnPartEff?nnPartEff(it,P):null; }catch(_){}
+  var D=window.nnPartDim?nnPartDim(it,P):{w:P.w,d:P.d}, w=(+D.w||300)/1000, d=(+D.d||300)/1000, nm=String((E&&E.name)||P.name||'役物');
+  var pi=(it.pi!=null&&S.polys[it.pi])?+it.pi:-1; if(pi<0){ for(var k=0;k<S.polys.length;k++){ try{ if(insidePts(S.polys[k],it.x,it.y)){ pi=k; break; } }catch(_){} } }
+  var poly=pi>=0?S.polys[pi]:null, ya=(poly&&poly.yaku&&poly.yaku[nm]&&+poly.yaku[nm].a>0)?+poly.yaku[nm].a:0, add=(E&&+E.addM2)||+P.addM2||0, A=ya||add;
+  if(!(A>0)) return {err:'この役物（'+nm+'）には、役物まわりの防水の面積が入っていません（屋根の小窓の「1個あたり」で入れられます）'};
+  var lv=0; try{ var hf=poly&&window.nnDeckHFn?nnDeckHFn(poly):null; lv=hf?hf(it.x*s,it.y*s):(poly?(+poly.lv||0):levelAt(it.x,it.y)); }catch(_){ lv=poly?(+poly.lv||0):0; }
+  var W2=w+0.45, D2=d+0.45, rr=-(it.r||0)*Math.PI/180, cx=it.x*s, cz=it.y*s, c=Math.cos(rr), sn=Math.sin(rr);
+  var Pt=function(x,z){ return new THREE.Vector3(cx+x*c+z*sn, lv+0.03, cz-x*sn+z*c); };
+  var Q=[[Pt(-W2/2,-D2/2),Pt(W2/2,-D2/2),Pt(W2/2,D2/2),Pt(-W2/2,D2/2)]];
+  return {idx:idx, nm:nm, pi:pi, W:W2, Dd:D2, A:A, src:(ya?'屋根の小窓で入れた 1個あたり':'役物の登録の 増し貼り面積'), sp:(poly&&poly.yaku&&poly.yaku[nm]&&poly.yaku[nm].sp)||'', quads:Q}; }
+function yakuCtx(idx){
+  var y=yakuOne(idx); if(!y) return null; if(y.err) return y;
+  var poly=y.pi>=0?state.polys[y.pi]:null, sp=y.sp||(poly?(specOfPoly(poly).code||''):'');
+  var same=(state.parts||[]).map(function(_,k){ return k; }).filter(function(k){ var z=yakuOne(k); return z&&!z.err&&z.nm===y.nm&&z.pi===y.pi; });
+  return {kind:'yaku', hit:y, roof:poly?(poly.name||('屋根'+(y.pi+1))):'屋根', title:'役物まわり　'+y.nm, mat:'仕様 '+sp+'（役物まわりの防水）', matNote:'',
+    pi:y.pi, part:'役物まわり', no:same.indexOf(y.idx)+1, cnt:same.length}; }
+function yakuOf(pi){ var out=[]; (state.parts||[]).forEach(function(_,k){ var z=yakuOne(k); if(z&&!z.err&&z.pi===pi) out.push(z); }); return out; }
 /* 当たった点が、どの屋根のどの立上りか */
 function tachiAt(pt){
   var S=state, s=S.scaleM||0.5, best=null;
@@ -33693,6 +33746,20 @@ function draw(ctx,list){
 function card(html){ var b=ui(); if(!b) return; try{ if(window.nnRoofPinClose) nnRoofPinClose(); }catch(_){}   /* ★2026-11-29zzv 屋根の小窓と重ならないように閉じる（スマホで札が小窓の上に重なって読みにくかった・§1551） */
   b.innerHTML=html; [].forEach.call(b.querySelectorAll('button'),function(x){ x.classList.add('nn-tall'); }); b.classList.add('on'); }
 function showOne(ctx){
+  if(ctx.kind==='sagari'){ var g=ctx.hit; draw(ctx,[g]);
+    card('<div class="hd"><i></i><b>'+esc(ctx.roof)+'　'+esc(ctx.title)+'</b><button type="button" class="x" title="閉じる">✕</button></div>'
+      +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+(ctx.matNote?'<small>'+esc(ctx.matNote)+'</small>':'')+'</td></tr>'
+      +'<tr><th>位置</th><td>辺'+(g.ei+1)+'の '+g.ej+'枚目（この辺 '+g.en+'枚・立下り全 '+ctx.all.length+'枚の '+g.no+'枚目）</td></tr>'
+      +'<tr><th>寸法</th><td>幅 <b>'+f2(g.W)+'</b> m × 長さ <b>'+f2(g.L)+'</b> m<small>段の高さ（下の屋根 GL＋'+f2(g.lo)+'m まで）</small></td></tr>'
+      +'<tr><th>面積</th><td><b>'+f2(g.W*g.L)+'</b> ㎡</td></tr></table>');
+    return; }
+  if(ctx.kind==='yaku'){ var y=ctx.hit; draw(ctx,[y]);
+    card('<div class="hd"><i></i><b>'+esc(ctx.roof)+'　'+esc(ctx.title)+'</b><button type="button" class="x" title="閉じる">✕</button></div>'
+      +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+'</td></tr>'
+      +'<tr><th>位置</th><td>この屋根の '+esc(y.nm)+' '+ctx.cnt+'個の '+ctx.no+'個目</td></tr>'
+      +'<tr><th>寸法</th><td><b>'+f2(y.W)+'</b> m × <b>'+f2(y.Dd)+'</b> m<small>役物の外へ 225mm ずつ（光っている範囲）</small></td></tr>'
+      +'<tr><th>面積</th><td><b>'+f2(y.A)+'</b> ㎡<small>'+esc(y.src)+'</small></td></tr></table>');
+    return; }
   if(ctx.kind==='tachi'){ var q=ctx.hit; draw(ctx,[q]);
     card('<div class="hd"><i></i><b>'+esc(ctx.roof)+'　'+esc(ctx.title)+'</b><button type="button" class="x" title="閉じる">✕</button></div>'
       +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+(ctx.matNote?'<small>'+esc(ctx.matNote)+'</small>':'')+'</td></tr>'
@@ -33714,18 +33781,21 @@ function showOne(ctx){
 }
 function showAll(ctx){
   /* ★2026-11-29zzz 全部＝その屋根の 平場＋立上り（§1555） */
-  var pi=ctx.pi, F=(ctx.part==='平場')?ctx:flatCtx(pi,null), TA=tachiOf(pi), fl=(F&&!F.err)?F.list:[], tl=(TA&&!TA.err)?TA.list:[];
-  if(!fl.length&&!tl.length){ try{ toast('この屋根にはシートがありません'); }catch(_){} return; }
-  draw(ctx, fl.concat(tl));
+  var pi=ctx.pi, F=(ctx.part==='平場'&&ctx.list)?ctx:flatCtx(pi,null), TA=tachiOf(pi), SGo=sagariOf(pi), fl=(F&&!F.err)?F.list:[], tl=(TA&&!TA.err)?TA.list:[], sl=(SGo&&!SGo.err)?SGo.list:[], yl=yakuOf(pi);
+  if(!fl.length&&!tl.length&&!sl.length){ try{ toast((F&&F.err)||'この屋根にはシートがありません'); }catch(_){} return; }
+  if(F&&!F.err){ ctx.mat=F.mat; ctx.matNote=F.matNote; ctx.title=F.title; ctx.rollL=F.rollL; ctx.rollW=F.rollW; ctx.roof=F.roof; }
+  draw(ctx, fl.concat(tl,sl,yl));
+  var As=0; sl.forEach(function(q){ As+=q.W*q.L; }); var Ay=0; yl.forEach(function(q){ Ay+=q.A; });
   var Af=0, Lf=0, cut=0; fl.forEach(function(q){ var L=q.a1-q.a0; Af+=(q.hi-q.lo)*L; Lf+=L; if(!(ctx.rollL>0&&L>=ctx.rollL-0.01)) cut++; });
   var At=0, Lt=0; tl.forEach(function(q){ At+=q.W*q.L; Lt+=q.L*(q.W/Math.max(0.01,ctx.rollW||1)); });
+  sl.forEach(function(q){ Lt+=q.L*(q.W/Math.max(0.01,ctx.rollW||1)); });
   var rolls=(ctx.rollL>0)?Math.ceil((Lf+Lt)/ctx.rollL-1e-9):0, nb=fl.reduce(function(m,q){ return Math.max(m,q.bi+1); },0);
   var t0=String(ctx.title).replace(/　(平場|立上り)のシート.*$/,'');
   card('<div class="hd"><i></i><b>'+esc(ctx.roof)+'　'+esc(t0)+'（全部）</b><button type="button" class="x" title="閉じる">✕</button></div>'
     +'<table><tr><th>材料</th><td>'+esc(ctx.mat)+(ctx.matNote?'<small>'+esc(ctx.matNote)+'</small>':'')+'</td></tr>'
-    +'<tr><th>枚数</th><td><b>'+(fl.length+tl.length)+'</b> 枚（平場 '+fl.length+'枚・'+nb+'列'+(ctx.rollL>0?'・うち切ったもの '+cut+'枚':'')+'／立上り '+tl.length+'枚）</td></tr>'
-    +'<tr><th>面積</th><td><b>'+f1(Af+At)+'</b> ㎡　<small>平場 '+f1(Af)+'・立上り '+f1(At)+'（重ねを含む・1枚ずつの合計）</small></td></tr>'
-    +(ctx.rollL>0?'<tr><th>巻数</th><td><b>'+rolls+'</b> 巻の目安　<small>長さの合計 '+f1(Lf+Lt)+'m ÷ '+f2(ctx.rollL)+'m巻（立上りは幅で割り戻し・切れ端の使い回しなし）</small></td></tr>':'')+'</table>');
+    +'<tr><th>枚数</th><td><b>'+(fl.length+tl.length+sl.length)+'</b> 枚（平場 '+fl.length+'枚・'+nb+'列'+(ctx.rollL>0?'・うち切ったもの '+cut+'枚':'')+'／立上り '+tl.length+'枚'+(sl.length?'／立下り '+sl.length+'枚':'')+'）'+(yl.length?'<small>役物まわり '+yl.length+'か所</small>':'')+'</td></tr>'
+    +'<tr><th>面積</th><td><b>'+f1(Af+At+As+Ay)+'</b> ㎡　<small>平場 '+f1(Af)+'・立上り '+f1(At)+(sl.length?'・立下り '+f1(As):'')+(yl.length?'・役物まわり '+f1(Ay):'')+'（重ねを含む・1枚ずつの合計）</small></td></tr>'
+    +(ctx.rollL>0?'<tr><th>巻数</th><td><b>'+rolls+'</b> 巻の目安　<small>長さの合計 '+f1(Lf+Lt)+'m ÷ '+f2(ctx.rollL)+'m巻（立上り・立下りは幅で割り戻し・役物まわりは含まない・切れ端の使い回しなし）</small></td></tr>':'')+'</table>');
 }
 function onCv(e){ var el=cvs(); return el&&e.target===el; }
 document.addEventListener('pointerdown',function(e){ if(!mode||!onCv(e)) return; dn={x:e.clientX,y:e.clientY}; },true);
