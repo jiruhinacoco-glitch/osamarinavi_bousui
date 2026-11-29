@@ -43,7 +43,8 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
         /* 図枠（A3=420x297）からのはみ出しを、文字の位置で見る */
         const bad=[...h.matchAll(/<text x="([-0-9.]+)" y="([-0-9.]+)"/g)]
           .filter(m=>{const x=+m[1],y=+m[2]; return x<-2||x>425||y<-2||y>302;}).length;
-        return {len:h.length, nan:/NaN|undefined|Infinity|\[object/.test(h), out:bad};
+        /* ★2026-11-29（§1574）埋め込み画像（data:…base64）の中に「NaN」の並びがたまたま出て、御見積書がいつも★NaNになっていた。画像データを除いてから探す */
+        return {len:h.length, nan:/NaN|undefined|Infinity|\[object/.test(h.replace(/data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]+/g,'')), out:bad};
       }, f);
       out.push(dnm+':'+(r.err? '落ちた('+r.err+')' : r.empty? '空' :
         ((r.nan?'★NaN ':'')+(r.out?('★はみ出し'+r.out):'ok'))));

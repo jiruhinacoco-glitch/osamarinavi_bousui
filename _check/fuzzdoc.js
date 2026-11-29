@@ -43,7 +43,8 @@ const N=+(process.argv[2]||20);
         await new Promise(r2=>setTimeout(r2,30));
         const s=window.__last||''; made++;
         if(!s){ bad.push(it+' '+f+' 空'); continue; }
-        const m=(s.match(/NaN|Infinity|\[object Object\]/g)||[]);
+        /* ★2026-11-29（§1574）埋め込み画像（data:…base64）の中の文字の並びに「NaN」がたまたま出るので、画像データを除いてから探す */
+        const m=(s.replace(/data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]+/g,'').match(/NaN|Infinity|\[object Object\]/g)||[]);
         if(m.length) bad.push(it+' '+f+' '+[...new Set(m)].join(',')+'×'+m.length);
       }
     }
