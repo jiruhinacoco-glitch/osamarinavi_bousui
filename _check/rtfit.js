@@ -9,7 +9,7 @@ await ctx.addInitScript(()=>{try{localStorage.setItem('nn_view_mode','ichiran')}
 const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:8899/'+PG); await p.waitForTimeout(2000);
 await p.evaluate(()=>showView('list')); await p.waitForTimeout(400);
-await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(e=>e.offsetParent&&/表一覧/.test(e.textContent)); b.click();}); await p.waitForTimeout(1200);
+await p.evaluate(()=>{ try{ showView('list'); }catch(_){} const b=[...document.querySelectorAll('button')].find(e=>e.offsetParent&&/表一覧|表形式/.test(e.textContent)); b.click();});   /* ボタンの名前は今「表形式」・開いた直後はダッシュボード */ await p.waitForTimeout(1200);
 const r=await p.evaluate(()=>{const S=document.getElementById('recordScroll'); return {lr:[...document.querySelectorAll('button')].some(e=>e.offsetParent&&/左へ|右へ/.test(e.textContent)), sw:S.scrollWidth, cw:S.clientWidth,
   n:document.querySelectorAll('#recordTable thead th').length};});
 ok('「左へ／右へ」が無い', !r.lr);

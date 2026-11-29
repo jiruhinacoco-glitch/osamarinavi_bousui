@@ -24864,4 +24864,5 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - （§1605 の続き・検査の直しだけ）`roofcw`：§1321（11-18s 本人「左右リンクしないで別々に」）で屋根の表は左右それぞれの幅 → 「左だけ広がり、右の表はそのまま」を見る。全部○。
 - （同）`pcdetail`：PC の詳細は 11-18r から新しいタブ → 開いたタブで詳細の幅を測る。横長4段の札は詳細ボタンが `.ygo`・書類が `.ydc`。3つの幅×2通りとも○。
 - 7時の時点で残っている★NG（画面の作り替えより前の細かい寸法を測る検査。製品の不具合は見つかっていない）：
-  moto1line・motowide・pc4・pcassp・pcband・pchead・pcview・pickbtn・rectools・regv5・rf1date・rfmlay・rtfit・sbperf・shoryu・spcrop（＋この後に流れるもの）。
+  moto1line・motowide・pc4・pcassp・pcband・pchead・pcview・pickbtn・rectools・regv5・rf1date・rfmlay・sbperf・shoryu・spcrop・srchime（＋この後に流れるもの）。
+- （同）`rtfit`：「表一覧」のボタンは今「表形式」・開いた直後はダッシュボード → 全部○。
