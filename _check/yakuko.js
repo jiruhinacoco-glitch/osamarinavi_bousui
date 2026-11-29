@@ -15,17 +15,17 @@ const picked=await p.evaluate(()=>{const s=[...document.querySelectorAll('#f_kou
 await p.evaluate(()=>{document.querySelector('#f_kouji .arr[data-k="役物周り"] .yldt').click();});await p.waitForTimeout(300);
 for(const n of ['ドレン（縦）','脱気筒','架台基礎']) await p.evaluate(n=>{[...document.querySelectorAll('#f_kouji .ylchips button')].find(b=>b.dataset.n===n).click();},n);
 await p.waitForTimeout(300);
-const rows=await p.$$('#f_kouji .ylr');
+const rows=await p.$$('#f_kouji .arr[data-k="役物周り"] .ylr');
 const vals=[[4,3.2],[6,1.8],[10,7.5]];for(let i=0;i<3;i++){const q=await rows[i].$('input.yq'),a=await rows[i].$('input.yaa');await q.fill(String(vals[i][0]));await q.dispatchEvent('input');await a.fill(String(vals[i][1]));await a.dispatchEvent('input');}
-await p.evaluate(()=>document.querySelectorAll('#f_kouji .ylr .ylko')[2].click());await p.waitForTimeout(400);
-const ko=await p.evaluate(()=>{const s=[...document.querySelectorAll('#f_kouji select')].filter(x=>x.style.display==='none').find(x=>[...x.options].some(o=>/X-2H/.test(o.value)));if(!s)return null;const o=[...s.options].find(o=>/X-2H/.test(o.value));s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));return o.value;});await p.waitForTimeout(400);
-const mid=await p.evaluate(()=>({q:document.querySelector('#f_kouji .arr[data-k="役物周り"] input').value,a:document.querySelector('#f_kouji .arr[data-k="役物周り"] input.ya').value,ko3:document.querySelectorAll('#f_kouji .ylr .ylko')[2].textContent,sum:document.querySelector('#f_kouji .yls').textContent,m:document.getElementById('f_m').value}));
+await p.evaluate(()=>document.querySelectorAll('#f_kouji .arr[data-k="役物周り"] .ylr .ylko:not(.ylex)')[2].click()   /* ★1行に .ylko が2つ（工法と、11-12d で足した既存防水 .ylko.ylex）。工法だけを数える */);await p.waitForTimeout(400);
+/* ★行ごとの工法の候補は屋根の防水メーカーで絞る（koFlt）。田島の表に X-2H は無い → 選ぶ窓（select.nnsel-open）にある X-2（ウレタン 密着）を選ぶ */const ko=await p.evaluate(()=>{const s=document.querySelector('select.nnsel-open');if(!s)return null;const o=[...s.options].find(o=>/\(X-2\)$/.test(o.value));if(!o)return null;s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));return o.value;});await p.waitForTimeout(400);
+const mid=await p.evaluate(()=>({q:document.querySelector('#f_kouji .arr[data-k="役物周り"] input').value,a:document.querySelector('#f_kouji .arr[data-k="役物周り"] input.ya').value,ko3:document.querySelectorAll('#f_kouji .arr[data-k="役物周り"] .ylr .ylko:not(.ylex)')[2].textContent,sum:document.querySelector('#f_kouji .yls').textContent,m:document.getElementById('f_m').value}));
 const cdp=await ctx.newCDPSession(p);let s=await cdp.send('Page.captureScreenshot',{});require('fs').writeFileSync('/tmp/k/ykf1.png',Buffer.from(s.data,'base64'));
 await p.evaluate(()=>saveProperty());await p.waitForTimeout(2500);
 const after=await p.evaluate(()=>{const x=props.find(q=>q.name==='テスト 役物の通し');if(!x)return null;const it=x.areas[0].items.find(i=>i.k==='役物周り');return {m:x.m,L:it&&it.L,ko:nnKoList(x).map(k=>k.sp+':'+k.q)};});
 let NG=0;const ok=(c,m)=>{if(!c)NG++;console.log((c?'○':'★NG')+' '+m);};
 ok(picked&&mid.q==='20'&&mid.a==='12.5','①上の か所・合計㎡ が明細の合計 '+JSON.stringify(mid));
-ok(after&&after.L&&after.L.length===3&&/X-2H/.test(after.L[2].ko||''),'②保存した明細に3行目の工法が残る');
-const K=after?after.ko.slice().sort():[];ok(JSON.stringify(K)===JSON.stringify(['X-1:505','X-2H:7.5']),'③工法ごとの内訳が分かれる '+JSON.stringify(K));
+ok(after&&after.L&&after.L.length===3&&/\(X-2\)/.test(after.L[2].ko||''),'②保存した明細に3行目の工法（X-2）が残る');
+const K=after?after.ko.slice().sort():[];ok(JSON.stringify(K)===JSON.stringify(['X-1:505','X-2:7.5']),'③工法ごとの内訳が分かれる '+JSON.stringify(K));
 ok(!errs.length,'④JSエラーなし '+JSON.stringify(errs.slice(0,2)));
 console.log(NG?'★NG '+NG+'件':'全部○');await b.close();})();

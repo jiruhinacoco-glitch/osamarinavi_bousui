@@ -9,9 +9,11 @@ await p.evaluate(()=>showView('list')); await p.waitForTimeout(1300);
 const r=await p.evaluate(()=>{
   const chips=[...document.querySelectorAll('#chips .dfil .stchip')].map(x=>x.textContent.trim());
   const c=document.querySelector('#list .pcard');
-  const eb=c.querySelector('.ebox[data-f="tan"]');
-  const ebi=eb.querySelector('i');
-  const memo=c.querySelector('.pmemo');
+  /* ★§1584 札1枚に幅ごとの部品が全部入っている → 見えている1つ目 */
+  const V=sel=>[...c.querySelectorAll(sel)].find(e=>e.offsetParent)||c.querySelector(sel);
+  const eb=V('.ebox[data-f="tan"]');
+  const ebi=eb.querySelector('i')||eb;
+  const memo=V('.pmemo');
   const tbCard=[...document.querySelectorAll('#list .pcard')].find(x=>{
     const q=props.find(y=>y.id===+x.dataset.pid); return q&&q.tb;});
   return {chips, ebBg:getComputedStyle(eb).backgroundColor, lblBg:(getComputedStyle(ebi).backgroundImage!=='none'?'gradient':getComputedStyle(ebi).backgroundColor),   /* ★2026-11-03 PCの表の見出しは緑のグラデーション（§1022） */

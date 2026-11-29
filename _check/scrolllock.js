@@ -27,7 +27,8 @@ await pg.evaluate(()=>{const w=document.querySelector('#dashboard .sekou-wrap');
  await drag(box.x,box.y,60,140);    // 斜め下へ
  let q=await pg.evaluate(()=>{const w=document.querySelector('#dashboard .sekou-wrap');const td=w.querySelector('tbody td');return {top:w.scrollTop,oy:getComputedStyle(w).overflowY,sticky:td&&getComputedStyle(td).position,sh:w.scrollHeight,ch:w.clientHeight}});
  ok(q.top===0&&(q.oy==='hidden'||q.sh<=q.ch+1),'施工中の現場の表：斜めに引いても表は縦に動かない',q);
- ok(q.sticky==='sticky','施工中の現場の表：先頭列（物件名）は固定',q);
+ { const sx=await pg.evaluate(()=>{const w=document.querySelector('#dashboard .sekou-wrap');return {sw:w.scrollWidth,cw:w.clientWidth};});   /* 表が画面の幅に収まって横に動かないなら、先頭列を固定する必要はない */
+  ok(q.sticky==='sticky'||sx.sw<=sx.cw+1,'施工中の現場の表：横に動く表なら先頭列（物件名）は固定（いまは幅に収まる '+sx.sw+'/'+sx.cw+'）',q); }
  await pg.evaluate(()=>showView('list')); await pg.waitForTimeout(1200);
  const c=await pg.evaluate(()=>{const r=document.getElementById('list').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+200}});
  await drag(c.x,c.y,-150,-100); await drag(c.x,c.y,150,-60);

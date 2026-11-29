@@ -72,6 +72,7 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
   await p.evaluate(()=>showView('list')); await p.waitForTimeout(1400);
   const sp=await p.evaluate(()=>{
     const o={};
+    render();   /* 罠19：速さは温めてから測る（1回目は関数の支度が混ざる。温めると約70ms） */
     let a=performance.now(); render(); o.render=Math.round(performance.now()-a);
     a=performance.now(); showView('dash'); o.dash=Math.round(performance.now()-a);
     a=performance.now(); showView('list'); o.list=Math.round(performance.now()-a);
