@@ -30,7 +30,7 @@ const click=async sel=>{ const r=await p.evaluate(s=>{const e=document.querySele
 const typeIn=async(v,key)=>{ await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press(key||'Enter'); await p.waitForTimeout(700); };
 await click('#detail .dtr[data-ai="0"] > .rn'); await typeIn('北棟屋上');
 const s1=await st(); ok(s1.n0==='北棟屋上'&&/北棟屋上/.test(s1.rowTxt[0])&&s1.svN0==='北棟屋上','②屋根名を直すと表・データ・端末の保存が変わる',{n:s1.n0,row:s1.rowTxt[0].slice(0,30),saved:s1.svN0});
-await click('#detail .dtr[data-ai="0"] > .kzc'); await p.evaluate(()=>{ const s=document.querySelector('#detail .dtr[data-ai="0"] > .kzc select'); if(!s) return; s.value='露出アスファルト防水'; s.dispatchEvent(new Event('change',{bubbles:true})); }); await p.waitForTimeout(700);
+await click('#detail .dtr[data-ai="0"] > .kzc'); await p.evaluate(()=>{ const s=document.querySelector('body > select.nndi.nndf')||document.querySelector('#detail .dtr[data-ai="0"] > .kzc select');   /* ★§1580 選ぶ欄は欄の上に浮かべて出す */ if(!s) return; s.value='露出アスファルト防水'; s.dispatchEvent(new Event('change',{bubbles:true})); }); await p.waitForTimeout(700);
 const s2=await st(); ok(s2.ex0==='露出アスファルト防水','③既存防水（選ぶ欄）を直せる',s2.ex0);
 await click('#detail .dtr[data-ai="0"] .prt > b.pq[data-k="平場"]'); await typeIn('600');
 const s3=await st(); ok(s3.h0===600&&/640㎡/.test(s3.rowTxt[0])&&s3.tot===2740&&s3.own===2740,'④平場 560→600：表の合計 640㎡・総数量 2740（自分で足した値と同じ）',{h:s3.h0,row:s3.rowTxt[0].slice(0,40),tot:s3.tot,own:s3.own});
