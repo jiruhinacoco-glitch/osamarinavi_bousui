@@ -120,8 +120,9 @@ const q5=await p.evaluate(async()=>{
 });
 ok(q5.top&&(q5.top.hex===q5.memHex||q5.top.tex)&&Math.abs(q5.top.y-0.312)<0.01,
    '⑤ アゴを外すと天端は防水で納まる（今までどおり）',q5.top);
-ok(q5.bars===0&&q5.agoL===0&&Math.abs(q5.tenba-16)<0.01,
-   '⑤ 端末金物は消え、天端16㎡が戻る',{bars:q5.bars,tenba:q5.tenba});
+/* ★§1509 天端は角の四角（幅×幅）も数える：周長64m×0.25＋出隅4つ×0.25×0.25＝16.25㎡（前は16㎡＝角が抜けていた） */
+ok(q5.bars===0&&q5.agoL===0&&Math.abs(q5.tenba-(64*0.25+4*0.25*0.25))<0.01,
+   '⑤ 端末金物は消え、天端16.25㎡（角の四角込み）が戻る',{bars:q5.bars,tenba:q5.tenba});
 
 /* ⑥ 断面詳細図PDF：新しい端末の表記・旧アルミ垂れは無い */
 const q6=await p.evaluate(()=>{
