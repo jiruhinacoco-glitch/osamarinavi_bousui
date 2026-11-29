@@ -9,7 +9,8 @@ for(const [nm,opt,ph] of CASES){const ctx=await b.newContext({...opt,serviceWork
  await ctx.addInitScript(ph=>{if(ph)localStorage.setItem('nn_view_mode','mobile');sessionStorage.setItem('nn_vm_view','list');window.open=function(){return {document:{write(){},close(){}},focus(){},close(){}};};},ph);
  const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message.slice(0,100)));p.on('dialog',d=>d.dismiss().catch(()=>{}));
  await p.goto('http://localhost:8899/'+FILE);await p.waitForTimeout(3500);
- await p.evaluate(()=>nnGoDetail(+document.querySelector('#list .pcard').dataset.pid));await p.waitForTimeout(1500);
+ /* ★2026-11-29（§1582）PC は一覧の札から nnGoDetail では詳細が出ない（いまの開き方は goProperty・dedit と同じ）。タブが0個に見えていた */
+ await p.evaluate(()=>{ if(typeof goProperty==='function'&&typeof props!=='undefined') goProperty(props[0].id); else nnGoDetail(+document.querySelector('#list .pcard').dataset.pid); });await p.waitForTimeout(1500);
  const tabs=await p.evaluate(()=>{const D=document.getElementById('detail');return [...D.querySelectorAll('.tabs button, .tab, [data-tab], .dtabs button, .dmenu button')].filter(x=>x.offsetWidth).map(x=>x.textContent.trim().slice(0,8));});
  const bad=[];
  for(const t of tabs){const r=await p.evaluate(t=>{const D=document.getElementById('detail');const bt=[...D.querySelectorAll('.tabs button, .tab, [data-tab], .dtabs button, .dmenu button')].find(x=>x.offsetWidth&&x.textContent.trim().startsWith(t));if(!bt)return {miss:1};bt.click();
