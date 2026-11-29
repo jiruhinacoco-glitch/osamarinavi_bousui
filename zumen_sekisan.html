@@ -7046,7 +7046,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-29zzzm';
+const NN_VER='2026-11-29zzzn';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -17533,6 +17533,11 @@ function faceFrame(wprev, Wa, Na){
     var n=Na.clone().normalize();
     var up=Math.abs(n.y)>0.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
     var ua=new THREE.Vector3().crossVectors(up,n).normalize();
+    /* ★2026-11-29zzzn（§1568）平場（横の面）の45度きざみは「いちばん近い壁の向き」を0度にする。
+       前は世界の東西（X軸）を0度にしていたので、斜めに建つ屋根（20度・30度）では壁と平行・直角に引けず、
+       4点の長方形が 2.8度ゆがんだ四角形になった（縦横どおりの屋根では今までと同じ）。立上りは前から壁に沿って測っている。 */
+    if(Math.abs(n.y)>0.9 && window.nnSheetNearWallU){ try{ var wu=nnSheetNearWallU(Wa, wprev, n);
+      if(wu){ var wp=wu.clone().addScaledVector(n,-wu.dot(n)); if(wp.lengthSq()>1e-9) ua=wp.normalize(); } }catch(_){} }
     if(!isFinite(ua.x)||ua.lengthSq()<1e-9) ua=new THREE.Vector3(1,0,0);
     var va=new THREE.Vector3().crossVectors(n,ua).normalize();
     var dp=new THREE.Vector3().subVectors(Wa, wprev);
@@ -25405,6 +25410,19 @@ window.nnSheetOrthoSnap=function(aim,prev,normal,points){
     if(near.length&&(near.length<2||Math.abs(Math.abs(near[0]-u)-Math.abs(near[1]-u))>1e-8||Math.abs(near[0]-near[1])<1e-8))w.addScaledVector(along,near[0]-u);
   }else if(Math.abs(du)<=cross*ratio){w=aim.clone().addScaledVector(along,-du);}else return null;
   return nnSheetSurfaceContains(w,n)?w:null;
+};
+/* ★2026-11-29zzzn（§1568）さわっている屋根の、直前の点にいちばん近い壁の「沿う向き」（横の向き・長さ1）。無ければ null。
+   下の nnSheetSurfaceAxis（Shift・方向固定）と同じ求め方。平場の45度きざみの基準に使う。
+   ★同じ近さの壁が2つ（角の点）は、どちらでも 90度ちがいなので 45度きざみの答えは同じ（罠4の同点は害がない）。 */
+window.nnSheetNearWallU=function(aim,prev,normal){
+  var map=pfMap(),current=nnPaintAt(aim,normal.clone().normalize()); if(!current||!current.id) return null;
+  var best=null;
+  Object.keys(map).forEach(function(k){ var f=map[k]; if(!(f.id&&f.id.k==='wall'&&f.id.pi===current.id.pi&&f.pts&&f.pts.length)) return;
+    var p=new THREE.Vector3().fromArray(f.p),u=new THREE.Vector3().fromArray(f.u);
+    var d=prev.clone().sub(p), lo=Math.min.apply(null,f.pts.map(function(q){return q[0];})),hi=Math.max.apply(null,f.pts.map(function(q){return q[0];}));
+    var foot=p.clone().addScaledVector(u,Math.max(lo,Math.min(hi,d.dot(u)))); foot.y=prev.y;
+    var dist=prev.distanceTo(foot); if(!best||dist<best.d) best={d:dist,u:u}; });
+  if(!best) return null; var h=best.u.clone(); h.y=0; return h.lengthSq()>1e-9?h.normalize():null;
 };
 window.nnSheetSurfaceAxis=function(aim,prev,normal,perp,axis,shift){
   var n=normal.clone().normalize(), dir=axis?axis.clone():null;
