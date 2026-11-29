@@ -31,7 +31,7 @@ cmp('① 10m×8m 長方形（立上り300／天端250）', await p.evaluate(()=>
   state.active=0; recalc();
   const q=quantities(state.polys[0],state.scaleM);
   return {平場:q.hira, 立上り:q.tachi, 天端:q.tenba, 周長:q.per};
-}), {平場:80, 立上り:36*0.3, 天端:36*0.25, 周長:36});
+}), {平場:80, 立上り:36*0.3, 天端:36*0.25+4*0.25*0.25, 周長:36});   /* ★§1509 天端＝辺×幅＋出隅ごとに 幅²×tan(外角/2)（直角は幅²） */
 
 /* ② 中抜き（穴の縁にも立上りが立つ） */
 cmp('② 2m×3m の穴あき（穴の縁も立上り300）', await p.evaluate(()=>{
@@ -52,7 +52,7 @@ cmp('③ 4辺のうち1辺だけ立上りなし', await p.evaluate(()=>{
   state.active=0; recalc();
   const q=quantities(state.polys[0],state.scaleM);
   return {平場:q.hira, 立上り:q.tachi, 天端:q.tenba};
-}), {平場:80, 立上り:26*0.3, 天端:26*0.25});
+}), {平場:80, 立上り:26*0.3, 天端:26*0.25+2*0.25*0.25});   /* ★§1509 立上りどうしの角は2つ（立上りなしの辺の両はしは角を足さない） */
 
 /* ④ 斜めの辺（面積は靴ひも公式・辺の長さは三平方の定理で手計算） */
 {
@@ -60,6 +60,10 @@ cmp('③ 4辺のうち1辺だけ立上りなし', await p.evaluate(()=>{
   let A=0,P=0;
   for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length];
     A+=a[0]*c[1]-c[0]*a[1]; P+=Math.hypot(c[0]-a[0], c[1]-a[1]); }
+  /* ★§1509 天端の角：出隅ごとに 幅²×tan(外角/2)。外角は となりの辺の向きの差（自分で計算） */
+  let TH=0; for(let i=0;i<pts.length;i++){ const a=pts[(i+pts.length-1)%pts.length], o=pts[i], c=pts[(i+1)%pts.length];
+    let ex=Math.atan2(c[1]-o[1],c[0]-o[0])-Math.atan2(o[1]-a[1],o[0]-a[0]); while(ex<=-Math.PI)ex+=2*Math.PI; while(ex>Math.PI)ex-=2*Math.PI;
+    TH+=Math.tan(Math.abs(ex)/2); }
   A=Math.abs(A)/2;
   cmp('④ 斜めの辺のある5角形（靴ひも公式・三平方の定理と突き合わせ）', await p.evaluate(pts=>{
     const P2=pts.map(q=>({x:q[0],y:q[1]}));
@@ -67,7 +71,7 @@ cmp('③ 4辺のうち1辺だけ立上りなし', await p.evaluate(()=>{
     state.active=0; recalc();
     const q=quantities(state.polys[0],state.scaleM);
     return {平場:q.hira, 立上り:q.tachi, 天端:q.tenba, 周長:q.per};
-  },pts), {平場:A, 立上り:P*0.4, 天端:P*0.2, 周長:P});
+  },pts), {平場:A, 立上り:P*0.4, 天端:P*0.2+0.2*0.2*TH, 周長:P});
 }
 
 /* ⑤ 水切りアゴ（★2026-08-30e 標準納まり：防水はアゴ裏で端末＝
@@ -81,7 +85,7 @@ cmp('⑤ 水切りアゴ（アゴ裏端末＝長さだけ・天端から除外�
   state.active=0; recalc();
   const q=quantities(state.polys[0],state.scaleM);
   return {アゴ長さ:q.agoL, 天端:q.tenba, 立上り:q.tachi};
-}), {アゴ長さ:8, 天端:(36-8)*0.25, 立上り:36*0.3});
+}), {アゴ長さ:8, 天端:(36-8)*0.25+2*0.25*0.25+2*0.25*0.25/2, 立上り:36*0.3});   /* ★§1509 防水する辺どうしの角2つ＋アゴの辺との角2つは半分（留め継ぎの片側） */
 
 /* ⑥ 1マス＝0.5m のとき（縮尺が効いているか） */
 cmp('⑥ 1マス0.5m：同じ格子でも面積は4分の1', await p.evaluate(()=>{
