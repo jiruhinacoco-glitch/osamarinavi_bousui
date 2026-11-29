@@ -22,7 +22,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
   ok(q.length>0&&q.every(x=>x[1]<hs*1.4),P+'①（株）付きの名前も1行',q.slice(0,3));
   await pg.evaluate(()=>nnSelClose());
   // ②
-  q=await pg.evaluate(()=>[...document.querySelectorAll('#modalbg .mgrid label')].filter(l=>l.offsetHeight).map(l=>getComputedStyle(l,'::before').content).filter(c=>c!=='"・"').length);
+  q=await pg.evaluate(()=>[...document.querySelectorAll('#modalbg .mgrid label')].filter(l=>l.offsetHeight).map(l=>getComputedStyle(l,'::before').content).filter(c=>!/^"・/.test(c)).length);   /* 短い名前に置き換えた欄（"・請負額" など）も「・」で始まればよい */
   ok(q===0,P+'②項目名の頭に「・」',q);
   // ③
   await pg.evaluate(()=>{const s=document.getElementById('f_st');s.value='見積済';s.dispatchEvent(new Event('change',{bubbles:true}));});

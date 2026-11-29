@@ -37,7 +37,7 @@ const U='http://localhost:8899/';
    const pr=props.find(x=>x.code==='J051');
    selectedId=pr.id; curTab='写真'; showView('list'); openDetailFull(); await new Promise(r=>setTimeout(r,500));
    return {z:Object.keys(z).length, c:Object.keys(c).length, lsZ:localStorage.getItem('nn_zumen_photos_v1'), lsC:localStorage.getItem('nn_kirokucho_photo_v1'),
-     card:!!nnPhotoOf(pr), tab:document.querySelectorAll('#detail .ph-grid .thumb, .ph-grid .thumb').length}; });
+     card:!!nnPhotoOf(pr), tab:document.querySelectorAll('#detail .dtile.zu').length   /* §1079 写真タブはマス目（図面の写真＝.dtile.zu） */}; });
  ok('①図面のピン2枚・一覧カード1枚が IndexedDB に移る', m1.z===2&&m1.c===1, JSON.stringify({z:m1.z,c:m1.c}));
  ok('①移したあと localStorage から消える', m1.lsZ===null&&m1.lsC===null, JSON.stringify({z:!!m1.lsZ,c:!!m1.lsC}));
  ok('①カードの写真と写真タブ（図面の2枚）が出る', m1.card&&m1.tab>=2, JSON.stringify({card:m1.card,tab:m1.tab}));

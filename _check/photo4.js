@@ -43,21 +43,21 @@ for(const [mode,vp] of [['pc',{width:1600,height:950}],['phone',{width:393,heigh
       cap:ph.querySelector('.phcap').textContent.trim(),
       src:/^data:/.test(ph.querySelector('img').getAttribute('src'))};
   });
-  ok(has.hasCls && has.zoom,'写真を入れると＋が出る', JSON.stringify(has));
-  ok(/変える/.test(has.cap),'案内が「写真を変える」に変わる', has.cap);
+  ok(has.hasCls && !has.zoom,'写真を入れても右上の＋は出さない（11-12zb 本人「＋は削除・画像を押したら拡大」）', JSON.stringify(has));
+  ok(/写真変更/.test(has.cap),'案内が「写真変更」に変わる（11-12zb）', has.cap);
   ok(has.src,'入れた写真が表示される');
 
-  /* ① ＋で1クリック拡大 */
-  await p.click('#list .pcard .pph .phzoom'); await p.waitForTimeout(400);
+  /* ① 写真そのものを押すと拡大（11-12zb・＋は無くした） */
+  { const q=await p.evaluate(()=>{ const i=[...document.querySelectorAll('#list .pcard .pph.has img')].find(e=>e.offsetParent); const r=i.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height*0.35}; }); await p.mouse.click(q.x,q.y); }   /* 写真のまん中より上（下は「写真変更」の帯） */ await p.waitForTimeout(400);
   const big=await p.evaluate(()=>{
     const o=document.getElementById('nnPhotoBig');
     return o? {open:true, img:/^data:/.test(o.querySelector('img').getAttribute('src')),
       cap:o.querySelector('.cap').textContent.trim().slice(0,12)}:{open:false};
   });
-  ok(big.open && big.img,'＋の1クリックで拡大表示', JSON.stringify(big));
+  ok(big.open && big.img,'写真を押すと拡大表示', JSON.stringify(big));
   /* ＋を押しても選択窓は開かない＆物件は選択されない */
   const armedAfter=await p.evaluate(()=>document.querySelectorAll('#list .pcard.armed').length);
-  ok(armedAfter===0,'＋を押しても物件が選択されない');
+  ok(armedAfter===0,'写真を押しても物件が選択されない');
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   ok(await p.evaluate(()=>!document.getElementById('nnPhotoBig')),'Escで閉じる');
 

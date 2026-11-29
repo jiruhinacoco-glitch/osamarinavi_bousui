@@ -6,8 +6,8 @@ let NG=0;const ok=(c,m,x)=>{if(!c)NG++;console.log((c?'○ ':'★NG ')+m+(x!==un
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.accept());
 await p.goto('http://localhost:8899/'+(process.argv[2]||'kirokucho_demo.html'));await p.waitForTimeout(3000);
 const pid=await p.evaluate(()=>props[3].id);
-const tab=async t=>{await p.evaluate(t=>{const bt=[...document.querySelectorAll('#detail .tabs button, #detail .tab, #detail [data-tab]')].find(x=>x.textContent.trim().startsWith(t));bt.click();},t);await p.waitForTimeout(600);};
-await p.evaluate(pid=>nnGoDetail(pid),pid);await p.waitForTimeout(1200);
+const tab=async t=>{await p.evaluate(t=>{const bt=[...document.querySelectorAll('#detail .dmenu button, #detail .tabs button, #detail .tab, #detail [data-tab]')].find(x=>x.offsetParent&&x.textContent.trim().startsWith(t)); if(bt) bt.click(); else setTab(t);   /* §1079 上のタブ→左の縦メニュー（.dmenu） */},t);await p.waitForTimeout(600);};
+await p.evaluate(pid=>{ selectedId=pid; showView('list'); openDetailFull(); },pid);   /* PC の nnGoDetail は新しいタブで開く（§1584）→ このページで詳細を開く */await p.waitForTimeout(1200);
 const j0=await p.evaluate(pid=>{const q=props.find(x=>x.id===pid);return {n:(q.jinku||[]).length,sum:(q.jinku||[]).reduce((a,r)=>a+(+r.nin||+r.n||0),0)};},pid);
 await tab('人工');
 await p.fill('#j_d','2026-11-03');await p.fill('#j_n','3');await p.fill('#j_k','8');await p.fill('#j_c','25000');await p.fill('#j_m','巡回テスト 人工');

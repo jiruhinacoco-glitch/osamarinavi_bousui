@@ -11,7 +11,7 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
   const b=await chromium.launch({executablePath:EXE});
   const ctx=await b.newContext(PH
     ?{viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true}
-    :{viewport:{width:1600,height:900}});
+    :{viewport:{width:1400,height:900}});   /* 1500px以上は PC2列（§1024・§1350）で写真の帯が出ない → 1列の1400pxで（card6b と同じ） */
   if(PH) await ctx.addInitScript(()=>{ Object.defineProperty(screen,'width',{get:()=>393}); Object.defineProperty(screen,'height',{get:()=>852}); });
   const p=await ctx.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(e.message));
@@ -88,10 +88,10 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
     ok('スマホは写真の一覧が5個', sh.n===5, JSON.stringify(sh));
   }else{
     ok('写真の枠が10個', sh.n===10, String(sh.n));
-    ok('写真1〜写真10', sh.first==='写真1'&&sh.last==='写真10', sh.first+'…'+sh.last);
+    ok('写真2〜写真11（11-08j 本人「写真2〜」・メインの写真が1）', sh.first==='写真2'&&sh.last==='写真11', sh.first+'…'+sh.last);
     /* ★帯ではなく「写真の形」になっているか */
     const size=await p.evaluate(()=>{
-      const c=document.querySelector('#list .pcard .psh').getBoundingClientRect(), Z=window.nnPZ||1;
+      const c=[...document.querySelectorAll('#list .pcard .psh')].find(e=>e.offsetParent).getBoundingClientRect()   /* §1584 札には幅ごとの部品が入っている → 見えている1つ目 */, Z=window.nnPZ||1;
       const card=document.querySelector('#list .pcard').getBoundingClientRect();
       return {w:+(c.width/Z).toFixed(1), h:+(c.height/Z).toFixed(1), card:+(card.height/Z).toFixed(0)};
     });

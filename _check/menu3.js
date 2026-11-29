@@ -69,13 +69,12 @@ for(const W of [1600,2000,2560]){
   ok(t.dtag && t.dtag.fs>=12,'不具合タグの文字が大きくなった（12→13.5px）', t.dtag&&t.dtag.fs+'px');
   ok(t.dtag && t.dtag.h<=24,'枠の高さは変わっていない', t.dtag&&t.dtag.h+'px');
   /* プルダウンの文字 */
-  await p.click('#list .pcard .pexist .ebox[data-f="kizon"]'); await p.waitForTimeout(300);
-  const selFs=await p.evaluate(()=>{const s=document.querySelector('#list .pcard .pexist select');
-    return s? +parseFloat(getComputedStyle(s).fontSize).toFixed(1):null;});
-  ok(selFs!=null && selFs<=12,'写真の下のプルダウンが大きすぎない', selFs+'px');
+  /* ★§1112h（11-12h）で写真の下の箱は .pexn に作り直し、.pexist（既存防水のプルダウン）は隠した。札の上に見えているプルダウンだけを測る（無ければ測らない） */
+  const selFs=await p.evaluate(()=>{ const s=[...document.querySelectorAll('#list .pcard select')].filter(e=>e.offsetParent); return s.length? Math.max(...s.map(e=>+parseFloat(getComputedStyle(e).fontSize).toFixed(1))):0; });
+  ok(selFs<=12,'札の上のプルダウンが大きすぎない（見えているもの）', selFs+'px');
   await p.keyboard.press('Escape');
   ok(errs.length===0,'JSエラーなし', errs.join('|').slice(0,150));
-  if(W===2000) await p.screenshot({path:'menu3.png'});
+  
   await ctx.close();
 }
 await b.close(); console.log(ng?'\n★NG '+ng+'件':'\nすべて○');})();

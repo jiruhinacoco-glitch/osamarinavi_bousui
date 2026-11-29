@@ -35,7 +35,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  await p.goto('http://localhost:8899/kirokucho_demo.html'); await p.waitForTimeout(2000);
  const pid=await p.evaluate(()=>props.find(x=>x.name==='検査用 新規物件').id);
  await p.evaluate(pid=>{ selectedId=pid; curTab='作成図面'; showView('list'); openDetailFull(); },pid); await p.waitForTimeout(800);
- const [fc]=await Promise.all([p.waitForEvent('filechooser',{timeout:5000}), p.click('#dz .pick')]);
+ const [fc]=await Promise.all([p.waitForEvent('filechooser',{timeout:5000}), p.click('#dz .ztile.add .zopen')]);
  await fc.setFiles([{name:'roof.png',mimeType:'image/png',buffer:Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000','hex')}]); await p.waitForTimeout(1200);
  const f=await p.evaluate(pid=>props.find(x=>x.id===pid).files.map(x=>x.cat+':'+x.name),pid);
  ok('⑥作成図面の欄から入れた画像は図面として保管', f.includes('zumen:roof.png'), f);

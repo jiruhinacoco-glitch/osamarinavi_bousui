@@ -133,10 +133,11 @@ ok(sync.length===2 && sync.every(c=>c==='J051'), '④ 物件に紐づけて保�
 const k=await ctx.newPage(); const kerr=[]; k.on('pageerror',e=>kerr.push(e.message));
 await k.goto('http://127.0.0.1:8899/kirokucho_demo.html'); await k.waitForTimeout(1200);
 const kr=await k.evaluate(()=>{ const pr=props.find(x=>x.code==='J051'); if(!pr) return {nop:1}; selectedId=pr.id; curTab='写真'; try{ openDetailFull(); }catch(_){} renderDetail();
-  const b=document.body.textContent; const th=[...document.querySelectorAll('#detail .thumb, .thumb')].filter(t=>t.querySelector('img')&&/^data:image/.test(t.querySelector('img').src));
-  return {head:/図面で撮った写真（2枚）/.test(b), thumbs:th.length, memo:/ドレン廻り ひび割れ/.test(b)}; });
+  /* ★§1079（11-08k）で写真タブはマス目に。図面で撮った写真は .dtile.zu（見出しの「図面で撮った写真（2枚）」は無くなった） */
+  const b=document.body.textContent; const th=[...document.querySelectorAll('#detail .dtile.zu')].filter(t=>t.querySelector('img')&&/^data:image/.test(t.querySelector('img').src));
+  return {head:th.every(t=>t.title==='図面で撮った写真'), thumbs:th.length, memo:/ドレン廻り ひび割れ/.test(b)}; });
 ok(kr.head && kr.thumbs===2 && kr.memo, '④ 現場記録帳の「写真」タブに図面で撮った写真が出る（メモつき）', kr);
-const kz=await k.evaluate(()=>{ const t=[...document.querySelectorAll('.thumb')].find(t=>t.querySelector('img')&&/^data:image/.test(t.querySelector('img').src)); t.click(); const bx=document.getElementById('nnZuPhBox'); const r=!!bx; if(bx) bx.click(); return {open:r, closed:!document.getElementById('nnZuPhBox')}; });
+const kz=await k.evaluate(()=>{ const t=[...document.querySelectorAll('#detail .dtile.zu')].find(t=>t.querySelector('img')&&/^data:image/.test(t.querySelector('img').src)); t.click(); const bx=document.getElementById('nnZuPhBox'); const r=!!bx; if(bx) bx.click(); return {open:r, closed:!document.getElementById('nnZuPhBox')}; });
 ok(kz.open && kz.closed, '④ 写真をタップ＝大きく見る／もう一度で閉じる', kz);
 const kother=await k.evaluate(()=>{ const pr=props.find(x=>x.code!=='J051'); selectedId=pr.id; curTab='写真'; renderDetail(); return !/図面で撮った写真/.test(document.body.innerText); });
 ok(kother, '④ 別の物件の写真タブには出ない');

@@ -10,7 +10,7 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
     const d=await p.evaluate(()=>{
       const Z=window.nnPZ||1, g=e=>{const b=e.getBoundingClientRect();return{l:b.left/Z,r:b.right/Z,w:b.width/Z,h:b.height/Z};};
       const cs=[...document.querySelectorAll('#list .pcard')].slice(0,8);
-      return cs.map(c=>{const h=c.querySelector('.rhead'),t=c.querySelector('.ebox.ttl');
+      return cs.map(c=>{const h=c.querySelector('.rhead'),t=[...c.querySelectorAll('.ebox.ttl, .nm')].find(e=>e.offsetParent)||c.querySelector('.ebox.ttl');   /* 1500px以上（PC2列・§1024/§1350）は物件名が .nm（.v.nm.ebox）に入る */
         const hs=getComputedStyle(h), pad=parseFloat(hs.paddingTop)+parseFloat(hs.paddingBottom);
         const mk=Math.max(...[...h.children].map(e=>g(e).h));
         return {one:(g(h).h-pad)<=mk+3, ttlW:Math.round(g(t).w),
@@ -26,16 +26,16 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
   const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await p.goto('http://localhost:8899/kirokucho_demo.html'); await p.waitForTimeout(1800);
   await p.evaluate(()=>showView('list')); await p.waitForTimeout(800);
-  await p.click('#list .pcard .horder'); await p.waitForTimeout(300);
-  ok('請負金額の囲みをタップすると入力欄になる', await p.evaluate(()=>!!document.querySelector('#list .pcard .horder input')));
-  await p.evaluate(()=>{const i=document.querySelector('#list .pcard .horder input'); i.value='5000000';
+  await p.locator('#list .pcard .horder >> visible=true').first().click();   /* §1584 札には幅ごとの部品が全部入っている → 見えている1つ目 */ await p.waitForTimeout(300);
+  ok('請負金額の囲みをタップすると入力欄になる', await p.evaluate(()=>!![...document.querySelectorAll('#list .pcard .horder input')].find(e=>e.offsetParent)));
+  await p.evaluate(()=>{const i=[...document.querySelectorAll('#list .pcard .horder input')].find(e=>e.offsetParent); i.value='5000000';
     i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));});
   await p.waitForTimeout(500);
-  ok('入力した金額が反映される', await p.evaluate(()=>/5,000,000/.test(document.querySelector('#list .pcard .horder').textContent)),
-     await p.evaluate(()=>document.querySelector('#list .pcard .horder').textContent));
-  await p.click('#list .pcard .pmemo'); await p.waitForTimeout(300);
-  ok('メモをタップすると書き込める', await p.evaluate(()=>!!document.querySelector('#list .pcard .pmemo textarea')));
-  ok('メモの見出し（メモ）が消えない', await p.evaluate(()=>!!document.querySelector('#list .pcard .pmemo b')));
+  ok('入力した金額が反映される', await p.evaluate(()=>/5,000,000/.test([...document.querySelectorAll('#list .pcard .horder')].find(e=>e.offsetParent).textContent)),
+     await p.evaluate(()=>[...document.querySelectorAll('#list .pcard .horder')].find(e=>e.offsetParent).textContent));
+  await p.locator('#list .pcard .pmemo >> visible=true').first().click(); await p.waitForTimeout(300);
+  ok('メモをタップすると書き込める', await p.evaluate(()=>!![...document.querySelectorAll('#list .pcard .pmemo textarea')].find(e=>e.offsetParent)));
+  ok('メモの見出し（メモ）が消えない', await p.evaluate(()=>!![...document.querySelectorAll('#list .pcard .pmemo b')].find(e=>e.offsetParent)));
   ok('JSエラーなし', errs.length===0, errs.join(' / '));
   console.log(R.join('\n'));
   await b.close();
