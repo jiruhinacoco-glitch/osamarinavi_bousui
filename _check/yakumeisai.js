@@ -29,7 +29,7 @@ async function insert(ctx){const p=await ctx.newPage();p.on('dialog',d=>d.accept
    ok(c.tot&&parseFloat(c.tot.replace(/,/g,''))===w.m,'②PC '+q.name.slice(3,12)+'：総数量 '+c.tot+'（正しくは'+w.m+'㎡）');});
  ok(cards[0]&&cards[0].plus&&cards[2]&&cards[2].plus,'②役物にほかの工法がある現場は「＋1」');
  /* 詳細 */
- const id0=cards[0]&&cards[0].id;await p.evaluate(id=>nnGoDetail(id),id0);await p.waitForTimeout(1500);
+ const id0=cards[0]&&cards[0].id;await p.evaluate(id=>{ selectedId=id; showView('list'); openDetailFull(); },id0);   /* PC の nnGoDetail は新しいタブ（§1584）→ このページで開く */await p.waitForTimeout(1500);
  const d1=await p.evaluate(()=>{const t=document.querySelector('#detail .ykp .ykt');if(!t)return null;const vis=()=>[...t.querySelectorAll('tbody tr')].filter(r=>getComputedStyle(r).display!=='none').length;const a=vis();const bt=document.querySelector('#detail .ykmore');bt&&bt.click();return {all:t.querySelectorAll('tbody tr').length,before:a,after:vis()};});
  ok(d1&&d1.all===want[T.props[0].name].rows[0]&&d1.before===10&&d1.after===d1.all,'③詳細：役物の明細 '+JSON.stringify(d1));
  /* 登録画面：明細の1行を変える→合計が自動→保存→開き直し */
@@ -58,7 +58,7 @@ async function insert(ctx){const p=await ctx.newPage();p.on('dialog',d=>d.accept
  /* ⑦（§1047）iPad縦（820px）：役物の明細の表の名前が切れない（前は表が344pxで10行切れた） */
  ctx=await b.newContext({viewport:{width:820,height:1180},screen:{width:820,height:1180},isMobile:true,hasTouch:true,deviceScaleFactor:1,userAgent:'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',serviceWorkers:'block'});await insert(ctx);
  p=await ctx.newPage();await p.addInitScript(()=>{sessionStorage.setItem('nn_vm_view','list');});await p.goto('http://localhost:8899/'+FILE);await p.waitForTimeout(3500);
- const ip=await p.evaluate(names=>{const x=props.find(q=>q.name===names);nnGoDetail(x.id);return new Promise(r=>setTimeout(()=>{const P=document.querySelector('#detail .ykp');r(P?{cut:[...P.querySelectorAll('.ykt td.n')].filter(td=>td.offsetParent&&td.scrollWidth>td.clientWidth+1).length}:null);},1500));},T.props[2].name);
+ const ip=await p.evaluate(names=>{const x=props.find(q=>q.name===names);selectedId=x.id;showView('list');openDetailFull();return new Promise(r=>setTimeout(()=>{const P=document.querySelector('#detail .ykp');r(P?{cut:[...P.querySelectorAll('.ykt td.n')].filter(td=>td.offsetParent&&td.scrollWidth>td.clientWidth+1).length}:null);},1500));},T.props[2].name);
  ok(ip&&ip.cut===0,'⑦iPad縦：役物の明細の名前が切れない '+JSON.stringify(ip));await ctx.close();
  }catch(e){ ok(false,'途中で止まった（'+String(e.message).split('\n')[0].slice(0,100)+'）'); }
  console.log(NG?'★NG '+NG+'件':'全部○');await b.close();})();

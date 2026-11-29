@@ -49,8 +49,11 @@ const vis=`e=>{ if(!e) return false; const q=e.getBoundingClientRect(); return q
     const sel=await p.waitForFunction(()=>!!document.querySelector('#list .pcard select, .nnpick, .edpop, [class*="pick"]'),null,{timeout:3000}).then(()=>true).catch(()=>false);
     ok(sel,'④ステータスを押すと選ぶ箱が出る');
     await p.keyboard.press('Escape');
+    /* ★PC の「詳細」は新しいタブで開く（§1584）。開いたタブで詳細が出ているか（タブが開かなければこのページで） */
+    const pop=c.waitForEvent('page',{timeout:5000}).catch(()=>null);
     await p.click('#list .pcard:nth-child(2) > .yon .ygo');
-    const det=await p.waitForFunction(()=>{ const m=document.getElementById('mainview'); return m&&m.classList.contains('show-detail'); },null,{timeout:5000}).then(()=>true).catch(()=>false);
+    const np=await pop; const q=np||p; if(np) await np.waitForLoadState('load');
+    const det=await q.waitForFunction(()=>{ const m=document.getElementById('mainview'); return m&&m.classList.contains('show-detail'); },null,{timeout:8000,polling:200}).then(()=>true).catch(()=>false);
     ok(det,'④「詳細」で詳細が開く');
     ok(p._errs.length===0,'エラーなし',p._errs.slice(0,2).join(' / '));
     await c.close(); }
@@ -58,9 +61,10 @@ const vis=`e=>{ if(!e) return false; const q=e.getBoundingClientRect(); return q
     const r=await p.evaluate(()=>{ const cs=[...document.querySelectorAll('#list .pcard')]; cs.forEach(c=>c.classList.remove('nnoff'));
       let bad1=0, badN=0, n1=0; cs.forEach(c=>{ const n=c.querySelectorAll(':scope > .yon .yrc').length, more=!!c.querySelector(':scope > .yon .ymore'), sh=c.querySelectorAll(':scope > .yon .yshots .ysh').length, m=c.querySelectorAll(':scope > .yon .yshm').length;
         const nop=!!c.querySelector(':scope > .yon .yshots.nop');   /* §1352 写真が無いときは メモ＋「写真を足す」 */
-        if(n<=1&&!more){ n1++; if(nop? (sh!==1||!c.querySelector(':scope > .yon .ynote .ymemo')) : (sh!==3||m!==1)) bad1++; const e=c.querySelector(':scope > .yon .ysh'); if(e&&(e.offsetWidth<40||e.offsetHeight<40)) bad1++; } else if(sh||m) badN++; });
+        /* ★§1365（11-22z 本人「屋根1つの現場にもメイン写真の前に写真を出して。その代わり屋根の箇所には屋根しか書かない」）で写真2〜4の帯（.yshots）はやめた → どの札にも出ない */
+        if(n<=1&&!more){ n1++; if(c.querySelector(':scope > .yon .yshots')||sh||m) bad1++; } else if(sh||m) badN++; });
       return {n1,bad1,badN}; });
-    ok(r.n1>0&&r.bad1===0,'⑥屋根1つのカードに写真2〜4の帯（3マス＋他・1マス40px以上）',JSON.stringify(r));
+    ok(r.n1>0&&r.bad1===0,'⑥屋根1つのカードにも写真2〜4の帯は出さない（§1365・屋根の箇所には屋根だけ）',JSON.stringify(r));
     ok(r.badN===0,'⑥屋根2つ以上には帯を出さない',r.badN+'枚');
     const fc=p.waitForEvent('filechooser',{timeout:4000}).then(()=>true).catch(()=>false);
     await p.click('#list .pcard > .yon .ysh:not(.has)');

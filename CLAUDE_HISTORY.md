@@ -24873,3 +24873,13 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 残り105本の結果（11-30 6:38）：○76本。★NG のうち直した8本（chipsrow・multiko・pcdetail・phone_card・roofcw・rtfit・shoryu、srchime は揺れ）。
   **まだ★NGの21本**（どれも「作り替えより前の札・帯・表の細かい寸法」を測る形。中身を見た範囲では製品の不具合は見つかっていない。次の巡回で1本ずつ今の作りに合わせる）：
   moto1line・motowide・pc4・pcassp・pcband・pchead・pcview・pickbtn・rectools・regv5・rf1date・rfmlay・sbperf・spcrop・sttpc・sttphone・tbl3phone2・ttl2gap・yakumeisai・yakumono・yoko4。
+
+### 1606. 作り替えの残りの片付け（11-30 午前・本人「作り替えの残ってるやつとかを綺麗にして」）①（2026-11-30g）
+- **製品の直し**：スマホのダッシュボード「ステータス分布」の表が、幅393で置き場より3px広く（368／365px）、右の枠が切れて横に3pxだけ揺れていた。
+  スマホの表の余白 3px→2.5px（`.st-tbl td`）。393・414・430・375 とも置き場に収まる。sttphone ○。
+- **引退10本**（_check/_retired/README.md に理由）：スマホの古い札の6本（§1010〜1021 → §1123 の .spn）・PC 2列 案B の3本（→ §1345 横長4段）・pcband（→ §1323 ほか）。
+- **今の作りに合わせた**：spcrop（11-18zp で札のふちは PC と同じ縁取り・いまの段階は黄色いふち）・sttpc（§1269 入らない幅では円グラフは表の下）・
+  yoko4（④ 詳細は新しいタブ／⑥ §1365 で屋根1つの写真の帯はやめた）・yakumeisai（詳細はこのページで開く）・pickbtn（§1079 で #dz はマス目そのもの）・
+  rectools（「表一覧」→「表形式」）・pcassp（見出しは緑のグラデーション・.pcx）・regv5（PC は新規防水が横並びになり、線ではなく平場の絵で示す）。
+- 残し：`tbl3phone2`（スマホの施工中の表で仕様5個の行が 261px／目安 260px。前の版も同じ。目安を勝手に変えない＝本人に確認）・`sbperf`（§612 の判断待ち）。
+- ★ダイエットの候補として気づいたもの：§1365 で使われなくなった横長4段の `.ysh` 系・PC の新規登録の平場の線（::before・メーカーの欄の下に隠れて見えない）。

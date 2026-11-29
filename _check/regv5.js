@@ -27,7 +27,8 @@ const r=await p.evaluate(()=>{const rf=document.querySelector('#f_kouji .rf'); c
     tateSame:tate.querySelector('.kob').classList.contains('same'),
     small:!!rf.querySelector('.nstd small, .rfspec small')&&/他の部位も同じ/.test(rf.textContent)};});
 ok(/solid/.test(r.outline),T+'① 平場の行が枠で囲われている',r.outline);
-ok(r.line&&r.lineUnderImg&&r.lineH>=r.gap,T+'① 新規防水の絵の真下から平場まで線がつながる','すき間'+r.gap+'px 線'+r.lineH+'px');
+if(ph) ok(r.line&&r.lineUnderImg&&r.lineH>=r.gap,T+'① 新規防水の絵の真下から平場まで線がつながる','すき間'+r.gap+'px 線'+r.lineH+'px');
+else ok(r.stdImg&&r.stdImg===r.roofImg,T+'① 平場の欄に新規防水と同じ工法の絵（PC は メーカー・製品名・新規防水が横に並ぶ作りになり、絵は平場の真上に来ない）',r.stdImg.split('/').pop());
 /* 新規防水の欄は高画質版（icons/kq/…）に差し替わるので、絵の「名前」で比べる */
 const nm=u=>String(u||'').split('?')[0].split('/').pop().replace(/\.(png|webp|jpg)$/,'').replace(/^kou_/,'').replace(/_h\d+$/,'').replace(/_hq$/,'');
 ok(r.stdVis==='visible'&&r.stdImg&&nm(r.stdImg)===nm(r.roofImg),T+'② 平場のボタン＝新規防水と同じ絵',nm(r.stdImg)+' / '+nm(r.roofImg));

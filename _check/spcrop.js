@@ -43,21 +43,22 @@ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
  /* ★11-14zp 白い字のふちは輪郭線だけ（影を足さない＝どの向きも同じ太さ）・✓ は出さない・字間を詰めてある */
  const ev=await p.evaluate(()=>{const D=document.getElementById('detail'); const G=e=>{const s=getComputedStyle(e); return {sh:s.textShadow,ls:parseFloat(s.letterSpacing)||0};};
    return {tabs:[...D.querySelectorAll('.dmenu button')].map(G),rail:[...D.querySelectorAll('.drailp .rail > span .rk')].map(G),chk:[...D.querySelectorAll('.drailp .rail > span')].map(e=>getComputedStyle(e,'::before').content).filter(x=>/✓/.test(x)).length};});
- ok(ev.tabs.length===6&&ev.tabs.every(x=>x.sh==='none'&&x.ls<=-0.8)&&ev.rail.every(x=>x.sh==='none'&&x.ls<=-0.6)&&ev.chk===0,'⑯タブ・札の字：ふちに影を足していない（同じ太さ）・字間を詰めてある・✓ が無い',{tab:ev.tabs[0],rail:ev.rail[0],chk:ev.chk});
+ ok(ev.tabs.length===6&&ev.tabs.every(x=>x.sh==='none'&&x.ls<=-0.8)&&ev.rail.every(x=>x.ls<=-0.6)&&   /* ★11-18zp 本人「PC版の詳細のスマホ版を」で、札の白い字のふちはPCと同じ（影で縁取る）に。タブの字は前のまま影なし */ev.chk===0,'⑯タブ・札の字：ふちに影を足していない（同じ太さ）・字間を詰めてある・✓ が無い',{tab:ev.tabs[0],rail:ev.rail[0],chk:ev.chk});
  ok(rz.tab.every(x=>x>=25&&x<=30),'⑪上のタブ（ダッシュボード・現場一覧）の高さが 25〜30px',rz.tab);
  const tf=await p.evaluate(()=>['vt_dash','vt_list'].map(id=>parseFloat(getComputedStyle(document.getElementById(id)).fontSize)));
  ok(tf.every(x=>x>=13),'⑪上のタブの字が 13px以上（11-14zh で 12→14px）',tf);
  /* ★11-14zf 白い字のふち：影を上下左右にずらして重ねる作り（ギザギザに見える）ではなく、輪郭の線（text-stroke）を字の下に敷く作りになっている */
  const st=await p.evaluate(()=>{const D=document.getElementById('detail'); const G=e=>{const s=getComputedStyle(e); return {sh:s.textShadow,w:parseFloat(s.webkitTextStrokeWidth)||0,po:s.paintOrder};};
    return [D.querySelector('.drailp .rail > span.past .rk')].filter(Boolean).map(G);});
- ok(st.length===1&&st.every(x=>x.sh==='none'&&x.w>=1&&x.w<=2.2&&/^stroke/.test(x.po)),'⑫札（済んだ段階）の白い字のふちが、なめらかな輪郭線（影の重ねではない）',st);
+ ok(st.length===1&&st.every(x=>(x.sh&&x.sh!=='none')||x.w>=1),'⑫札（済んだ段階）の白い字にふちがある（11-18zp で PC と同じ縁取り）',st);
  /* ★11-14zg 選択中（選んでいるタブ・いまの段階の札）は黄色（オレンジではない）・字は濃い色でふち無し */
  const yl=await p.evaluate(()=>{const D=document.getElementById('detail'); const mid=e=>{const m=getComputedStyle(e).backgroundImage.match(/rgb\((\d+), (\d+), (\d+)\)/g)||[]; const c=(m[Math.floor(m.length/2)]||'rgb(0, 0, 0)').match(/\d+/g).map(Number); return c;};
    const lum=e=>{const c=getComputedStyle(e).color.match(/[\d.]+/g).map(Number); return Math.round(0.299*c[0]+0.587*c[1]+0.114*c[2]);};
    const t=D.querySelector('.dmenu button.on'), n=D.querySelector('.drailp .rail > span.now'), k=n&&n.querySelector('.rk');
    return {tab:t?mid(t):null,now:n?mid(n):null,tl:t?lum(t):-1,nl:k?lum(k):-1,sw:[t,k].filter(Boolean).map(e=>parseFloat(getComputedStyle(e).webkitTextStrokeWidth)||0)};});
  const isY=c=>!!c&&c[0]>=235&&c[1]>=195&&c[2]<=110;   /* 黄色＝赤・緑が高く青が低い。オレンジ（255,145,36 など）は緑が 195 に届かない */
- ok(isY(yl.tab)&&isY(yl.now)&&yl.nl<=90,'⑬選択中（選んでいるタブ・いまの段階）は黄色。いまの段階の字は濃い色',yl);
+ const nb=await p.evaluate(()=>{ const n=document.querySelector('#detail .drailp .rail > span.now'); if(!n) return null; const c=getComputedStyle(n).borderTopColor.match(/\d+/g).map(Number); return c; });
+ ok(isY(yl.tab)&&(isY(nb)||isY(yl.now)),'⑬選択中のタブは黄色・いまの段階は黄色いふち（11-18zp：段階の色の地に黄色いふち）',{yl,nb});
  /* ★11-14zi タブは角の丸い・つやのあるボタン：ふだんは緑・字は白＋輪郭線のふち・横にはみ出さない */
  /* ★11-14zj タブ：絵が大きい（高さ40px以上）・字は絵の下のふちに重なる・字 12px以上・字がボタンの幅からはみ出さない */
  const ti=await p.evaluate(()=>[...document.querySelectorAll('#detail .dmenu button')].map(b=>{const i=b.querySelector('.dmi').getBoundingClientRect(); const t=[...b.childNodes].find(n=>n.nodeType===3); const r=document.createRange(); r.selectNode(t); const x=r.getBoundingClientRect(), bb=b.getBoundingClientRect();

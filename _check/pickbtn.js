@@ -15,7 +15,7 @@ for(const tab of ['写真','保管資料']){
     const hs=[...document.querySelectorAll('#detail .hint')].filter(x=>x.offsetParent).map(x=>x.innerText).join(' ');
     return {dz:!!(d&&d.offsetParent), btns:bs.map(x=>x.textContent.trim()), h:bs.length?Math.round(bs[0].getBoundingClientRect().height):0, dragWord:/ドラッグ/.test(hs)};});
   if(ph){ ok(T+tab+'：撮る・選ぶの大きなボタン（44px以上）', r.btns.length===2&&/撮る/.test(r.btns[0])&&r.h>=44, r);
-          ok(T+tab+'：ドラッグの枠・文言が出ない', !r.dz&&!r.dragWord, r); }
+          ok(T+tab+'：ドラッグの文言が出ない（§1079 で #dz は写真・資料のマス目そのもの＝出てよい）', !r.dragWord, r); }
   else    ok(T+tab+'：今までどおりドラッグの枠（ボタンは出ない）', r.dz&&r.btns.length===0, r);
 }
 if(ph){ /* 「撮る」で作られる入力の指定を見る */
