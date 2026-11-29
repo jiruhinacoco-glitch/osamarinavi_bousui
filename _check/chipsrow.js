@@ -12,7 +12,7 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
  for(const W of [1366,1536,1920,2000]){
   const ctx=await b.newContext({viewport:{width:W,height:900},serviceWorkers:'block'}); await ctx.addInitScript(()=>{sessionStorage.setItem('nn_vm_view','list');});
   const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message.slice(0,100)));
-  await p.goto('http://localhost:8899/'+FILE); await p.waitForFunction(()=>document.querySelectorAll('#chips .dfil').length>=13,null,{timeout:10000}); await p.waitForTimeout(600);
+  await p.goto('http://localhost:8899/'+FILE); await p.waitForTimeout(1500); await p.evaluate(()=>{ try{ showView('list'); }catch(_){} });   /* 開いた直後はダッシュボード（nn_vm_view では一覧にならない） */ for(let k=0;k<50;k++){ if(await p.evaluate(()=>document.querySelectorAll('#chips .dfil').length>=13)) break; await p.waitForTimeout(200); }   /* 札が13個以上そろうまで0.2秒ごとに見る */ await p.waitForTimeout(600);
   const m=await p.evaluate(()=>{const r=e=>{const q=e.getBoundingClientRect();return {l:q.left,t:q.top,r:q.right,b:q.bottom};};
     const md=document.getElementById('nnRecordModes'), lc=document.getElementById('nnLC');
     const chips=[...document.querySelectorAll('#chips .dfil')].map(e=>({k:e.dataset.k,...r(e)}));

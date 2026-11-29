@@ -20,13 +20,15 @@ await p.evaluate(()=>openModal()); await p.waitForTimeout(400);
 const mk=await p.evaluate((NAME)=>{
   document.getElementById('f_name').value=NAME;
   const rf=document.querySelector('#f_kouji .rf'), k=rf.querySelector('.rfk');
+  /* ★今は「防水メーカー → 工法」の順（メーカーで工法の一覧をしぼる・koFlt）。田島の一覧に塩ビ S-M2 は無いので、先にメーカーを選ぶ */
+  const m0=rf.querySelector('.rfm'); m0.value='アーキヤマデ'; m0.dispatchEvent(new Event('change',{bubbles:true}));
   k.value='塩ビシート防水 機械固定(S-M2)'; k.dispatchEvent(new Event('change'));
   const arr=[...rf.querySelectorAll('.arr')];
   const H=arr.find(a=>a.dataset.k==='平場'), T=arr.find(a=>a.dataset.k==='立上り');
   H.querySelector('input').value=400; H.querySelector('input').dispatchEvent(new Event('input'));
   T.dataset.ko='ウレタン塗膜 通気緩衝工法(X-1)'; T.querySelector('input').value=20; T.querySelector('input').dispatchEvent(new Event('input'));
-  return (rf.querySelector('.rfm')||{}).value; },NAME);
-ok(mk==='アーキヤマデ','① 防水メーカーが工法から自動で入る',mk);
+  return (rf.querySelector('.rfm')||{}).value+'|'+k.value; },NAME);
+ok(mk==='アーキヤマデ|塩ビシート防水 機械固定(S-M2)','① 防水メーカー（アーキヤマデ）を選ぶと工法がしぼられ、S-M2 を選べる',mk);
 await p.evaluate(()=>saveProperty()); await p.waitForTimeout(600);
 const modalOpen=await p.evaluate(()=>document.getElementById('modalbg').classList.contains('open')); ok(!modalOpen,'保存できた（窓が閉じた）');
 await p.evaluate(()=>showView('list')); await p.waitForTimeout(500);
