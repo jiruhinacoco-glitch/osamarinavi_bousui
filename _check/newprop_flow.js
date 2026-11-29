@@ -26,8 +26,9 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  ok('④図面・積算の保存の物件一覧に新しい物件が出る', bl, c.code);
  /* ⑤新規防水の一覧 */
  await p.evaluate(()=>{ try{nnZMenuOpen();}catch(_){} }); await p.waitForTimeout(400);
- await p.locator('#nnZMenu .zmPk[data-pick="zu"]').click(); await p.waitForTimeout(600);
- await p.locator('#nnZMenu .zmCard[data-card="zu"] .zmDd[data-set="sp"]').click(); await p.waitForTimeout(400);
+ /* ★§1452 看板「平面図作成」はすぐ図面へ入り、設定の画面を通らない。設定の画面が残るのは「矩計図作成」→ そちらの新規防水の一覧で確かめる */
+ await p.locator('#nnZMenu .zmPk[data-pick="sec"]').click(); await p.waitForTimeout(600);
+ await p.locator('#nnZMenu .zmCard[data-card="sec"] .zmDd[data-set="sp"]').click(); await p.waitForTimeout(400);
  const dd=await p.evaluate(()=>({m:document.getElementById('zmDdMenu').getBoundingClientRect().top, h:document.querySelector('header').getBoundingClientRect().bottom}));
  ok('⑤新規防水の一覧は上の帯の下から開く（いちばん上の行も押せる）', dd.m>=dd.h-1, dd);
  /* ⑥作成図面の欄から入れた画像 */
