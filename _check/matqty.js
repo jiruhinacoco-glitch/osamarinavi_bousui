@@ -27,19 +27,24 @@ ok(t.includes('プライマー'+want.pr+'缶'),'プライマー '+want.pr+'缶�
 ok(t.includes('下張り'+want.sita+'巻')&&t.includes('砂付'+want.suna+'巻'),'下張り・砂付 各'+want.sita+'巻（×1.10÷8㎡）',t);
 ok(t.includes('増し張り0巻'),'増し張りは0（まだ貼っていない）',t);
 /* 置き場所：「昼画面」の左で、ツールバーのボタンと重ならない */
-const pos=await p.evaluate(()=>{ const d=document.getElementById('nnMatQty').getBoundingClientRect(), day=document.getElementById('tl_day').getBoundingClientRect();
+/* ★2026-11-29（§1585）PC は「昼画面の左に180px以上の空きがあれば そこ、無ければ右下」（place の作り）。ツールバーがタブ式で横いっぱいになり、今は右下が正しい。
+   どちらでも「ツールバーのボタンに重ならない・図の枠の中」なら○ */
+const pos=await p.evaluate(()=>{ const d=document.getElementById('nnMatQty').getBoundingClientRect(), day=document.getElementById('tl_day').getBoundingClientRect(), w=document.getElementById('canvaswrap').getBoundingClientRect();
   let hit=null; document.querySelectorAll('#toolbar button').forEach(b=>{ const r=b.getBoundingClientRect(); if(r.width>0&&b.id!=='tl_day'&&r.right>d.left&&r.left<d.right&&r.bottom>d.top&&r.top<d.bottom) hit=b.textContent.trim(); });
-  return {right:Math.round(d.right), dayLeft:Math.round(day.left), top:Math.round(d.top), dayTop:Math.round(day.top), hit}; });
-ok(pos.right<=pos.dayLeft&&Math.abs(pos.top-pos.dayTop)<3&&!pos.hit,'「昼画面」の左・同じ高さ・ボタンに重ならない',pos);
+  const topRight=(d.right<=day.left&&Math.abs(d.top-day.top)<3), inside=(d.left>=w.left-1&&d.right<=w.right+1&&d.top>=w.top-1&&d.bottom<=w.bottom+1);
+  return {right:Math.round(d.right), top:Math.round(d.top), bottom:Math.round(d.bottom), topRight, inside, hit}; });
+ok(!pos.hit&&pos.inside,'材料の札は図の枠の中で、ツールバーのボタンに重ならない（昼画面の左 または 右下）',pos);
 /* 増し張り：車止め（増し貼り0.6㎡）を2個 → 1.2㎡×1.10÷8 */
 await p.evaluate(()=>{ nnBplatePanel(); document.querySelector('#nnBpBox [data-a=put]').click(); nnPlaceAtGrid(3,3); nnBplatePanel(); document.querySelector('#nnBpBox [data-a=put]').click(); nnPlaceAtGrid(6,4); recalc(); });
-await p.waitForTimeout(600); t=await txt();
+/* ★§1585 札は recalc の 0.12秒後に書き換わる。時間で待たず、数字が出るまで条件で待つ（混んでいると 0.6秒で間に合わないことがあった） */
+const m2pre=Math.ceil(((2*(400+400)*300+400*400-200*200)/1e6*2)*1.1/8);
+await p.waitForFunction(w=>{ const d=document.getElementById('nnMatQty'); return d&&d.textContent.includes('増し張り'+w+'巻'); },m2pre,{timeout:5000}).catch(()=>{}); t=await txt();
 const m2=Math.ceil(((2*(400+400)*300+400*400-200*200)/1e6*2)*1.1/8);
 ok(t.includes('増し張り'+m2+'巻'),'役物まわりの増し貼り 1.2㎡ → 増し張り '+m2+'巻',t);
 /* 自社の仕様（同じ記号）があればそちら：プライマー 0.6kg/㎡ */
 await p.evaluate(()=>{ localStorage.setItem('nn_specs_v1', JSON.stringify({v:1,items:[{id:'x1',code:'AS-T1',name:'自社',updatedAt:Date.now(),
   steps:[{no:'1',w:'プライマー塗り',matId:'M003',matName:'水性プライマーAS',u:0.6},{no:'2',w:'改質アスファルトシート（非露出）',matId:'M068',matName:'ポリマリット25',u:null}]}]})); recalc(); });
-await p.waitForTimeout(600); t=await txt();
+await p.waitForFunction(()=>{ const d=document.getElementById('nnMatQty'); return d&&!d.textContent.includes('砂付'); },null,{timeout:5000}).catch(()=>{}); t=await txt();
 ok(t.includes('プライマー'+Math.ceil(A*0.6/17)+'缶')&&!t.includes('砂付'),'自社の仕様を優先（プライマー0.6kg/㎡・工程も自社のもの）',t);
 /* 自社の材料の荷姿（1缶14kg）があればそちら */
 await p.evaluate(()=>{ localStorage.setItem('nn_materials_v1', JSON.stringify({items:[{id:'u1',catalogId:'M003',n:'水性プライマーAS（小缶）',ou:'缶',cv:14,cu:'kg'}]})); recalc(); });

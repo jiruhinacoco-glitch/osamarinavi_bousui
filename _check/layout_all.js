@@ -40,13 +40,14 @@ const MEASURE=()=>{
   // 見切れ
   const clip=[];
   for(const el of document.querySelectorAll('body *')){if(!el.firstChild||el.children.length>3)continue;const s=getComputedStyle(el);
-    if(!/hidden|clip/.test(s.overflowX+s.overflowY))continue;if(s.textOverflow==='ellipsis')continue;if(!vis(el))continue;
+    if(!/hidden|clip/.test(s.overflowX+s.overflowY))continue;if(s.textOverflow==='ellipsis')continue;if(s.webkitLineClamp&&s.webkitLineClamp!=='none')continue;/* ★2026-11-29（§1585）行数で切りつめて「…」を出すもの（仕様・材料の説明文 .spi＝3行・全文は title）は見切れではない（下の「親の枠で切れる」と同じ扱い） */if(!vis(el))continue;
     const own=[...el.childNodes].some(c=>c.nodeType===3&&c.nodeValue.trim());if(!own)continue;
     if(el.scrollWidth>el.clientWidth+2&&el.clientWidth>0&&/hidden|clip/.test(s.overflowX)||el.scrollHeight>el.clientHeight+3&&el.clientHeight>0&&/hidden|clip/.test(s.overflowY))clip.push(desc(el)+'「'+el.textContent.trim().slice(0,14)+'」'+el.scrollWidth+'/'+el.clientWidth+'×'+el.scrollHeight+'/'+el.clientHeight);}
   // 枠の上下の余分な余白（ボタン・札・入力）
   const pad=[];
   for(const el of document.querySelectorAll('button,.btn,[class*="tag"],[class*="chip"],[class*="badge"],a[class],label[class],select')){if(!vis(el))continue;const r=el.getBoundingClientRect();if(r.height<14||r.height>90||r.width<10)continue;
     if(el.querySelector('img,svg,canvas'))continue;
+    if(el.classList.contains('nn-tall'))continue;   /* ★§1585 指で押しやすいように わざと背を高くしたボタン（スマホ40px・§1449）は余白の数に入れない */
     /* ★2026-10-08 表のセル（td.btn 等）は行の高さ（となりの2行の物件名）に合わせて伸びるのが正しい。中のボタンは別に測る */
     if(el.tagName==='TD'||el.tagName==='TH')continue;
     const txt=el.tagName==='SELECT'?null:el;let th=0;
