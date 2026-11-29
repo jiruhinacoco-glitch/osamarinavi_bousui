@@ -1,6 +1,6 @@
 /* §1022 PCの現場一覧のカード本文＝スマホと同じ並びの表（.pcx）：屋根の欄（6つ＝2段・2つ＝1段）・見切れなし・欄を押すと変更できる。使い方: node _check/pcx.js [kirokucho_demo.html] [出力png] [画面幅] */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
-const FILE=process.argv[2]||'kirokucho_demo.html',OUT=process.argv[3],W=+(process.argv[4]||2000);
+const FILE=process.argv[2]||'kirokucho_demo.html',OUT=process.argv[3],W=+(process.argv[4]||1400);   /* 1500px以上は PC2列（§1024・§1350）で .pcx の表は出ない → 1列の1400pxで */
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:W,height:1000},serviceWorkers:'block'});
 await ctx.addInitScript(()=>{sessionStorage.setItem('nn_vm_view','list');});
 const p=await ctx.newPage();p.on('pageerror',e=>console.log('pe',e.message));await p.goto('http://localhost:8899/'+FILE);await p.waitForTimeout(3000);
