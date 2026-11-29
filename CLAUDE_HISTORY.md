@@ -24611,3 +24611,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - `deepzu`（図面・積算のボタンを片っぱしから押す）：①3Dの「▶工程ごとに見る：作り方を登録する」が仕様・材料へ移り、検査ごと止まっていた
   → 検査の中だけ nnGoPage を「移らず記録」に差し替え（★ページ移動を遮断すると「表示できません」の画面に変わるので使えない）
   ②タブの名前が古い（wari・sect → wf・sec）③ツールバーはタブ式になったので、ツールバーの各タブも開いて押す。896個押してJSエラー0。
+
+### 1581. 全ページ：音の装置の「起こして」の返事の失敗が、ページのエラー「AudioContext is closed」になっていた（版名 2026-11-29zzzw／nn-cache-v1707）
+- 全体巡回の `faces3`（現場記録帳の新規登録）で JSエラー「AudioContext is closed」×4。見張ってみると `ensureRunning` の `c.resume()` が出どころ。
+- 原因：resume()・close() は「あとで返事をする」作り（Promise）。止まった装置に resume を頼んで返事を待つ間に、1秒動かないので close して作り直す（2026-08-26b の対策）
+  → 待っていた resume の返事が「閉じられた」失敗で返り、try/catch では受け止められない（同期の例外ではない）ので、ページのエラーとして出ていた。音は作り直した装置で鳴るので見た目の害は小さい。
+- 直し：全11ページの同じ音のコード（ensureRunning の resume 2か所・wake の resume・close）で、返事の失敗を `.catch(function(){})` で静かに受け止める。faces3 ○。
+- 構文チェックの BAD（記録帳2・国交省1）は前からの読み違い（注記の文の中に「<script>」の文字があって区切りを誤る）。製品の不具合ではない。
