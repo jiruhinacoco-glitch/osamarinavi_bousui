@@ -48,9 +48,9 @@ ok(!ov.inter,'くわしくの内わけは座標軸の手前で止まる（中で
 /* ④ ✥ をつかんで動かせる・位置を覚える・2回タップで元へ */
 const mv=await p.evaluate(()=>{ const r=document.querySelector('#nnMatQty .mv').getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; });
 const r0=await p.evaluate(()=>{ const r=document.getElementById('nnMatQty').getBoundingClientRect(); return {x:r.left,y:r.top}; });
-await p.mouse.move(mv.x,mv.y); await p.mouse.down(); await p.mouse.move(mv.x-400,mv.y+300,{steps:6}); await p.mouse.up(); await p.waitForTimeout(300);
+await p.mouse.move(mv.x,mv.y); await p.mouse.down(); await p.mouse.move(mv.x-400,mv.y-300,{steps:6});   /* 下へ300だと画面の下端で止まる（止めるのは正しい）→ 上へ */ await p.mouse.up(); await p.waitForTimeout(300);
 const r1=await p.evaluate(()=>{ const r=document.getElementById('nnMatQty').getBoundingClientRect(); return {x:r.left,y:r.top, saved:localStorage.getItem('nn_matqty_pos')}; });
-ok(Math.abs((r1.x-r0.x)+400)<3&&Math.abs((r1.y-r0.y)-300)<3&&!!r1.saved,'✥ で動かせて位置を覚える',{r0,r1});
+ok(Math.abs((r1.x-r0.x)+400)<3&&Math.abs((r1.y-r0.y)+300)<3&&!!r1.saved,'✥ で動かせて位置を覚える',{r0,r1});
 await p.evaluate(()=>{ recalc(); }); await p.waitForTimeout(400);
 const r2=await p.evaluate(()=>{ const r=document.getElementById('nnMatQty').getBoundingClientRect(); return {x:r.left,y:r.top}; });
 ok(Math.abs(r2.x-r1.x)<2&&Math.abs(r2.y-r1.y)<2,'描き直しても動かした位置のまま',r2);
