@@ -17,6 +17,7 @@ const F=process.argv[2]||'zumen_sekisan.html';
  await p.evaluate(()=>{ state.polys=[{pts:[{x:0,y:0},{x:20,y:0},{x:20,y:14},{x:0,y:14}],edges:[0,1,2,3].map(()=>({k:'para',h:300,w:250})),lv:0,name:'屋根①'}]; state.active=0; saveState(); draw(); });
  const at=async(gx,gy)=>{ const q=await p.evaluate(([gx,gy])=>{ const cv=document.getElementById('cv'), r=cv.getBoundingClientRect(); const k=r.width/(cv.width/devicePixelRatio);
    return {x:r.left+gx2px(gx)*k, y:r.top+gy2px(gy)*k}; },[gx,gy]); await p.mouse.click(q.x,q.y); await p.waitForTimeout(150); };
+ await p.evaluate(()=>{ try{ nnTbCat('kakou'); }catch(_){} });   /* §1532 中抜きは「加工する」の中 */
  await p.click('#tl_hole'); await p.waitForTimeout(200);
  const s1=await p.evaluate(()=>({tool, rect:!!window.__nnHoleRect, on:document.getElementById('tl_hole').classList.contains('on'), box:document.getElementById('tl_box').classList.contains('on'),
    hm:document.querySelectorAll('#hint [data-hm]').length}));
@@ -44,6 +45,7 @@ const F=process.argv[2]||'zumen_sekisan.html';
  const s5=await p.evaluate(()=>({holes:state.polys[0].holes.length, last:state.polys[0].holes.slice(-1)[0].pts.length}));
  ok('⑤「✎ 自由」で今までどおり点を打つ中抜き（3点の三角）', s5a.tool==='hole'&&!s5a.rect&&s5.holes===3&&s5.last===3, JSON.stringify({s5a,s5}));
  /* ⑥ ▭長方形（屋根） */
+ await p.evaluate(()=>{ try{ nnTbCat('kaku'); }catch(_){} });   /* 長方形は「描く」の中 */
  await p.click('#tl_box'); await p.waitForTimeout(200); await p.evaluate(()=>{ window.nnNumAsk=function(t,i,fn){ fn(null); }; }); await p.evaluate(()=>{ try{nnRoofFold(true);}catch(_){} }); await p.waitForTimeout(200); await at(22,6); await at(30,13);   /* ★2026-11-05 (22,2) はキャンバスの上の「地図から平面図を作成」ボタン、(22,6) は屋根の表（小窓）に当たっていた → 下へずらし、表もたたむ */
  const s6=await p.evaluate(()=>({tool, n:state.polys.length, rect:!!window.__nnHoleRect, holes:state.polys[0].holes.length}));
  ok('⑥▭長方形は今までどおり新しい屋根', s6.n===2&&!s6.rect&&s6.holes===3, JSON.stringify(s6));

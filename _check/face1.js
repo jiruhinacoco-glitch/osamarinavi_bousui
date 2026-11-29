@@ -132,14 +132,14 @@ const SCR=`(x,y,z)=>{ const el=T.renderer.domElement,r=el.getBoundingClientRect(
   chk('積算・設定から「防水仕様の選定」が消えた', pn.spec===true, pn.spec);
   chk('積算・設定から「下絵」が消えた', pn.upanel===true, pn.upanel);
   chk('ツールバーに「🖼 下絵」ボタンがある', pn.btn);
-  await p.click('#tl_uimg'); await p.waitForTimeout(300);
+  await p.evaluate(id=>{ try{ const b=document.getElementById(id), w=b&&b.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){} },'tl_uimg'); /* §1532 ボタンのある大項目を開く */ await p.click('#tl_uimg'); await p.waitForTimeout(300);
   const fl=await p.evaluate(()=>{
     const u=document.getElementById('upanel');
     return {float:u.classList.contains('nnFloat'), vis:getComputedStyle(u).display!=='none',
       inCanvas:!!u.closest('#canvaswrap'), x:!!u.querySelector('.nnUx')};
   });
   chk('「🖼 下絵」で作図面の上に小窓が出る', fl.float&&fl.vis&&fl.inCanvas&&fl.x, fl);
-  await p.click('#tl_uimg'); await p.waitForTimeout(300);
+  await p.evaluate(id=>{ try{ const b=document.getElementById(id), w=b&&b.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){} },'tl_uimg'); /* §1532 ボタンのある大項目を開く */ await p.click('#tl_uimg'); await p.waitForTimeout(300);
   chk('もう一度押すと閉じる', await p.evaluate(()=>getComputedStyle(document.getElementById('upanel')).display==='none'));
 
   chk('JSエラーなし', errs.length===0, errs.slice(0,2));

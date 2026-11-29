@@ -14,7 +14,7 @@ await reset();await p.evaluate(()=>{state.polys[0].pts=[{x:0,y:0},{x:6,y:0},{x:6
 await p.waitForFunction(()=>{const k=T.camera.position.toArray().join();window.__same=window.__last===k?(window.__same||0)+1:0;window.__last=k;return __same>3;});
 /* ★2026-11-29（§1583）ツールバーはタブ式。面選択は「選択する」タブの中なので、先にタブを開く */
 await p.evaluate(()=>{ const t=document.querySelector('.tbtab[data-c="sentaku"]'); if(t) t.click(); });
-await p.locator('#tl_sel_face').click();let a=await sc([2.75,.95,2.88]);await p.mouse.click(a.x,a.y);
+await p.evaluate(id=>{ try{ const b=document.getElementById(id), w=b&&b.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){} },'tl_sel_face'); /* §1532 ボタンのある大項目を開く */ await p.locator('#tl_sel_face').click();let a=await sc([2.75,.95,2.88]);await p.mouse.click(a.x,a.y);
 let chosen=await p.evaluate(()=>sel);ok(chosen?.e===2&&chosen?.f==='endB','入隅で250mm延長された実際の端面をクリックして選択',chosen);
 // 描画された選択面そのものを測る。判定関数の返り値では検算しない。
 const highlight=await p.evaluate(()=>{const list=[];T.scene.updateMatrixWorld(true);T.scene.traverse(o=>{if(o.isMesh&&o.userData.face==='endB'){const b=new THREE.Box3().setFromObject(o);list.push({min:b.min.toArray(),max:b.max.toArray(),depth:o.material.depthTest});}});return list;});

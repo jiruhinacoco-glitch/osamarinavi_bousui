@@ -10,7 +10,7 @@ const ok=(n,c,v)=>{console.log((c?'○':'★NG')+' '+n+' '+JSON.stringify(v));if
  await p.goto('https://mapplan.test/zumen_sekisan.html');await p.waitForTimeout(900);await p.evaluate(()=>{try{nnZMenuClose();}catch(_){}});
  let q=await p.evaluate(()=>{const a=document.getElementById('tl_photo'),m=document.querySelector('[data-go="photo"]');return{button:a&&a.textContent.trim(),title:a&&a.title,menu:m&&m.textContent.trim(),fn:typeof nnMapPlanOpen};});
  ok('入口名を「地図から平面図を作成」に統一',q.button.includes('地図から平面図を作成')&&q.menu.includes('Googleマップから平面図作成')&&q.title.includes('Googleマップ')&&q.fn==='function',q);
- await p.locator('#tl_photo').click();await p.waitForURL(/genba_map_v36\.html\?zumenplan=1/);await p.waitForTimeout(200);
+ await p.evaluate(id=>{ try{ const b=document.getElementById(id), w=b&&b.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){} },'tl_photo'); /* §1532 ボタンのある大項目を開く */ await p.locator('#tl_photo').click();await p.waitForURL(/genba_map_v36\.html\?zumenplan=1/);await p.waitForTimeout(200);
  q=await p.evaluate(()=>({mode:document.body.classList.contains('nn-zumen-plan'),title:document.querySelector('header h1')?.textContent.trim(),fn:typeof nnPlanPayload}));
  ok('Googleマップの平面図作成モードへ移動',q.mode&&q.title.includes('地図から平面図を作成')&&q.fn==='function',q);
  q=await p.evaluate(()=>nnPlanPayload([[43,141],[43,141.0001],[42.9999,141.0001],[42.9999,141]]));

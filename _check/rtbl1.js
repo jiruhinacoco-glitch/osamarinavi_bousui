@@ -114,7 +114,7 @@ const B=`(idx)=>{
 /* ★2026-11-05 10/22（d7bfc30）で見本が学校に差し替わった：0＝校舎棟（GL+16）・1＝階段塔屋（校舎棟の上・GL+19.5）・2＝中棟（地面から GL+12）。
    期待値は見本の数字から検査の中で計算する */
 const S0=await p.evaluate(()=>state.polys.map(q=>({name:q.name, lv:+q.lv})));
-const iT=S0.findIndex(q=>/塔屋/.test(q.name)), iM=0, iN=S0.findIndex(q=>/中棟/.test(q.name));
+const iT=S0.findIndex(q=>/塔屋/.test(q.name)), iM=0, iN=S0.findIndex(q=>/中棟/.test(q.name)||q.name==='体育館');   /* 見本の名前が変わった（中棟→体育館が「地面から立つとなりの棟」） */
 const tou0=await p.evaluate(`(${B})(${iT})`);
 ok(!!tou0 && Math.abs(tou0.h-(S0[iT].lv-S0[iM].lv))<0.05,'塔屋の躯体は校舎棟（'+S0[iM].lv+'）の上から立ち上がる（高さ'+(S0[iT].lv-S0[iM].lv)+'m）',tou0);
 /* 校舎棟を 16→10 に下げる */

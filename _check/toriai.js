@@ -93,7 +93,7 @@ const TWO=`
 
   /* --- ⑦ 一覧の小窓 --- */
   await p.evaluate(()=>setTab('zu')); await p.waitForTimeout(500);
-  await p.click('#tl_tor'); await p.waitForTimeout(500);
+  await p.evaluate(id=>{ try{ const b=document.getElementById(id), w=b&&b.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){} },'tl_tor'); /* §1532 ボタンのある大項目を開く */ await p.click('#tl_tor'); await p.waitForTimeout(500);
   const bx=await p.evaluate(()=>{
     const d=document.getElementById('nnTorBox');
     const g=x=>{const e=document.querySelector(x); return e?e.getBoundingClientRect():null;};

@@ -26,7 +26,7 @@ ok(sd.sd_clear&&!/^[^ぁ-んァ-ヶー一-龯A-Za-z0-9]/.test(sd.sd_clear.tx||'x
 const cell=await p.evaluate(()=>{document.getElementById('sd_cell').click();return (document.querySelector('#sd_cell .tbtx')||{}).textContent;});
 ok(/mm|m$/.test(cell||''),'▦マスは数値の文字が残る（絵が付いても）',cell);
 // 押し出し（3Dタブ）
-await p.evaluate(()=>setTab('d3'));
+await p.evaluate(()=>{ setTab('d3'); try{ nnTbCat('kakou'); }catch(_){} });   /* §1532 押し出しは「加工する」のときだけ出す */
 await p.waitForTimeout(2500);
 const ext=await p.evaluate(()=>{const b=document.getElementById('d3ext');return b?{img:!!b.querySelector('img.tbi'),hasimg:b.classList.contains('hasimg'),tx:(b.querySelector('.tbtx')||{}).textContent||''}:null;});
 ok(ext&&ext.hasimg,'3Dの「押し出し」に絵が付いた',ext);
