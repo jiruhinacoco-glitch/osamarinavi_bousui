@@ -24870,3 +24870,6 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   `shoryu`：PC の nnGoDetail は新しいタブ → このページで openDetailFull。全40項目○。
 - この朝の巡回（4:13〜7:00）のまとめ：製品の直し6件（§1596 作成図面の書類リンク・§1597 登録の「・」・§1599 壊れた物件データで一覧が止まる・
   §1602 検索・§1603 iPad の役物の行・§1605 提出書類の絵を軽く）、検査の直し・書き直し 約35本、引退・移動1本（kai1shot→_tools）。
+- 残り105本の結果（11-30 6:38）：○76本。★NG のうち直した8本（chipsrow・multiko・pcdetail・phone_card・roofcw・rtfit・shoryu、srchime は揺れ）。
+  **まだ★NGの21本**（どれも「作り替えより前の札・帯・表の細かい寸法」を測る形。中身を見た範囲では製品の不具合は見つかっていない。次の巡回で1本ずつ今の作りに合わせる）：
+  moto1line・motowide・pc4・pcassp・pcband・pchead・pcview・pickbtn・rectools・regv5・rf1date・rfmlay・sbperf・spcrop・sttpc・sttphone・tbl3phone2・ttl2gap・yakumeisai・yakumono・yoko4。
