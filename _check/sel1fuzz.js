@@ -23,6 +23,7 @@ const RES=[]; const ok=(n,c,ex)=>RES.push((c?'○':'★NG')+' '+n+(ex!==undefine
   await p.waitForTimeout(2500);
   await p.evaluate(()=>{ try{ if(!nnSheet1On()) nnSheet1Toggle(); }catch(_){} });
   /* 屋根ごとに：平場の点（決まった並び）と、各辺の天端のまん中・1/4 */
+  await p.evaluate(y=>{ window.__yaku=y; }, process.env.YAKU==='1');
   const targets=await p.evaluate(NPT=>{ const s=state.scaleM||0.5, out=[];
     let seed=7; const rnd=()=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; };
     state.polys.forEach((poly,pi)=>{ let sp=null; try{ sp=specOfPoly(poly); }catch(_){} if(!sp||sp.type!=='sheet') return;   /* 塗膜などの屋根にはシートが無い＝光らないのが正しい */
@@ -32,6 +33,10 @@ const RES=[]; const ok=(n,c,ex)=>RES.push((c?'○':'★NG')+' '+n+(ex!==undefine
       for(let i=0;i<N;i++){ const e=(poly.edges||[])[i]||{}; if(!(e.k==='para'&&e.h>0&&e.w>0)) continue; const A=P[i], B=P[(i+1)%N], L=Math.hypot(B.x-A.x,B.y-A.y); if(L*s<2) continue;
         let nx=-(B.y-A.y)/L, ny=(B.x-A.x)/L; const mx=(A.x+B.x)/2, my=(A.y+B.y)/2; if(!inside(mx+nx*0.5,my+ny*0.5)){ nx=-nx; ny=-ny; }
         [0.5,0.27].forEach(t=>{ const x=A.x+(B.x-A.x)*t, y=A.y+(B.y-A.y)*t, inw=(e.w/1000)/2/s; out.push({pi, kind:'天端', ei:i, x:(x+nx*inw)*s, z:(y+ny*inw)*s}); }); } });
+    /* 役物（ドレン・脱気筒など）：その上をタップ → 役物まわりの防水層が光る（YAKU=1 のとき） */
+    if(window.__yaku) (state.parts||[]).forEach((pt,k)=>{ const pi=state.polys.findIndex(q=>{ const P=q.pts, N=P.length; let c=false; for(let a=0,j=N-1;a<N;j=a++){ const u=P[a], v=P[j]; if(((u.y>pt.y)!==(v.y>pt.y))&&pt.x<(v.x-u.x)*(pt.y-u.y)/(v.y-u.y)+u.x) c=!c; } return c; });
+      if(pi<0) return; let sp=null; try{ sp=specOfPoly(state.polys[pi]); }catch(_){} if(!sp||sp.type!=='sheet') return; const P=nnPartsLib().find(x=>x.id===pt.p)||{}, nm=P.name, ya=state.polys[pi].yaku&&state.polys[pi].yaku[nm]&&+state.polys[pi].yaku[nm].a>0;
+      out.push({pi, kind:'役物', part:k, x:pt.x*s, z:pt.y*s, none:!(ya||+P.addM2>0)}); });   /* 面積の入っていない役物＝選べない（何も光らないのが正しい・§1589） */
     return out; },NPT);
   const bad=[]; let tried=0, skipped=0;
   for(const t of targets){
@@ -41,7 +46,7 @@ const RES=[]; const ok=(n,c,ex)=>RES.push((c?'○':'★NG')+' '+n+(ex!==undefine
     await p.waitForFunction(()=>{ try{ const q=T.camera.getWorldPosition(new THREE.Vector3()).toArray().map(v=>v.toFixed(3)).join(','); if(window.__q===q){ window.__n=(window.__n|0)+1; } else { window.__q=q; window.__n=0; } return (window.__n|0)>=6; }catch(_){ return false; } },null,{timeout:15000,polling:60}).catch(()=>{});
     const sp=await p.evaluate(t=>{ const el=T.renderer.domElement,R=el.getBoundingClientRect();
       /* その点の、いちばん上の屋根の本体の面（上から光線） */
-      const own=[]; T.group.traverse(o=>{ if(o.isMesh&&o.visible&&o.userData&&o.userData.nnRoofOwner===t.pi) own.push(o); });
+      const own=[]; T.group.traverse(o=>{ if(!o.isMesh||!o.visible) return; if(t.kind==='役物'){ let q=o; while(q&&!(q.userData&&q.userData.partIdx!=null)) q=q.parent; if(q&&q.userData.partIdx===t.part) own.push(o); } else if(o.userData&&o.userData.nnRoofOwner===t.pi) own.push(o); });
       const rc=new THREE.Raycaster(); rc.set(new THREE.Vector3(t.x,60,t.z),new THREE.Vector3(0,-1,0)); const h=rc.intersectObjects(own,false)[0]; if(!h) return null;
       const q=h.point.clone().project(T.camera), x=R.left+(q.x*.5+.5)*R.width, y=R.top+(-q.y*.5+.5)*R.height;
       /* カメラから見て最初に当たる物が その面か（役物などに隠れていれば試さない） */
@@ -55,7 +60,8 @@ const RES=[]; const ok=(n,c,ex)=>RES.push((c?'○':'★NG')+' '+n+(ex!==undefine
       H.traverse(o=>{ if(o.isLineSegments||o.isMesh){ const a=o.geometry&&o.geometry.attributes.position; if(!a) return; for(let i=0;i<a.count;i++){ x0=Math.min(x0,a.getX(i)); x1=Math.max(x1,a.getX(i)); z0=Math.min(z0,a.getZ(i)); z1=Math.max(z1,a.getZ(i)); } } });
       const g=0.35; return {inside:w[0]>=x0-g&&w[0]<=x1+g&&w[2]>=z0-g&&w[2]<=z1+g, box:[x0,x1,z0,z1].map(v=>+v.toFixed(2))}; },sp.w);
     tried++;
-    if(r.none||!r.inside) bad.push((t.kind+' '+t.pi+(t.ei!=null?(' 辺'+(t.ei+1)):'')+' @('+sp.w[0].toFixed(2)+','+sp.w[2].toFixed(2)+') → '+(r.none?'光らない':'光った範囲 x'+r.box[0]+'〜'+r.box[1]+' z'+r.box[2]+'〜'+r.box[3])));
+    if(t.none){ if(!r.none) bad.push(t.kind+' '+t.part+' （面積なし）@('+sp.w[0].toFixed(2)+','+sp.w[2].toFixed(2)+') → 選べないのに光っている x'+r.box[0]+'〜'+r.box[1]+' z'+r.box[2]+'〜'+r.box[3]); }
+    else if(r.none||!r.inside) bad.push((t.kind+' '+t.pi+(t.ei!=null?(' 辺'+(t.ei+1)):'')+' @('+sp.w[0].toFixed(2)+','+sp.w[2].toFixed(2)+') → '+(r.none?'光らない':'光った範囲 x'+r.box[0]+'〜'+r.box[1]+' z'+r.box[2]+'〜'+r.box[3])));
     await p.evaluate(()=>{ try{ const x=[...document.querySelectorAll('button')].find(b=>b.offsetWidth&&b.textContent.trim()==='✕'&&b.closest('[class*=card],[id*=Sheet1],[id*=sel]')); if(x) x.click(); }catch(_){} });
   }
   const msgs=bad.filter(x=>typeof x==='string');
