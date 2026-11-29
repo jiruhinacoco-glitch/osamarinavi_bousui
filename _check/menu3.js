@@ -4,7 +4,7 @@
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 let ng=0; const ok=(c,t,v='')=>{ if(!c) ng++; console.log((c?'○':'★NG ')+' '+t+'  '+v); };
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
-for(const W of [1600,2000,2560]){
+for(const W of [1600,2560]){   /* 1つの幅に約2分かかる → 2000 は外した（1600 と 2560 で挟む） */
   console.log('\n===== 画面幅 '+W+'px =====');
   const ctx=await b.newContext({viewport:{width:W,height:950}});
   const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
@@ -66,8 +66,8 @@ for(const W of [1600,2000,2560]){
       ex:g('.pexist .ebox'), card:Math.round(c.getBoundingClientRect().height/Z)};
   });
   console.log('   タグ', JSON.stringify(t));
-  ok(t.dtag && t.dtag.fs>=12,'不具合タグの文字が大きくなった（12→13.5px）', t.dtag&&t.dtag.fs+'px');
-  ok(t.dtag && t.dtag.h<=24,'枠の高さは変わっていない', t.dtag&&t.dtag.h+'px');
+  /* ★カードには不具合タグを出さない（本人「現場カードには表示しなくてよい」・§1103 で症状の組も隠した）。出ていないことを見る */
+  ok(!t.dtag||t.dtag.h===0,'カードには不具合タグを出さない', t.dtag&&t.dtag.h+'px');
   /* プルダウンの文字 */
   /* ★§1112h（11-12h）で写真の下の箱は .pexn に作り直し、.pexist（既存防水のプルダウン）は隠した。札の上に見えているプルダウンだけを測る（無ければ測らない） */
   const selFs=await p.evaluate(()=>{ const s=[...document.querySelectorAll('#list .pcard select')].filter(e=>e.offsetParent); return s.length? Math.max(...s.map(e=>+parseFloat(getComputedStyle(e).fontSize).toFixed(1))):0; });
