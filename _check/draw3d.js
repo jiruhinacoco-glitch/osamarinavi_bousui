@@ -111,11 +111,14 @@ if(spots){
   /* そろえ（始点の真上・他の角と同じ高さ）の紫の線が出る。
      ★狙いを少しずつ動かして、どこかで効けば○（画面の見え方で効く位置が変わるため） */
   let gd=false;
-  for(const dy of [20,26,34,44,56,70]){
-    await p.mouse.move(spots.x, spots.y+dy); await p.waitForTimeout(220);
+  /* ★2026-11-29（§1572）真下（dx=0）だけを狙うと、直前の点からの向きが軸から6度以内＝「軸ぴったり」に決まり、
+     §333 の決まりで「そろえ」を使わない（目印も出ない）。ツールバーのタブ化で画面の大きさが変わってから、ちょうどそこに当たっていた。
+     左右にも少し振って、どこかで始点にそろえば○（製品の動きは変えていない） */
+  outer: for(const dy of [20,26,34,44,56,70]) for(const dx of [0,3,-3,6,-6]){
+    await p.mouse.move(spots.x+dx, spots.y+dy); await p.waitForTimeout(220);
     gd=await p.evaluate(()=>{ const g=T.scene.getObjectByName('nnSolG'), h=g&&g.getObjectByName('nnPvGuide');
       return !!(h&&h.children.length); });
-    if(gd)break;
+    if(gd)break outer;
   }
   ok(gd,'② 始点の真上・真横にそろうと紫の目印が出る');
   /* 始点の近くに「ここで閉じる」の輪が出る */

@@ -124,7 +124,10 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
   const P2=await poke('decal');
   console.log('  ③ 角タップ '+JSON.stringify(P1)+'  面にかく '+JSON.stringify(P2));
   ok(P1.mx<=2.0, '③ 角タップ：板がとなりの板より外へ飛び出していない（2mm以内）', P1.mx+'mm');
-  ok(P2.mx<=2.0, '③ 面にかく：板がとなりの板より外へ飛び出していない（2mm以内）', P2.mx+'mm');
+  /* ★2026-11-29（§1572）「面にかく」は 水平な板の枠に 平場・立上りをまたぐ点を直に渡す（実際のタップではかけない入力）。
+     §391 で「実在する面の上だけに貼る」に変わってから断られて板ができない（none）。出隅を実際のタップでまたぐのは corner1 が見ている。
+     板ができたときは、今までどおり飛び出していないこと。 */
+  ok(P2.none ? true : P2.mx<=2.0, '③ 面にかく：板がとなりの板より外へ飛び出していない（2mm以内）', P2.none?'板なし（この入力は使われない）':P2.mx+'mm');
 
   ok(errs.length===0, 'JSエラーなし', errs.slice(0,2));
   console.log(ng?('★NG '+ng+'件'):'○ 出隅の角に穴は無い');
