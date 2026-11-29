@@ -2759,7 +2759,9 @@ function drawBands(poly, pi, sp){
   const ptsM=poly.pts.map(p=>({x:p.x*s, y:p.y*s}));
   const holesM=(poly.holes||[]).map(hh=>hh.pts.map(p=>({x:p.x*s,y:p.y*s})));
   const PDIR=dirOf(poly);
-  const lay=wari(ptsM, holesM, sp.sheetW, state.lapMm/1000, state.endLapMm/1000, sp.rollLen, PDIR, state.chidori);
+  /* ★§1573 斜めの屋根は 流す向きの座標（-WA 回した座標）で割り付け、描くときにキャンバスを WA 回す */
+  const WA=nnWariAng(poly), ptsR=ptsM.map(q=>nnWRot(q,-WA)), holesR=holesM.map(h=>h.map(q=>nnWRot(q,-WA)));
+  const lay=wari(ptsR, holesR, sp.sheetW, state.lapMm/1000, state.endLapMm/1000, sp.rollLen, PDIR, state.chidori);
   const H=PDIR==='h';
   const toX=v=>gx2px(v/s), toY=v=>gy2px(v/s);
   ctx.save();
@@ -2771,6 +2773,7 @@ function drawBands(poly, pi, sp){
     ctx.closePath();
   });
   ctx.clip('evenodd');
+  if(WA){ const o0=gx2px(0), o1=gy2px(0); ctx.translate(o0,o1); ctx.rotate(WA); ctx.translate(-o0,-o1); }
   let n=0;
   const lapC=hexA(sp.color,.55), cutC=hexA(sp.color,.9);
   lay.bands.forEach((b,bIdx)=>{
@@ -2785,8 +2788,8 @@ function drawBands(poly, pi, sp){
     b.segs.forEach(sg=>{
       sg.pieces.forEach((pc,pci)=>{
         n++;
-        wfHit.push({pi, n, dir:PDIR, lo:b.lo, hi:b.hi, s:pc.s, e:pc.e,
-          hasNext:pci<sg.pieces.length-1, hasNextBand:b.hi< (H?Math.max(...ptsM.map(q=>q.y)):Math.max(...ptsM.map(q=>q.x)))-1e-6});
+        wfHit.push({pi, n, dir:PDIR, rot:WA, lo:b.lo, hi:b.hi, s:pc.s, e:pc.e,
+          hasNext:pci<sg.pieces.length-1, hasNextBand:b.hi< (H?Math.max(...ptsR.map(q=>q.y)):Math.max(...ptsR.map(q=>q.x)))-1e-6});
         if(pci>0){
           const prev=sg.pieces[pci-1];
           if(H){
@@ -3161,9 +3164,28 @@ function setSpec(c){ state.specCode=c; wfSel=null; renderWfSel(); saveState(); r
    その部位だけその向き。未設定なら全体の設定（state.dir）に従う。
    'short'＝その部位の外接四角形の短い辺に沿ってロールを流す
    （横長の屋根なら縦流し・縦長の屋根なら横流し）。 */
+/* ★2026-11-29zzzq（§1573）割付は「いちばん長い壁の向き」に沿って流す。斜めに建つ屋根（地図からなぞった屋根など）で、
+   前は図面の縦横に流していたので、シートが壁に対して斜めに切られていた。
+   角度＝外周のいちばん長い辺の向きを ±45度の中へ丸めたもの（ラジアン）。0.5度より小さいときは 0（縦横どおりの屋根は今までと同じ）。
+   ★同じ長さの辺が2本以上あっても、向きの差が90度の倍数なら答えは同じ（長方形・L字）。そうでないときは前の番号の辺（並び順で決まる）。 */
+function nnWariAng(poly){
+  try{
+    const P=(poly&&poly.pts)||[], n=P.length; if(n<3) return 0;
+    let best=-1, a=0;
+    for(let i=0;i<n;i++){ const A=P[i], B=P[(i+1)%n], L=Math.hypot(B.x-A.x,B.y-A.y);
+      if(L>best+1e-9){ best=L; a=Math.atan2(B.y-A.y,B.x-A.x); } }
+    const q=Math.PI/2; a=a-Math.round(a/q)*q;
+    return (Math.abs(a)<0.5*Math.PI/180)?0:a;
+  }catch(_){ return 0; }
+}
+window.nnWariAng=nnWariAng;
+/* 点を原点のまわりに a ラジアン回す（a＝nnWariAng で「図面→流す向きの座標」へは -a） */
+function nnWRot(q,a){ if(!a) return q; const c=Math.cos(a), sn=Math.sin(a); return {x:q.x*c-q.y*sn, y:q.x*sn+q.y*c}; }
+window.nnWRot=nnWRot;
 function shortDir(poly){
   let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
-  ((poly&&poly.pts)||[]).forEach(p=>{ mnx=Math.min(mnx,p.x); mxx=Math.max(mxx,p.x);
+  const WA=nnWariAng(poly);
+  ((poly&&poly.pts)||[]).map(q=>nnWRot(q,-WA)).forEach(p=>{ mnx=Math.min(mnx,p.x); mxx=Math.max(mxx,p.x);
                                       mny=Math.min(mny,p.y); mxy=Math.max(mxy,p.y); });
   if(mxx<mnx)return state.dir==='v'?'v':'h';
   return ((mxx-mnx)>=(mxy-mny))?'v':'h';        /* 横長→縦流し／縦長→横流し */
@@ -3982,8 +4004,9 @@ function wfPick(){
   for(let i=wfHit.length-1;i>=0;i--){                     /* 後勝ち＝上の帯を優先 */
     const w=wfHit[i];
     /* ★部位ごとに流し方向が違うので、帯に保存した向きで座標を読み替える */
-    const mxM=(w.dir==='h'?mouse.rawx:mouse.rawy)*s;      /* 走り方向 */
-    const myM=(w.dir==='h'?mouse.rawy:mouse.rawx)*s;      /* 帯方向 */
+    const mr=nnWRot({x:mouse.rawx*s, y:mouse.rawy*s}, -(w.rot||0));   /* ★§1573 流す向きの座標へ */
+    const mxM=(w.dir==='h'?mr.x:mr.y);      /* 走り方向 */
+    const myM=(w.dir==='h'?mr.y:mr.x);      /* 帯方向 */
     if(myM>=w.lo-1e-9 && myM<=w.hi+1e-9 && mxM>=w.s-1e-9 && mxM<=w.e+1e-9
        && insidePts(state.polys[w.pi], mouse.rawx, mouse.rawy)){ hit=w; break; }
   }
@@ -4286,7 +4309,8 @@ function wariAgg(){
     const sp=specOfPoly(p); if(!sp||sp.type!=='sheet') return;
     const ptsM=p.pts.map(q=>({x:q.x*s,y:q.y*s}));
     const holesM=(p.holes||[]).map(hh=>hh.pts.map(q=>({x:q.x*s,y:q.y*s})));
-    const lay=wari(ptsM, holesM, sp.sheetW, state.lapMm/1000, state.endLapMm/1000, sp.rollLen, dirOf(p), state.chidori);
+    const WA=nnWariAng(p);   /* ★§1573 */
+    const lay=wari(ptsM.map(q=>nnWRot(q,-WA)), holesM.map(h=>h.map(q=>nnWRot(q,-WA))), sp.sheetW, state.lapMm/1000, state.endLapMm/1000, sp.rollLen, dirOf(p), state.chidori);
     let b=idx[sp.code]; if(!b){ b=idx[sp.code]={sp:sp, code:sp.code, lens:[], nPieces:0, totalLen:0, rolls:0}; by.push(b); }
     b.lens=b.lens.concat(lay.lens); b.nPieces+=lay.nPieces; b.totalLen+=lay.totalLen;
     nPieces+=lay.nPieces; totalLen+=lay.totalLen;
@@ -5370,7 +5394,11 @@ function build3D(){
     if(sp.type==='sheet' && show3dWari){
       const BEAD_Y=lvDeck+0.016;          /* ★シート面（GL+）より少し上に出す */
       const holesM=(poly.holes||[]).map(hh=>hh.pts.map(q=>({x:q.x*s,y:q.y*s})));
-      const lay=wari(ptsM, holesM, sp.sheetW, state.lapMm/1000, state.endLapMm/1000, sp.rollLen, dirOf(poly), state.chidori);
+      /* ★§1573 斜めの屋根：流す向きの座標（-WA 回す）で割り付け・継目の位置を出し、置くときに WA 回し戻す（棒も向きを回す） */
+      const WA=nnWariAng(poly), RW=q=>nnWRot(q,-WA);
+      const lay=wari(ptsM.map(RW), holesM.map(h=>h.map(RW)), sp.sheetW, state.lapMm/1000, state.endLapMm/1000, sp.rollLen, dirOf(poly), state.chidori);
+      const dkYR=WA?((x,z)=>{ const w=nnWRot({x:x,y:z},WA); return dkY(w.x,w.y); }):dkY;
+      const seamBeadR=WA?((len,ax,cx,cy,cz,dh)=>{ const w=nnWRot({x:cx,y:cz},WA); const m=seamBead(len,ax,w.x,cy,w.y,dh); if(m){ m.rotation.order='YXZ'; m.rotation.y=-WA; } return m; }):seamBead;
       /* ★2026-08-12d 継目を描く範囲は「立上りのシートが貼りかかる線」まで。
          割り付けの計算（wari）は今までどおり屋根いっぱいで行い、
          **描くときだけ**内側の輪郭で切る。実物も、平場の継目は立上りの下に隠れる。 */
@@ -5378,19 +5406,20 @@ function build3D(){
       const cutHoles=(poly.holes||[]).map(hh=>nnInsetOutline(poly, hh.pts, hh.edges, s, 0.12));
       const HDIR=dirOf(poly)==='h';
       /* 座標の入れ替え：T2＝帯に沿う向きのスキャン用／T3＝それと直交する向きのスキャン用 */
+      const cutR=cutPts.map(RW), cutHR=cutHoles.map(hh=>hh.map(RW));   /* ★§1573 */
       const T2=q=>HDIR?q:{x:q.y,y:q.x};
       const T3=q=>HDIR?{x:q.y,y:q.x}:q;
       lay.bands.forEach((b,bi)=>{
         /* 帯境界（サイドラップ位置）の継目線 */
         if(bi>0){
-          const segs=scanSegsH(cutPts.map(T2), cutHoles.map(hh=>hh.map(T2)), b.lo+1e-5);
+          const segs=scanSegsH(cutR.map(T2), cutHR.map(hh=>hh.map(T2)), b.lo+1e-5);
           segs.forEach(sg=>{
             const len=sg[1]-sg[0]; if(len<0.05)return;
             const cx=HDIR?(sg[0]+sg[1])/2:b.lo, cz=HDIR?b.lo:(sg[0]+sg[1])/2;
             /* ★2026-08-30c 端の高さを平場の勾配から取る（勾配なしなら y1=y2=BEAD_Y） */
-            const y1=dkY(HDIR?sg[0]:b.lo, HDIR?b.lo:sg[0])+0.016;
-            const y2=dkY(HDIR?sg[1]:b.lo, HDIR?b.lo:sg[1])+0.016;
-            seamBead(len, HDIR, cx, (y1+y2)/2, cz, y2-y1);
+            const y1=dkYR(HDIR?sg[0]:b.lo, HDIR?b.lo:sg[0])+0.016;
+            const y2=dkYR(HDIR?sg[1]:b.lo, HDIR?b.lo:sg[1])+0.016;
+            seamBeadR(len, HDIR, cx, (y1+y2)/2, cz, y2-y1);
             seamCuts.push(HDIR?{ax:'z',v:b.lo}:{ax:'x',v:b.lo});
           });
         }
@@ -5408,14 +5437,14 @@ function build3D(){
         b.segs.forEach(sg=>{
           sg.pieces.forEach((p,pi)=>{
             if(pi===0)return;
-            const cross=scanSegsH(cutPts.map(T3), cutHoles.map(hh=>hh.map(T3)), p.s+1e-5);
+            const cross=scanSegsH(cutR.map(T3), cutHR.map(hh=>hh.map(T3)), p.s+1e-5);
             cross.forEach(cs=>{
               const lo=Math.max(cs[0], b.lo), hi=Math.min(cs[1], visHi);
               const len=hi-lo; if(len<0.05)return;
               const cx=HDIR?p.s:(lo+hi)/2, cz=HDIR?(lo+hi)/2:p.s;
-              const y1=dkY(HDIR?p.s:lo, HDIR?lo:p.s)+0.016;
-              const y2=dkY(HDIR?p.s:hi, HDIR?hi:p.s)+0.016;
-              seamBead(len, !HDIR, cx, (y1+y2)/2, cz, y2-y1);
+              const y1=dkYR(HDIR?p.s:lo, HDIR?lo:p.s)+0.016;
+              const y2=dkYR(HDIR?p.s:hi, HDIR?hi:p.s)+0.016;
+              seamBeadR(len, !HDIR, cx, (y1+y2)/2, cz, y2-y1);
               seamCuts.push(HDIR?{ax:'x',v:p.s}:{ax:'z',v:p.s});
             });
           });
@@ -8270,9 +8299,11 @@ header button.nn-back.nn-backimg::after{
         A.text(c0.x, c0.y+3.6, psp.code+'（シートでないため割付なし）', 2.4,'middle','#555');
         rows.push([nm0+'（'+psp.code+'）', '—', '—', '—', '—', f1(quantities(poly,sM).hira)]);
         return; }
-      const lay=wari(ptsM, holesM, psp.sheetW, sideLap, endLap, psp.rollLen, dir, state.chidori);
+      const WA=nnWariAng(poly);   /* ★§1573 斜めの屋根：流す向きの座標で割り付け、帯の絵だけ WA 回す（外形・切り抜きは回さない） */
+      const lay=wari(ptsM.map(q=>nnWRot(q,-WA)), holesM.map(h=>h.map(q=>nnWRot(q,-WA))), psp.sheetW, sideLap, endLap, psp.rollLen, dir, state.chidori);
       defs.push('<clipPath id="wc'+pi+'" clip-rule="evenodd"><path d="'+d+'"/></clipPath>');
       A.S.push('<g clip-path="url(#wc'+pi+')">');
+      if(WA) A.S.push('<g transform="rotate('+A.r2(WA*180/Math.PI)+' '+A.r2(X(0))+' '+A.r2(Y(0))+')">');
       let nP=0, sumL=0;
       lay.bands.forEach(b=>{
         const shade=(b.bi%2)?'#eef3ea':'#f8faf6';
@@ -8293,6 +8324,7 @@ header button.nn-back.nn-backimg::after{
           });
         });
       });
+      if(WA) A.S.push('</g>');
       A.S.push('</g>');
       /* 外形 */
       A.S.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="#111" stroke-width="0.65" stroke-linejoin="round"/>');
@@ -32478,7 +32510,8 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
     return out; }
   /* 平場の層（帯の座標）。R は L と同じ並び（平場でない工程は空） */
   function layOf(poly, s, L, cut){
-    var dir=(typeof dirOf==='function')?dirOf(poly):'h', T=function(q){ return dir==='v'?{x:q.y,y:q.x}:q; };
+    /* ★§1573 T＝図面（m）→帯の座標。斜めの屋根は先に -WA 回す（帰りは W2P で +WA 回す） */
+    var WA=nnWariAng(poly), dir=(typeof dirOf==='function')?dirOf(poly):'h', T=function(q){ q=nnWRot(q,-WA); return dir==='v'?{x:q.y,y:q.x}:q; };
     var ptsM=poly.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }), holes=(poly.holes||[]).map(function(hh){ return hh.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }); });
     var P0=ptsM.map(T), H0=holes.map(function(h){ return h.map(T); });
     var P=cut?cut.pts.map(T):P0, HS=cut?cut.holes.map(function(h){ return h.map(T); }):H0;
@@ -32514,7 +32547,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
         if(base) base.seams.forEach(function(sm){ if(sm.bt) o.strips.push(sm); }); }
       R.push(o);
     });
-    return {R:R, T:T};
+    return {R:R, T:T, WA:WA};
   }
   /* 立上りの辺（平場の側へ向く向き n つき） */
   function inPoly(pt,pts){ var c=false; for(var i=0,j=pts.length-1;i<pts.length;j=i++){ var a=pts[i], b=pts[j]; if(((a.y>pt.y)!==(b.y>pt.y))&&(pt.x<(b.x-a.x)*(pt.y-a.y)/((b.y-a.y)||1e-12)+a.x)) c=!c; } return c; }
@@ -32609,7 +32642,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
     sel=Math.min(sel,M.L.length-1);
     var poly=c.poly, s=c.s, cutPts=nnInsetOutline(poly, poly.pts, poly.edges, s, 0.12), cutH=(poly.holes||[]).map(function(hh){ return nnInsetOutline(poly, hh.pts, hh.edges, s, 0.12); });
     var LL=M.L.slice(0,sel+1), X=layOf(poly,s,LL,{pts:cutPts, holes:cutH}), dir=X.R.length?X.R[0].dir:'h', WL=wallsOf(poly,s,true);   /* ★2026-11-28w 「壁1枚を共有」の側の立上りにも工程の絵をかく（入隅の増し張り・立上りの工程）§1478 */
-    var W2P=function(a,c2){ return dir==='v'?{x:c2,y:a}:{x:a,y:c2}; };
+    var W2P=function(a,c2){ return nnWRot(dir==='v'?{x:c2,y:a}:{x:a,y:c2}, X.WA||0); };   /* ★§1573 帯の座標→図面（m） */
     var pos=[], col=[], pos2=[], col2=[], PT=pos, CT=col, skel=!!state.d3mkSkel;   /* ★2026-11-24f 透かす（state.d3mkSkel）：板（断熱材）の面だけ別の形にして半透明で描く */
     var put=function(V,rgb){ [0,1,2,0,2,3].forEach(function(k){ PT.push(V[k][0],V[k][1],V[k][2]); CT.push(rgb[0],rgb[1],rgb[2]); }); };
     var quad=function(a0,a1,c0,c1,h,rgb){ var P=[W2P(a0,c0),W2P(a1,c0),W2P(a1,c1),W2P(a0,c1)]; put(P.map(function(q){ return [q.x, c.dkY(q.x,q.y)+h, q.y]; }),rgb); };
@@ -32712,7 +32745,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
     var geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); geo.computeVertexNormals();
     var m=new THREE.Mesh(geo,mat()); m.name='nnMkLayer'; m.renderOrder=3; c.g.add(m);
     /* ★2026-11-29zzq 防水層単体選択（§1546）：いちばん上の工程の並び（列＝bands・1枚＝pieces）を覚えさせる。タップした点から何列目の何枚目かを引き当てる */
-    try{ var oT=X.R[X.R.length-1]; m.userData.mk1={poly:c.poly, o:oT, st:oT.st, dir:dir, dkY:c.dkY, n:X.R.length}; }catch(_){}
+    try{ var oT=X.R[X.R.length-1]; m.userData.mk1={poly:c.poly, o:oT, st:oT.st, dir:dir, wa:X.WA||0, dkY:c.dkY, n:X.R.length}; }catch(_){}
   };
   /* ---- 数量の表 ---- */
   var MIN=(document.documentElement.getAttribute('data-nnphone')==='1');   /* ★2026-11-24a スマホは最初たたんでおく（よこ向きは表が模型を隠す。◀ ▶ で工程送り・「▲ 表」で出す） */
@@ -33636,7 +33669,7 @@ function ctxAt(cx,cy){
   if(H1.length){ var h=H1[0], D=h.object.userData.mk1, st=D.st||{};
     if(st.bu!=='hira'||!(st.how==='tsuki'||st.how==='kasane'||st.how==='ita')) return {err:'この工程（'+(st.w||'')+'）はシートを並べる工程ではないので、選べません'};
     var base=h.point.y-(D.dkY?D.dkY(h.point.x,h.point.z):h.point.y);
-    return {roof:(D.poly&&D.poly.name)||'屋根', title:'工程'+(st.no||D.n)+'. '+(st.w||''), mat:(st.mat||st.w||'防水層'), dir:D.dir, list:listOf(D.o.bands, st.how!=='ita'),
+    return {roof:(D.poly&&D.poly.name)||'屋根', title:'工程'+(st.no||D.n)+'. '+(st.w||''), mat:(st.mat||st.w||'防水層'), dir:D.dir, wa:D.wa||0, list:listOf(D.o.bands, st.how!=='ita'),
       rollL:(st.how!=='ita'?+st.sl:0), rollW:+st.sw, Y:function(x,z){ return (D.dkY?D.dkY(x,z):h.point.y)+base+0.006; }, p:h.point}; }
   /* ② 屋根そのものに描いているシート（施工後の仕様・既存防水）。
      ★2026-11-29zzz 本人「平場しか選択できない。立上りとか、それ以外の部分の防水層も」（§1555）→ 最初に当たった面が 壁（縦）・天端 なら立上りのシート */
@@ -33693,8 +33726,9 @@ function baseInfo(poly,pi,ok,part){
 function flatCtx(pi, hp){
   var S=state, s=S.scaleM||0.5, poly=S.polys[pi], ok=sheetOk(poly); if(ok.err) return ok;
   var ptsM=poly.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }), holesM=(poly.holes||[]).map(function(hh){ return hh.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }); });
-  var dir=dirOf(poly), lay=wari(ptsM, holesM, ok.sp.sheetW, (S.lapMm||100)/1000, (S.endLapMm||100)/1000, ok.sp.rollLen, dir, S.chidori), y0=hp?hp.y:(+poly.lv||0);
-  var C=baseInfo(poly,pi,ok,'平場'); C.pi=pi; C.part='平場'; C.title+='　平場のシート'; C.dir=dir; C.list=listOf(lay.bands,false); C.p=hp;
+  var WA=nnWariAng(poly), RW=function(q){ return nnWRot(q,-WA); };   /* ★§1573 斜めの屋根は流す向きの座標で */
+  var dir=dirOf(poly), lay=wari(ptsM.map(RW), holesM.map(function(h){ return h.map(RW); }), ok.sp.sheetW, (S.lapMm||100)/1000, (S.endLapMm||100)/1000, ok.sp.rollLen, dir, S.chidori), y0=hp?hp.y:(+poly.lv||0);
+  var C=baseInfo(poly,pi,ok,'平場'); C.pi=pi; C.part='平場'; C.title+='　平場のシート'; C.dir=dir; C.wa=WA; C.list=listOf(lay.bands,false); C.p=hp;
   /* ★§1564 高さの基準は 屋根の床の高さの計算（nnDeckHFn・勾配込み）。そこから5cm以内の面だけ採る（壁の下の角が天端を拾って斜めに浮かないように） */
   var DK=null; try{ DK=window.nnDeckHFn?nnDeckHFn(poly):null; }catch(_){}
   var dOff=0; try{ if(DK&&hp) dOff=hp.y-DK(hp.x,hp.z); if(!(Math.abs(dOff)<0.1)) dOff=0; }catch(_){ dOff=0; }
@@ -33703,7 +33737,7 @@ function flatCtx(pi, hp){
      割付（数字）は図面の線（立上りの内側の面＝§1509）までだが、3Dはパラペットを線の内側に立てている（§1511・未着手）ので、
      切らないと枠がパラペットの中へ入り、高さ合わせが天端に当たって斜めに持ち上がった（本人「斜めになってるけど大丈夫？」・§1555） */
   var cut=nnInsetOutline(poly, poly.pts, poly.edges, s, 0), cutH=(poly.holes||[]).map(function(hh){ return nnInsetOutline(poly, hh.pts, hh.edges, s, 0); });
-  var T2=function(q){ return dir==='v'?{x:q.y,y:q.x}:q; }, T3=function(q){ return dir==='v'?q:{x:q.y,y:q.x}; };
+  var T2=function(q){ q=RW(q); return dir==='v'?{x:q.y,y:q.x}:q; }, T3=function(q){ q=RW(q); return dir==='v'?q:{x:q.y,y:q.x}; };
   var C2=cut.map(T2), H2=cutH.map(function(hh){ return hh.map(T2); }), C3=cut.map(T3), H3=cutH.map(function(hh){ return hh.map(T3); });
   C.y0=y0;
   /* ★2026-11-29zzzg 本人「フリーズした・ラグもひどい」（§1562）。前は 全部の1枚（150〜246枚）に床で切る処理（trimFloor）をかけ、1回のタップで数千回 光線を飛ばしていた（2.7秒）。
@@ -33861,7 +33895,7 @@ function tachiAt(pt, vert){
   L.forEach(function(q){ if(dd>=q.d0-1e-6&&dd<=q.d1+1e-6) hit=q; });
   C.kind='tachi'; C.hit=hit; C.all=T2.list; C.title+='　立上りのシート（辺'+(best.i+1)+'）';
   return C; }
-function W(ctx,a,c){ return ctx.dir==='v'?{x:c,z:a}:{x:a,z:c}; }
+function W(ctx,a,c){ var q=ctx.dir==='v'?{x:c,y:a}:{x:a,y:c}; if(ctx.wa) q=nnWRot(q,ctx.wa); return {x:q.x,z:q.y}; }   /* 帯の座標→3D（★§1573 斜めの屋根は +wa 回す） */
 function rectPts(ctx,q){ return [W(ctx,q.a0,q.lo),W(ctx,q.a1,q.lo),W(ctx,q.a1,q.hi),W(ctx,q.a0,q.hi)].map(function(p){ return new THREE.Vector3(p.x,ctx.Y(p.x,p.z),p.z); }); }
 function mats(){ if(!LM){ LM=new THREE.LineBasicMaterial({color:0x39ff6a, depthTest:false}); LM.userData.nnShared=1;
   FM=new THREE.MeshBasicMaterial({color:0xfff6d8, transparent:true, opacity:0.6, depthTest:false, side:THREE.DoubleSide}); FM.userData.nnShared=1;
@@ -33930,7 +33964,8 @@ function showOne(ctx){
       +'<tr><th>寸法</th><td>幅 <b>'+f2(q.W)+'</b> m'+(q.lap>0.005?'（うちサイドラップ '+f2(q.lap)+'）':'')+' × 長さ <b>'+f2(q.L)+'</b> m<small>断面に沿った長さ＝平場へ 0.12＋立上り'+(q.ch>0.005?'・面取り':'')+(q.tw>0?'・天端':'')+' '+f2(q.up)+'（立上り H'+Math.round(q.h*1000)+(q.tw>0?'・天端 '+Math.round(q.tw*1000):'')+(q.ch>0.005?'・面取りの斜め '+Math.round(q.ch*1000)+'mm':'')+'・'+(q.k==='kabe'?'壁当り':'パラペット')+'）</small></td></tr>'
       +'<tr><th>面積</th><td><b>'+f2(q.W*q.L)+'</b> ㎡</td></tr></table>');
     return; }
-  var a=(ctx.dir==='v')?ctx.p.z:ctx.p.x, c=(ctx.dir==='v')?ctx.p.x:ctx.p.z, hit=null;
+  var pr=nnWRot({x:ctx.p.x,y:ctx.p.z}, -(ctx.wa||0));   /* ★§1573 3D→流す向きの座標 */
+  var a=(ctx.dir==='v')?pr.y:pr.x, c=(ctx.dir==='v')?pr.x:pr.y, hit=null;
   /* 重なり（サイドラップ・エンドラップ）では、あとの1枚が上に載る → 当たるもののうち いちばん後ろの番号 */
   ctx.list.forEach(function(q){ if(c>=q.lo-1e-6&&c<=q.hi+1e-6&&a>=q.a0-1e-6&&a<=q.a1+1e-6) hit=q; });
   if(!hit){ try{ toast('シートの上をタップしてください'); }catch(_){} return; }
