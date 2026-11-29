@@ -7075,7 +7075,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-29zzzq';
+const NN_VER='2026-11-29zzzr';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8255,7 +8255,21 @@ header button.nn-back.nn-backimg::after{
        元請へ「どこにどのシートを何枚張るか」を示す図。
        画面の②割付タブと同じ計算（wari）をそのまま紙に流し込む。
      ============================================================ */
+  /* ★2026-11-29zzzr（§1575）本人「この図面おかしくない？なんでわざわざ傾けてる？寸法だけ…」。
+     斜めに建つ屋根は、紙の上でも斜めのまま描いていたので、図面が傾き、寸法（全体の幅・高さ）も傾いた形を囲む四角の大きさ（21.6×15.9m）になっていた。
+     → 割付図は「いちばん広いシートの屋根の、いちばん長い壁」が紙の横になるように、全部の屋根を回した写しで描く（図面のデータは変えない）。
+       寸法は建物の本当の大きさ（18×12m）になる。平面図とは向きが変わるので、そのときは注記に1行足す。 */
   window.nnWariPDF=function(){
+    let G=0;
+    try{ let best=-1; (state.polys||[]).forEach(p=>{ if(!p||!Array.isArray(p.pts)||p.pts.length<3) return; let sp=null; try{ sp=specOfPoly(p)||spec(); }catch(_){ sp=spec(); }
+        if(!sp||sp.type!=='sheet') return; let a=0; for(let i=0;i<p.pts.length;i++){ const u=p.pts[i], v=p.pts[(i+1)%p.pts.length]; a+=u.x*v.y-v.x*u.y; }
+        a=Math.abs(a); if(a>best){ best=a; G=nnWariAng(p); } }); }catch(_){ G=0; }
+    if(!G) return nnWariPDF0(0);
+    const keep=state.polys, rp=q=>Object.assign({},q,nnWRot({x:q.x,y:q.y},-G));
+    state.polys=keep.map(p=>Object.assign({},p,{pts:p.pts.map(rp), holes:(p.holes||[]).map(h=>Object.assign({},h,{pts:(h.pts||[]).map(rp)}))}));
+    try{ return nnWariPDF0(G); } finally{ state.polys=keep; }
+  };
+  const nnWariPDF0=function(G){
     if(!state.polys.length){ toast('先に屋根を作図してください'); return; }
     /* ★2026-11-28n 屋根ごとの改修仕様で割り付ける（§1470）。
        これまで図面全体の仕様（spec()）1つで全部の屋根を割り付けていた＝屋根ごとに別の仕様（シート幅・巻の長さ）を選んでいても反映されず、
@@ -8399,7 +8413,7 @@ header button.nn-back.nn-backimg::after{
      '5. 平場と立上りの継目が同じ位置に来ないよう、',
      '　 立上りは半ピッチずらして張る。',
      '6. 数量は取り都合を含む概算。実際の使用量と異なる場合がある。'
-    ].forEach(t=>{ A.text(bx0, by, t, 2.5,'start','#222'); by+=3.8; });
+    ].concat(G?['7. 長い壁を横にそろえて描いている（平面図から '+Math.abs(Math.round(G*180/Math.PI))+'° 回転）。']:[]).forEach(t=>{ A.text(bx0, by, A.fit(t,2.5,SH.ix1-2-bx0), 2.5,'start','#222'); by+=3.8; });
 
     nameBox(A,SH,'割付図','1/'+SC);
     titleStrip(A,SH,'平場シート割付図','1/'+SC+'（A'+(A3?'3':'4')+'横）','-W');

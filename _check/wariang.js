@@ -3,6 +3,7 @@
    ① 同じ形を回しても、シートの枚数・総長さ・巻数は 回す前（0度）と同じ（壁に沿って割るなら回しても変わらない）
    ② 3Dの平場の継目の棒は、壁と平行か直角（ずれ0.5度以内）
    ③ 防水層の1枚選択：タップした1枚の光る枠の辺が、壁と平行か直角
+   ④ PDFの割付図：建物を紙にまっすぐ描き、全体の寸法が本当の大きさ（18.0m・12.0m）になる（§1575・傾けて描くと 21.6×15.9）
    使い方: node _check/wariang.js [ファイル名] */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const FILE=process.argv[2]||'zumen_sekisan.html';
@@ -54,6 +55,12 @@ const SHAPE=[[0,0],[18,0],[18,7],[11,7],[11,12],[0,12]];   /* L字 18×12m */
     await p.evaluate(()=>{ try{ if(nnSheet1On()) nnSheet1Toggle(); }catch(_){} setTab('zu'); });
     await p.waitForTimeout(500);
   }
+  /* ④ PDF：書き出す中身（新しい窓へ書く HTML）を受け取り、全体の寸法の文字を見る */
+  await setRoof(30);
+  const pdf=await p.evaluate(async()=>{ let H=''; const ow=window.open; window.open=function(){ return {document:{open(){},write(h){H+=h;},close(){}},focus(){},print(){},location:{}}; };
+    try{ nnWariPDF(); }catch(e){ return {err:String(e)}; } finally{ window.open=ow; } await new Promise(r=>setTimeout(r,300));
+    const T=H.replace(/data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]+/g,''); return {w18:/>18\.0 m</.test(T), h12:/>12\.0 m</.test(T), len:H.length}; });
+  ok('④ 30度の屋根：PDFの割付図の全体寸法が 18.0m・12.0m（建物をまっすぐ描く）', pdf.w18&&pdf.h12, JSON.stringify(pdf));
   ok('ページのエラーなし', errs.length===0, errs.slice(0,2).join(' / '));
   await b.close(); console.log(RES.join('\n')); process.exit(RES.some(x=>x.startsWith('★NG'))?1:0);
 })();
