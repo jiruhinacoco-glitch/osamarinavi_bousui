@@ -81,12 +81,13 @@ await k.goto(B+'kirokucho_demo.html',{waitUntil:'load'}); await k.waitForTimeout
 const r=await k.evaluate(code=>{
   const pp=props.find(x=>x.code===code); selectedId=pp.id;
   openDetailFull(); curTab='作成図面'; renderDetail();
-  const rows=[...document.querySelectorAll('.zusv')];
+  /* ★§1079（11-08k）で作成図面は絵の並び（.ztile.sv）に。§1596 で書類のリンク（.zdc）を戻した */
+  const rows=[...document.querySelectorAll('#tabbody .ztile.sv')];
   return {name:pp.name, rows:rows.length,
-    nm:rows.length?rows[0].querySelector('.nm').textContent:'',
-    docs:[...document.querySelectorAll('.zusv .dc')].map(a=>a.textContent),
-    op:rows.length?rows[0].querySelector('.op').getAttribute('href'):'',
-    dc:rows.length?rows[0].querySelector('.dc').getAttribute('href'):''};
+    nm:rows.length?rows[0].querySelector('.znm').firstChild.textContent:'',
+    docs:rows.length?[...rows[0].querySelectorAll('.zdc')].map(a=>a.textContent):[],
+    op:rows.length?rows[0].querySelector('.zopen').getAttribute('href'):'',
+    dc:rows.length&&rows[0].querySelector('.zdc')?rows[0].querySelector('.zdc').getAttribute('href'):''};
 }, bk.first.code);
 ok(kerr.length===0,'現場記録帳でJSエラーが出ない',kerr.slice(0,2));
 ok(r.rows===1,'その物件の図面だけが出る（他の物件のは出ない）',r.rows);
@@ -102,7 +103,7 @@ const other=await p.evaluate(u=>{ const used=u;
 const r2=await k.evaluate(code=>{ const pp=props.find(x=>x.code===code);
   if(!pp) return -1;
   selectedId=pp.id; openDetailFull(); curTab='作成図面'; renderDetail();
-  return document.querySelectorAll('.zusv').length; }, other);
+  return document.querySelectorAll('#tabbody .ztile.sv').length; }, other);
 ok(r2===0,'図面を紐づけていない物件には出ない（混ざらない）',{code:other,rows:r2});
 
 /* ⑧ 「つづきから」で開くと図面が戻る */
