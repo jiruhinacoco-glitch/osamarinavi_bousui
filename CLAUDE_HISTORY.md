@@ -24838,3 +24838,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   ②全角・半角／大文字・小文字を気にしない（NFKC＋小文字）。説明の文字を「物件名・住所・番号で検索...」に（スマホでも欄に収まる）。
 - 検査 `_check/ksearch.js`（新設）：直す前 ★NG4（①全件のまま・②番号3通り）→ 直した後 全部○。exist1・listrace・recordexcel も○。
 - 別件（前から）：`ipadlist` が iPad 1024×768 で表の「役物50か所・38.」が欠けると★NG（直す前の版も同じ）。
+
+### 1603. 記録帳の一覧（iPad 1024）：屋根の役物の行の右端（メーカーの札）が切れる（2026-11-30e）
+- `ipadlist` が前の版から★NG（iPad 1024×768・屋根6つ・役物つき）。「役物｜50か所・38.5㎡｜AS-T2｜田島」の行（.pcxrf.hy > .pcxyk）が
+  中身 212px／枠 197px で、右端のメーカーの札「田島」が切れていた。
+- 直し：その行だけ `flex-wrap:wrap; row-gap:2px`（入りきらないときだけ2段になる。入る幅では今までどおり1段）。
+- 検査：ipadlist 3サイズとも ○（直す前 1024 で★NG）。edit1 ○。pcx・pc2col は直す前の版でも同じ★NG（別件）。
