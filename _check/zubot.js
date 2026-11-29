@@ -66,7 +66,8 @@ let ng=0; const ok=(c,m,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
       const btn=document.getElementById('tl_fit');
       if(!btn) return {exists:false};
       /* 「その他」を開く */
-      const more=document.getElementById('tl_more'); if(more) more.click();
+      const more=document.getElementById('tl_more'); try{ const w=more&&more.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){}   /* §1532 「その他」のある大項目を開く */
+      if(more) more.click();
       await new Promise(r=>setTimeout(r,250));
       const vis=!!btn.offsetParent && btn.getBoundingClientRect().width>4;
       /* わざと遠くへずらしてから押す */

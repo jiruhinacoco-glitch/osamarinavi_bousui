@@ -28,8 +28,8 @@ const d3=await p.evaluate(()=>({sky:nnSkyKind(), kinds:Object.keys(NN_SKY).join(
 ok('⑤光は スタジオ・標準・朝・昼・夕（夜は無い）・★§743 既定はスタジオ', d3.kinds==='studio,std,asa,hiru,yuu'&&d3.sky==='studio', JSON.stringify(d3));
 const fp=async(k)=>{ await p.evaluate(kk=>nnStageSet(kk),k); await p.waitForTimeout(1200);
   return await p.evaluate(()=>{ const r=T.renderer, gl=r.getContext(); r.render(T.scene,T.camera);
-    const w=64,h=64,buf=new Uint8Array(w*h*4), fw=gl.drawingBufferWidth, fh=gl.drawingBufferHeight;
-    gl.readPixels((fw>>1)-32,(fh>>1)-32,w,h,gl.RGBA,gl.UNSIGNED_BYTE,buf); let s=0; for(let i=0;i<buf.length;i+=4) s+=buf[i]+buf[i+1]*3+buf[i+2]*7;
+    const fw=gl.drawingBufferWidth, fh=gl.drawingBufferHeight, w=fw,h=fh,buf=new Uint8Array(w*h*4);   /* §1590 画面全体（真ん中64pxは見本では屋根の外になり、3通りとも同じだった） */
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,buf); let s=0; for(let i=0;i<buf.length;i+=4) s+=buf[i]+buf[i+1]*3+buf[i+2]*7;
     let aged=0,white=0; T.group.traverse(o=>{ if(o.isMesh&&o.material&&o.material.map&&o.material.color){ if(o.material.userData&&o.material.userData.nnAged) aged++; else if(o.material.color.r>0.99) white++; } });
     return {s,aged,white}; }); };
 const A=await fp(''), B=await fp('body'), C=await fp('exist');

@@ -60,10 +60,11 @@ ok('3Dに時間帯のボタンがある', s1.bar===true);
    iPhone は絵の置き場が足りなくなると中身が化け、地面が虹色のまだらになった（実機）。
    頂点の濃さだけでぼかしを作れば、化けようがない。 */
 const g1=await p.evaluate(()=>{const g=T.nnGnd; if(!g) return null;
-  const m=g.material; return {map:!!m.map, vc:!!m.vertexColors,
+  const m=g.material; return {map:!!m.map, mapPx:m.map&&m.map.image?Math.max(m.map.image.width,m.map.image.height):0, vc:!!m.vertexColors,
     a4:!!(g.geometry.attributes.color&&g.geometry.attributes.color.itemSize===4),
     tris:g.geometry.index?g.geometry.index.count/3:0, side:m.side===THREE.FrontSide};});
-ok('★地面に絵（テクスチャ）を使っていない', !!g1 && g1.map===false, JSON.stringify(g1));
+/* ★2026-11-28（3f153ba「地面の質感」）から、舗装の細かい粒の絵を1枚だけ使う。iPhone の絵の置き場に収まるよう 256px 以下に限る */
+ok('★地面の絵は 256px 以下の1枚だけ（iPhone で化けない大きさ）', !!g1 && (g1.map===false || (g1.mapPx>0&&g1.mapPx<=256)), JSON.stringify(g1));
 ok('★地面のぼかしは頂点の濃さで作っている', !!g1 && g1.vc===true && g1.a4===true && g1.tris>100,
    JSON.stringify(g1));
 ok('太陽の向きが空の絵から決まっている', !!s1.dir && s1.dir[1]>0, JSON.stringify(s1.dir));

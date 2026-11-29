@@ -18,6 +18,8 @@ const r=await pop.evaluate(()=>{ const ps=[...document.querySelectorAll('.paper'
 ck(r.n===3&&/御見積書/.test(r.h[0].replace(/\s/g,''))&&r.h[1]==='工事のご提案'&&r.h[2]==='数量根拠書','3枚：御見積書／工事のご提案／数量根拠書（'+r.h.join('｜')+'）');
 ck(r.imgs===2,'屋上の図と完成イメージ（3D）の絵が2枚入っている（'+r.imgs+'）');
 ck(/AS-T1/.test(r.txt)&&r.steps===4,'ご提案の仕様 AS-T1 と、施工の手順4工程（'+r.steps+'）');
-ck(/平場 1275\.0 ㎡/.test(r.txt),'施工面積 平場 1275.0㎡（数量根拠書の合計と同じ）');
+{ /* §1590 見本の学校が変わったので決め打ち（1275.0）をやめ、数量根拠書（3枚目）の「計」の平場と突き合わせる */
+  const g=await pop.evaluate(()=>{ const t=[...document.querySelectorAll('.paper')][2]; const m=t&&t.textContent.match(/計([\d,]+\.\d) ㎡/); return m?m[1].replace(/,/g,''):null; });
+  const a=(r.txt.match(/平場 ([\d,]+\.\d) ㎡/)||[])[1]; ck(!!g&&!!a&&a.replace(/,/g,'')===g,'施工面積の平場（'+a+'㎡）が数量根拠書の合計（'+g+'㎡）と同じ'); }
 ck(r.ed>=5,'工期・保証などは書きこめる空欄（'+r.ed+'か所）');
 console.log(NG?'★NG '+NG+'件':'全部○'); await b.close();})();

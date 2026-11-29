@@ -26,7 +26,7 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
       const r=id=>{ const e=document.getElementById(id); return e?e.getBoundingClientRect():null; };
       const ids=e=>[...e.querySelectorAll('.tbtn,.tsel')].map(x=>x.id);
       const groups=Object.fromEntries([...document.querySelectorAll('#toolbar .tbcluster')]
-        .map(e=>[e.dataset.group,ids(e)]));
+        .filter(e=>e.dataset.group).map(e=>[e.dataset.group,ids(e)]));   /* §1532 大項目のタブ（#nnTbTabs）はまとまりではない */
       const kept=[...document.querySelectorAll('#toolbar .tbcluster')].every(e=>{
         const b=[...e.querySelectorAll('.tbtn,.tsel')].filter(x=>x.offsetParent).map(x=>r(x.id));
         /* ★§523 絵のボタン(30px)と文字だけのボタン(22px)は同じ行で中央そろえ。上端ではなく中心で比べる */
@@ -57,11 +57,12 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
        g.groups.history.join(',')==='tl_undo,tl_redo'
        && g.groups.draw.join(',')==='tl_draw,tl_box,tl_circle,tl_arc'   /* ★§782 📐寸法・§786 ⊓溝・帯 を足した */
        && g.groups.display.join(',')==='tl_grid,tl_dims,tl_ang'
-       && g.groups.selection.join(',')==='tl_sel_point,tl_sel_face,tl_sel,tl_rect'
+       && g.groups.selection.join(',').indexOf('tl_sel_point,tl_sel_face,tl_sel,tl_rect')===0   /* §1555 防水層の1枚選択（tl_sel_sheet…）が後ろに足された */
        && g.groups.delete.join(',')==='tl_del,tl_rdel,tl_clear', JSON.stringify(g.groups));
-    ok('1行目は参考画像どおり戻る→描画→表示→選択→削除の順',
-       g.first.filter(x=>x!=='tl_rdel').slice(0,14).join(',')
-       ==='tl_undo,tl_redo,tl_draw,tl_box,tl_circle,tl_arc,tl_grid,tl_dims,tl_ang,tl_sel_point,tl_sel_face,tl_sel,tl_rect', g.first.join(','));
+    /* ★§1532（11-29zzc）ツールバーは大項目（描く・選択する・加工する…）に分かれ、1行目は 戻る→進む→いま開いている大項目のボタン。
+       「全部の系統が1行に並ぶ」前の参考画像の並びは、もう無い */
+    ok('1行目は 戻る→進む→（描く の大項目）描画・長方形・円',
+       /^tl_undo,tl_redo,(tl_stop,)?tl_draw,tl_box,tl_circle/.test(g.first.join(',')), g.first.join(','));
     const menus=await p.evaluate(()=>{
       const tx=id=>document.getElementById(id)?.textContent.replace(/\s+/g,'').trim()||'';
       nnTbMenuToggle('nnMoreMenu'); const more=getComputedStyle(document.getElementById('nnMoreMenu')).display!=='none';
@@ -111,10 +112,10 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
       const h=document.querySelector('header').getBoundingClientRect(), b=r('tl_save'), c=r('tl_open');
       return b.top>=h.top && c.bottom<=h.bottom+1 && b.left<c.left && c.right<=h.right+1;
     }));
-    await p.locator('#tl_more').click();
+    await p.evaluate(id=>{ try{ const b=document.getElementById(id), w=b&&b.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){} },'tl_more'); /* §1532 ボタンのある大項目を開く */ await p.locator('#tl_more').click();
     ok('平面図のその他に寸法設定が見える（空の窓を出さない）',
       await p.locator('#nnMoreMenu #tl_wfdim').isVisible());
-    await p.locator('#tl_more').click();
+    await p.evaluate(id=>{ try{ const b=document.getElementById(id), w=b&&b.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){} },'tl_more'); /* §1532 ボタンのある大項目を開く */ await p.locator('#tl_more').click();
     await p.setViewportSize({width:1600,height:900});
   }else{
     /* --- スマホ（2026-08-16f）：⋯道具は廃止・全アイコン直置き・枠なし --- */

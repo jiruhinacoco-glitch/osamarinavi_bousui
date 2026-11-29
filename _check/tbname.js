@@ -1,5 +1,5 @@
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
-const OUT='/tmp/claude-0/-home-user-osamarinavi-bousui/b1be0cae-0477-5376-b744-be793bfc684f/scratchpad/out';
+const OUT=require('os').tmpdir();   /* 前のセッションの一時フォルダを指していた */
 (async()=>{
   const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
   const ctx=await b.newContext({viewport:{width:852,height:393},deviceScaleFactor:2,isMobile:true,hasTouch:true});
@@ -13,6 +13,7 @@ const OUT='/tmp/claude-0/-home-user-osamarinavi-bousui/b1be0cae-0477-5376-b744-b
   await p.waitForTimeout(700);
   /* 削除ボタンを長押し → 名前が出る・離すと消える・機能（confirm）は動かない */
   let dialog=0; p.on('dialog',d=>{dialog++; d.dismiss();});
+  await p.evaluate(id=>{ const b=document.getElementById(id), w=b&&b.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); try{ if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){} },'tl_del');   /* §1532 隠れたボタンを押すと位置0,0（左上のホーム）を押してしまう */
   const r0=await p.evaluate(()=>{const b=document.getElementById('tl_del'); const r=b.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2};});
   await p.mouse.move(r0.x,r0.y); await p.mouse.down();
   await p.waitForTimeout(700);
@@ -42,7 +43,8 @@ const OUT='/tmp/claude-0/-home-user-osamarinavi-bousui/b1be0cae-0477-5376-b744-b
   console.log('記号だけに短くなっている:', okSym?'○':'★NG '+JSON.stringify(nm.filter(x=>x.sym.length>2)));
   console.log('長押しの名前は元の文字のまま:', okNm?'○':'★NG '+JSON.stringify(nm.filter(x=>x.nm.length<3)));
   const shown2=await (async()=>{
-    const r=await p.evaluate(()=>{const b=document.getElementById('tl_box'); const q=b.getBoundingClientRect();
+    await p.evaluate(id=>{ const b=document.getElementById(id), w=b&&b.closest('[data-nncats]'), k=w&&w.getAttribute('data-nncats'); try{ if(k&&k!=='all') nnTbCat(k.split(/\s+/)[0]); }catch(_){} },'tl_box');   /* §1532 隠れたボタンを押すと位置0,0（左上のホーム）を押してしまう */
+  const r=await p.evaluate(()=>{const b=document.getElementById('tl_box'); const q=b.getBoundingClientRect();
       return {x:q.left+q.width/2, y:q.top+q.height/2};});
     await p.mouse.move(r.x,r.y); await p.mouse.down(); await p.waitForTimeout(700);
     const t=await p.evaluate(()=>document.getElementById('nnTbName').textContent);

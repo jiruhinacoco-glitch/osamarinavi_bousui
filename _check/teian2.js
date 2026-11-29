@@ -19,9 +19,15 @@ if(has){
    return {n:ps.length, land:R(a).width>R(a).height, circ1:a.querySelectorAll('svg circle').length, rows:[...a.querySelectorAll('table tr')].map(t=>t.textContent.replace(/\s+/g,' ')),
      t2:b2.textContent.replace(/\s+/g,' '), dims:[...b2.querySelectorAll('svg text')].map(t=>t.textContent), imgs:[...b2.querySelectorAll('.pc img')].filter(i=>i.naturalWidth>0).length, cells:b2.querySelectorAll('.pc').length,
      steps:[...b2.querySelectorAll('.sp table tr')].length-1, kou:!!b2.querySelector('.kou img'), over:ps.some(x=>x.scrollHeight>x.clientHeight+2)}; });
- ck(r.n===7&&r.land,'屋根6つ → 7枚（全体1枚＋屋根ごと6枚）・A4よこ');
- ck(r.circ1===6&&/①\s*校舎棟.*平場 495\.0㎡\s*立上り 36\.0㎡\s*AS-T1/.test(r.rows[1])&&/平場 1275\.0㎡/.test(r.rows[7]),'1枚目：全体図に番号6つ・①は 平場495.0㎡ 立上り36.0㎡ AS-T1・合計 平場1275.0㎡（'+r.rows[1]+'）');
- ck(/① 校舎棟/.test(r.t2)&&/平場 495\.0㎡/.test(r.t2)&&/H300 mm/.test(r.t2)&&/改修仕様 AS-T1/.test(r.t2)&&r.dims.filter(d=>d==='42.0').length===2&&r.dims.filter(d=>d==='12.0').length===2,'2枚目：①の図に辺の長さ（42.0が2つ・12.0が2つ）・数量・立上り高さ・改修仕様（'+r.dims.join(',')+'）');
+ /* §1590 見本の学校は屋根が8つに変わった。決め打ちをやめ、図面のデータから屋根の数・面積・辺の長さを検査の中で計算する（アプリの集計関数は使わない） */
+ const H=await p.evaluate(()=>{ const s=state.scaleM||0.5, ar=P=>{ let a=0; for(let i=0;i<P.length;i++){ const u=P[i], v=P[(i+1)%P.length]; a+=u.x*v.y-v.x*u.y; } return Math.abs(a)/2*s*s; };
+   const A=state.polys.map(q=>ar(q.pts)-(q.holes||[]).reduce((t,h)=>t+ar(h.pts),0));
+   const P0=state.polys[0].pts, L=P0.map((u,i)=>{ const v=P0[(i+1)%P0.length]; return (Math.hypot(v.x-u.x,v.y-u.y)*s).toFixed(1); });
+   return {n:state.polys.length, name:state.polys[0].name, a0:A[0].toFixed(1), sum:A.reduce((t,x)=>t+x,0).toFixed(1), L}; });
+ const fmt=v=>(+v).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}), num=v=>new RegExp('平場 ('+v.replace('.','\\.')+'|'+fmt(v).replace(/[.,]/g,'\\$&')+')㎡');
+ ck(r.n===H.n+1&&r.land,'屋根'+H.n+'つ → '+(H.n+1)+'枚（全体1枚＋屋根ごと）・A4よこ（'+r.n+'枚）');
+ ck(r.circ1===H.n&&r.rows[1].indexOf(H.name)>=0&&num(H.a0).test(r.rows[1])&&/AS-T1|X-1|[A-Z]-\d/.test(r.rows[1])&&r.rows.some(t=>num(H.sum).test(t)),'1枚目：全体図に番号'+H.n+'つ・①は '+H.name+' 平場'+H.a0+'㎡・合計 平場'+H.sum+'㎡（'+r.rows[1]+'）');
+ ck(r.t2.indexOf(H.name)>=0&&num(H.a0).test(r.t2)&&/H\d+ mm/.test(r.t2)&&H.L.every(x=>r.dims.indexOf(x)>=0),'2枚目：①の図に辺の長さ（'+[...new Set(H.L)].join('・')+'）・数量・立上り高さ（'+r.dims.join(',')+'）');
  ck(r.steps===4&&r.kou,'2枚目：工法の絵と、工程・材料の表（4工程）');
  ck(r.imgs===3&&r.cells===8,'2枚目：その屋根の中で撮った写真3枚だけが入る（枠は8つ・屋根の外の1枚は入らない）（'+r.imgs+'/'+r.cells+'）');
  ck(!r.over,'どの紙も、中身が紙からはみ出していない');

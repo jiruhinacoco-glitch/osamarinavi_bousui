@@ -188,7 +188,7 @@ const solTop=await p.evaluate(()=>{
   if(it.pts&&it.pts.length>=3){
     const P=it.pts.map(q=>Array.isArray(q)?q:[q.x,q.y]);
     const cx=P.reduce((s2,q)=>s2+q[0],0)/P.length, cy=P.reduce((s2,q)=>s2+q[1],0)/P.length;
-    off=P.slice(0,4).map(q=>[cx+(q[0]-cx)*0.4, cy+(q[1]-cy)*0.4]);
+    off=P.slice(0,4).map(q=>[cx+(q[0]-cx)*0.75, cy+(q[1]-cy)*0.75]);   /* 壁の立体が3点（三角）だと 0.4 では点どうしが15px と近すぎ、3点目で閉じてしまう */
   }else{
     const mid=[(it.a[0]+it.b[0])/2,(it.a[1]+it.b[1])/2];
     const w=Math.abs(it.b[0]-it.a[0]), h=Math.abs(it.b[1]-it.a[1]);
@@ -219,10 +219,12 @@ const s0=await p.evaluate(()=>{
   const u=new THREE.Vector3().fromArray(it.u), v=new THREE.Vector3().fromArray(it.v),
         n=new THREE.Vector3().fromArray(it.n), p0=new THREE.Vector3().fromArray(it.p);
   /* ★中心は⑤で積み重ねた立体にふさがれているので、少し外し（+0.4/-0.4）を狙う */
-  const w=it.b[0]-it.a[0], h2=it.b[1]-it.a[1];
-  const c=new THREE.Vector3().copy(p0)
-    .addScaledVector(u,(it.a[0]+it.b[0])/2+w*0.4).addScaledVector(v,(it.a[1]+it.b[1])/2-h2*0.4)
-    .addScaledVector(n,it.d+0.001);
+  let U,V;
+  if(it.pts&&it.pts.length>=3){   /* ★自由な形（it.pts）：重心から1つ目の点へ 85% 寄せた所（真ん中は積み重ねた立体でふさがる） */
+    const P=it.pts.map(q=>Array.isArray(q)?q:[q.x,q.y]); const cx=P.reduce((s2,q)=>s2+q[0],0)/P.length, cy=P.reduce((s2,q)=>s2+q[1],0)/P.length;
+    U=cx+(P[0][0]-cx)*0.85; V=cy+(P[0][1]-cy)*0.85;
+  }else{ const w=it.b[0]-it.a[0], h2=it.b[1]-it.a[1]; U=(it.a[0]+it.b[0])/2+w*0.4; V=(it.a[1]+it.b[1])/2-h2*0.4; }
+  const c=new THREE.Vector3().copy(p0).addScaledVector(u,U).addScaledVector(v,V).addScaledVector(n,it.d+0.001);
   const el=T.renderer.domElement, r=el.getBoundingClientRect();
   const q=c.project(T.camera);
   return {x:r.left+(q.x*0.5+0.5)*r.width, y:r.top+(-q.y*0.5+0.5)*r.height};
@@ -244,7 +246,11 @@ ok(await p.evaluate(()=>{let n=0; T.scene.traverse(o=>{ if(o.userData&&o.userDat
 
 /* ⑧ 役物スタンプのゴースト（リアルタイムプレビュー） */
 await p.evaluate(()=>nnStamp('dakki')); await p.waitForTimeout(300);
-const roof=await p.evaluate(`(${SCR})(3.0, 0.35, 5.0)`);
+const roof=await p.evaluate(`(()=>{ const s=state.scaleM||0.5;   /* ★見本は多層。決め打ちの (3,0.35,5) は地面（屋根の外）だった → 屋根の平場で、上から光線が当たる点 */
+  for(const q of state.polys){ const xs=q.pts.map(a=>a.x), ys=q.pts.map(a=>a.y); const x=(Math.min(...xs)+Math.max(...xs))/2*s, z=(Math.min(...ys)+Math.max(...ys))/2*s;
+    const rc=new THREE.Raycaster(new THREE.Vector3(x,80,z),new THREE.Vector3(0,-1,0)); const h=rc.intersectObjects(T.group.children,true).find(h=>h.object.userData&&h.object.userData.nnRoofOwner!=null);
+    if(!h) continue; const sc=(${SCR})(h.point.x,h.point.y,h.point.z), e=document.elementFromPoint(sc.x,sc.y); if(e===T.renderer.domElement) return sc; }
+  return (${SCR})(3.0,0.35,5.0); })()`);
 await p.mouse.move(roof.x,roof.y,{steps:3}); await p.waitForTimeout(400);
 const gh=await p.evaluate(()=>{
   let g=null; T.scene.traverse(o=>{ if(o.name==='nnGhost')g=o; });
@@ -260,8 +266,9 @@ ok(await p.evaluate(()=>(state.parts||[]).length)>=1,'タップで置ける',
 /* ★2026-08-28e 置いたあとも「続けて置ける」仕様に変えた（巡回で見つけた手間の解消）。
    なのでゴーストは残ったままが正しい。消えるのは「やめた」とき。 */
 await p.mouse.move(roof.x+40,roof.y+20); await p.waitForTimeout(400);
-ok(await p.evaluate(()=>{let g=null; T.scene.traverse(o=>{ if(o.name==='nnGhost')g=o; }); return !!g;}),
-   '置いたあとも続けて置ける（ゴーストが残る）');
+/* ★2026-10-31d（8dd663e）から「1つ置いたら設置を終える」（お知らせ「設置を終了しました」）。続けて置くのはやめた → ゴーストは消える・置くモードも終わる（§1590） */
+ok(await p.evaluate(()=>{let g=null; T.scene.traverse(o=>{ if(o.name==='nnGhost'&&o.parent&&o.parent.children.length)g=o; }); return !g && !(window.nnPlacingId&&nnPlacingId());}),
+   '1つ置いたら設置が終わる（ゴーストも消える）');
 await p.evaluate(()=>{ nnPlaceStop(); });
 await p.mouse.move(roof.x+60,roof.y+30); await p.waitForTimeout(400);
 ok(await p.evaluate(()=>{let g=null; T.scene.traverse(o=>{ if(o.name==='nnGhost')g=o; }); return !g;}),

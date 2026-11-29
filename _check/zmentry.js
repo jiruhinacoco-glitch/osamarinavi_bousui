@@ -23,7 +23,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
       shadow:top.map(e=>getComputedStyle(e).boxShadow), oldFoot:document.querySelectorAll('#nnZMenu .zmFoot button').length,
       feat:pk.map(e=>e.querySelectorAll('.zmFeat .ft').length)};
   });
-  ok(nm+'：看板は4つ・この順',q.n===4&&q.names.join('|')==='平面図作成|矩計図作成|Googleマップから平面図作成|既存図面から平面図作成',q.names);
+  ok(nm+'：看板は5つ・この順（§1309 で「役物作成」を足した）',q.n===5&&q.names.join('|')==='平面図作成|矩計図作成|Googleマップから平面図作成|既存図面から平面図作成|役物作成',q.names);
   ok(nm+'：3つ目・4つ目にもできること（3D投影・積算＆見積・割付図）',q.feat[2]===3&&q.feat[3]===3,q.feat);
   ok(nm+'：右上に「保存データ一覧」「初期詳細設定」',q.top.join('|').replace(/[📂⚙]/gu,'')==='保存データ一覧|初期詳細設定'&&q.topR.every(t=>t.r>q.vw*0.6&&t.b<=q.card[0].y+40),q);
   ok(nm+'：右上のボタンに厚み（べた塗りの影）',q.shadow.every(s=>/0px [23]px 0px/.test(s)),q.shadow);
