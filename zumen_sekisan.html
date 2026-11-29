@@ -3244,7 +3244,8 @@ function nnCircSnapTh(th){ if(!isFinite(th)) return 0; const st=Math.PI/12, k=Ma
 function updateHint(){
   /* ★2026-10-03b（§575）§403 の直しが消えていた（再発）：断面図タブでも平面図の案内が出て、
      左下の「層構成」の一覧を覆っていた。断面図・3Dでは出さない（PC・スマホとも） */
-  try{ if(tab==='sec'){ const _h=document.getElementById('hint'); if(_h) _h.style.display='none'; return; } }catch(_){}
+  /* ★2026-11-29zzzk（§1566）スマホの分岐は3Dを見ていなかった：3Dに平面図の案内が出て、左下の ✥（動かす丸）・材料の札と重なった。3Dも先にここで隠す */
+  try{ if(tab==='sec'||tab==='d3'){ const _h=document.getElementById('hint'); if(_h) _h.style.display='none'; return; } }catch(_){}
   if(NN_PHONE){
     const el=document.getElementById('hint');
     el.innerHTML= tool==='draw'
@@ -7045,7 +7046,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-29zzzj';
+const NN_VER='2026-11-29zzzk';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -32672,6 +32673,17 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
   var MIN=(document.documentElement.getAttribute('data-nnphone')==='1');   /* ★2026-11-24a スマホは最初たたんでおく（よこ向きは表が模型を隠す。◀ ▶ で工程送り・「▲ 表」で出す） */
   var f2=function(v){ return (Math.round(v*100)/100).toLocaleString(); };
   var HOW={nuru:'塗る',tsuki:'突きつけ',kasane:'重ね',mashi:'増し張り',ita:'敷き並べ'}, BU={hira:'平場',tachi:'立上り',iri:'入隅'};
+  /* ★2026-11-29zzzk（§1566）PC：左下の案内カード（#d3edit「選択を押してから…」）が出ているときは、その右に置く。
+     前は ✥（動かす丸）の右だけを見ていたので、案内カードの最後の行に帯がかぶって読めなかった。
+     案内カードは選ぶと消え、外すとまた出るので、カードを描き直すたびに置き直す。 */
+  window.nnMkPlace=function(){ var w=document.getElementById('three-wrap'), b=document.getElementById('nnMkQty'); if(!b) return;
+    try{ var qp=document.getElementById('nnQuickPad'), de=document.getElementById('d3edit'), z=(window.nnPZ||1);
+      if(qp&&qp.offsetWidth&&w&&document.documentElement.getAttribute('data-nnphone')!=='1'){ var qr=qp.getBoundingClientRect(), wr=w.getBoundingClientRect(), x=qr.right;
+        if(de&&de.offsetWidth&&getComputedStyle(de).display!=='none'&&de.textContent.trim()){ var dr=de.getBoundingClientRect(); x=Math.max(x,dr.right); }
+        var L=Math.round((x-wr.left)/z+6); b.style.left=L+'px'; b.style.maxWidth='min(760px,calc(100% - '+(L+10)+'px))'; }
+      else { b.style.left=''; b.style.maxWidth=''; } }catch(_){}
+    try{ if(window.render3dEdit&&!window.render3dEdit._nnMk){ var _r3e=window.render3dEdit; window.render3dEdit=function(){ var r=_r3e.apply(this,arguments); try{ nnMkPlace(); }catch(_){} return r; }; window.render3dEdit._nnMk=1; } }catch(_){}
+  };
   window.nnMkPanel=function(){ var w=document.getElementById('three-wrap'), b=document.getElementById('nnMkQty');
     var on=(typeof tab!=='undefined'&&tab==='d3'), sel=+state.d3mk, M=on?nnMkSteps():null, R=(M&&sel>=0)?nnMkQty():null;
     /* ★2026-11-19e 作り方が未登録でも入口を出す（本人「どうやって工程まで行くの？」）。押すと 仕様・材料 のその記号の仕様へ（?spec=記号） */
@@ -32700,7 +32712,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
             if(nk!==sel2){ state.d3mk=nk; } nnMkSet(nk); } return; }
         var rg=e.target.closest('.pg input'); if(!rg) return; var nv=+rg.value, mx=+rg.max;
         if(nv>=mx) delete state.d3mkN; else state.d3mkN=nv; nnMkSet(+state.d3mk); }); }
-    try{ var qp=document.getElementById('nnQuickPad'), z=(window.nnPZ||1); if(qp&&qp.offsetWidth&&w&&document.documentElement.getAttribute('data-nnphone')!=='1'){ var qr=qp.getBoundingClientRect(), wr=w.getBoundingClientRect(); b.style.left=Math.round((qr.right-wr.left)/z+6)+'px'; } else b.style.left=''; }catch(_){}
+    nnMkPlace();
     if(!M){ b.className='chip'; b.innerHTML='<button type="button" class="op go" title="仕様・材料で、この記号の自社仕様に「作り方」（工程ごとの張り方・ラップ・増し張り）を入れると、ここで工程ごとの3Dと数量が見られます">▶ 工程ごとに見る：作り方を登録する（'+nnEsc(code0)+'）</button><button type="button" class="hd" title="この札を隠す（このタブを閉じるまで）">✕</button>'; return; }
     if(!R){ b.className='chip'; b.innerHTML='<button type="button" class="op" title="自社仕様の作り方で、工程ごとのシートの並び・継ぎ目・増し張りと数量を見る">▶ 作り方（'+nnEsc(String(M.sp.code))+'）を工程ごとに見る</button>'; return; }
     sel=Math.min(sel,R.Q.length-1);
