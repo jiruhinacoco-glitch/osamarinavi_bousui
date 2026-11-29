@@ -29,13 +29,15 @@ const FO=7.75, START=[5.00,0.15,FO];       /* 壁 y=8 の内面（立上りの�
     state.parts=[];state.d3sol=[];state.d3sheet=[]; saveState(); setTab('d3'); });
   await p.waitForTimeout(2400);
   await p.waitForFunction(()=>{try{return !!(T&&T.renderer&&T.renderer.domElement._nnFaceDrag);}catch(_){return false;}},{timeout:20000});
-  await p.addStyleTag({content:'#d3pad,#nnQuickPad,#nnCondBar,#nnSkyBar,#nnAxisBar,#nnAxisGiz,#nnD3Card,#toolbar,#nnFocusBtn,#nnQuickBar{display:none!important}'});
+  await p.addStyleTag({content:'#d3pad,#nnQuickPad,#nnCondBar,#nnSkyBar,#nnAxisBar,#nnAxisGiz,#nnD3Card,#toolbar,#nnFocusBtn,#nnQuickBar,#nnRoofTbl,#nnRoofOpen,#nnMatQty,#nnMkQty,#d3edit{display:none!important}'});
+  /* ★2026-11-29（§1569）ツールバーのタブ化（947e34ce）で3Dの画面の大きさが変わり、決め打ちのカメラでは1点目の狙いが画面の上の外（y=-9）・屋根の表の下になって打てなかった（検査が古い）。
+     屋根の表なども隠し、注視点を壁寄りにする。狙いが画面の中にあることも確かめる。 */
 
   const SCR=async(c)=>p.evaluate(c=>{ const el=T.renderer.domElement,r=el.getBoundingClientRect();
       const q=new THREE.Vector3(c[0],c[1],c[2]).project(T.camera);
       return {x:r.left+(q.x*0.5+0.5)*r.width, y:r.top+(-q.y*0.5+0.5)*r.height}; },c);
   const cam=async(ph,rr)=>{
-    await p.evaluate(({ph,rr})=>{ Object.assign(T,{theta:Math.PI*1.25, phi:ph, tx:5.0, tz:3.4, r:rr});
+    await p.evaluate(({ph,rr})=>{ Object.assign(T,{theta:Math.PI*1.25, phi:ph, tx:5.0, tz:5.6, r:rr});
       T.rev=(T.rev|0)+1; window.__q=null; window.__n=0; },{ph,rr});
     await p.waitForFunction(()=>{ try{ const q=T.camera.getWorldPosition(new THREE.Vector3()).toArray().map(v=>v.toFixed(4)).join(',');
       if(window.__q===q){ window.__n=(window.__n|0)+1; } else { window.__q=q; window.__n=0; }
@@ -69,7 +71,10 @@ const FO=7.75, START=[5.00,0.15,FO];       /* 壁 y=8 の内面（立上りの�
     await p.evaluate(()=>{ try{nnD3DrawCancel&&nnD3DrawCancel();}catch(_){}
       state.d3sheet=[]; nnSheetStart({n:'増し張り材',col:'#3f3b36',src:'t'},'draw'); });
     await p.waitForTimeout(260);
-    const s1=await SCR(START); await p.mouse.click(s1.x,s1.y); await p.waitForTimeout(320);
+    const s1=await SCR(START);
+    const inV=await p.evaluate(s=>{const r=T.renderer.domElement.getBoundingClientRect();const e=document.elementFromPoint(s.x,s.y);return s.x>r.left+10&&s.x<r.right-10&&s.y>r.top+10&&s.y<r.bottom-10&&e===T.renderer.domElement;},s1);
+    ok(inV,'【'+vn+'】1点目の狙いが3Dの画面の中にあり、上に何もかぶっていない（検査の前提）',{x:Math.round(s1.x),y:Math.round(s1.y)});
+    await p.mouse.click(s1.x,s1.y); await p.waitForTimeout(320);
     const n1=await p.evaluate(()=>{const d=window.nnD3DrawDbg&&nnD3DrawDbg();return d?d.pts.length:0;});
     ok(n1===1,'【'+vn+'】立上りに1点目が置ける',{n:n1});
     if(n1!==1) continue;
