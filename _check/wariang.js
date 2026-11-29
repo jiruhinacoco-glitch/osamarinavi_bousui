@@ -61,6 +61,18 @@ const SHAPE=[[0,0],[18,0],[18,7],[11,7],[11,12],[0,12]];   /* L字 18×12m */
     try{ nnWariPDF(); }catch(e){ return {err:String(e)}; } finally{ window.open=ow; } await new Promise(r=>setTimeout(r,300));
     const T=H.replace(/data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]+/g,''); return {w18:/>18\.0 m</.test(T), h12:/>12\.0 m</.test(T), len:H.length}; });
   ok('④ 30度の屋根：PDFの割付図の全体寸法が 18.0m・12.0m（建物をまっすぐ描く）', pdf.w18&&pdf.h12, JSON.stringify(pdf));
+  /* ⑤ 平面図PDF も同じ（§1576）：全体寸法 18.0m・12.0m、北の矢印は図を回したぶん（-30度）回っている */
+  const plan=await p.evaluate(async()=>{ let H=''; const ow=window.open; window.open=function(){ return {document:{open(){},write(h){H+=h;},close(){}},focus(){},print(){},location:{}}; };
+    try{ nnPlanPDF(); }catch(e){ return {err:String(e)}; } finally{ window.open=ow; } await new Promise(r=>setTimeout(r,300));
+    const T=H.replace(/data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]+/g,''); const m=T.match(/<g transform="rotate\(([-0-9.]+) [0-9.]+ [0-9.]+\)"><circle/);
+    /* 屋根の輪郭（ハッチの塗りの path）の線が、縦か横だけか（傾いていないか） */
+    const pm=T.match(/<path d="(M[^"]+)"[^>]*fill="url\(#hh\)"/)||T.match(/<path d="(M[^"]+Z)"/);
+    let tilt=null; if(pm){ const P=[...pm[1].matchAll(/([-0-9.]+)[ ,]([-0-9.]+)/g)].map(x=>[+x[1],+x[2]]); tilt=0;
+      for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length]; const dx=b[0]-a[0], dy=b[1]-a[1]; if(Math.hypot(dx,dy)<1) continue;
+        let g=Math.abs(Math.atan2(dy,dx)*180/Math.PI)%90; g=Math.min(g,90-g); tilt=Math.max(tilt,g); } }
+    return {tilt:tilt==null?null:+tilt.toFixed(2), north:m?+m[1]:null}; });
+  ok('⑤ 30度の屋根：平面図PDFの屋根の輪郭が紙の縦横にそろう（傾き0.5度以内）', plan.tilt!=null&&plan.tilt<=0.5, JSON.stringify(plan));
+  ok('⑤ 平面図PDFの北の矢印は、図を回したぶん回っている（-30度）', plan.north!=null&&Math.abs(((plan.north+30)%360+360)%360)<0.6, JSON.stringify(plan));
   ok('ページのエラーなし', errs.length===0, errs.slice(0,2).join(' / '));
   await b.close(); console.log(RES.join('\n')); process.exit(RES.some(x=>x.startsWith('★NG'))?1:0);
 })();
