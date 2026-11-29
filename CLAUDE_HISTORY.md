@@ -24862,3 +24862,6 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   同じ名前で差し替えたので、札の絵の URL の `?v=2026-11-11q` を `?v=2026-11-30f` に（古い絵が端末に残らないように）。sw.js の ASSETS は同じ名前のまま。
 - 検査 phone_card：列は今は6つ（見積・施工要領書・写真台帳・納まり図・見解書・その他）→「7枚」待ちを「6枚（表の見出しの数）」に。100KB以下 ○・3つの幅で1秒前後で出る ○。
 - （§1605 の続き・検査の直しだけ）`roofcw`：§1321（11-18s 本人「左右リンクしないで別々に」）で屋根の表は左右それぞれの幅 → 「左だけ広がり、右の表はそのまま」を見る。全部○。
+- （同）`pcdetail`：PC の詳細は 11-18r から新しいタブ → 開いたタブで詳細の幅を測る。横長4段の札は詳細ボタンが `.ygo`・書類が `.ydc`。3つの幅×2通りとも○。
+- 7時の時点で残っている★NG（画面の作り替えより前の細かい寸法を測る検査。製品の不具合は見つかっていない）：
+  moto1line・motowide・pc4・pcassp・pcband・pchead・pcview・pickbtn・rectools・regv5・rf1date・rfmlay・rtfit・sbperf・shoryu・spcrop（＋この後に流れるもの）。
