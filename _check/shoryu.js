@@ -20,7 +20,7 @@ const noOverlap=()=>{ const bs=[...document.querySelectorAll('#detail .nnSr .srn
  const ctx=await b.newContext({viewport:{width:1440,height:900}}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await p.goto('http://localhost:8899/'+FILE); await p.waitForTimeout(1800);
  await p.evaluate(()=>{ showView('list'); }); await p.waitForTimeout(300);
- const pid=await p.evaluate(()=>{ const q=props.find(x=>x.moto&&!/（直）/.test(x.moto)); nnGoDetail(q.id); return q.id; }); await p.waitForTimeout(600);
+ const pid=await p.evaluate(()=>{ const q=props.find(x=>x.moto&&!/（直）/.test(x.moto)); selectedId=q.id; showView('list'); openDetailFull(); return q.id;   /* PC の nnGoDetail は新しいタブ（§1584）→ このページで開く */ }); await p.waitForTimeout(600);
  /* ① */
  const d1=await p.evaluate(()=>{ /* ★2026-11-14zx PC の組み替え（11-13zp）で、商流の箱は .dhead の直下から「概要」の段（.dgai の右）へ動いた。置き場所を問わず探し、画面に見えていることを見る */
    const s=document.querySelector('#detail .nnSr'); if(!s) return null; const t=null;
