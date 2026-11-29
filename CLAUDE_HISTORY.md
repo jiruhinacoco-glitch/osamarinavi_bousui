@@ -24866,3 +24866,7 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 7時の時点で残っている★NG（画面の作り替えより前の細かい寸法を測る検査。製品の不具合は見つかっていない）：
   moto1line・motowide・pc4・pcassp・pcband・pchead・pcview・pickbtn・rectools・regv5・rf1date・rfmlay・sbperf・shoryu・spcrop・srchime（＋この後に流れるもの）。
 - （同）`rtfit`：「表一覧」のボタンは今「表形式」・開いた直後はダッシュボード → 全部○。
+- （同）`srchime`：裏で同時に流したときだけ作り直し2回で★NG。1本だけなら §1602 の前も後も○（1回）＝揺れ。§1602 の影響ではない。
+  `shoryu`（詳細の請負ルートの図が null）は未調査（PC の詳細の開き方が変わった検査の可能性が高い）。
+- この朝の巡回（4:13〜7:00）のまとめ：製品の直し6件（§1596 作成図面の書類リンク・§1597 登録の「・」・§1599 壊れた物件データで一覧が止まる・
+  §1602 検索・§1603 iPad の役物の行・§1605 提出書類の絵を軽く）、検査の直し・書き直し 約35本、引退・移動1本（kai1shot→_tools）。
