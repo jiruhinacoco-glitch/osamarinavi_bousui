@@ -12,6 +12,8 @@ async function drag(a,z){await p.mouse.move(a.x,a.y);await p.mouse.down();await 
 
 await reset();await p.evaluate(()=>{state.polys[0].pts=[{x:0,y:0},{x:6,y:0},{x:6,y:3},{x:3,y:3},{x:3,y:6},{x:0,y:6}];state.polys[0].edges=Array.from({length:6},(_,i)=>({k:'para',h:i===2?1200:600,w:250}));T.theta=Math.PI*3/4;T.phi=1.1;T.tx=3;T.tz=3;T.r=5;T.rev++;dirty3d=true;build3D();});
 await p.waitForFunction(()=>{const k=T.camera.position.toArray().join();window.__same=window.__last===k?(window.__same||0)+1:0;window.__last=k;return __same>3;});
+/* ★2026-11-29（§1583）ツールバーはタブ式。面選択は「選択する」タブの中なので、先にタブを開く */
+await p.evaluate(()=>{ const t=document.querySelector('.tbtab[data-c="sentaku"]'); if(t) t.click(); });
 await p.locator('#tl_sel_face').click();let a=await sc([2.75,.95,2.88]);await p.mouse.click(a.x,a.y);
 let chosen=await p.evaluate(()=>sel);ok(chosen?.e===2&&chosen?.f==='endB','入隅で250mm延長された実際の端面をクリックして選択',chosen);
 // 描画された選択面そのものを測る。判定関数の返り値では検算しない。
