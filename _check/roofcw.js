@@ -31,7 +31,7 @@ const w0=await W();
 const z=await p.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).zoom)||1);
 await drag(2,20*z); const w1=await W();
 const same=(a,c)=>a&&c&&a.every((v,i)=>Math.abs(v-c[i])<=1);
-ok(Math.abs((w1.h[1]-w0.h[1])-20)<=2&&Math.abs(w1.r[1]-w1.h[1])<=1.5&&same(w1.h,w1.h2),'②屋根名の列が約20px広がる（見出し＝行・左右の表も同じ）',{前:w0.h,後:w1.h,行:w1.r,右の表:w1.h2});
+ok(Math.abs((w1.h[1]-w0.h[1])-20)<=2&&Math.abs(w1.r[1]-w1.h[1])<=1.5&&(!w1.h2||same(w1.h2,w0.h2||w0.h)),'②屋根名の列が約20px広がる（見出し＝行）・右の表はそのまま（§1321 本人「左右リンクしないで別々に」）',{前:w0.h,後:w1.h,行:w1.r,右の表:w1.h2});
 await drag(3,-10*z); const w2=await W();
 ok(Math.abs((w2.h[3]-w1.h[3])-10)<=2&&Math.abs(w2.r[3]-w2.h[3])<=1.5,'③既存防水の列が約10px広がる',{前:w1.h,後:w2.h,行:w2.r});
 await open(); const w3=await W();
