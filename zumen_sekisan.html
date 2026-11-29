@@ -7075,7 +7075,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-29zzzs';
+const NN_VER='2026-11-29zzzt';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8510,6 +8510,21 @@ header button.nn-back.nn-backimg::after{
       let d='M'+poly.pts.map((q,i)=>(i?'L':'')+A.r2(X(q.x))+' '+A.r2(Y(q.y))).join(' ')+' Z';
       (poly.holes||[]).forEach(h=>{ d+=' M'+h.pts.map((q,i)=>(i?'L':'')+A.r2(X(q.x))+' '+A.r2(Y(q.y))).join(' ')+' Z'; });
       A.S.push('<path d="'+d+'" fill="url(#hh)" fill-rule="evenodd" stroke="none"/>');
+      /* ★2026-11-29zzzt（§1577）本人「図面に天端の表示がないのが気になる」。画面の平面図（draw）と同じく、パラペットの辺は
+         線（立上りの内側の面）から外へ 天端幅 W の帯をかく。角は となりの帯と留め継ぎ（nnTopBandJoint）、となりに壁が無い出隅は となりの辺の線で切る。 */
+      try{ ringsOf(poly).forEach(ring=>{ const R=ring.pts, E=ring.edges||[], N=R.length; if(N<3) return;
+        let ar=0; for(let q=0;q<N;q++){ const u=R[q], v=R[(q+1)%N]; ar+=u.x*v.y-v.x*u.y; }
+        const out=(a,b)=>{ const n=ringNormal(poly,R,a,b); return {x:-n.x,y:-n.y}; };   /* ringNormal は屋根の内向き → 外向きにする */
+        const bandOf=j=>{ const ej=ek(E[j]); if(!(ej.k==='para'&&ej.h>0&&ej.w>0)) return null; const pa=R[j], pb=R[(j+1)%N];
+          return {ax:X(pa.x), ay:Y(pa.y), bx:X(pb.x), by:Y(pb.y), n:out(pa,pb), d:mm(ej.w/1000)}; };
+        const bandOrFree=(i,j,dir)=>{ const bj=bandOf(j); if(bj) return bj; const ej=ek(E[j]); if(ej.h>0||ej.profile) return null;
+          const a=R[i], b=R[(i+1)%N], pa=R[j], pb=R[(j+1)%N], d1x=b.x-a.x, d1y=b.y-a.y, d2x=pb.x-pa.x, d2y=pb.y-pa.y;
+          const cr=(dir<0)?(d2x*d1y-d2y*d1x):(d1x*d2y-d1y*d2x); if(Math.abs(cr)<1e-9||(cr>0)!==(ar>0)) return null;
+          return {ax:X(pa.x), ay:Y(pa.y), bx:X(pb.x), by:Y(pb.y), n:{x:0,y:0}, d:0}; };
+        for(let i=0;i<N;i++){ const me=bandOf(i); if(!me) continue;
+          const oA=nnTopBandJoint(me,bandOrFree(i,(i-1+N)%N,-1),me.ax,me.ay), oB=nnTopBandJoint(me,bandOrFree(i,(i+1)%N,+1),me.bx,me.by);
+          A.S.push('<path d="M'+A.r2(me.ax)+' '+A.r2(me.ay)+' L'+A.r2(me.bx)+' '+A.r2(me.by)+' L'+A.r2(oB.x)+' '+A.r2(oB.y)+' L'+A.r2(oA.x)+' '+A.r2(oA.y)+' Z" fill="#e4e6e0" stroke="#555" stroke-width="0.18" stroke-linejoin="round"/>');
+        } }); }catch(_){}
       A.S.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="#111" stroke-width="0.6" stroke-linejoin="round"/>');
       const c=labelPlace(poly);
       const nm=poly.name||('屋根'+circled(pi+1));
@@ -8584,6 +8599,7 @@ header button.nn-back.nn-backimg::after{
     A.rect(bx0, by, 7, 4.5, 0.25, 'url(#hh)');
     /* ★2026-08-29h 工法名は長いものがある。A4横だと紙から飛び出していた。 */
     A.text(bx0+9, by+3.4, A.fit(sp.name,2.7,SH.ix1-2-(bx0+9)), 2.7,'start','#111'); by+=8;
+    A.rect(bx0, by-2.6, 7, 4.5, 0.18, '#e4e6e0'); A.text(bx0+9, by+0.8, '天端（パラペットの上・幅 W）', 2.7,'start','#111'); by+=6.5;   /* ★§1577 */
     A.text(bx0, by, 'H＝立上り高さ(mm)　W＝天端幅(mm)', 2.6,'start','#333'); by+=4;
     A.text(bx0, by, 'X0…／Y0…＝通り芯　寸法単位＝m', 2.6,'start','#333'); by+=6.5;
     /* ★スケールバー（白黒の棒）は2026-08-06r に削除（縮尺は表題欄と図面名の箱に出ている） */
