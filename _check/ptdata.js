@@ -76,12 +76,19 @@ ok(true,'  （参考）内部の2D座標が同じかどうか',w3);
 /* ③ 立上り→面取り→天端：続けて置ける */
 await p.evaluate(()=>{ nnD3DrawCancel&&nnD3DrawCancel(); state.d3sheet=[]; setTool('draw'); nnSheetStart({n:'T',col:'#333',src:'t'},'draw'); });
 await p.waitForTimeout(400);
+/* ★2026-11-29（§1570）間隔は「打つ瞬間の3Dの位置」（nnD3AimDbg の w）で測る。
+   前は 内部の2D座標→nnD3ToWorld で戻して測っていたが、その戻し方は面をまたぐと奥行きがつぶれる（§357）。
+   天端の点（z=0）が z=0.256 に戻され、24.7cm 離れた点どうしが 1.9cm に見えて★NGになっていた（検査が古い）。 */
+const W3=[];
 for(const q of [[5,0.15,0.256],[5.6,0.30,0.256],[5.6,0.312,0.13],[5,0.312,0.13]]){
-  const c=await SCR(...q); await p.mouse.click(c.x,c.y); await p.waitForTimeout(350); }
-const n3=await p.evaluate(()=>{ const d=nnD3DrawDbg(); if(!d) return 0;
-  const W=d.pts.map(q=>nnD3ToWorld(q[0],q[1]));
+  const c=await SCR(...q); await p.mouse.move(c.x,c.y); await p.waitForTimeout(150);
+  W3.push(await p.evaluate(c=>{ const D=window.nnD3AimDbg&&nnD3AimDbg(c.x,c.y); return D&&D.w?D.w.slice():null; },c));
+  await p.mouse.click(c.x,c.y); await p.waitForTimeout(350); }
+const n3=await p.evaluate(W3=>{ const d=nnD3DrawDbg(); if(!d) return 0;
+  /* 1点目はまだ線が無いので照準の答えが無い（null）。そのときは 2D からの戻し（1点目は面の上なので正しい） */
+  const W=d.pts.map((q,i)=>W3[i]?new THREE.Vector3(W3[i][0],W3[i][1],W3[i][2]):nnD3ToWorld(q[0],q[1]));
   let mn=9; for(let i=1;i<W.length;i++) mn=Math.min(mn, W[i-1].distanceTo(W[i]));
-  return {n:d.pts.length, minStep:+mn.toFixed(3)}; });
+  return {n:d.pts.length, minStep:+mn.toFixed(3)}; },W3);
 ok(n3.n===4,'③ 立上り→面取り→天端 を4点続けて置けた',n3);
 ok(n3.minStep>0.02,'③ となり合う点が同じ場所につぶれていない',n3);
 ok(errs.length===0,'JSエラーなし',errs);

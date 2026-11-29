@@ -31,13 +31,16 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
       return (window.__n|0)>=8; }catch(_){ return false; } },{timeout:20000,polling:60});
   };
   /* 板1枚ごとに「裏に下地があるか」を測る（product の関数は使わない） */
-  const draw=(pp)=>p.evaluate((pp)=>{
+  /* ★2026-11-29（§1571）板の下地は「板の内側の点」だけで調べる。前は頂点の平均の点も使っていたので、L字の板では
+     その点が板の外（空中）に出て「浮いた板」と誤判定していた。面の向き（n・u・v）も渡せるようにした（③は壁の面の上にかく）。 */
+  const draw=(pp,fr)=>p.evaluate(([pp,fr])=>{
     state.d3sheet=[];
     window.nnSheetMode={mat:{n:'増し張り材',col:'#3f3b36',src:'t'},kind:'poly',w:400,d:200,t:4};
     const W=pp.map(q=>new THREE.Vector3(q[0],q[1],q[2]));
-    const p0=W[0].clone(), u0=new THREE.Vector3(1,0,0), v0=new THREE.Vector3(0,0,1);
+    const F0=fr||{n:[0,1,0],u:[1,0,0],v:[0,0,1]};
+    const p0=W[0].clone(), u0=new THREE.Vector3(...F0.u), v0=new THREE.Vector3(...F0.v);
     const pts=W.map(w=>{ const d=w.clone().sub(p0); return [d.dot(u0), d.dot(v0)]; });
-    const made=nnSheetCommit({p:p0.toArray(), n:[0,1,0], u:u0.toArray(), v:v0.toArray(), pts, w:W, off:0.012});
+    const made=nnSheetCommit({p:p0.toArray(), n:F0.n, u:u0.toArray(), v:v0.toArray(), pts, w:W, off:0.012});
     T.scene.updateMatrixWorld(true);
     const objs=[]; T.group.traverse(o=>{ if(o.isMesh&&o.visible&&!(o.userData&&o.userData.pick)) objs.push(o); });
     const rc=new THREE.Raycaster();
@@ -48,7 +51,12 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
       const wv=f.pts.map(q=>q0.clone().addScaledVector(qu,q[0]).addScaledVector(qv,q[1]));
       const c=new THREE.Vector3(); wv.forEach(w=>c.add(w)); c.multiplyScalar(1/wv.length);
       /* まん中と、まん中から各頂点へ7割の点＝板の内がわを見る */
-      const sam=[c].concat(wv.map(w=>c.clone().lerp(w,0.7)));
+      const inP=q=>{ const d=q.clone().sub(q0), x=d.dot(qu), y=d.dot(qv); let ins=false;
+        for(let i=0,j=f.pts.length-1;i<f.pts.length;j=i++){ const a=f.pts[i], b=f.pts[j];
+          if((a[1]>y)!==(b[1]>y) && x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) ins=!ins; } return ins; };
+      /* 板の内側の点：頂点の平均と、そこから各頂点へ7割の点のうち、板の中にあるもの。足りなければ 三角形ごとの重心 */
+      let sam=[c].concat(wv.map(w=>c.clone().lerp(w,0.7))).filter(inP);
+      if(sam.length<3){ for(let i=1;i+1<wv.length;i++){ const g=wv[0].clone().add(wv[i]).add(wv[i+1]).multiplyScalar(1/3); if(inP(g)) sam.push(g); } }
       let base=0;
       sam.forEach(q=>{ rc.set(q.clone().addScaledVector(n,0.05), n.clone().multiplyScalar(-1));
         const hs=rc.intersectObjects(objs,false).filter(h=>h.object.name!=='nnSheet'&&h.object.name!=='nnSheetLab');
@@ -58,7 +66,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     });
     return {made:!!made, how:window.__nnWrapUsed&&window.__nnWrapUsed.how,
       nSheet:(state.d3sheet||[]).length, faces:out};
-  },pp);
+  },[pp,fr||null]);
 
   /* ① アゴあり：天端（アゴの上）は防水を張らない面 → 宙に浮いた板を作らない */
   await build(true);
@@ -76,14 +84,16 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
   await build(false);
   const B=await draw([[5.60,0.312,3.90],[5.60,0.312,3.95],[4.90,0.312,3.95],[4.90,0.312,4.60],[4.85,0.312,4.60],[4.85,0.312,3.90]]);
   console.log('  ② アゴなし・天端をかいた '+JSON.stringify(B));
-  ok(B.nSheet===1 && (B.faces||[]).length>=2,'② アゴなしなら天端まで巻ける（①で壊れていない）',
+  /* 2つの壁の天端は同じ高さなので、1面で乗ってもよい（前は2面以上を求めていた） */
+  ok(B.nSheet===1 && (B.faces||[]).length>=1,'② アゴなしなら天端まで巻ける（①で壊れていない）',
      {nSheet:B.nSheet, n:(B.faces||[]).length});
   const float2=(B.faces||[]).filter(f=>f.base<f.n);
   ok(float2.length===0,'② こちらも宙に浮いた板が無い',{浮いた板:float2.length, faces:B.faces});
 
   /* ③ アゴあり・立上り（アゴ裏まで）はふつうに張れる */
   await build(true);
-  const C=await draw([[5.60,0.15,3.744],[5.60,0.15,3.90],[4.90,0.15,3.90],[4.90,0.15,4.60],[4.744,0.15,4.60],[4.744,0.15,3.744]]);
+  /* 前は高さ0.15mの水平な板で壁を横から切っていた（実際にはかけない形）。立上りの面（z=3.744・内向き）の上に四角をかく */
+  const C=await draw([[5.60,0.05,3.744],[6.40,0.05,3.744],[6.40,0.25,3.744],[5.60,0.25,3.744]],{n:[0,0,-1],u:[1,0,0],v:[0,1,0]});
   console.log('  ③ アゴあり・立上りをかいた '+JSON.stringify(C));
   ok(C.nSheet===1,'③ アゴありでも立上りには張れる',{nSheet:C.nSheet, how:C.how});
   const float3=(C.faces||[]).filter(f=>f.base<f.n);

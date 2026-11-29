@@ -7046,7 +7046,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-29zzzn';
+const NN_VER='2026-11-29zzzp';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -24988,9 +24988,30 @@ window.nnPaintAt=function(pt, n){
 window.nnPfKeyTest=function(){ try{ return pfKey(); }catch(e){ return 'ERR'; } };      /* 検査用 */
 window.nnPaintFacesTest=function(){ try{ return paintFaces(); }catch(e){ return []; } };
 window.nnFaceAreaTest=function(f){ try{ return faceArea(f); }catch(e){ return -1; } };
+/* ★2026-11-29zzzp（§1571）3Dの実物の形から写し取った面（k:'mesh'）のうち、アゴありの辺の「アゴ裏より上」＝天端・アゴの上面は外す。
+   そこは躯体のまま（防水を張らない・§255・§380）。正規の面（道）はアゴありの辺で天端を作らないが、写し取った面を全部の屋根に足していたので、
+   アゴの天端だけ写し取りの面が残り「貼れる面」と答えて、コンクリートの上に増し張りが貼れていた（_check/uku.js ④）。 */
+function nnAgoTopMesh(f, st){
+  try{
+    if(!f||!f.actual||!f.id||f.id.pi>=100000) return false;
+    var poly=(st.polys||[])[f.id.pi]; if(!poly) return false;
+    var sc=+st.scaleM||1, V=function(a){ return new THREE.Vector3().fromArray(a); };
+    var P0=V(f.p), U=V(f.u), W=V(f.v), c=new THREE.Vector3(), n=0;
+    (f.pts||[]).forEach(function(q){ c.add(P0.clone().addScaledVector(U,q[0]).addScaledVector(W,q[1])); n++; });
+    if(!n) return false; c.multiplyScalar(1/n);
+    var base=+poly.lv||0; try{ var hf=window.nnDeckHFn?nnDeckHFn(poly):null; if(hf){ var y=hf(c.x,c.z); if(isFinite(y)) base=y; } }catch(_){}
+    var rings=[{pts:poly.pts, edges:poly.edges}].concat((poly.holes||[]).map(function(h){ return {pts:h.pts, edges:h.edges}; }));
+    for(var r=0;r<rings.length;r++){ var R=rings[r], N=(R.pts||[]).length;
+      for(var i=0;i<N;i++){ var e=ek((R.edges||[])[i]); if(!e.ago||!(e.h>0)) continue;
+        var a=R.pts[i], b=R.pts[(i+1)%N], ax=a.x*sc, az=a.y*sc, dx=b.x*sc-ax, dz=b.y*sc-az, ll=dx*dx+dz*dz; if(ll<1e-9) continue;
+        var t=Math.max(0,Math.min(1,((c.x-ax)*dx+(c.z-az)*dz)/ll)), d=Math.hypot(c.x-ax-t*dx, c.z-az-t*dz);
+        if(d<=(e.w+e.agoD)/1000+0.08 && c.y>base+e.h/1000-0.01) return true; } }
+  }catch(_){}
+  return false;
+}
 function paintFaces(){                       /* 貼れる平らな面を集める */
   var out=[], st=S(); if(!st) return out;
-  if(window.nnAllSurfacePass&&window.nnActualPaintFaces)return nnActualPaintFaces();
+  if(window.nnAllSurfacePass&&window.nnActualPaintFaces)return nnActualPaintFaces().filter(function(f){ return !nnAgoTopMesh(f, st); });
   var sc=+st.scaleM||1;
   (st.polys||[]).forEach(function(poly){
     var rings=[]; try{ rings=nnRingsAll(poly); }catch(_){ rings=[{pts:poly.pts, edges:poly.edges}]; }
@@ -25103,7 +25124,7 @@ function paintFaces(){                       /* 貼れる平らな面を集め�
   });
   if(window.nnActualPaintFaces){
     var actual=nnActualPaintFaces(),owners=new Set(actual.filter(function(f){var p=st.polys[f.id.pi];return p&&p.slope&&p.slope.arrows.length>1;}).map(function(f){return f.id.pi;}));
-    out=out.filter(function(f){return !owners.has(f.id.pi);}).concat(actual);
+    out=out.filter(function(f){return !owners.has(f.id.pi);}).concat(actual.filter(function(f){ return !nnAgoTopMesh(f, st); }));
   }
   return out;
 }
