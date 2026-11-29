@@ -28,9 +28,13 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
   /* 角度をぐちゃぐちゃにしてから、各ボタンで決まった視点に戻るか */
   await p.evaluate(()=>{ T.theta=0.3; T.phi=1.3; T.r=3; T.tx=99; T.tz=-99; });
   await p.tap('#d3_plan'); await p.waitForTimeout(700);
-  const plan=await p.evaluate(()=>({th:+T.theta.toFixed(3), ph:+T.phi.toFixed(3), r:+T.r.toFixed(1), tx:+T.tx.toFixed(1), tz:+T.tz.toFixed(1)}));
+  /* ★2026-11-29（§1579）前は「tx が 50m 未満」と決め打ちしていた。見本が学校（幅110m）に変わって 57m になり★NG（検査が古い）。
+     屋根ぜんぶを囲む四角の真ん中（自分で計算）から、幅の2割以内に戻ればよい */
+  const plan=await p.evaluate(()=>{ const s=state.scaleM||1; let a=1e9,b=-1e9,c=1e9,d=-1e9;
+    state.polys.forEach(q=>q.pts.forEach(v=>{ a=Math.min(a,v.x*s); b=Math.max(b,v.x*s); c=Math.min(c,v.y*s); d=Math.max(d,v.y*s); }));
+    return {th:+T.theta.toFixed(3), ph:+T.phi.toFixed(3), r:+T.r.toFixed(1), tx:+T.tx.toFixed(1), tz:+T.tz.toFixed(1), cx:+((a+b)/2).toFixed(1), cz:+((c+d)/2).toFixed(1), w:+Math.max(b-a,d-c).toFixed(1)}; });
   ok('図面と同じ：真上・theta=90度・全体表示に戻る',
-     Math.abs(plan.th-Math.PI/2)<0.01 && plan.ph<0.2 && plan.r>5 && Math.abs(plan.tx)<50, plan);
+     Math.abs(plan.th-Math.PI/2)<0.01 && plan.ph<0.2 && plan.r>5 && Math.abs(plan.tx-plan.cx)<=plan.w*0.2 && Math.abs(plan.tz-plan.cz)<=plan.w*0.2, plan);
   await p.screenshot({path:'out/chk_d3_plan.png'});
 
   await p.tap('#d3_iso'); await p.waitForTimeout(700);

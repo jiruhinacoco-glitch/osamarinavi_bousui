@@ -21,7 +21,9 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
     r.up     = nnSnapPt(2.44, -2.10);         /* 真上 */
     mouse.shift=false;                        /* Shift を離すと狙った位置そのまま */
     r.grid   = nnSnapPt(2.05, 4.10);
-    r.diag   = nnSnapPt(5.10, 4.10);
+    /* ★2026-11-29（§1579）§1431 から 2点目以降も「ぴったりの向きに近いときだけ」吸い付く（水平垂直6度・45度4度・15度きざみ1.5度）。
+       前の狙い (5.10,4.10) は直前の点から48.9度＝45度の4度以内で 45度に寄るのが正しい。どれにもかからない 36.5度を狙う */
+    r.diag   = nnSnapPt(5.10, 3.00);
     drawPts=[];
     return r;
   });
@@ -30,7 +32,7 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
   ok('少しズレても真下になる',        u.down2.x===2.4 && u.down2.y>1, JSON.stringify(u.down2));
   ok('Shiftなし：狙った位置そのまま（交差点にも縦にも寄せない）', u.grid.x===2.05&&u.grid.y===4.1,  JSON.stringify(u.grid));
   ok('真横：yが直前の点(1)にそろう',  u.side.y===1,  JSON.stringify(u.side));
-  ok('Shiftなし：斜めも狙った位置そのまま', u.diag.x===5.1 && u.diag.y===4.1,  JSON.stringify(u.diag));
+  ok('Shiftなし：斜めも狙った位置そのまま', u.diag.x===5.1 && u.diag.y===3,  JSON.stringify(u.diag));
   ok('真上も同じように引ける',        u.up.x===2.4   && u.up.y<1,   JSON.stringify(u.up));
 
   /* ---------- ② 実際にクリックして打ってみる ---------- */
