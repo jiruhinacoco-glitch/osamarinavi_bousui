@@ -7050,7 +7050,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-30p';
+const NN_VER='2026-11-30q';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8405,9 +8405,13 @@ header button.nn-back.nn-backimg::after{
         for(let i=0;i<p.pts.length;i++){ const u=p.pts[i], v=p.pts[(i+1)%p.pts.length]; a+=u.x*v.y-v.x*u.y; }
         a=Math.abs(a); if(a>best){ best=a; G=nnWariAng(p); } }); }catch(_){ G=0; }
     if(!G) return nnPlanPDF0(0);
-    const keep=state.polys, rp=q=>Object.assign({},q,nnWRot({x:q.x,y:q.y},-G));
-    state.polys=keep.map(p=>Object.assign({},p,{pts:p.pts.map(rp), holes:(p.holes||[]).map(h=>Object.assign({},h,{pts:(h.pts||[]).map(rp)}))}));
-    try{ return nnPlanPDF0(G); } finally{ state.polys=keep; }
+    const keep=state.polys, keepP=state.parts, rp=q=>Object.assign({},q,nnWRot({x:q.x,y:q.y},-G));
+    /* ★2026-11-30q（§1615）役物（ドレン等）と勾配の矢印も、屋根と同じだけ回す（回さないと図の外へずれる） */
+    const rs=sl=>{ const c=window.nnCleanSlope?nnCleanSlope(sl):null; if(!c) return sl;
+      return Object.assign({},c,{arrows:c.arrows.map(a=>{ const p1=nnWRot({x:a.x,y:a.z},-G), p2=nnWRot({x:a.ex,y:a.ez},-G); return Object.assign({},a,{x:p1.x,z:p1.y,ex:p2.x,ez:p2.y}); })}); };
+    state.polys=keep.map(p=>Object.assign({},p,{pts:p.pts.map(rp), holes:(p.holes||[]).map(h=>Object.assign({},h,{pts:(h.pts||[]).map(rp)})), slope:rs(p.slope)}));
+    if(Array.isArray(keepP)) state.parts=keepP.map(it=>Object.assign({},it,nnWRot({x:+it.x,y:+it.y},-G),{r:(+it.r||0)-G}));
+    try{ return nnPlanPDF0(G); } finally{ state.polys=keep; state.parts=keepP; }
   };
   const nnPlanPDF0=function(G){
     if(!state.polys.length){ toast('先に屋根を作図してください'); return; }
@@ -8483,6 +8487,8 @@ header button.nn-back.nn-backimg::after{
       return best||{x:(loX+hiX)/2,y:(loY+hiY)/2,d:0};
     };
     const nameBoxes=[];
+    const spList=[]; state.polys.forEach(p=>{ const c=specOfPoly(p); if(!spList.some(x=>x.code===c.code)) spList.push(c); });
+    const multiSp=spList.length>1, labelSvg=[];
     state.polys.forEach((poly,pi)=>{
       let d='M'+poly.pts.map((q,i)=>(i?'L':'')+A.r2(X(q.x))+' '+A.r2(Y(q.y))).join(' ')+' Z';
       (poly.holes||[]).forEach(h=>{ d+=' M'+h.pts.map((q,i)=>(i?'L':'')+A.r2(X(q.x))+' '+A.r2(Y(q.y))).join(' ')+' Z'; });
@@ -8524,11 +8530,48 @@ header button.nn-back.nn-backimg::after{
         A.line(c.x,c.y,lx,ly-5.5,0.25,'#333');
       }
       nameBoxes.push({x:lx,y:ly,w:bw2,h:bh2});
+      const L0=A.S.length;   /* ★§1615 札の描画の範囲を覚える（役物をかいたあとに、札をもう一度いちばん上へ） */
       A.rect(lx-bw2/2, ly-4.6, bw2, bh2, 0, '#fff', 'none');
       A.text(lx, ly, nm, 3.6,'middle','#111',true);
       A.text(lx, ly+4.4, 'GL+'+f1(+poly.lv||0)+'m　'+f1(quantities(poly,sM).hira)+'㎡', 2.6,'middle','#333');
       if(poly._major) A.text(lx, ly+8.4, poly._major, 2.6,'middle','#14449c',true);
+      /* ★2026-11-30q（§1615）屋根ごとに仕様が違う図面は、札の下に その屋根の仕様の記号（凡例にも一覧で出す） */
+      if(multiSp) A.text(lx, ly+(poly._major?12.4:8.4), specOfPoly(poly).code, 2.8,'middle','#8a2c0c',true);
+      labelSvg.push(A.S.slice(L0).join(''));
     });
+    /* ★2026-11-30q（§1615）本人「ドレンがない、勾配の概念がないのが気になる」。
+       平面図に 水勾配の矢印（矢印の先＝水下・1/◯）と、役物（ドレン◎・脱気筒⊙・設備や架台は実寸の四角＋名前）をかく。
+       勾配は2つの持ち方：片流れ（kbS・kbE＝水下の辺）／矢印（slope.arrows・図面の座標）。画面の平面図と同じ向き・同じ言い方。 */
+    const arrowPDF=(sx,sy,ex,ey,t)=>{ let dx=ex-sx, dy=ey-sy; const L=Math.hypot(dx,dy); if(L<4) return; const ux=dx/L, uy=dy/L;
+      /* 屋根名の札にかかるときは、流れと直角に札の外までずらす（札が上に描かれて矢印・文字が隠れるため） */
+      const hit=(ax,ay,bx,by)=>nameBoxes.some(b=>{ for(let k=0;k<=10;k++){ const qx=ax+(bx-ax)*k/10, qy=ay+(by-ay)*k/10;
+        if(Math.abs(qx-b.x)<b.w/2+2 && qy>b.y-6.6 && qy<b.y-4.6+b.h+2) return true; } return false; });
+      if(hit(sx,sy,ex,ey)){ for(const o of [9,-9,14,-14,19,-19]){ if(!hit(sx-uy*o,sy+ux*o,ex-uy*o,ey+ux*o)){ sx-=uy*o; sy+=ux*o; ex-=uy*o; ey+=ux*o; break; } } }
+      A.line(sx,sy,ex,ey,0.35,'#1663b3');
+      A.pl([[ex,ey],[ex-ux*2.6-uy*1.2,ey-uy*2.6+ux*1.2],[ex-ux*2.6+uy*1.2,ey-uy*2.6-ux*1.2]],'#1663b3',0.1,'#1663b3','',true);
+      const tx=(sx+ex)/2-uy*3.2, ty=(sy+ey)/2+ux*3.2+1;
+      A.rect(tx-t.length*1.05-0.6, ty-2.6, t.length*2.1+1.2, 3.6, 0, '#fff', 'none');
+      A.text(tx, ty, t, 2.5,'middle','#1663b3',true); };
+    let nSlope=0;
+    state.polys.forEach(poly=>{
+      const sl=window.nnCleanSlope?nnCleanSlope(poly.slope):null;
+      if(sl){ sl.arrows.forEach(a=>{ arrowPDF(X(a.x),Y(a.z),X(a.ex),Y(a.ez),'水下▽ 1/'+a.s); nSlope++; }); return; }
+      const kb=window.nnKbInfo?nnKbInfo(poly):null; if(!kb) return;
+      const A2=poly.pts[kb.i], B2=poly.pts[(kb.i+1)%poly.pts.length], c2=polyCenter(poly.pts), mx=(A2.x+B2.x)/2, my=(A2.y+B2.y)/2;
+      arrowPDF(X(c2.x+(mx-c2.x)*0.42),Y(c2.y+(my-c2.y)*0.42),X(c2.x+(mx-c2.x)*0.9),Y(c2.y+(my-c2.y)*0.9),'水下▽ 1/'+kb.s); nSlope++;
+    });
+    const PLIB=(window.nnPartsLib?nnPartsLib():[])||[], pCnt={}, eqNames=[];
+    (state.parts||[]).forEach(it=>{ const P=PLIB.find(x=>x.id===it.p); if(!P||P.kind==='nizumi') return;
+      const x=X(+it.x), y=Y(+it.y); const k=(P.kind==='drain'||P.kind==='hole')?'drain':(P.kind==='vent'?'vent':'eq');
+      pCnt[k]=(pCnt[k]||0)+1;
+      if(k==='drain'){ A.circ(x,y,1.9,0.3,'#fff','#0b5394'); A.circ(x,y,0.9,0.3,'none','#0b5394'); A.text(x+2.6,y+1,'RD',2.2,'start','#0b5394',true); return; }
+      if(k==='vent'){ A.circ(x,y,1.5,0.3,'#fff','#6a3fc4'); A.line(x-1,y-1,x+1,y+1,0.25,'#6a3fc4'); A.line(x-1,y+1,x+1,y-1,0.25,'#6a3fc4'); return; }
+      const w=Math.max(1.2,mm((+P.w||600)/1000)), d=Math.max(1.2,mm((+P.d||600)/1000)), deg=(+it.r||0)*180/Math.PI;
+      A.S.push('<rect x="'+A.r2(x-w/2)+'" y="'+A.r2(y-d/2)+'" width="'+A.r2(w)+'" height="'+A.r2(d)+'" fill="#f3f3f3" stroke="#444" stroke-width="0.2"'+(deg?' transform="rotate('+A.r2(deg)+' '+A.r2(x)+' '+A.r2(y)+')"':'')+'/>');
+      /* 名前は「（…）」と寸法（600×600 など）を外して短く。同じ名前がすぐ近くにあるときは1つだけ（並んだ架台・室外機で字が重なる） */
+      const nm=String(P.name||'').replace(/（.*$/,'').replace(/\s*\d+[×x]\d+.*$/,'');
+      if(!eqNames.some(q=>q.n===nm&&Math.abs(q.x-x)<14&&Math.abs(q.y-y)<4)){ eqNames.push({n:nm,x,y}); A.text(x, y+d/2+2.4, A.fit(nm,2,22), 2,'middle','#444'); } });
+    labelSvg.forEach(t=>A.S.push(t));   /* 屋根名の札は役物の上に（札が記号に隠れない） */
     /* ★斜めの辺だけ、その辺の寸法を出す（縦横は通り芯のチェーンで足りている） */
     state.polys.forEach(poly=>ringsOf(poly).forEach(ring=>{
       const pts=ring.pts, n=pts.length;
@@ -8580,7 +8623,14 @@ header button.nn-back.nn-backimg::after{
     A.text(bx0, by, '凡 例', 3.6,'start','#111',true); by+=2;
     A.rect(bx0, by, 7, 4.5, 0.25, 'url(#hh)');
     /* ★2026-08-29h 工法名は長いものがある。A4横だと紙から飛び出していた。 */
-    A.text(bx0+9, by+3.4, A.fit(sp.name,2.7,SH.ix1-2-(bx0+9)), 2.7,'start','#111'); by+=8;
+    if(!multiSp){ A.text(bx0+9, by+3.4, A.fit(sp.name,2.7,SH.ix1-2-(bx0+9)), 2.7,'start','#111'); by+=8; }
+    else { A.text(bx0+9, by+3.4, '防水範囲（仕様は屋根ごと・札の赤い記号）', 2.7,'start','#111'); by+=7.5;   /* ★§1615 仕様の一覧 */
+      spList.forEach(c=>{ A.text(bx0+2, by, c.code, 2.6,'start','#8a2c0c',true); A.text(bx0+15, by, A.fit(c.name,2.5,SH.ix1-2-(bx0+15)), 2.5,'start','#111'); by+=4; }); by+=2.5; }
+    /* ★§1615 ドレン・脱気筒・設備と水勾配の記号（図にあるものだけ） */
+    if(pCnt.drain){ A.circ(bx0+3.5,by-1,1.9,0.3,'#fff','#0b5394'); A.circ(bx0+3.5,by-1,0.9,0.3,'none','#0b5394'); A.text(bx0+9, by, 'ルーフドレン（RD）　'+pCnt.drain+' か所', 2.7,'start','#111'); by+=5.5; }
+    if(pCnt.vent){ A.circ(bx0+3.5,by-1,1.5,0.3,'#fff','#6a3fc4'); A.line(bx0+2.5,by-2,bx0+4.5,by,0.25,'#6a3fc4'); A.line(bx0+2.5,by,bx0+4.5,by-2,0.25,'#6a3fc4'); A.text(bx0+9, by, '脱気筒　'+pCnt.vent+' か所', 2.7,'start','#111'); by+=5.5; }
+    if(pCnt.eq){ A.rect(bx0+1.5,by-3,4,3,0.2,'#f3f3f3','#444'); A.text(bx0+9, by, '設備・架台（実寸）　'+pCnt.eq+' か所', 2.7,'start','#111'); by+=5.5; }
+    if(nSlope){ A.line(bx0,by-1,bx0+6,by-1,0.35,'#1663b3'); A.pl([[bx0+7,by-1],[bx0+4.6,by-2.2],[bx0+4.6,by+0.2]],'#1663b3',0.1,'#1663b3','',true); A.text(bx0+9, by, '水勾配（矢印の先＝水下）', 2.7,'start','#111'); by+=5.5; }
     A.line(bx0, by-2.6, bx0+7, by-2.6, 0.6, '#111'); A.line(bx0, by+1.4, bx0+7, by+1.4, 0.3, '#111'); A.text(bx0+9, by+0.8, '天端（パラペットの上・幅 W）', 2.7,'start','#111'); by+=6.5;   /* ★§1577・§1578 太線＝屋根の線／細線＝天端の外側のふち */
     A.text(bx0, by, 'H＝立上り高さ(mm)　W＝天端幅(mm)', 2.6,'start','#333'); by+=4;
     A.text(bx0, by, 'X0…／Y0…＝通り芯　寸法単位＝m', 2.6,'start','#333'); by+=6.5;
@@ -31028,9 +31078,20 @@ function mashiArea(){
 window.nnMatQtyCalc=function(){
   var D=null; try{ D=window.nnEstimateData?nnEstimateData():null; }catch(_){}
   if(!D||!D.sp) return null;
-  var A=num(D.hira)+num(D.tachi)+num(D.tenba)+num(D.sagari)+num(D.yaku), code=D.sp.code;      /* ★2026-11-29zx 役物まわりも（§1527） */
+  var code=D.sp.code;
+  /* ★2026-11-30q（§1615）屋根ごとに仕様が違う図面で、ほかの仕様の屋根（ウレタン・改質アスなど）まで この仕様の面積に入れていた
+     （塩ビ S-M2 の見本で 949.3㎡＝4屋根ぜんぶ → 塩ビ 88巻）。平場は その屋根の仕様、立上り・天端・立下りは 立上りの仕様、役物まわりは その屋根の仕様 が同じものだけ数える。
+     全部の屋根が同じ仕様なら、前と1つも変わらない。 */
+  var H=num(D.hira), Tc=num(D.tachi), Tb=num(D.tenba), Sg=num(D.sagari), Yk=num(D.yaku), other=0;
+  try{ var PS=state.polys||[], sM=state.scaleM;
+    if(PS.some(function(p){ return specOfPoly(p).code!==code||specTOfPoly(p).code!==code; })){ H=0; Tc=0; Tb=0; Sg=0; Yk=0;
+      PS.forEach(function(p,i){ var q=quantities(p,sM), mh=specOfPoly(p).code===code, mv=specTOfPoly(p).code===code;
+        if(mh){ H+=num(q.hira); Yk+=num(window.nnYakuOfRoof?nnYakuOfRoof(i):0); }
+        if(mv){ Tc+=num(q.tachi); Tb+=num(q.tenba); Sg+=num(q.sagari); }
+        if(!mh) other++; }); } }catch(_){}
+  var A=H+Tc+Tb+Sg+Yk;      /* ★2026-11-29zx 役物まわりも（§1527） */
   var S=stepsOf(code);
-  var out={code:code, area:A, hira:num(D.hira), tachi:num(D.tachi), tenba:num(D.tenba), sagari:num(D.sagari), yaku:num(D.yaku), src:S?S.src:'', items:[], miss:[], mashi:null};
+  var out={code:code, area:A, hira:H, tachi:Tc, tenba:Tb, sagari:Sg, yaku:Yk, other:other, src:S?S.src:'', items:[], miss:[], mashi:null};
   if(!S) return out;
   var by={}, order=[];
   S.steps.forEach(function(st){
@@ -31094,7 +31155,7 @@ function render(){
         +'<td class="r">'+f1(r.need)+esc(r.cu)+'<br><b>'+r.qty+esc(r.ou)+'</b></td></tr>'; }).join('')
     +'<tr><td>増し張り'+(m&&m.n?'<br><span style="color:#6b776e">'+esc(m.n)+'で計算</span>':'')+'</td><td class="r">'+f1(m?m.area:0)+'㎡'
     +((m&&m.qty!=null)?'<br><b>'+m.qty+esc(m.ou)+'</b>':'')+'</td></tr></table>'
-    +'<div class="nt">面積 '+f1(R.area)+'㎡（平場'+f1(R.hira)+'＋立上り'+f1(R.tachi)+'＋天端'+f1(R.tenba)+((R.sagari||0)>0.0005?('＋立下り'+f1(R.sagari)):'')+((R.yaku||0)>0.0005?('＋役物まわり'+f1(R.yaku)):'')+'）×使用量 ÷ 荷姿。'
+    +'<div class="nt">面積 '+f1(R.area)+'㎡（平場'+f1(R.hira)+'＋立上り'+f1(R.tachi)+'＋天端'+f1(R.tenba)+((R.sagari||0)>0.0005?('＋立下り'+f1(R.sagari)):'')+((R.yaku||0)>0.0005?('＋役物まわり'+f1(R.yaku)):'')+(R.other?('・ほかの仕様の屋根 '+R.other+'面は入れていない'):'')+'）×使用量 ÷ 荷姿。'
     +'シートは重ね代1割増し。仕様：'+esc(R.src)+'</div>'
     +(R.miss.length?'<div class="nt">★数量を出せない工程：'+esc(R.miss.join('／'))+'（材料登録に荷姿・使用量が無い）</div>':'');
   var html='<div class="mh"><span class="mv" title="ドラッグで移動（2回タップで元の位置へ）">✥</span><b>材料 '+esc(R.code)+'（'+f1(R.area)+'㎡）</b><i>'+(mode==='open'?'▲':(mode==='mini'?'▼ ひらく':'▼ くわしく'))+'</i></div>'
