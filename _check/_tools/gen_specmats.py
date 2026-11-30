@@ -6,8 +6,8 @@ def arr(txt,name):
 z=open('zumen_sekisan.html',encoding='utf8').read()
 codes=re.findall(r"\{code:'([^']+)'", z[z.find('const SPECS=['):z.find('const SPECS=[')+40000])
 s=open('shiyo_toroku.html',encoding='utf8').read()
-SP=arr(s,'SPECS'); CAT=arr(s,'CATALOG')
-Z=arr(open('zairyo_toroku.html',encoding='utf8').read(),'CATALOG')
+SP=arr(s,'SPECS'); CAT=arr(open('nn_catalog.js',encoding='utf8').read(),'CATALOG')   # §1610 カタログは nn_catalog.js
+Z=CAT   # §1610 材料登録も同じ nn_catalog.js を読む
 print('same catalog', [c['i'] for c in CAT]==[c['i'] for c in Z])
 N=lambda t: unicodedata.normalize('NFKC',t)
 idx=[];seen=set()
