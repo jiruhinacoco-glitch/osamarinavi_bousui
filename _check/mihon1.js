@@ -21,7 +21,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
   ok(tag+'：見本の物件が入る', !!r, r);
   if(!r){ await ctx.close(); continue; }
   ok(tag+'：番号がほかとぶつからない', !r.dup.length && (!pre || r.code!=='J110'), r);
-  ok(tag+'：人工13・追加工事1・工程8・まとめ', r.jinku===13&&r.extras===1&&r.gantt===8&&r.mt, r);
+  ok(tag+'：人工13・追加工事1・まとめ（工程表は画面から外してあるので入れない §543）', r.jinku===13&&r.extras===1&&r.gantt===0&&r.mt, r);
   ok(tag+'：写真6・作成図面4・保管資料8・全体の絵', r.ph===6&&r.zu===4&&r.doc===8&&r.main, r);
   ok(tag+'：タグ5・屋根2・商流・図面・積算の保存1', r.def===5&&r.areas===2&&r.sr&&r.zs===1, r);
   /* 図面・積算で開く（役物も出る） */
