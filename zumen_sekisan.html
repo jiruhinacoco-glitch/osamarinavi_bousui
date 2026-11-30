@@ -4031,11 +4031,6 @@ function renderWfSel(){
 /* 3Dの割り付け表示トグル */
 /* ★2026-08-16h 「🧵 割り付け表示」ボタンは削除（本人の指示）。
    継目は常に表示（show3dWari=true のまま）。関数は互換のため残す。 */
-function d3WariToggle(){
-  show3dWari=!show3dWari;
-  const el=document.getElementById('d3wari'); if(el)el.classList.toggle('on',show3dWari);
-  build3D(true);
-}
 function circled(n){
   if(n<=20)return String.fromCharCode(0x2460+n-1);       /* ①〜⑳ */
   if(n<=35)return String.fromCharCode(0x3251+n-21);      /* ㉑〜㉟ */
@@ -4816,22 +4811,6 @@ function nnKabeOpen(self, a, b){
     if(open>=0) out.push([open,1]);
     return out.filter(v=>(v[1]-v[0])*L*sc>0.02);
   }catch(_){ return [[0,1]]; }
-}
-function nnLegacySharedLevel(self, a, b){
-  let best=null;
-  const eq=(p,q)=>Math.abs(p.x-q.x)<0.06&&Math.abs(p.y-q.y)<0.06;
-  state.polys.forEach(o=>{
-    if(o===self)return;
-    const pts=o.pts;
-    for(let i=0;i<pts.length;i++){
-      const p1=pts[i], p2=pts[(i+1)%pts.length];
-      if((eq(p1,a)&&eq(p2,b))||(eq(p1,b)&&eq(p2,a))){
-        const L=+o.lv||0;
-        if(best==null||L>best)best=L;
-      }
-    }
-  });
-  return best;
 }
 /* ★2026-08-11j 材質（PBR）を1か所にまとめた。
    roughness＝表面のざらつき（0=鏡・1=つや消し）／metalness＝金属かどうか（0=非金属・1=金属）。
@@ -7071,7 +7050,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-30i';
+const NN_VER='2026-11-30j';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -23723,7 +23702,6 @@ window.nnKzParam=function(){
 };
 function stage(){ var st=S(); return (st&&(st.genkyo==='body'||st.genkyo==='exist'))?st.genkyo:''; }
 function kz(){ var st=S(); return (typeof nnKizonOf==='function')?nnKizonOf((st&&st.kizon)||'fumei'):{k:'fumei',tex:'aged',n:'不明'}; }
-function isOsae(){ var st=S(); return !!(st && st.kubun==='kaishu' && st.kizon==='osae'); }
 /* ★2026-11-28e 押えコンクリートの目地は**屋根ごと**（§1465）。その屋根の既存防水が押えコンで、その屋根が「既存防水」を見せているときに出す。
    これまで図面全体の既存防水・全体の表示だけを見ていたので、屋根ごとに押えコンを選んでも目地が出ず、
    全体が押えコンなら押えコンでない屋根にも目地が出ていた。 */
@@ -25833,21 +25811,6 @@ function ndcOf(v){ try{ var q=v.clone().project(T.camera); return [q.x,q.y]; }ca
 /* ★★2026-09-08y §344 カメラの後ろに回った頂点は、そのまま投影すると裏返る（NDCは使えない）。
    先に「カメラの前」で切ってから投影する。大きな面（屋根の平場など）ではこれが無いと
    切り取りが全滅して、貼り物が1枚もできない（実際にそうなった）。 */
-function ndcPoly(W3){
-  try{
-    var cam=T.camera, mv=cam.matrixWorldInverse, near=Math.max(0.01,(cam.near||0.1))*1.02;
-    var P=W3.map(function(v){ return v.clone().applyMatrix4(mv); });
-    var o=[], N=P.length, i, a, b, da, db, t;
-    for(i=0;i<N;i++){ a=P[i]; b=P[(i+1)%N];
-      da=(-a.z)-near; db=(-b.z)-near;                 /* 前が正 */
-      if(da>=0) o.push(a);
-      if((da>=0)!==(db>=0)){ t=da/(da-db); o.push(new THREE.Vector3().lerpVectors(a,b,t)); }
-    }
-    if(o.length<3) return null;
-    return o.map(function(q){ var w=q.clone().applyMatrix4(cam.matrixWorld); var n2=ndcOf(w); return n2; })
-            .filter(function(q){ return !!q; });
-  }catch(_){ return null; }
-}
 function planeAtNdc(a,b,p0,n){
   try{ var rc=new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(a,b), T.camera);
     var dn=rc.ray.direction.dot(n); if(Math.abs(dn)<1e-9) return null;
@@ -26318,9 +26281,6 @@ function rhPoly(p,n,u,v,pts){
   if(new THREE.Vector3().crossVectors(uu,vv).dot(nn)<0){ uu.negate(); flip=true; }
   if(flip) pts=pts.map(function(q){ return [-q[0], q[1]]; });
   return {p:p.toArray(), n:nn.toArray(), u:uu.toArray(), v:vv.toArray(), pts:pts, nogrow:1, exact:1};
-}
-function rhFace(p, n, u, v, w, hgt){
-  return rhPoly(p,n,u,v,[[0,0],[w,0],[w,hgt],[0,hgt]]);
 }
 /* ★★2026-09-09j §375 出入隅の増張りを「パーツ」にする＝**あとから寸法を変えられる**。
    形を作るところを関数に分け、貼るとき（角をタップ）と 寸法を変えるとき の
@@ -31290,19 +31250,6 @@ var NZM={};
 function nzMat(key,make){ if(!NZM[key]){ NZM[key]=make(); NZM[key].userData.nnShared=1; NZM[key].userData.nnKeep=1; } return NZM[key]; }
 function nzStd(c,r,m){ return new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m||0}); }
 /* 缶の正面のラベル（材料名）。材料名ごとに1枚だけ作って使い回す */
-function nzLabel(name,color){
-  return nzMat('lab|'+name, function(){
-    var c=document.createElement('canvas'); c.width=256; c.height=192; var x=c.getContext('2d');
-    x.fillStyle='#e9ecef'; x.fillRect(0,0,256,192);
-    x.fillStyle=color||'#1c6b3c'; x.fillRect(0,48,256,96);
-    x.fillStyle='#fff'; x.font='900 30px sans-serif'; x.textAlign='center'; x.textBaseline='middle';
-    var t=String(name||''); if(t.length>9){ x.font='900 22px sans-serif'; }
-    x.fillText(t.slice(0,14),128,96);
-    var tx=new THREE.CanvasTexture(c); if(THREE.SRGBColorSpace) tx.colorSpace=THREE.SRGBColorSpace;
-    tx.userData={nnShared:1};
-    return new THREE.MeshStandardMaterial({map:tx, roughness:0.45, metalness:0.25});
-  });
-}
 /* ---- ★2026-09-28e 荷揚げの見た目を作り込む（§538・本人「絵がチャチい」） ----
    ・形：ロール＝端面に巻いた渦・芯が少し出る・印刷ラベル・砂付は粒の模様／一斗缶＝角の丸い缶・リブ・口金とキャップ・取っ手・
      正面と背面にラベル／ペール缶＝ふた・リブ・取っ手／パレット＝すのこ板＋ブロック＋下板（木目）／ロールの山に透明ラップ／接地の影
@@ -34197,9 +34144,6 @@ function floorAt(x,z,from){
 /* 人の形（3D）。材質は使い回す（§178）。
    ★2026-11-29zzl 本人の見本（ピクトグラム＝丸い頭・肩から下がる腕・2本の脚を、厚み 0.12m の板にしたもの）どおりに作り直し、全部青に（肌色なし）。
    見ている向きは、足元から前へ広がる扇形（色を落とした赤・半透明）で示す（前は小さな黄色の矢じるし）§1541 */
-function rrect(x0,y0,x1,y1,r){ var sh=new THREE.Shape(); r=Math.min(r,(x1-x0)/2,(y1-y0)/2);
-  sh.moveTo(x0+r,y0); sh.lineTo(x1-r,y0); sh.quadraticCurveTo(x1,y0,x1,y0+r); sh.lineTo(x1,y1-r); sh.quadraticCurveTo(x1,y1,x1-r,y1);
-  sh.lineTo(x0+r,y1); sh.quadraticCurveTo(x0,y1,x0,y1-r); sh.lineTo(x0,y0+r); sh.quadraticCurveTo(x0,y0,x0+r,y0); return sh; }
 function person(){
   var t=TT(); if(!t||!t.scene||typeof THREE==='undefined') return null;
   if(G&&G.parent===t.scene) return G;

@@ -24911,3 +24911,18 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - **効き目**：ページの合計 8,979KB → 8,950KB（CSS は思ったほど減らない：説明のコメントが大半で、それは残すと決めたため）。
   絵は §1607 と合わせて icons 23,153KB → 19,847KB（−3.3MB）。
 - 失敗：検査用の一時コピー（_cA.html など）を1度まちがって commit → 次の commit で外し、`.gitignore` に足した。
+
+### 1609. ダイエット③：呼ばれていない関数15個を消す・届く量を量り直す（11-30 午前・2026-11-30j）
+- **消したもの**：ページ・共通JS・検査（_check）のどこからも名前が出てこない関数 15個（約5.5KB）。
+  記録帳 colBtn・docIcon・fmtSize・nnZuPhotoBlock・stTip／図面 d3WariToggle・isOsae・ndcPoly・nnLegacySharedLevel・nzLabel・rhFace・rrect／
+  地図 fetchBuildingRing・nnRowChips／カメラ saveAll。
+  ★残したもの：`(function 名前(){…})()` の形（書いたその場で動く）の nnPropsLoad・wrapDel・setupLayout、検査が呼ぶ nnLegacyCheckAdj・nnLegacySyncSharedEdges・uLoadImage。
+  確かめ：構文は前と同じ・4ページを スマホ／PC で開いて主な画面を回り JSエラー0（前の版も0）・kdef ○・tsuuri ○。
+- **届く量の量り直し**（sw.js の ASSETS 342件・ページは送るとき自動で縮む分を入れて）：合計 約14.2MB。
+  絵 7.5MB・質感の写真 2.7MB・ページ 2.4MB・外部の道具（vendor）0.9MB・3Dの形 0.4MB。
+- **これ以上は「質を落とす」か「本人の判断」が要る**：
+  ・絵：ほぼ全部、出る大きさ×3倍（スマホの細かさ）にちょうど合っている。画素を変えない詰め直しは 0.5% しか減らない。
+  ・質感の写真（textures）：もともと適度な細かさ（量子化 平均16）。これ以上はぼやける。
+  ・仕様登録ページの 1.5MB はほぼデータ（メーカー仕様 835KB・材料カタログ 339KB）。材料カタログは材料登録ページにも少し違う版が入っている（まとめるなら中身の違いを本人と確認してから）。
+  ・外部の道具（HEIC写真の変換 1.3MB・Excel 0.9MB・PowerPoint 0.45MB）を「使うときに初めて取り込む」にすれば最初の取り込みが約0.9MB減るが、
+    電波のない現場で初めて使うと動かない → 本人の判断。

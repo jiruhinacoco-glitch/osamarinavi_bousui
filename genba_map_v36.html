@@ -1841,32 +1841,6 @@ function stitchOuter(members){
   }
   return ring.length>=4?ring:null;
 }
-async function fetchBuildingRing(lat, lng){
-  const q=`[out:json][timeout:20];(way(around:80,${lat},${lng})[building];relation(around:80,${lat},${lng})[building];);out geom 30;`;
-  const j=await overpassFetch("data="+encodeURIComponent(q));
-  const cands=[];
-  for(const el of (j.elements||[])){
-    if(el.type==="way" && el.geometry && el.geometry.length>=4){
-      cands.push(el.geometry.map(g=>[g.lat, g.lon]));
-    }else if(el.type==="relation" && el.members){
-      const ring=stitchOuter(el.members);
-      if(ring) cands.push(ring);
-    }
-  }
-  if(!cands.length) return null;
-  await google.maps.importLibrary("geometry");
-  const pt=new google.maps.LatLng(lat, lng);
-  let best=null, bestScore=-1;
-  for(const ring of cands){
-    const path=ring.map(q2=>({lat:q2[0], lng:q2[1]}));
-    const poly=new google.maps.Polygon({paths:path});
-    const area=google.maps.geometry.spherical.computeArea(poly.getPath());
-    const contains=google.maps.geometry.poly.containsLocation(pt, poly);
-    const score=(contains?1e12:0)+area;
-    if(score>bestScore){ bestScore=score; best=ring; }
-  }
-  return best;
-}
 let oneClickArm=false;
 let triPts=[];
 function triAdd(lat, lng, alt){
@@ -2322,12 +2296,6 @@ function nnKvHtml(s){
     +kv('kd','住所',nnEsc(s.addr||'未登録'),s.addr)
     +'<span class="kv kp"><b>進行度</b><span class="sp-bar"><i style="width:'+pg+'%"></i></span><u>'+pg+'%</u></span>'
     +'</div>';
-}
-function nnRowChips(s){
-  const q=nnQ(s), k=nnSplitKo(nnK(s));
-  return '<span class="mch mq">'+nnEsc(q)+'</span>'
-       + (k.name?'<span class="mch mk" title="'+nnEsc(k.name)+'">'+nnEsc(k.name)+'</span>':'')
-       + (k.code?'<span class="mch ms" data-g="'+nnSpecGrp(k.code)+'">'+nnEsc(k.code)+'</span>':'');
 }
 /* 防水アイコン（icons/kou_<キー>.png）。絵が無い間は点線の枠に工法の短い名前。
    ★絵があるかは「キーごとに1回だけ」確かめる（無い間に100件ぶん取りに行かないため）。 */
@@ -5104,7 +5072,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-30i';
+const NN_VER='2026-11-30j';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
