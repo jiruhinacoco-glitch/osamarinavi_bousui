@@ -230,6 +230,11 @@ console.log('blocks',n,'bad',bad);
 4. **カタログ読込の本番化**（§524）：材料登録「📷 カタログ読込」はいま見本表示。
    AIの中継サーバー（APIキーを隠す）を作り `window.NN_CATREAD_API` に URL を入れると本番になる。
 
+### ★発売前のやること（2026-11-30 本人の指示で作った一覧）
+- [ ] **更新のたびの取り込みを「変わった物だけ」にする**（§1610）：いまは版を上げるたびに `sw.js` の導入が
+  `cache:'reload'` で ASSETS（約14MB）を全部取り直す。`cache:'no-cache'`（変わっていなければ取り直さない）にする。
+  見た目・中身は変わらず、お客さんの通信だけが減る。急ぎではない。
+
 ### 増張り（防水層）を触るときに流す検査（この順で）
 `tsuranuki` → `kutai` → `tsugime` → `desumi` → `yobisen` → `aimcam` → `onaji` → `parts` → `drain` → `teepa` → `datten` → `uku` → `pvline` → `tate` → `ptaim` → `ptdata` → `pfjoint` → `memface` → `sheetfold` → `gptfb` → `kado2` →
 `hiraba` → `modoru` → `tsuuri` → `hane` → `yokoku` → `kado4` → `kadodraw` → `ang45` → `sheetui` → `corner1` → `wrap1` → `decal` →
