@@ -19,7 +19,7 @@ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium',
 const ctx=await b.newContext({viewport:{width:1600,height:900}});
 const p=await ctx.newPage(); p.on('dialog',d=>d.accept());
 const errs=[]; p.on('pageerror',e=>errs.push(e.message));
-await p.goto('http://localhost:8899/zumen_sekisan.html',{waitUntil:'load'});
+await p.goto('http://localhost:8899/'+(process.argv[2]||'zumen_sekisan.html'),{waitUntil:'load'});
 await p.waitForTimeout(1200); await p.evaluate(()=>{try{nnZMenuClose();}catch(_){}});
 await p.evaluate(()=>{const x=document.getElementById('tl_sample'); if(x)x.click();});
 await p.waitForTimeout(700);
@@ -266,9 +266,12 @@ ok(await p.evaluate(()=>(state.parts||[]).length)>=1,'タップで置ける',
 /* ★2026-08-28e 置いたあとも「続けて置ける」仕様に変えた（巡回で見つけた手間の解消）。
    なのでゴーストは残ったままが正しい。消えるのは「やめた」とき。 */
 await p.mouse.move(roof.x+40,roof.y+20); await p.waitForTimeout(400);
-/* ★2026-10-31d（8dd663e）から「1つ置いたら設置を終える」（お知らせ「設置を終了しました」）。続けて置くのはやめた → ゴーストは消える・置くモードも終わる（§1590） */
-ok(await p.evaluate(()=>{let g=null; T.scene.traverse(o=>{ if(o.name==='nnGhost'&&o.parent&&o.parent.children.length)g=o; }); return !g && !(window.nnPlacingId&&nnPlacingId());}),
-   '1つ置いたら設置が終わる（ゴーストも消える）');
+/* ★2026-11-30m 本人「おすすめでOK」で「続けて置ける」に戻した（§1612）→ 置いたあとも置くモードのまま・もう1回タップで2個目が置ける */
+ok(await p.evaluate(()=>!!(window.nnPlacingId&&nnPlacingId())),'置いたあとも置くモードのまま（続けて置ける）');
+{ const n1=await p.evaluate(()=>(state.parts||[]).length);
+  await p.mouse.click(roof.x+40,roof.y+20); await p.waitForTimeout(600);
+  const n2=await p.evaluate(()=>(state.parts||[]).length);
+  ok(n2===n1+1,'もう1回タップで2個目が置ける',n1+'→'+n2); }
 await p.evaluate(()=>{ nnPlaceStop(); });
 await p.mouse.move(roof.x+60,roof.y+30); await p.waitForTimeout(400);
 ok(await p.evaluate(()=>{let g=null; T.scene.traverse(o=>{ if(o.name==='nnGhost')g=o; }); return !g;}),

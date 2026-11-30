@@ -14,7 +14,7 @@ const SKIP=new Set(['nn_backup','osamari_','osamarinavi_data_','osamarizu']);
 /* nn_vm_view／nn_vm_toast ＝ 表示モード切替（reload）をまたぐだけの sessionStorage の印（§443） */
 /* ★nn_auth_demo_v1 ＝ 登録デモのアカウント（パスワードの変換値を含む）。書き出しのファイルに入れない／nn_auth_sess ＝ ログイン中の sessionStorage の印 */
 /* ★2026-10-08 nn_map_plan_transfer_v1 ＝ 現場マップ→図面へ渡す一時メモ（sessionStorage）／nn_photos_v1 ＝ 写真の IndexedDB の名前（中身は nnPhotos.exportAll で書き出し済み）。
-   ※ nn_submission_files_v1（提出書類のファイル・IndexedDB）は書き出しに入っていない＝本人の判断待ちなので★NGのまま残す */
+   ★2026-11-30m（§1612）nn_submission_files_v1（提出書類のファイル・IndexedDB）は本人「おすすめでOK」で書き出しに入れた（index.html の nnSubExport／nnSubImport）*/
 /* ★2026-10-28 nn_trans_v2 ＝ 画面を移るとき「通信中」の％を次のページへ渡すだけの sessionStorage の印（§848・nn_trans.js）。書き出さない */
 /* ★2026-10-29（自動の不具合直し）nn_bootframe_（camera.html ほか・開いた直後に上下の帯の形を先に描くための位置のメモ）／
    nn_dashnav_sel（記録帳ダッシュボードの目次で選んでいた項目）＝どちらも sessionStorage の画面の印。書き出さない */

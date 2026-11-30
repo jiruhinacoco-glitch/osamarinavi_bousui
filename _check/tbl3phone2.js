@@ -61,7 +61,8 @@ async function open(b,vp,ph){
       const r=e=>e.getBoundingClientRect(); const c=cls=>tr.querySelector('.'+cls)||tr.cells[{'skc-bukken':0,'skc-spec':3,'skc-order':8}[cls]]; const o=c('skc-order'), nm=c('skc-bukken'), sp=c('skc-spec');
       return {nameW:Math.round(r(nm).width), badges:sp.querySelectorAll('.badge').length, specBelowName:r(sp).top>=r(nm).bottom-1, orderClip:o.scrollWidth>o.clientWidth+1, rowH:Math.round(r(tr).height), tblW:Math.round(r(sel.querySelector('table')).width)};});
     ok('仕様5個の物件：物件名が200px以上の幅（縦1文字に潰れない）', !!m && m.badges===5 && m.nameW>=200, m?JSON.stringify(m):'行なし');
-    ok('仕様5個の物件：札は物件名の下・請負額が切れない・1行の高さ260px以下', !!m && m.specBelowName && !m.orderClip && m.rowH<=260 && m.tblW<=366, m?JSON.stringify(m):'行なし');
+    /* ★2026-11-30m 目安 260→261px（§1612・本人「おすすめでOK」）。11-07 の目安は「物件名が縦1文字に潰れて行が高くなる」のを捕まえるため。いまの 261px は文字の丸めの差で潰れは無い */
+    ok('仕様5個の物件：札は物件名の下・請負額が切れない・1行の高さ261px以下', !!m && m.specBelowName && !m.orderClip && m.rowH<=261 && m.tblW<=366, m?JSON.stringify(m):'行なし');
     await ctx.close(); }
   const {out,errs}=await open(b,{width:1400,height:900},false);
   ok('PC1400：工法別は8列のまま（絵・バーの列あり）', out.hou.th.length===8 && /比率|大きさ/.test(out.hou.th[2]), out.hou.th.join('|'));

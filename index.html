@@ -517,7 +517,7 @@ nav, nav#nav{overflow:visible; padding-top:2px;}
 
 <!-- 版の表示：スマホに届いている中身がどれかを、お互いに確認するための小さな印。
      不要になったらこの1行と #nnver の指定を消してください。 -->
-<div id="nnver">v2026-11-30 k</div>
+<div id="nnver">v2026-11-30 m</div>
 <script>
 /* ============ 実機の計測結果を表示（原因調査用・2026-07-28） ============
    数字の意味（単位はミリ秒）
@@ -874,7 +874,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-30k';
+const NN_VER='2026-11-30m';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -1413,6 +1413,7 @@ body{ height:var(--nnvh,100dvh) !important; }
    ★新しい保存キーを増やしたら、ここにも1行足すこと（足れないと引っ越しで消える）。 */
 const LIST=[
   ['nn_record_view_v1','現場記録帳：カード・表表示と表示項目'],
+  ['nn_submission_files_v1','現場記録帳：提出書類・保管資料のファイル（見積・写真など。端末の保管庫 IndexedDB・§1612）'],
   ['nn_stage_size','仕様・材料：工程イラスト（3D）の枠の大きさ'],
   ['nn_dash_widgets_v1','記録帳：物件・表・円グラフの配置と大きさ'],
   ['nn_dash_layout_v1','記録帳：枠の配置と大きさ'],
@@ -1593,10 +1594,33 @@ window.nnDataMake=function(){
 };
 /* ★2026-09-29h 写真は IndexedDB（nn_photos.js）に移ったので、書き出しのときに同じキー名・同じ形で足す
    （ファイルの形は今までと同じ＝古いファイルも新しいファイルも読み込める） */
+/* ★2026-11-30m 提出書類・保管資料のファイル（IndexedDB 'nn_submission_files_v1'・document_register.js）も書き出す（§1612・本人「おすすめでOK」）。
+   1件＝{id,code,name,…,blob:ファイル,orig?:元の絵}。ファイル（Blob）は文字（dataURL）にして {__nnblob,type,name} で入れ、読み込みで戻す。
+   読み込みは写真（nnPhotos.importOne）と同じく「中身を入れ替える」。 */
+var SUBK='nn_submission_files_v1';
+function subOpen(){ return new Promise(function(res){ try{ var q=indexedDB.open(SUBK,1);
+  q.onupgradeneeded=function(){ if(!q.result.objectStoreNames.contains('files')) q.result.createObjectStore('files',{keyPath:'id'}); };
+  q.onsuccess=function(){ res(q.result); }; q.onerror=function(){ res(null); }; q.onblocked=function(){ res(null); }; }catch(_){ res(null); } }); }
+function b2u(b){ return new Promise(function(res){ try{ var r=new FileReader(); r.onload=function(){ res(String(r.result)); }; r.onerror=function(){ res(null); }; r.readAsDataURL(b); }catch(_){ res(null); } }); }
+function u2b(u,type){ var i=u.indexOf(','), bin=atob(u.slice(i+1)), a=new Uint8Array(bin.length); for(var k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k); return new Blob([a],{type:type||''}); }
+window.nnSubExport=function(){ return subOpen().then(function(d){ if(!d) return null;
+  return new Promise(function(res){ try{ var q=d.transaction('files','readonly').objectStore('files').getAll(); q.onsuccess=function(){ res(q.result||[]); }; q.onerror=function(){ res([]); }; }catch(_){ res([]); } })
+  .then(function(L){ try{ d.close(); }catch(_){} if(!L.length) return null;
+    return Promise.all(L.map(function(r){ var o={}, w=[]; Object.keys(r).forEach(function(k){ var v=r[k];
+      if(v instanceof Blob) w.push(b2u(v).then(function(u){ if(u) o[k]={__nnblob:u,type:v.type||'',name:v.name||''}; })); else o[k]=v; });
+      return Promise.all(w).then(function(){ return o; }); })).then(function(A){ return JSON.stringify(A); }); }); }); };
+window.nnSubImport=function(json){ var A=null; try{ A=JSON.parse(json); }catch(_){} if(!Array.isArray(A)) return Promise.resolve(false);
+  return subOpen().then(function(d){ if(!d) return false; return new Promise(function(res){ try{
+    var tx=d.transaction('files','readwrite'), s=tx.objectStore('files'); s.clear();
+    A.forEach(function(r){ if(!r||!r.id) return; var o={}; Object.keys(r).forEach(function(k){ var v=r[k];
+      if(v&&typeof v==='object'&&typeof v.__nnblob==='string'){ var b=u2b(v.__nnblob,v.type); try{ o[k]=v.name?new File([b],v.name,{type:b.type}):b; }catch(_){ o[k]=b; } } else o[k]=v; });
+      s.put(o); });
+    tx.oncomplete=function(){ try{ d.close(); }catch(_){} res(true); }; tx.onerror=tx.onabort=function(){ try{ d.close(); }catch(_){} res(false); };
+  }catch(_){ res(false); } }); }); };
 window.nnDataMakeAll=function(){
   const out=window.nnDataMake();
-  if(!window.nnPhotos) return Promise.resolve(out);
-  return nnPhotos.exportAll().then(function(o){ Object.keys(o).forEach(function(k){ out.data[k]=o[k]; }); return out; }).catch(function(){ return out; });
+  const ph=window.nnPhotos ? nnPhotos.exportAll().then(function(o){ Object.keys(o).forEach(function(k){ out.data[k]=o[k]; }); }).catch(function(){}) : Promise.resolve();
+  return ph.then(function(){ return window.nnSubExport().then(function(j){ if(j) out.data[SUBK]=j; }).catch(function(){}); }).then(function(){ return out; });
 };
 function doExport(){
   window.nnDataMakeAll().then(doExport2);
@@ -1631,6 +1655,9 @@ window.nnDataApply=function(obj){
   const PHK=(window.nnPhotos?nnPhotos.NS:[]);
   const phWait=[];
   keys.forEach(function(k){
+    if(k===SUBK){   /* ★提出書類のファイルは IndexedDB へ（2026-11-30m・§1612） */
+      phWait.push(window.nnSubImport(data[k]).then(function(r){ if(!r) msg('提出書類のファイルの一部を読み込めませんでした（端末の保存容量が足りない可能性）。'); }));
+      ok++; return; }
     if(PHK.indexOf(k)>=0){   /* ★写真は IndexedDB へ（2026-09-29h） */
       phWait.push(nnPhotos.importOne(k,data[k]).then(function(r){ if(!r) msg('写真の一部を読み込めませんでした（端末の保存容量が足りない可能性）。'); }));
       ok++; return; }
