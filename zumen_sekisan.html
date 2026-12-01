@@ -7050,7 +7050,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-01e';
+const NN_VER='2026-12-01f';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -34450,6 +34450,60 @@ document.addEventListener('keydown',function(e){ if(!mode) return; var a=documen
     mk.style.left=(((v.x+1)/2*el.clientWidth)+(el.offsetLeft||0)).toFixed(1)+'px';
     mk.style.top=(((1-v.y)/2*el.clientHeight)+(el.offsetTop||0)).toFixed(1)+'px';
   }catch(_){} })();
+/* ★2026-12-01f（§1620）本人「この見るボタンの人アイコンをドラッグで配置できるようにして」。
+   「👤 見る」のボタンを押さえたまま動かす（8px より大きく）と、人のアイコンが指（マウス）について来る。離した所に人が立ち、その人の目線になる。
+   ・3Dの絵の上で離す：タップで置くのと同じ ray（屋根・天端・地面／壁は断る）。
+   ・平面図の上で離す：その場所の屋根の床の高さ（勾配込み nnDeckHFn・中抜きの中は除く・重なりは高いほう）→ 3Dへ切り替えて、3Dができたら上から足元を調べ直す（floorAt）。屋根の外は地面。
+   ・ほかの所で離す／Esc：やめる。動かさずに離したときは今までどおり（押す＝立つ場所をタップして選ぶ）。
+   ボタンの上で始めるので touch-action:none（スマホで指が帯の横すべりに取られない）。ドラッグのあとの click は1回だけ止める。 */
+(function(){
+  var dg=null, ghost=null, eatClick=0;
+  function ghostEl(){ if(ghost) return ghost; ghost=document.createElement('div'); ghost.id='nnLookGhost';
+    ghost.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="4" fill="#2f6fe0"/><path d="M4 23c0-6 3.5-9.5 8-9.5s8 3.5 8 9.5z" fill="#2f6fe0"/></svg><i></i>';
+    document.body.appendChild(ghost); return ghost; }
+  function moveGhost(x,y,txt){ var g=ghostEl(); g.style.left=x+'px'; g.style.top=y+'px'; g.querySelector('i').textContent=txt||''; g.classList.add('on'); }
+  function hideGhost(){ if(ghost) ghost.classList.remove('on'); }
+  function under(x,y){ var el=document.elementFromPoint(x,y); if(!el) return null;
+    var c3=cvs(); if(c3&&(el===c3||(wrap()&&wrap().contains(el)&&el.tagName==='CANVAS'))) return {k:'3d'};
+    var c2=document.getElementById('cv'); if(c2&&el===c2) return {k:'2d',el:c2};
+    return null; }
+  function from2D(c2,cx,cy){ var r=c2.getBoundingClientRect(); if(!r.width) return null;
+    var x=(cx-r.left)*(c2.width/devicePixelRatio)/r.width, y=(cy-r.top)*(c2.height/devicePixelRatio)/r.height;
+    var gx=(x-ox)/cellPx, gy=(y-oy)/cellPx; if(!isFinite(gx)||!isFinite(gy)) return null;
+    var s=state.scaleM||.5, wx=gx*s, wz=gy*s, fy=0, hit=false;
+    (state.polys||[]).forEach(function(pp){ if(!pp||!pp.pts||pp.pts.length<3||!pointInPoly(pp.pts,gx,gy)) return;
+      if((pp.holes||[]).some(function(h){ return h&&h.pts&&h.pts.length>2&&pointInPoly(h.pts,gx,gy); })) return;
+      var f=window.nnDeckHFn?nnDeckHFn(pp):null, y2=f?f(wx,wz):(+pp.lv||0); if(!hit||y2>fy){ fy=y2; hit=true; } });
+    return {x:wx, z:wz, fy:fy, onRoof:hit}; }
+  function drop(cx,cy){ var u=under(cx,cy); if(!u){ try{ toast('平面図か3Dの上で離すと、そこに人が立ちます'); }catch(_){} return; }
+    if(u.k==='3d'){ var q=ray(cx,cy); if(!q){ try{ toast('そこ（壁）には立てません。屋根の上か地面で離してください'); }catch(_){} return; }
+      P={x:q.x, z:q.z, fy:q.fy, yaw:aimYaw(q), pitch:-0.05}; enter(); return; }
+    var q2=from2D(u.el,cx,cy); if(!q2) return;
+    P={x:q2.x, z:q2.z, fy:q2.fy, yaw:aimYaw(q2), pitch:-0.05};
+    try{ if(typeof tab!=='undefined'&&tab!=='d3') setTab('d3'); }catch(_){}
+    var n=0; (function wait(){ var t=TT(); if((!t||!t.group||!t.group.children.length)&&n++<30){ requestAnimationFrame(wait); return; }
+      try{ var top=Math.max(P.fy+3, 50); var f2=floorAt(P.x,P.z,top); if(q2.onRoof?Math.abs(f2-P.fy)<0.6:true) P.fy=f2; }catch(_){}
+      enter(); })(); }
+  document.addEventListener('pointerdown',function(e){ var b=e.target&&e.target.closest?e.target.closest('#tl_look'):null; if(!b||e.button>0) return;
+    dg={id:e.pointerId,x:e.clientX,y:e.clientY,on:false,b:b}; },true);
+  document.addEventListener('pointermove',function(e){ if(!dg||e.pointerId!==dg.id) return;
+    if(!dg.on){ if(Math.hypot(e.clientX-dg.x,e.clientY-dg.y)<=8) return; dg.on=true; try{ dg.b.setPointerCapture(e.pointerId); }catch(_){}
+      if(mode===1){ mode=0; btn(); ui(); } else if(mode===2){ leave(); } }
+    e.preventDefault(); var u=under(e.clientX,e.clientY);
+    moveGhost(e.clientX,e.clientY, u?(u.k==='3d'?'ここに立つ':(from2D(u.el,e.clientX,e.clientY)||{}).onRoof?'屋根の上に立つ':'地面に立つ'):''); },true);
+  document.addEventListener('pointerup',function(e){ if(!dg||e.pointerId!==dg.id) return; var was=dg.on; dg=null; hideGhost();
+    if(!was) return; e.preventDefault(); e.stopPropagation(); eatClick=performance.now(); drop(e.clientX,e.clientY); },true);
+  document.addEventListener('pointercancel',function(e){ if(dg&&e.pointerId===dg.id){ dg=null; hideGhost(); } },true);
+  document.addEventListener('click',function(e){ if(performance.now()-eatClick<600&&e.target&&e.target.closest&&e.target.closest('#tl_look')){ e.stopPropagation(); e.preventDefault(); eatClick=0; } },true);
+  document.addEventListener('keydown',function(e){ if(dg&&dg.on&&e.key==='Escape'){ dg=null; hideGhost(); } },true);
+  var css=document.createElement('style'); css.textContent='#tl_look{touch-action:none;}'
+    +'#nnLookGhost{position:fixed;z-index:10050;pointer-events:none;display:none;transform:translate(-50%,-100%);text-align:center;}'
+    +'#nnLookGhost.on{display:block;} #nnLookGhost svg{width:34px;height:34px;display:block;margin:0 auto;filter:drop-shadow(0 0 0 #fff);background:#fff;border:2px solid #2f6fe0;border-radius:50%;padding:3px;}'
+    +'#nnLookGhost i{display:inline-block;margin-top:2px;font-style:normal;font:800 11px sans-serif;color:#fff;background:#2f6fe0;padding:1px 6px;white-space:nowrap;}'
+    +'#nnLookGhost i:empty{display:none;}';
+  document.head.appendChild(css);
+  try{ var lb=document.getElementById('tl_look'); if(lb) lb.title='人の目線で見る：押してから立つ場所をタップ／または、このボタンを押さえたまま平面図や3Dの立たせたい所までドラッグして離す'; }catch(_){}
+})();
 /* 3D以外へ移ったら、人の目線・置くのをやめる */
 var _st=window.setTab;
 if(typeof _st==='function'){ window.setTab=function(tb){ var r=_st.apply(this,arguments); try{ if(tb!=='d3'&&mode){ if(mode===2) leave(); else { mode=0; btn(); ui(); } } }catch(_){} return r; }; }
