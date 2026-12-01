@@ -3,7 +3,7 @@
    屋根A 10×8−2×2＝76㎡・屋根B 6×4＝24㎡
    押えコン撤去 2㎡×80mm×2.3t/㎥＝368kg（がら）／埋め戻し 2㎡×30mm×1.7×1.1＝112.2kg→25kg袋で5袋
    下地調整材 全部の屋根 (76+24)×2mm×1.6×1.1＝352kg→15袋／平滑剤（使用量1.2・18kg缶に直す）4㎡×1mm×1.2×1.1＝5.28kg→1缶
-   防水層くず：既存防水 部分撤去 6㎡×10kg＝60・伸縮目地 5m×0.6＝3・膨れ 2か所×0.5＝1 → 64kg＝0.06t */
+   防水層くず：既存防水 部分撤去 6㎡×10kg＝60・伸縮目地 5m×0.6＝3・膨れ 2か所×0.5＝1 → 64kg＝0.1t（t は小数1位・最低0.1t） */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const ZF=process.argv[2]||'zumen_sekisan.html';
 let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.stringify(d))); if(!c)ng++; };
@@ -33,14 +33,14 @@ const near=(a,b,e)=>Math.abs(a-b)<=(e||0.05);
  ok('①下地調整材 全部の屋根 352kg → 15袋', near(M('下地調整材').kg,352)&&M('下地調整材').n===15, M('下地調整材'));
  ok('①平滑剤（使用量1.2・18kg缶に直した）5.28kg → 1缶（18kg）', near(M('下地平滑剤').kg,5.3)&&M('下地平滑剤').n===1&&M('下地平滑剤').pk===18&&M('下地平滑剤').pu==='缶', M('下地平滑剤'));
  const W=g=>T.waste.find(w=>w.g===g)||{};
- ok('②産廃：コンクリートがら 368kg（0.37t）', near(W('gara').kg,368)&&W('gara').t===0.37, W('gara'));
- ok('②産廃：防水層くず 64kg（0.06t）', near(W('mix').kg,64)&&W('mix').t===0.06, W('mix'));
+ ok('②産廃：コンクリートがら 368kg（0.4t・小数1位）', near(W('gara').kg,368)&&W('gara').t===0.4, W('gara'));
+ ok('②産廃：防水層くず 64kg（0.1t・0より多ければ最低0.1t）', near(W('mix').kg,64)&&W('mix').t===0.1, W('mix'));
  let rows=await p.evaluate(()=>nnEstimateData().rows.filter(r=>/^waste-/.test(r.repairId||'')).map(r=>r.n+'|'+r.q+'|'+r.u+'|'+r.p));
- ok('③見積に 産廃 運搬・処分 の行（区分ごと・t・目安の単価）', rows.length===2&&rows.some(t=>/コンクリートがら\）\|0\.37\|t\|12000$/.test(t))&&rows.some(t=>/防水層くず.*\|0\.06\|t\|45000$/.test(t)), rows);
+ ok('③見積に 産廃 運搬・処分 の行（区分ごと・t・目安の単価）', rows.length===2&&rows.some(t=>/コンクリートがら\）\|0\.4\|t\|12000$/.test(t))&&rows.some(t=>/防水層くず.*\|0\.1\|t\|45000$/.test(t)), rows);
  /* ④一覧の画面で単価を直す */
  await p.evaluate(()=>nnRepairOpen()); await p.waitForTimeout(300);
  const sumTxt=await p.evaluate(()=>{ const e=document.querySelector('#nnRepairDialog .rp-sum'); return e?e.innerText.replace(/\s+/g,' '):''; });
- ok('④一覧の画面に 材料の目安・産廃の目安', /下地調整材.*15袋/.test(sumTxt)&&/コンクリートがら.*0\.37t/.test(sumTxt), sumTxt.slice(0,160));
+ ok('④一覧の画面に 材料の目安・産廃の目安', /下地調整材.*15袋/.test(sumTxt)&&/コンクリートがら.*0\.4t/.test(sumTxt), sumTxt.slice(0,160));
  await p.fill('#nnRepairDialog [data-wp="gara"]','15000'); await p.dispatchEvent('#nnRepairDialog [data-wp="gara"]','change'); await p.waitForTimeout(300);
  rows=await p.evaluate(()=>nnEstimateData().rows.filter(r=>r.repairId==='waste-gara').map(r=>r.p));
  ok('④がらの単価を15000円に直すと見積に反映', rows[0]===15000, rows);
@@ -56,7 +56,7 @@ const near=(a,b,e)=>Math.abs(a-b)<=(e||0.05);
  const tx=np?await np.evaluate(()=>[...document.querySelectorAll('svg text')].map(e=>({t:e.textContent,y:+e.getAttribute('y')}))):[];
  if(np) await np.close();
  const t=tx.map(x=>x.t);
- ok('⑥下地処理図に 材料の目安（6袋・15袋）と 産廃の目安（0.37t）', t.includes('材料の目安（発注用・ロス1割込み）')&&t.some(x=>/149\.6kg → 6袋/.test(x))&&t.some(x=>/352kg → 15袋/.test(x))&&t.some(x=>/368kg（0\.37t）/.test(x)), t.filter(x=>/kg/.test(x)));
+ ok('⑥下地処理図に 材料の目安（6袋・15袋）と 産廃の目安（0.4t）', t.includes('材料の目安（発注用・ロス1割込み）')&&t.some(x=>/149\.6kg → 6袋/.test(x))&&t.some(x=>/352kg → 15袋/.test(x))&&t.some(x=>/368kg（0\.4t）/.test(x)), t.filter(x=>/kg/.test(x)));
  const last=tx.find(x=>/^3\. 厚さ/.test(x.t)), nb=tx.find(x=>/^下地処理図　S:/.test(x.t));
  ok('⑥注記が図面名の箱より上（はみ出さない）', last&&nb&&last.y<nb.y-9.5, {last:last&&last.y, nb:nb&&nb.y});
  /* ⑥b 記録が多い（30件・種類12）× A4 でも、注記が図面名の箱より上 */
