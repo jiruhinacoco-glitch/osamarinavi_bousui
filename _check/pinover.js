@@ -15,8 +15,10 @@ const F=process.argv[2]||'zumen_sekisan.html'; const RES=[]; const ok=(n,c,ex)=>
     await p.waitForFunction(()=>{ const k=[...document.querySelectorAll('#nnRoofPins .rp > b')].map(e=>{const r=e.getBoundingClientRect(); return r.left.toFixed(0)+','+r.top.toFixed(0);}).join('|'); if(window.__pk===k) window.__pn=(window.__pn|0)+1; else { window.__pk=k; window.__pn=0; } return k.length>0&&window.__pn>=8; },null,{timeout:20000,polling:100}).catch(()=>{});
     const r=await p.evaluate(()=>{ const B=[...document.querySelectorAll('#nnRoofPins .rp > b')].filter(e=>getComputedStyle(e.parentElement).display!=='none').map(e=>({t:e.textContent.trim(),r:e.getBoundingClientRect()})).filter(q=>q.r.width>0);
       const ov=[]; for(let i=0;i<B.length;i++) for(let j=i+1;j<B.length;j++){ const a=B[i].r,c=B[j].r; const ix=Math.min(a.right,c.right)-Math.max(a.left,c.left), iy=Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top); if(ix>2&&iy>2) ov.push(B[i].t+'×'+B[j].t+' '+Math.round(ix)+'x'+Math.round(iy)); }
-      return {n:B.length, ov}; });
-    if(must) ok(lab+'：番号の丸どうしが重ならない（'+r.n+'個）', r.n>=8&&r.ov.length===0, r.ov);
+      /* ★§1622 建物に隠れたピンは出さない（data-occ）。見えている数＋隠れた数＝8 を数える（前は「8個とも見える」だった＝テストが古い） */
+      const occ=[...document.querySelectorAll('#nnRoofPins .rp[data-occ="1"]')].length;
+      return {n:B.length, occ, ov}; });
+    if(must) ok(lab+'：番号の丸どうしが重ならない（見える'+r.n+'個＋建物に隠れた'+r.occ+'個）', r.n+r.occ>=8&&r.ov.length===0, r.ov);
     else RES.push('・'+lab+'（画面の上の端なので逃がさない）：重なり '+(r.ov.join(',')||'なし'));
     ok(lab+'：ページのエラーなし', errs.length===0, errs.slice(0,2));
     await p.close();

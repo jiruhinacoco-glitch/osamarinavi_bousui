@@ -7050,7 +7050,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-01g';
+const NN_VER='2026-12-01h';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -30558,6 +30558,33 @@ html[data-nnphone="1"] #nnRoofBox .ok{min-height:32px !important; font-size:13px
   /* ★2026-11-27r 水勾配はほかの場所（屋根の表・3Dのカード・数字パッド）からも変わる。変わったら小窓も描き直す */
   var _kb=window.nnKbSet;
   if(typeof _kb==='function'){ window.nnKbSet=function(){ var r=_kb.apply(this,arguments); try{ if(sel>=0&&box&&box.classList.contains('on')){ sig=''; render(); } }catch(_){} return r; }; }
+  /* ★2026-12-01h（§1622）本人「屋根の番号のピンも同じように直して」（§1621 の人の札と同じ）。
+     ピンは画面のいちばん手前に出すので、建物の向こうの屋根のピンが壁を通して見えていた。
+     カメラから「屋根の床の点（ピンの根元）」と「その1.5m上」の2本の線を引き、2本とも その点の 0.3m より手前で建物に当たれば隠れている＝出さない。
+     （1.5m上も見る＝手前のパラペットの陰だけでは消さない。屋根の番号なので、屋根が少しでも見えていれば出す）
+     カメラを回している間は重いので 0.12秒ごと（その間は前の結果を使う）。透けた面（下地処理の色の板など）は数えない。 */
+  var OCC={}, occT=0, occK='', occTm=0;
+  function pinOcc(i,x,y,z){ try{ var cp=T.camera.position, now=performance.now(), k=[cp.x,cp.y,cp.z].map(function(n){ return Math.round(n*20); }).join(',')+'|'+(T.rev|0);
+      if(k!==occK){ if(now-occT>120){ occK=k; occT=now; OCC={}; }
+        else if(!occTm){ occTm=setTimeout(function(){ occTm=0; sig=''; try{ upd(true); }catch(_){} },140); } }   /* 0.12秒以内の動きは前の結果のまま → 止まったあとに必ず置き直す */
+      var key=i+':'+Math.round(x*20)+','+Math.round(y*20)+','+Math.round(z*20); if(key in OCC) return OCC[key];
+      var rc=new THREE.Raycaster(), n=0;
+      [y+0.05, y+1.5].forEach(function(yy){ var to=new THREE.Vector3(x,yy,z), d=to.clone().sub(cp), L=d.length(); if(L<1e-3) return; rc.set(cp,d.normalize()); rc.far=L;
+        var H=rc.intersectObjects(T.group.children,true);
+        for(var j=0;j<H.length;j++){ var h=H[j]; if(!h.object||!h.object.isMesh||!h.object.visible) continue; var m=h.object.material; m=Array.isArray(m)?m[0]:m; if(m&&m.transparent&&m.opacity<0.9) continue;
+          if(h.distance<L-0.3) n++; break; } });
+      return (OCC[key]=(n===2)); }catch(_){ return false; } }
+  /* 屋根の中の点（5×5〜9×9 のます目の中心・中抜きは除く）で、カメラから見えている点のうち、根元にいちばん近い点。同じ近さは番号の若い点（罠4） */
+  function pinSpot(i, poly, A, sm){ try{ var P=poly.pts, x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; P.forEach(function(q){ x0=Math.min(x0,q.x); x1=Math.max(x1,q.x); z0=Math.min(z0,q.y); z1=Math.max(z1,q.y); });
+      var N=Math.max(5,Math.min(9,Math.round(Math.max(x1-x0,z1-z0)*sm/4))), hf=window.nnDeckHFn?nnDeckHFn(poly):null, C=[];
+      for(var a=0;a<N;a++) for(var b=0;b<N;b++){ var gx=x0+(x1-x0)*(a+.5)/N, gz=z0+(z1-z0)*(b+.5)/N;
+        if(!pointInPoly(P,gx,gz)) continue; if((poly.holes||[]).some(function(h){ return h&&h.pts&&h.pts.length>2&&pointInPoly(h.pts,gx,gz); })) continue;
+        C.push({gx:gx,gz:gz,d:Math.hypot(gx-A.x,gz-A.y),k:C.length}); }
+      C.sort(function(p1,p2){ return (p1.d-p2.d)||(p1.k-p2.k); });
+      for(var c=0;c<C.length;c++){ var x=C[c].gx*sm, z=C[c].gz*sm, y=+poly.lv||0; try{ if(hf){ var hv=hf(x,z); if(isFinite(hv)) y=hv; } }catch(_){}
+        if(!pinOcc(i+'s'+c, x, y, z)) return {x:x,y:y,z:z}; }
+      return null; }catch(_){ return null; } }
+  window.nnPinHidden=function(i){ var p=pins&&pins.children[i]; return !!(p&&p.getAttribute('data-occ')==='1'); };
   /* ---- 3D：ピンをカメラに合わせて置き直す ---- */
   function upd(force){
     if(box && sel>=0 && box.parentElement && box.parentElement!==host()){ close(); }    /* 平面図⇔3D を切り替えたら小窓は閉じる */
@@ -30585,6 +30612,12 @@ html[data-nnphone="1"] #nnRoofBox .ok{min-height:32px !important; font-size:13px
       try{ if(window.nnDeckHFn){ var hf=nnDeckHFn(poly), hv=hf(A.x*sm,A.y*sm); if(isFinite(hv)) wy=hv; } }catch(_){}
       var v=new THREE.Vector3(A.x*sm, wy+0.02, A.y*sm).project(T.camera);
       if(!(v.z>-1&&v.z<1)){ pin.style.display='none'; return; }
+      /* ★§1622 根元が建物に隠れていたら、その屋根の見えている所（いちばん近い点）へピンを移す。屋根がまるごと隠れているときだけ出さない */
+      if(pinOcc(i, A.x*sm, wy, A.y*sm)){ var alt=pinSpot(i, poly, A, sm);
+        if(!alt){ pin.style.display='none'; pin.setAttribute('data-occ','1'); return; }
+        v=new THREE.Vector3(alt.x, alt.y+0.02, alt.z).project(T.camera); pin.setAttribute('data-moved','1'); pin.setAttribute('data-w',[alt.x,alt.y,alt.z].map(function(n){ return n.toFixed(3); }).join(',')); }
+      else { pin.removeAttribute('data-moved'); pin.setAttribute('data-w',[A.x*sm,wy,A.y*sm].map(function(n){ return n.toFixed(3); }).join(',')); }
+      pin.removeAttribute('data-occ');
       pin.style.display='';
       pin.style.left=(Math.round(((v.x+1)/2*W+ox)*10)/10)+'px';
       pin.style.top =(Math.round(((1-v.y)/2*H+oy)*10)/10)+'px';
