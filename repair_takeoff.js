@@ -89,6 +89,9 @@ window.nnRepairToHacchu=function(){
 };
 const round=n=>Math.round(n*10)/10;
 let mode=null, pts=[], editing=null, down=null, pointers=new Set(), multi=false;
+/* ★§1624 面は「四角（対角の2点）」でも拾える（下地の範囲はほとんど四角＝4点タップは手間）。hov＝1点目のあと、マウスの位置までの四角を予告で描く。
+   rectPref＝最後に選んだ形（この画面を開いている間だけ覚える） */
+let hov=null, rectPref=true;
 const validPt=p=>p&&typeof p.x==='number'&&typeof p.y==='number'&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<1e6&&Math.abs(p.y)<1e6;
 function normal(a){
   if(!Array.isArray(a))return [];
@@ -174,11 +177,12 @@ function list(){
   body.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>edit(b.dataset.id));
 }
 window.nnRepairOpen=list;
-function stop(){mode=null;pts=[];down=null;pointers.clear();multi=false;bar();draw();}
+function stop(){mode=null;pts=[];hov=null;down=null;pointers.clear();multi=false;bar();draw();}
 function start(kind,id,type){
   if(!state.polys.length){toast('先に屋根の平面図を描き、縮尺を確認してください。');return;}
   close();if(window.nnCond)nnCond.close();setTab('zu');setTool('none');
-  mode={kind,id:id||null,type:type||null};pts=[];bar();draw();
+  /* 種類のボタンから面を拾うときは四角から（自由に名前を付けて拾う・描き直しは今までどおり自由な形） */
+  mode={kind,id:id||null,type:type||null,rect:kind==='area'&&!!type&&!id&&rectPref};pts=[];hov=null;bar();draw();
 }
 /* ★§1616 新しい記録（種類の標準の名前・単価・厚さ）。屋根全体は roofAll */
 function newItem(kind,type,P,roofAll){ const T=TYPES[type]||TYPES.other;
@@ -202,11 +206,14 @@ function bar(){
   let b=document.getElementById('nnRepairBar');
   if(!b){b=document.createElement('div');b.id='nnRepairBar';document.getElementById('canvaswrap').appendChild(b);}
   b.hidden=!mode;if(!mode)return;
-  b.innerHTML='<b>'+kinds[mode.kind][0]+'で拾う：'+(mode.kind==='point'?'位置を1点タップ':pts.length+'点／順にタップ → 確定')+'</b><div><button data-undo>1点戻す</button><button data-finish>確定</button><button data-cancel>取消</button></div>';
+  b.innerHTML='<b>'+(mode.rect?'四角で拾う：向かい合う角を2点タップ（'+pts.length+'／2）':kinds[mode.kind][0]+'で拾う：'+(mode.kind==='point'?'位置を1点タップ':pts.length+'点／順にタップ → 確定'))+'</b>'
+    +(mode.kind==='area'?'<div class="rp-shape"><button data-shape="rect"'+(mode.rect?' aria-pressed="true"':'')+'>□ 四角（2点）</button><button data-shape="free"'+(mode.rect?'':' aria-pressed="true"')+'>✎ 自由な形（3点〜）</button></div>':'')
+    +'<div><button data-undo>1点戻す</button>'+(mode.rect?'':'<button data-finish>確定</button>')+'<button data-cancel>取消</button></div>';
+  b.querySelectorAll('[data-shape]').forEach(x=>x.onclick=()=>{ mode.rect=x.dataset.shape==='rect'; rectPref=mode.rect; pts=[]; hov=null; bar(); draw(); });
   b.querySelector('[data-undo]').disabled=!pts.length;b.querySelector('[data-undo]').onclick=()=>{pts.pop();bar();draw();};
-  b.querySelector('[data-finish]').disabled=pts.length<(mode.kind==='area'?3:mode.kind==='line'?2:1);
-  b.querySelector('[data-finish]').onclick=finish;b.querySelector('[data-cancel]').onclick=()=>{stop();list();};
+  const fb=b.querySelector('[data-finish]'); if(fb){ fb.disabled=pts.length<(mode.kind==='area'?3:mode.kind==='line'?2:1); fb.onclick=finish; }b.querySelector('[data-cancel]').onclick=()=>{stop();list();};
 }
+function rect4(a,b){ return [{x:a.x,y:a.y},{x:b.x,y:a.y},{x:b.x,y:b.y},{x:a.x,y:b.y}]; }
 function crosses(a,b,c,d){
   const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
   const on=(a,b,c)=>Math.abs(cross(a,b,c))<1e-9&&c.x>=Math.min(a.x,b.x)-1e-9&&c.x<=Math.max(a.x,b.x)+1e-9&&c.y>=Math.min(a.y,b.y)-1e-9&&c.y<=Math.max(a.y,b.y)+1e-9;
@@ -244,9 +251,11 @@ function edit(id){
     +'<label>単価（円/'+kinds[r.kind][1]+'）<input id="rpPrice" type="number" inputmode="numeric" min="0" max="100000000" step="1" placeholder="未設定" value="'+(r.price==null?'':r.price)+'"></label>'
     +'<label>状態・補修方法のメモ<textarea id="rpMemo" maxlength="500" placeholder="例：既存防水が浮いているため撤去後に下地補修">'+esc(r.memo)+'</textarea></label>'
     +'<p class="rp-note">単価未設定でも数量は見積りに出ます。発行前に単価を設定してください。0円は入力して明示できます。</p>'
-    +'<div class="rp-actions"><button data-save>記録を保存</button><button data-camera>写真を撮る</button><button data-album>写真を選ぶ</button></div>'
+    +'<div class="rp-actions"><button data-camera>写真を撮る</button><button data-album>写真を選ぶ</button></div>'
     +(r.kind==='area'&&(tOf(r).cat==='tekkyo'||tOf(r).cat==='hoshu')?'<div class="rp-actions rp-chain"><span>同じ範囲に重ねる：</span><button data-chain="ume">埋め戻し</button><button data-chain="chosei">下地調整材</button><button data-chain="heikatsu">下地平滑剤</button></div>':'')
-    +'<div class="rp-photos"></div><div class="rp-actions"><button data-redraw>範囲を描き直す</button><button data-delete>この補修を削除</button><button data-list>一覧へ</button></div>';
+    +'<div class="rp-photos"></div><div class="rp-actions"><button data-redraw>範囲を描き直す</button><button data-delete>この補修を削除</button></div>'
+    /* ★§1624 保存・一覧へは下に固定（スマホでは入力欄が長く、保存のボタンが画面の外に隠れていた） */
+    +'<div class="rp-foot"><button data-save>記録を保存</button><button data-list>一覧へ</button></div>';
   const update=()=>{
     const name=body.querySelector('#rpName').value.trim(), raw=body.querySelector('#rpPrice').value;
     const inp=body.querySelector('#rpPrice');
@@ -312,7 +321,7 @@ function paint(){
   records().filter(r=>r.roofAll!=null).forEach(r=>{ const P=state.polys[r.roofAll]; if(!P)return; c.save(); c.fillStyle=cOf(r).f; c.beginPath(); P.pts.forEach((q,k)=>{ if(k)c.lineTo(gx2px(q.x),gy2px(q.y)); else c.moveTo(gx2px(q.x),gy2px(q.y)); }); c.closePath(); c.fill(); c.restore(); });
   records().forEach((r,i)=>{ if(r.roofAll!=null){ const C=cOf(r),p=repPt(r),lb=(i+1)+'.'+r.name+' '+round(quantity(r)).toFixed(1)+'㎡'+(tTxt(r)?' '+r.t+'mm':''),x=gx2px(p.x)+10,y=gy2px(p.y)+12; c.fillStyle='#fff';c.fillRect(x-2,y-14,c.measureText(lb).width+4,17);c.fillStyle=C.c;c.fillText(lb,x,y); return; }
     shape(r,(i+1)+'.'+(r.type&&r.type!=='other'?cOf(r).n:'補修')+' '+round(quantity(r)).toFixed(1)+kinds[r.kind][1]+(tTxt(r)?' '+r.t+'mm':'')); });
-  if(mode)shape({kind:mode.kind,pts},'');c.restore();
+  if(mode)shape({kind:mode.kind,pts:(mode.rect&&pts.length===1&&hov)?rect4(pts[0],hov):pts},'');c.restore();
 }
 function table(){
   const host=document.getElementById('sekisan');if(!host)return;const prev=document.getElementById('nnRepairQt');if(prev)prev.remove();
@@ -397,6 +406,9 @@ function boot(){
   #nnRepairDialog .rp-cat button small{display:block;font-size:10px;color:var(--ink-sub);} #nnRepairDialog .rp-free{font-size:12px;align-self:center;}
   #nnRepairDialog .rp-chain{align-items:center;background:#fff7e6;padding:6px;} #nnRepairDialog .rp-chain span{font-size:12px;font-weight:800;}
   #nnRepairDialog label[hidden]{display:none;}
+  #nnRepairDialog .rp-foot{position:sticky;bottom:-12px;margin:12px -12px -12px;padding:8px 12px;background:var(--paper,#f3efdd);border-top:2px solid var(--green-deep);display:flex;gap:8px;z-index:2;}
+  #nnRepairDialog .rp-foot [data-save]{flex:1;background:var(--green-deep);color:#fff;font-weight:800;}
+  #nnRepairBar .rp-shape button[aria-pressed="true"]{background:var(--green-deep);color:#fff;font-weight:800;}
   #nnRepairDialog .rp-sum{background:#fff;border:2px solid var(--green-deep);padding:8px;margin:10px 0;font-size:13px;} #nnRepairDialog .rp-sum>b{display:block;margin:4px 0;}
   #nnRepairDialog .rp-wp{display:flex;align-items:center;gap:6px;font-size:12px;margin:4px 0 6px;} #nnRepairDialog .rp-wp input{width:110px;display:inline-block;font-size:14px;padding:4px;}
   #nnRepairDialog .rp-mat{display:flex;gap:8px;} #nnRepairDialog .rp-mat label{flex:1;} #nnRepairDialog .rp-calc{font-size:13px;background:#eef6ff;padding:6px;border-left:4px solid #546e7a;}
@@ -421,12 +433,19 @@ function boot(){
       down={id:e.pointerId,x:e.clientX,y:e.clientY};try{canvas.setPointerCapture(e.pointerId);}catch(_){}
     }
     if(type==='pointercancel'){pointers.delete(e.pointerId);down=null;if(!pointers.size)multi=false;return;}
+    if(type==='pointermove'&&mode.rect&&pts.length===1&&!pointers.size){ const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/devicePixelRatio)/r.width,y=(e.clientY-r.top)*(canvas.height/devicePixelRatio)/r.height;
+      hov={x:(x-ox)/cellPx,y:(y-oy)/cellPx}; draw(); return; }
     if(type!=='pointerup')return;
     pointers.delete(e.pointerId);const p=down;down=null;const skip=multi;if(!pointers.size)multi=false;
     if(skip||!p||p.id!==e.pointerId||Math.hypot(p.x-e.clientX,p.y-e.clientY)>12)return;
     const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/devicePixelRatio)/r.width,y=(e.clientY-r.top)*(canvas.height/devicePixelRatio)/r.height;
     const g={x:(x-ox)/cellPx,y:(y-oy)/cellPx};if(!validPt(g))return;
     if(pts.length&&Math.hypot(g.x-pts[pts.length-1].x,g.y-pts[pts.length-1].y)<1e-6)return;
+    if(mode.rect){ if(pts.length===1){ const a=pts[0];
+        if(Math.abs(g.x-a.x)<0.05||Math.abs(g.y-a.y)<0.05){ toast('四角の2点目は、1点目から斜めの位置（向かい合う角）をタップしてください。'); return; }
+        const q=rect4(a,g); if(!q.every(validPt)){ toast('四角の角が図面の外に出ます。'); return; }
+        pts=q; hov=null; finish(); return; }
+      pts=[g]; hov=null; bar(); draw(); return; }
     pts.push(g);bar();draw();if(mode.kind==='point')finish();
   },{capture:true,passive:false});
   document.addEventListener('keydown',e=>{if(mode&&e.key==='Escape'){e.preventDefault();stop();}});

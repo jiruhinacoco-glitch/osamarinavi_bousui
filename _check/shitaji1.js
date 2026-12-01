@@ -1,5 +1,5 @@
 /* 下地処理（§1616）：種類を選んで拾う → 同じ範囲に埋め戻し（厚さ）→ 屋根全体の下地調整材 → 下地処理図（別の紙）。node _check/shitaji1.js [図面のファイル名]
-   ①種類の一覧（撤去・補修・埋め戻し・下地調整・屋根全体）が出る ②押えコン撤去を平面図で4点タップ → 種類・名前・標準単価・屋根が付く
+   ①種類の一覧（撤去・補修・埋め戻し・下地調整・屋根全体）が出る ②押えコン撤去を平面図で四角（2点）タップ → 種類・名前・標準単価・屋根が付く
    ③「同じ範囲に重ねる：埋め戻し」→ 同じ形・厚さ10mm（標準）→ 30mm に直して保存 ④下地調整材を屋根全体（全部の屋根）→ 屋根ごとの平場の面積・厚さ2mm
    ⑤見積の行に種類・屋根・厚さが入る ⑥下地処理図：色分けの番号・凡例・一覧・厚さ ⑦保存して開き直しても種類・厚さが残る ⑧古い記録（種類なし）はそのまま読める */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
@@ -27,8 +27,9 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  /* 屋根Aの中：(3,3)〜(5,4) の 2m×1m を4点タップ */
  const tap=async(xm,ym)=>{ const pt=await p.evaluate(([x,y])=>{ const c=document.getElementById('cv'), r=c.getBoundingClientRect(); const W=c.width/devicePixelRatio, H=c.height/devicePixelRatio;
    return {x:r.left+gx2px(x*2)*r.width/W, y:r.top+gy2px(y*2)*r.height/H}; },[xm,ym]); await p.mouse.click(pt.x,pt.y); await p.waitForTimeout(120); };
- for(const q of [[3,3],[5,3],[5,4],[3,4]]) await tap(q[0],q[1]);
- await p.click('#nnRepairBar [data-finish]'); await p.waitForTimeout(400);
+ /* ★§1624 種類のボタンからの面は「四角（向かい合う角の2点）」で拾う */
+ for(const q of [[3,3],[5,4]]) await tap(q[0],q[1]);
+ await p.waitForTimeout(400);
  const r1=await p.evaluate(()=>{ const r=state.repairs[state.repairs.length-1]; const L=nnRepairList(); return {type:r.type,name:r.name,price:r.price,q:L[L.length-1].q,roof:L[L.length-1].roofName,sel:document.querySelector('#rpType')&&document.querySelector('#rpType').value}; });
  ok('②押えコン撤去：種類・名前・標準単価・屋根A・2.0㎡', r1.type==='osae'&&r1.name==='押えコンクリート 撤去'&&r1.price===6500&&Math.abs(r1.q-2)<0.05&&r1.roof==='屋根A'&&r1.sel==='osae', r1);
  await p.click('#nnRepairDialog [data-chain="ume"]'); await p.waitForTimeout(300);
