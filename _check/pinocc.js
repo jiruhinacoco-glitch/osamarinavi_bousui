@@ -3,7 +3,8 @@
    8つの向きから見て、ここで計算して突き合わせる：
    ・出ているピンの位置（data-w）は、カメラから見える（その点か1.5m上の点の どちらかの線が建物に当たらない）
    ・出ていないピンの屋根は、21×21 の点で調べて 95% 以上が隠れている（屋根がほぼまるごと見えない）
-   ・隠れて消える例と、根元が隠れて見える所へ移る例の両方が起きる */
+   ・隠れて消える例と、根元が隠れて見える所へ移る例の両方が起きる
+   ・移したピンは、見えている所の見た目の芯（画面の上で、隠れた所・屋根の外からの距離が いちばん遠い点の65%以上）（§1623） */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const ZF=process.argv[2]||'zumen_sekisan.html';
 let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.stringify(d))); if(!c)ng++; };
@@ -34,8 +35,22 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
    const th=k*Math.PI/4+0.2;
    await p.evaluate(th=>{ d3View(th, 1.2); },th); await p.waitForTimeout(1100);
    const r=await p.evaluate(()=>{ const cp=T.camera.position; return {cam:{x:cp.x,y:cp.y,z:cp.z}, pins:[...document.querySelectorAll('#nnRoofPins .rp')].map(e=>({disp:e.style.display!=='none', occ:e.getAttribute('data-occ')==='1', moved:e.getAttribute('data-moved')==='1', w:(e.getAttribute('data-w')||'').split(',').map(Number)}))}; });
+   /* 画面へ写す（three.js の project を使う＝ピンを選ぶ関数とは別） */
+   const pts=[]; ROOF.forEach((Rf,ri)=>{ const xs=Rf.pts.map(q=>q[0]), zs=Rf.pts.map(q=>q[1]), X0=Math.min(...xs), X1=Math.max(...xs), Z0=Math.min(...zs), Z1=Math.max(...zs);
+     for(let a=-1;a<=21;a++) for(let c=-1;c<=21;c++){ const gx=X0+(X1-X0)*(a+.5)/21, gz=Z0+(Z1-Z0)*(c+.5)/21; const inn=a>=0&&c>=0&&a<21&&c<21&&inside(Rf.pts,gx,gz); pts.push({ri,x:gx,z:gz,y:Rf.lv,vis:inn&&seen(r.cam,gx,Rf.lv,gz)}); } });
+   r.pins.forEach((pn,pi)=>{ const w=(pn.w&&pn.w.length===3&&pn.w.every(Number.isFinite))?pn.w:[0,0,0]; pts.push({pin:1,pi,x:w[0],y:w[1],z:w[2]}); });
+   const SP=await p.evaluate(L=>{ const el=T.renderer.domElement, W=el.clientWidth, H=el.clientHeight; return L.map(q=>{ const v=new THREE.Vector3(q.x,q.y,q.z).project(T.camera); return [(v.x+1)/2*W,(1-v.y)/2*H]; }); },pts.map(q=>({x:q.x,y:q.y,z:q.z})));
+   pts.forEach((q,j)=>{ q.sx=SP[j][0]; q.sy=SP[j][1]; });
+   const pinPts=[]; pts.filter(q=>q.pin).forEach(q=>{ pinPts[q.pi]=q; });
+   r.pj=ROOF.map((Rf,ri)=>{ const G=pts.filter(q=>q.ri===ri&&!q.pin); const dep=q=>{ let d=1e9; G.forEach(o=>{ if(!o.vis){ const e=Math.hypot(o.sx-q.sx,o.sy-q.sy); if(e<d) d=e; } }); return d; };
+     const vis=G.filter(o=>o.vis); return {depth:dep, best:vis.length?Math.max(...vis.map(dep)):0, pin:pinPts[ri]}; });
    r.pins.forEach((pn,i)=>{ const Rf=ROOF[i];
-     if(pn.disp){ nShown++; if(pn.moved) nMoved++; const [x,y,z]=pn.w; if(!seen(r.cam,x,y,z)) bad.push({k,i,why:'出ているのに見えない所',w:pn.w}); }
+     if(pn.disp){ nShown++; if(pn.moved) nMoved++; const [x,y,z]=pn.w; if(!seen(r.cam,x,y,z)) bad.push({k,i,why:'出ているのに見えない所',w:pn.w});
+       /* §1623 移したピンは「見えている所の見た目の芯」：21×21 の点（外に1まわり「屋根の外」の点を足す）を画面へ写し、
+          ピンの画面の位置から いちばん近い「隠れた点・屋根の外の点」までの距離（px）が、見えている点の中でいちばん遠い点の 65%以上 */
+       if(pn.moved){ const PJ=r.pj; const sc=PJ[i]; const got=sc.depth(sc.pin), best=sc.best;
+         if(process.env.DBG) console.log('moved',k,i,got.toFixed(1),best.toFixed(1));
+         if(got<best*0.65) bad.push({k,i,why:'移したピンが見えている所の端（画面）',got:+got.toFixed(1),best:+best.toFixed(1)}); } }
      else { nHid++; let tot=0, vis=0; const xs=Rf.pts.map(q=>q[0]), zs=Rf.pts.map(q=>q[1]);
        for(let a=0;a<21;a++) for(let c=0;c<21;c++){ const x=Math.min(...xs)+(Math.max(...xs)-Math.min(...xs))*(a+.5)/21, z=Math.min(...zs)+(Math.max(...zs)-Math.min(...zs))*(c+.5)/21;
          if(!inside(Rf.pts,x,z)) continue; tot++; if(seen(r.cam,x,Rf.lv,z)) vis++; }

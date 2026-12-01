@@ -7050,7 +7050,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-01h';
+const NN_VER='2026-12-01i';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -30574,16 +30574,25 @@ html[data-nnphone="1"] #nnRoofBox .ok{min-height:32px !important; font-size:13px
         for(var j=0;j<H.length;j++){ var h=H[j]; if(!h.object||!h.object.isMesh||!h.object.visible) continue; var m=h.object.material; m=Array.isArray(m)?m[0]:m; if(m&&m.transparent&&m.opacity<0.9) continue;
           if(h.distance<L-0.3) n++; break; } });
       return (OCC[key]=(n===2)); }catch(_){ return false; } }
-  /* 屋根の中の点（5×5〜9×9 のます目の中心・中抜きは除く）で、カメラから見えている点のうち、根元にいちばん近い点。同じ近さは番号の若い点（罠4） */
+  /* 屋根の中の点（5×5〜9×9 のます目の中心・中抜きは除く）で、カメラから見えている点のうち、見えている所の芯（§1623） */
   function pinSpot(i, poly, A, sm){ try{ var P=poly.pts, x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; P.forEach(function(q){ x0=Math.min(x0,q.x); x1=Math.max(x1,q.x); z0=Math.min(z0,q.y); z1=Math.max(z1,q.y); });
-      var N=Math.max(5,Math.min(9,Math.round(Math.max(x1-x0,z1-z0)*sm/4))), hf=window.nnDeckHFn?nnDeckHFn(poly):null, C=[];
-      for(var a=0;a<N;a++) for(var b=0;b<N;b++){ var gx=x0+(x1-x0)*(a+.5)/N, gz=z0+(z1-z0)*(b+.5)/N;
-        if(!pointInPoly(P,gx,gz)) continue; if((poly.holes||[]).some(function(h){ return h&&h.pts&&h.pts.length>2&&pointInPoly(h.pts,gx,gz); })) continue;
-        C.push({gx:gx,gz:gz,d:Math.hypot(gx-A.x,gz-A.y),k:C.length}); }
-      C.sort(function(p1,p2){ return (p1.d-p2.d)||(p1.k-p2.k); });
-      for(var c=0;c<C.length;c++){ var x=C[c].gx*sm, z=C[c].gz*sm, y=+poly.lv||0; try{ if(hf){ var hv=hf(x,z); if(isFinite(hv)) y=hv; } }catch(_){}
-        if(!pinOcc(i+'s'+c, x, y, z)) return {x:x,y:y,z:z}; }
-      return null; }catch(_){ return null; } }
+      var N=Math.max(5,Math.min(9,Math.round(Math.max(x1-x0,z1-z0)*sm/4))), hf=window.nnDeckHFn?nnDeckHFn(poly):null, G=[], V=[];
+      /* ★2026-12-01i（§1623）本人「屋根の真ん中寄りに出るようにして」。前は「根元にいちばん近い見える点」＝見えている所の端（隠れた所との境）に出ていた。
+         → ます目の点（外側に1まわり「屋根の外」の点を足す）を全部調べ、見えている点のうち、隠れた点・屋根の外の点から**画面の上で（px）**いちばん遠い点＝見えている所の見た目の芯へ。
+         ★平面図の上（m）で測ると、カメラから遠い部分（画面では小さく奥に見える）が選ばれ、見た目は端に出た → 画面の上で測る。
+         同じ遠さは番号の若い点（罠4） */
+      var el=T.renderer.domElement, W=el.clientWidth||1, H=el.clientHeight||1;
+      var scr=function(x,y,z){ var v=new THREE.Vector3(x,y,z).project(T.camera); return {sx:(v.x+1)/2*W, sy:(1-v.y)/2*H, ok:v.z>-1&&v.z<1}; };
+      for(var a=-1;a<=N;a++) for(var b=-1;b<=N;b++){ var gx=x0+(x1-x0)*(a+.5)/N, gz=z0+(z1-z0)*(b+.5)/N;
+        var inn=a>=0&&b>=0&&a<N&&b<N&&pointInPoly(P,gx,gz)&&!(poly.holes||[]).some(function(h){ return h&&h.pts&&h.pts.length>2&&pointInPoly(h.pts,gx,gz); });
+        var y=+poly.lv||0; try{ if(hf){ var hv=hf(gx*sm,gz*sm); if(isFinite(hv)) y=hv; } }catch(_){}
+        var g={x:gx*sm, z:gz*sm, y:y, k:G.length, vis:false}; var sp=scr(g.x,y,g.z); g.sx=sp.sx; g.sy=sp.sy;
+        if(inn&&sp.ok){ g.vis=!pinOcc(i+'s'+a+'_'+b, g.x, y, g.z); if(g.vis) V.push(g); }
+        G.push(g); }
+      if(!V.length) return null;
+      V.forEach(function(q){ var d=1e9; G.forEach(function(o){ if(!o.vis){ var e=Math.hypot(o.sx-q.sx,o.sy-q.sy); if(e<d) d=e; } }); q.dp=d; });
+      V.sort(function(p1,p2){ return (p2.dp-p1.dp)||(p1.k-p2.k); });
+      return V[0]; }catch(_){ return null; } }
   window.nnPinHidden=function(i){ var p=pins&&pins.children[i]; return !!(p&&p.getAttribute('data-occ')==='1'); };
   /* ---- 3D：ピンをカメラに合わせて置き直す ---- */
   function upd(force){
