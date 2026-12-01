@@ -44,6 +44,29 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  /* ⑤ 帯の上で離す */
  await setup(); const hd=await p.evaluate(()=>{ const h=document.querySelector('header'), r=h.getBoundingClientRect(); return {x:r.left+r.width*0.45,y:r.top+r.height/2}; }); await dragTo(hd); st=await p.evaluate(()=>({tab, s:nnLookState()}));
  ok('⑤上の帯（見出し）の上で離す → 人を置かない', st.s.mode===0&&!st.s.P, st);
+ /* ⑦大きい画面（ページに拡大がかかる）でも、ドラッグ中の人のアイコンはマウスの位置（足元の点＝アイコンの下のまん中）§1621 */
+ { const c2=await b.newContext({viewport:{width:2000,height:1050},serviceWorkers:'block'}); await c2.addInitScript(()=>{ try{localStorage.setItem('nn_view_mode','pc')}catch(_){} });
+   const q=await c2.newPage(); q.on('dialog',d=>d.accept()); await q.goto('http://localhost:8899/'+ZF); await q.waitForTimeout(2500);
+   await q.evaluate(()=>{ const m=document.getElementById('nnZMenu'); if(m) m.remove(); const c=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&x.textContent.trim()==='見る'); if(c) c.click(); }); await q.waitForTimeout(300);
+   const z=await q.evaluate(()=>window.nnPZ||1), s=await q.evaluate(()=>{ const r=document.getElementById('tl_look').getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; });
+   await q.mouse.move(s.x,s.y); await q.mouse.down(); await q.mouse.move(900,600,{steps:10}); await q.waitForTimeout(150);
+   const g=await q.evaluate(()=>{ const e=document.querySelector('#nnLookGhost svg'), r=e.getBoundingClientRect(); return {cx:r.left+r.width/2, by:document.getElementById('nnLookGhost').getBoundingClientRect().bottom}; });
+   await q.mouse.up(); await c2.close();
+   ok('⑦拡大のかかる画面（×'+z.toFixed(2)+'）でも、人のアイコンがマウスの所（横±3px）', z>1.01&&Math.abs(g.cx-900)<=3&&Math.abs(g.by-600)<=3, {z,g}); }
+ /* ⑧建物の向こうにいる人の札は出さない（カメラ→人の頭・胸・足元の線が建物の箱 x2〜12・z2〜10・高さ0〜9.3 を通るかを ここで計算して突き合わせる）§1621 */
+ { const res=[];
+   for(const pos of [[1.2,6],[12.8,6],[1.4,9.4],[12.6,2.6],[12.6,9.4]]){
+     await setup(); await dragTo(await planPt(pos[0],pos[1])); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+     await p.evaluate(()=>{ d3ViewIso(); }); await p.waitForTimeout(1200);
+     const st=await p.evaluate(()=>{ const s=nnLookState(); const cp=T.camera.position; return {P:s.P, cam:{x:cp.x,y:cp.y,z:cp.z}, hid:nnLookHidden()}; });
+     if(!st.P){ res.push({pos,skip:'置けない（壁など）'}); continue; }
+     /* 自分の計算：線分と箱（x2〜12・y0〜9.3・z2〜10）の交わり（slab 法）。頭・胸・足元の3本とも当たれば隠れる */
+     const hitBox=(a,b)=>{ let t0=0,t1=1; for(const [k,lo,hi] of [['x',2,12],['y',0,9.3],['z',2,10]]){ const d=b[k]-a[k]; if(Math.abs(d)<1e-9){ if(a[k]<lo||a[k]>hi) return false; continue; }
+         let u0=(lo-a[k])/d, u1=(hi-a[k])/d; if(u0>u1){ const w=u0; u0=u1; u1=w; } t0=Math.max(t0,u0); t1=Math.min(t1,u1); if(t0>t1) return false; } const len=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z); return t0*len<len-0.3; };
+     const exp=[1.6,1.0,0.15].every(h=>hitBox(st.cam,{x:st.P.x,y:st.P.fy+h,z:st.P.z}));
+     res.push({pos,exp,got:st.hid}); await p.evaluate(()=>nnLookRemove()); }
+   const done=res.filter(r=>!r.skip);
+   ok('⑧建物の向こうの人は札を隠す・見える人は出す（自分の計算と一致・隠れる例と見える例の両方あり）', done.length>=3&&done.every(r=>r.exp===r.got)&&done.some(r=>r.exp)&&done.some(r=>!r.exp), res); }
  ok('JSエラーなし', !errs.length, errs.slice(0,3));
  await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○');
 })();

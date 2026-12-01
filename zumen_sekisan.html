@@ -7050,7 +7050,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-01f';
+const NN_VER='2026-12-01g';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -34439,6 +34439,14 @@ document.addEventListener('keydown',function(e){ if(!mode) return; var a=documen
   if(mode!==2) return;
   var k={ArrowUp:'f',w:'f',W:'f',ArrowDown:'b',s:'b',S:'b',ArrowLeft:'tl',ArrowRight:'tr',a:'sl',A:'sl',d:'sr',D:'sr'}[e.key];
   if(!k) return; e.preventDefault(); e.stopPropagation(); act(k); },true);
+var occ=false, occAt=0, occSig='';
+function hidden3(t){ try{ var cp=t.camera.position, rc=new THREE.Raycaster(), n=0;
+    [P.fy+1.6, P.fy+1.0, P.fy+0.15].forEach(function(y){ var to=new THREE.Vector3(P.x,y,P.z), d=to.clone().sub(cp), L=d.length(); if(L<1e-3) return;
+      rc.set(cp, d.normalize()); rc.far=L; var H=rc.intersectObjects(t.group.children,true);
+      for(var i=0;i<H.length;i++){ var h=H[i]; if(!h.object||!h.object.isMesh||!h.object.visible) continue; var m=h.object.material; if(m&&(Array.isArray(m)?m[0]:m).transparent&&((Array.isArray(m)?m[0]:m).opacity<0.9)) continue;
+        if(h.distance<L-0.3){ n++; } break; } });
+    return n===3; }catch(_){ return false; } }
+window.nnLookHidden=function(){ return occ; };
 /* 頭の上の札を、人の頭の上へ置く（毎コマ。人がいて3Dが出ているときだけ） */
 (function loop(){ requestAnimationFrame(loop);
   try{ var t=TT(); if(!mk||!P||mode===2||!t||!t.camera){ return; }
@@ -34446,6 +34454,12 @@ document.addEventListener('keydown',function(e){ if(!mode) return; var a=documen
     if(!G||G.parent!==t.scene) place3();
     var el=cvs(), v=new THREE.Vector3(P.x, P.fy+1.75, P.z).project(t.camera);
     if(!(v.z>-1&&v.z<1)){ mk.classList.remove('on'); return; }
+    /* ★2026-12-01g（§1621）本人「人が貫通している」。札は画面のいちばん手前に出すので、人が建物の向こうにいても壁を通して見えていた。
+       カメラから人の頭・胸・足元の3点へ線を引き、3点とも手前で建物に当たる（人の手前 0.3m より近い）ときは隠れている＝札を出さない。
+       毎コマはしない（0.15秒ごと・カメラか人が動いたときだけ） */
+    var now=performance.now(), cp=t.camera.position, sig=[cp.x,cp.y,cp.z,P.x,P.z,P.fy].map(function(n){ return Math.round(n*20); }).join(',');
+    if(sig!==occSig||now-occAt>1500){ if(now-occAt>150){ occAt=now; occSig=sig; occ=hidden3(t); } }
+    if(occ){ mk.classList.remove('on'); return; }
     mk.classList.add('on');
     mk.style.left=(((v.x+1)/2*el.clientWidth)+(el.offsetLeft||0)).toFixed(1)+'px';
     mk.style.top=(((1-v.y)/2*el.clientHeight)+(el.offsetTop||0)).toFixed(1)+'px';
@@ -34461,7 +34475,9 @@ document.addEventListener('keydown',function(e){ if(!mode) return; var a=documen
   function ghostEl(){ if(ghost) return ghost; ghost=document.createElement('div'); ghost.id='nnLookGhost';
     ghost.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="4" fill="#2f6fe0"/><path d="M4 23c0-6 3.5-9.5 8-9.5s8 3.5 8 9.5z" fill="#2f6fe0"/></svg><i></i>';
     document.body.appendChild(ghost); return ghost; }
-  function moveGhost(x,y,txt){ var g=ghostEl(); g.style.left=x+'px'; g.style.top=y+'px'; g.querySelector('i').textContent=txt||''; g.classList.add('on'); }
+  /* ★2026-12-01g（§1621）本人「ドラッグするとマウスの右側に人が出る」。ページ全体に拡大（html の zoom＝nnPZ）がかかっているので、
+     マウスの位置（clientX＝拡大後）をそのまま left に入れると、拡大率のぶん右下へずれていた（罠1）。left/top は拡大前の値＝ 拡大率で割る */
+  function moveGhost(x,y,txt){ var g=ghostEl(), z=window.nnPZ||1; g.style.left=(x/z)+'px'; g.style.top=(y/z)+'px'; g.querySelector('i').textContent=txt||''; g.classList.add('on'); }
   function hideGhost(){ if(ghost) ghost.classList.remove('on'); }
   function under(x,y){ var el=document.elementFromPoint(x,y); if(!el) return null;
     var c3=cvs(); if(c3&&(el===c3||(wrap()&&wrap().contains(el)&&el.tagName==='CANVAS'))) return {k:'3d'};
