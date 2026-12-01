@@ -159,9 +159,9 @@ function list(){
   stop();if(window.nnCond)nnCond.close();const body=shell('劣化・下地処理');
   const uOf=k=>({line:'線・m',area:'面・㎡',point:'点・か所'}[k]);
   /* ★§1625 ボタンの名前は短く（1行に収める。記録に付く名前は今までどおり長い正式な名前） */
-  const SN={bubun:'既存防水 部分撤去',osae:'押えコン 撤去',meji:'伸縮目地 撤去',tanmatsu:'端末シール 撤去',fukure:'膨れ 補修',hakuri:'浮き 撤去補修',hibi:'ひび割れ補修',tougai:'凍害 天端欠け',ume:'撤去部 埋め戻し',kesson:'欠損部 埋め戻し',bari:'バリボード張り'};
+  const SN={bubun:'既存防水 部分撤去',osae:'押えコン 撤去',meji:'伸縮目地 撤去',tanmatsu:'端末シール 撤去',fukure:'膨れ 補修',hakuri:'浮き 撤去補修',hibi:'ひび割れ補修',tougai:'凍害 天端欠け',ume:'撤去部 埋め戻し',kesson:'欠損部 埋め戻し',bari:'バリボード張り',senjo:'高圧洗浄・ケレン'};
   const sn=k=>esc(SN[k]||TYPES[k].n), u1=k=>({line:'線',area:'面',point:'点'}[k]);
-  const grp=c=>'<div class="rp-cat"><b style="background:'+CATS[c].c+'">'+CATS[c].n+'</b><div>'+Object.keys(TYPES).filter(k=>TYPES[k].cat===c).map(k=>'<button data-type="'+k+'" title="'+esc(TYPES[k].n)+'" style="border-color:'+CATS[c].c+'">'+sn(k)+'<small>'+(TYPES[k].only?'全体':u1(TYPES[k].kind))+'</small></button>'+(TYPES[k].all&&!TYPES[k].only?'<button data-all="'+k+'" title="'+esc(TYPES[k].n)+'（屋根全体）" style="border-color:'+CATS[c].c+'">'+sn(k)+'<small>全体</small></button>':'')).join('')+'</div></div>';
+  const grp=c=>'<div class="rp-cat"><b style="background:'+CATS[c].c+'">'+(c==='board'?'ボード':CATS[c].n)+'</b><div>'+Object.keys(TYPES).filter(k=>TYPES[k].cat===c).map(k=>'<button data-type="'+k+'" title="'+esc(TYPES[k].n)+'" style="border-color:'+CATS[c].c+'">'+sn(k)+(TYPES[k].only?'':'<small>'+u1(TYPES[k].kind)+'</small>')+'</button>'+(TYPES[k].all&&!TYPES[k].only?'<button data-all="'+k+'" title="'+esc(TYPES[k].n)+'（屋根全体）" style="border-color:'+CATS[c].c+'">'+sn(k)+'<small>全体</small></button>':'')).join('')+'</div></div>';
   /* ★§1625 高さを詰める（本人「余白ありすぎ・基本1画面で完結」）。説明は1行、細かい注意は「ⓘ」にたたむ */
   body.innerHTML='<p class="rp-lead">種類を選んで、平面図で場所を拾います。</p>'
     +'<div class="rp-cats">'+['tekkyo','hoshu','ume','chosei','board','zentai'].map(grp).join('')+'</div>'
@@ -171,6 +171,7 @@ function list(){
         +(T.mats.length?'<div class="rp-actions rp-hc"><button type="button" data-hacchu>📦 発注する</button></div>':'')+'<b>産廃の目安（撤去物）</b>'+(T.waste.length?T.waste.map(w=>'<div>'+esc(w.name)+'：約'+w.kg.toLocaleString()+'kg（<b>'+w.t.toFixed(1)+'t</b>）<label class="rp-wp">運搬・処分の単価（円/t）<input data-wp="'+w.g+'" type="number" inputmode="numeric" min="0" max="10000000" step="1" value="'+O.wp[w.g]+'"></label></div>').join(''):'<div>—</div>')+'</div>'; })()
     +'<details class="rp-help"><summary>ⓘ 単価・数量について</summary>単価は標準の目安です（記録ごとに直せます）。同じ場所に撤去と埋め戻しを重ねて記録できます。線・面は図面の縮尺による平面上の数量です（立面や実測値とは異なります）。面の重なり・開口部は自動控除しないため、施工範囲ごとに分けて囲んでください。</details>'
     +(records().length?'<div class="rp-list">'+records().map((r,i)=>'<button class="rp-record" data-id="'+esc(r.id)+'" style="border-left:8px solid '+cOf(r).c+'"><b>'+(i+1)+'. '+esc(cOf(r).n)+'　'+esc(r.name)+'</b><span>'+esc(roofName(roofOf(r)))+(r.location?'・'+esc(r.location):'')+(tTxt(r)?' ｜ '+tTxt(r):'')+' ｜ '+round(quantity(r)).toFixed(1)+' '+kinds[r.kind][1]+' ｜ '+(r.price==null?'単価未設定':r.price.toLocaleString()+'円/'+kinds[r.kind][1])+' ｜ 写真 '+photoPins(r).length+'件</span></button>').join('')+'</div>':'<p class="rp-note">まだ記録はありません。</p>');
+  body.querySelectorAll('.rp-cat button').forEach(b=>b.classList.add('nn-tall'));   /* ★§1626 ボタンを詰める共通の部品（nn-compact）から外す（スマホで24pxに縮んでいた） */
   body.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>start(b.dataset.new));
   body.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>pickRoof(b.dataset.all));
   { const hb=body.querySelector('[data-hacchu]'); if(hb) hb.onclick=()=>{ if(window.nnRepairToHacchu(this)) close(); }; }
@@ -276,7 +277,7 @@ function edit(id){
     const mu=body.querySelector('#rpMu'), pk=body.querySelector('#rpPk');
     const tmp=Object.assign({},r,{type:ty,t:(TYPES[ty]&&TYPES[ty].t!=null&&tv>0)?tv:null,mu:mu&&+mu.value>0?+mu.value:null,pk:pk&&+pk.value>0?+pk.value:null});
     const ms=matsOf(tmp), w=wasteOf(tmp);
-    el.innerHTML=ms.map(m=>'材料の目安：'+esc(m.m)+' '+amtTxt(m)+' → <b>'+m.n+m.pu+'</b>（'+esc(spTxt(m))+'・ロス込み）').join('<br>')+(ms.length&&w?'<br>':'')+(w?'産廃の目安：'+esc(WG[w.g].n)+' 約'+(Math.round(w.kg*10)/10).toLocaleString()+'kg（'+t1(w.kg).toFixed(1)+'t）':''); };
+    el.innerHTML=ms.map(m=>'材料の目安：'+esc(m.m)+' '+amtTxt(m)+' → <b>'+m.n+m.pu+'</b><span class="nw">（'+esc(spTxt(m))+'・ロス込み）</span>').join('<br>')+(ms.length&&w?'<br>':'')+(w?'産廃の目安：'+esc(WG[w.g].n)+' 約'+(Math.round(w.kg*10)/10).toLocaleString()+'kg（'+t1(w.kg).toFixed(1)+'t）':''); };
   ['#rpT','#rpMu','#rpPk','#rpType'].forEach(q=>{ const e=body.querySelector(q); if(e){ e.addEventListener('input',calc); e.addEventListener('change',calc); } }); calc();
   /* 種類を変えたら、名前・単価・厚さを その種類の標準に（自分で直した名前はそのまま） */
   body.querySelector('#rpType').onchange=()=>{ const ty=body.querySelector('#rpType').value, T=TYPES[ty], nm=body.querySelector('#rpName');
@@ -331,7 +332,7 @@ function table(){
   const rs=rows(),sum=rs.reduce((n,r)=>n+r.q*r.p,0),d=document.createElement('div');d.id='nnRepairQt';
   d.innerHTML='<h5>劣化・下地処理（撤去・補修・埋め戻し・下地調整）</h5><table class="qt"><tr><th>補修</th><th>数量</th><th>単価</th><th>金額</th></tr>'+rs.map(r=>'<tr><td>'+esc(r.n)+'</td><td>'+r.q.toFixed(1)+' '+r.u+'</td><td>'+(r.unpriced?'未設定':r.p.toLocaleString())+'</td><td>'+(r.unpriced?'未計上':Math.round(r.q*r.p).toLocaleString())+'</td></tr>').join('')+'</table><p>補修小計：'+Math.round(sum).toLocaleString()+'円'+(rs.some(r=>r.unpriced)?'（単価未設定あり）':'')+'</p><button type="button">補修記録を開く</button>';
   { const T=totals(); if(T.mats.length||T.waste.length){ const x=document.createElement('div'); x.className='rp-sum2';
-      x.innerHTML=(T.mats.length?'<h5>下地の材料（発注の目安・ロス1割込み）</h5><table class="qt"><tr><th>材料</th><th>量</th><th>荷姿</th></tr>'+T.mats.map(g=>'<tr><td>'+esc(g.m)+'</td><td>'+amtTxt(g).replace(/^約/,'')+'</td><td>'+g.n+' '+g.pu+'（'+esc(spTxt(g))+'）</td></tr>').join('')+'</table>':'')
+      x.innerHTML=(T.mats.length?'<h5>下地の材料（発注の目安・ロス1割込み）</h5><table class="qt"><tr><th>材料</th><th>量</th><th>荷姿</th></tr>'+T.mats.map(g=>'<tr><td>'+esc(g.m)+'</td><td>'+amtTxt(g).replace(/^約/,'')+'</td><td>'+g.n+' '+g.pu+'<small>'+esc(spTxt(g))+'</small></td></tr>').join('')+'</table>':'')
         +(T.waste.length?'<h5>産廃（撤去物）の目安</h5><table class="qt"><tr><th>区分</th><th>量</th><th>処分費</th></tr>'+T.waste.map(w=>'<tr><td>'+esc(w.name)+'</td><td>'+w.t.toFixed(1)+' t</td><td>'+Math.round(w.t*w.price).toLocaleString()+'</td></tr>').join('')+'</table>':'');
       if(T.mats.length){ const hb=document.createElement('button'); hb.type='button'; hb.textContent='📦 この材料を発注する'; hb.onclick=()=>nnRepairToHacchu(); x.appendChild(hb); }
       d.insertBefore(x,d.querySelector('button')); } }
@@ -402,6 +403,9 @@ function boot(){
   #nnRepairBar{position:absolute;bottom:66px;left:50%;transform:translateX(-50%);max-width:92%;z-index:30;background:#ffe000;border:2px solid var(--green-deep);padding:8px;color:var(--ink);text-align:center;font-size:13px;}
   #nnRepairBar[hidden]{display:none;} #nnRepairBar div{display:flex;gap:6px;margin-top:6px;justify-content:center;} #nnRepairBar button{white-space:nowrap;} #nnRepairBar button:disabled{opacity:.45;}
   #nnRepairQt{margin-top:10px;} #nnRepairQt td{overflow-wrap:anywhere;}
+  /* ★§1626 本人「2行になっているのを全部直して」。数字・見出しの列は折らない（12.0／㎡・78,00／0 と折れていた）。名前の列だけが残りの幅で折れる */
+  #nnRepairQt th,#nnRepairQt td:not(:first-child){white-space:nowrap;overflow-wrap:normal;} #nnRepairQt td:first-child{width:100%;}
+  #nnRepairQt th,#nnRepairQt td{padding:3px 5px;} #nnRepairQt td small{display:block;font-size:10px;color:var(--ink-sub);white-space:nowrap;}
   #nnRepairDialog select{display:block;box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid var(--green-deep);background:white;color:var(--ink);}
   #nnRepairDialog .rp-cat{display:flex;gap:8px;align-items:flex-start;margin:6px 0;} #nnRepairDialog .rp-cat>b{flex:none;width:64px;text-align:center;color:#fff;padding:6px 2px;font-size:13px;}
   #nnRepairDialog .rp-cat>div{display:flex;flex-wrap:wrap;gap:6px;flex:1;} #nnRepairDialog .rp-cat button{border-left-width:6px;text-align:left;font-size:13px;padding:5px 8px;min-height:32px;}
@@ -444,7 +448,11 @@ function boot(){
   #nnRepairDialog .rp-record b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} #nnRepairDialog .rp-lead{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   html[data-nnphone="1"] #nnRepairDialog section{width:96%;} html[data-nnphone="1"] #nnRepairDialog .rp-body{font-size:14px;}
   html[data-nnphone="1"] #nnRepairDialog .rp-cat>div{display:grid;grid-template-columns:1fr 1fr;} html[data-nnphone="1"] #nnRepairDialog .rp-cat button{font-size:13px;min-height:32px;padding:2px 4px;white-space:nowrap;overflow:hidden;}
-  html[data-nnphone="1"] #nnRepairDialog .rp-cat button small{margin-left:3px;} html[data-nnphone="1"] #nnRepairDialog .rp-cat>b{width:46px;font-size:11px;}
+  html[data-nnphone="1"] #nnRepairDialog .rp-cat button small{margin-left:3px;font-size:9px;} html[data-nnphone="1"] #nnRepairDialog .rp-cat button{font-size:12px !important;padding:3px 3px !important;min-height:28px !important;}
+  #nnRepairDialog .rp-sum b{white-space:nowrap;} #nnRepairDialog .nw{white-space:nowrap;} html[data-nnphone="1"] #nnRepairDialog .rp-cat>b{font-size:11px;}
+  /* ★§1626 本人「埋め戻しがなぜか2行」。見出し（撤去・埋め戻し・下地調整・ボード張り…）は折らずに1行。見出しの列は いちばん長い見出しの幅にそろえる */
+  #nnRepairDialog .rp-cats{display:grid;grid-template-columns:max-content 1fr;gap:2px 5px;} #nnRepairDialog .rp-cat{display:contents;}
+  #nnRepairDialog .rp-cat>b{width:auto;white-space:nowrap;padding:0 6px;}
   html[data-nnphone="1"] #nnRepairDialog button{min-height:34px;}
   `;document.head.appendChild(css);
   const d=window.draw;window.draw=function(){const out=d.apply(this,arguments);paint();return out;};
