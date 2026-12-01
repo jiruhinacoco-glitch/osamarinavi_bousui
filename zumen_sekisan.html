@@ -8926,99 +8926,180 @@ header button.nn-back.nn-backimg::after{
      「防水層」に指定した辺は工法の色で太く描き、寸法・層構成・注記を添える。
      ============================================================ */
   window.nnSectDrawPDF=function(){
+    /* ★§1628 実務で使える断面詳細図に作り直し（本人「矩計図の設計図面、おかしい」「線が太すぎ」「入角が食い込む」「斜線はコンクリートの斜線に」
+       「まだまだ実践で使えるレベルではない」）。パラペット納まり図（nnSectionPDF）と同じ描き方にそろえる：
+       ・線の太さ：外形0.35／防水層は3本の細線（層の重なり）／寸法・引出線0.13〜0.18
+       ・コンクリート＝45°の斜線＋骨材の点（JIS の表し方）
+       ・防水層は辺のつながりを1本の折れ線に。入隅（へこんだ角）には面木（三角）を入れて斜めに回す
+       ・端末：外側の下がる面へ70mm 回して、押え金物＋シーリング（押え金物は黒い帯、シーリングは三角）
+       ・切った所（スラブのはし）は破断線。防水層はその先へ続くので端末の印は付けない
+       ・寸法は輪郭の外にまとめる（上＝横の連続寸法／下＝全幅／左＝縦の連続寸法／右＝全高）。補助線は物から1.5mm離し、寸法線を1.5mm越すだけ
+       ・引出線は右に1列（指す先に●）。水勾配の記号は平場の上 */
     const s=state.sect;
     if(!s||!s.closed||s.pts.length<3){ toast('先に断面の輪郭を描いて、始点をタップして閉じてください'); return; }
     const sp=spec(), A3=(PL.paper!=='a4');
     const SH=sheetGeom(A3), A=mk();
     frame(A,SH);
-    /* 輪郭の大きさ（mm） */
-    const P=s.pts.map(p=>({x:p.x*1000, y:p.y*1000}));
+    const P=s.pts.map(p=>({x:p.x*1000, y:p.y*1000})), NP=P.length;
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
     P.forEach(p=>{x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);});
     const wMM=Math.max(1,x1-x0), hMM=Math.max(1,y1-y0);
-    /* 図を置ける範囲（右は引出線・層構成のぶんを空ける） */
-    const boxX=SH.ax0+26, boxY=SH.ay0+16;
-    const boxW=(SH.ax1-SH.ax0)*0.60, boxH=(SH.ay1-SH.ay0)-30;
-    /* キリのいい縮尺（1/n）を選ぶ */
+    /* 図を置く範囲：左に縦の寸法2本ぶん、上に横の寸法と引出線、右に引出線の文字の列、さらに右に工法・層構成 */
+    const AW=SH.ax1-SH.ax0, AH=SH.ay1-SH.ay0, labW=A3?40:32, infoH=A3?56:52;
+    /* 図は上の大きい枠に（右に引出線の文字の列）。工法・層構成と注記は図の下の帯に並べる */
+    const boxX=SH.ax0+16, boxY=SH.ay0+22;
+    const boxW=AW-labW-16-28, boxH=AH-22-infoH-26;
     const CAND=[1,2,5,10,20,25,50,100];
     let DS=CAND[CAND.length-1];
     for(const d of CAND){ if(wMM/d<=boxW && hMM/d<=boxH){ DS=d; break; } }
     const q=v=>v/DS;
-    const Ox=boxX+(boxW-q(wMM))/2-q(x0), Oy=boxY+(boxH-q(hMM))/2+q(y1);
+    const Ox=boxX+(boxW-q(wMM))/2-q(x0), Oy=boxY+(boxH-q(hMM))*0.5+q(y1);
     const gx=v=>Ox+q(v), gy=v=>Oy-q(v);
-
     A.text(SH.ax0, SH.ay0+6, (plFill().title||'防水施工')+'　断面詳細図（部位専用図）　S=1/'+DS, 5,'start','#111',true);
+    if(window.nnKouzou) A.text(SH.ax0, SH.ay0+11.5, '下地：'+nnKouzou().n+'　／　工法：'+sp.code+'　'+sp.name, 3.2,'start','#333');
 
-    /* --- 躯体（描いた輪郭） --- */
-    A.pl(P.map(p=>[gx(p.x),gy(p.y)]), (window.nnKouzouFill?nnKouzouFill():'url(#cc)'), 0.6, '#111', null, true);
+    /* --- 向き（輪郭の回り方）と、辺ごとの外向きの向き --- */
+    let ar=0; for(let i=0;i<NP;i++){ const p=P[i],r=P[(i+1)%NP]; ar+=p.x*r.y-r.x*p.y; }
+    const sgn=ar>0?1:-1;
+    const E=i=>{ const a=P[i], b=P[(i+1)%NP], dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1; return {a,b,L,ux:dx/L,uy:dy/L,nx:(dy/L)*sgn,ny:(-dx/L)*sgn}; };
+    /* 頂点 i がへこんだ角（入隅）か：前の辺から次の辺へ、外向きの側へ曲がる */
+    const concave=i=>{ const e1=E((i-1+NP)%NP), e2=E(i); const cr=e1.ux*e2.uy-e1.uy*e2.ux; return cr*sgn<-1e-9; };
+    const WP=new Set((s.wp||[]).filter(i=>i>=0&&i<NP));
 
-    /* --- 防水層に指定した辺（工法の色で太く） --- */
-    function areaOf(a){ let v=0; for(let i=0;i<a.length;i++){ const p=a[i],r=a[(i+1)%a.length]; v+=p.x*r.y-r.x*p.y; } return v/2; }
-    const sgn=areaOf(P)>0?1:-1;
-    (s.wp||[]).forEach(i=>{
-      const a=P[i], b=P[(i+1)%P.length];
-      const dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy); if(L<1e-6)return;
-      const nx=(dy/L)*sgn, ny=(-dx/L)*sgn, off=10;      /* 面から10mm外側を通す */
-      A.pl([[gx(a.x+nx*off),gy(a.y+ny*off)],[gx(b.x+nx*off),gy(b.y+ny*off)]], 'none', 1.1, sp.color||'#5a4a42');
+    /* --- 切った所（破断線）：輪郭の左右いちばん外の短い縦の辺で、となりが防水層の水平の辺 --- */
+    const cutE=new Set();
+    for(let i=0;i<NP;i++){ if(WP.has(i)) continue; const e=E(i);
+      if(Math.abs(e.a.x-e.b.x)>0.5||e.L>300) continue; if(!(Math.abs(e.a.x-x0)<0.5||Math.abs(e.a.x-x1)<0.5)) continue;
+      const hz=j=>WP.has(j)&&Math.abs(E(j).a.y-E(j).b.y)<0.5; if(hz((i-1+NP)%NP)||hz((i+1)%NP)) cutE.add(i); }
+
+    /* --- 躯体：コンクリートの模様で塗る。切った辺は線を描かず破断線にする --- */
+    A.pl(P.map(p=>[gx(p.x),gy(p.y)]), 'url(#kzc)', 0, 'none', null, true);
+    for(let i=0;i<NP;i++){ const e=E(i);
+      if(cutE.has(i)){ const X=gx(e.a.x), ya=gy(Math.max(e.a.y,e.b.y))-2.5, yb=gy(Math.min(e.a.y,e.b.y))+2.5, ym=(ya+yb)/2, z=1.8;
+        A.pl([[X,ya],[X,ym-z*1.3],[X-z,ym-z*0.45],[X+z,ym+z*0.45],[X,ym+z*1.3],[X,yb]],'none',0.18,'#111'); continue; }
+      A.line(gx(e.a.x),gy(e.a.y),gx(e.b.x),gy(e.b.y),0.35,'#111'); }
+
+    /* --- 防水層：つながった辺を1本の道筋に。入隅は面木（75mm）で斜めに回す。端末は外の下がる面へ70mm 回す --- */
+    const MK=75, chains=[], done=new Set();
+    [...WP].sort((a,b)=>a-b).forEach(i=>{ if(done.has(i)) return;
+      let st=i, g=0; while(WP.has((st-1+NP)%NP)&&(st-1+NP)%NP!==i&&g++<NP) st=(st-1+NP)%NP;
+      const ch=[]; let k=st, g2=0; while(WP.has(k)&&!done.has(k)&&g2++<NP){ ch.push(k); done.add(k); k=(k+1)%NP; } chains.push(ch); });
+    const ends=[], mens=[];
+    const offPath=(pts,d)=>{ const N=[]; for(let i=0;i+1<pts.length;i++){ const dx=pts[i+1].x-pts[i].x, dy=pts[i+1].y-pts[i].y, l=Math.hypot(dx,dy)||1; N.push({x:(dy/l)*sgn,y:(-dx/l)*sgn}); }
+      const out=[{x:pts[0].x+N[0].x*d,y:pts[0].y+N[0].y*d}];
+      for(let i=1;i<pts.length-1;i++){ const a={x:pts[i].x+N[i-1].x*d,y:pts[i].y+N[i-1].y*d}, da={x:pts[i].x-pts[i-1].x,y:pts[i].y-pts[i-1].y};
+        const b={x:pts[i].x+N[i].x*d,y:pts[i].y+N[i].y*d}, db={x:pts[i+1].x-pts[i].x,y:pts[i+1].y-pts[i].y}; const den=da.x*db.y-da.y*db.x;
+        if(Math.abs(den)<1e-9){ out.push(b); continue; } const t=((b.x-a.x)*db.y-(b.y-a.y)*db.x)/den; out.push({x:a.x+da.x*t,y:a.y+da.y*t}); }
+      const L=pts.length-1; out.push({x:pts[L].x+N[L-1].x*d,y:pts[L].y+N[L-1].y*d}); return out; };
+    chains.forEach(ch=>{
+      if(ch.length===NP) return;   /* 全部の辺＝まわり全部（まれ）は省く */
+      const first=ch[0], last=ch[ch.length-1];
+      /* 道筋の点：はじめの辺の始点 → 各つなぎ目（入隅は面木の2点） → 終わりの辺の終点 */
+      let path=[{x:E(first).a.x,y:E(first).a.y}];
+      for(let j=0;j+1<ch.length;j++){ const v=(ch[j]+1)%NP, e1=E(ch[j]), e2=E(ch[j+1]);
+        if(concave(v)&&e1.L>MK*1.5&&e2.L>MK*1.5){ const p1={x:P[v].x-e1.ux*MK,y:P[v].y-e1.uy*MK}, p2={x:P[v].x+e2.ux*MK,y:P[v].y+e2.uy*MK};
+          path.push(p1,p2); mens.push([p1,{x:P[v].x,y:P[v].y},p2]); }
+        else path.push({x:P[v].x,y:P[v].y}); }
+      path.push({x:E(last).b.x,y:E(last).b.y});
+      /* 端末：終わりの頂点が出隅で、次の辺が下へ向かう（外の面）なら70mm 回す。はじめ側も同じ */
+      const tail=(vIdx,edgeIdx,rev)=>{ const e=E(edgeIdx); if(WP.has(edgeIdx)||cutE.has(edgeIdx)) return null; if(concave(vIdx)) return null;
+        const dirx=rev?-e.ux:e.ux, diry=rev?-e.uy:e.uy; if(diry>-0.7) return null; const L=Math.min(70,e.L*0.5); return {x:P[vIdx].x+dirx*L,y:P[vIdx].y+diry*L}; };
+      const vEnd=(last+1)%NP, tEnd=tail(vEnd,vEnd,false); if(tEnd) path.push(tEnd);
+      const vSt=first, tSt=tail(vSt,(first-1+NP)%NP,true); if(tSt) path.unshift(tSt);
+      [4,9,14].forEach((d,i)=>A.pl(offPath(path,d).map(p=>[gx(p.x),gy(p.y)]),'none',i===2?0.3:0.2,sp.color||'#5a4a42'));
+      const endAt=(p,isCut,dir)=>{ if(isCut) return; ends.push({p,dir}); };
+      endAt(path[0], cutE.has((first-1+NP)%NP), 0); endAt(path[path.length-1], cutE.has((last+1)%NP), 1);
     });
+    /* 面木（三角） */
+    mens.forEach(m=>A.pl(m.map(p=>[gx(p.x),gy(p.y)]),'#e8e2d6',0.2,'#555',null,true));
+    /* 端末：押え金物（防水層の外に黒い帯 18mm）＋シーリング（上に三角） */
+    ends.forEach(o=>{ const p=o.p;
+      /* 端末の点で、防水層の外向き（面に直角）を探す：いちばん近い辺の外向き */
+      let best=null, bd=1e9; for(let i=0;i<NP;i++){ const e=E(i), t=Math.max(0,Math.min(e.L,(p.x-e.a.x)*e.ux+(p.y-e.a.y)*e.uy)), cx=e.a.x+e.ux*t, cy=e.a.y+e.uy*t, d=Math.hypot(p.x-cx,p.y-cy); if(d<bd){ bd=d; best=e; } }
+      const n={x:best.nx,y:best.ny}, u={x:best.ux,y:best.uy};
+      const c=(a,b)=>[gx(p.x+n.x*a+u.x*b),gy(p.y+n.y*a+u.y*b)];
+      A.pl([c(16,-14),c(16,14),c(22,14),c(22,-14)],'#333',0.15,'#111',null,true);           /* 押え金物 */
+      const up=(u.y>0===!o.dir)?1:-1;
+      A.pl([c(0,14*up+0),c(22,14*up),c(0,14*up+18*up)],'#9aa3a8',0.15,'#333',null,true);    /* シーリング */
+      o.lx=gx(p.x+n.x*22); o.ly=gy(p.y); });
 
-    /* --- 寸法（各辺・25mm以上の辺だけ） --- */
-    (function(){
-      const n=P.length, sgn2=-sgn;
-      for(let i=0;i<n;i++){
-        const a=P[i], b=P[(i+1)%n];
-        const dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy);
-        if(q(L)<7) continue;                                  /* 紙の上で7mm未満は入れない */
-        const nx=(dy/L)*sgn2, ny=(-dx/L)*sgn2, off=6*DS;      /* 紙で6mm外へ */
-        A.dim(gx(a.x+nx*off),gy(a.y+ny*off),gx(b.x+nx*off),gy(b.y+ny*off), Math.round(L)+'', 2.9, '#14449c');
-        A.line(gx(a.x),gy(a.y),gx(a.x+nx*off),gy(a.y+ny*off),0.15,'#8899aa');
-        A.line(gx(b.x),gy(b.y),gx(b.x+nx*off),gy(b.y+ny*off),0.15,'#8899aa');
-      }
-    })();
-    /* --- 全体寸法（幅・高さ） --- */
-    A.dim(gx(x0),gy(y0)-10, gx(x1),gy(y0)-10, '全幅 '+Math.round(wMM), 3.1, '#111');
-    A.dim(gx(x0)-14,gy(y0), gx(x0)-14,gy(y1), '全高 '+Math.round(hMM), 3.1, '#111');
-    /* --- GL（y=0）の高さがあれば一点鎖線 --- */
-    if(y0<0 && y1>0){
-      A.line(gx(x0)-8, gy(0), gx(x1)+8, gy(0), 0.25, '#666', '6 2 1 2');
-      A.text(gx(x1)+9, gy(0)+1, '▽ GL', 2.8,'start','#666');
-    }
+    /* --- 水勾配の記号：防水層のいちばん長い水平の辺の上 --- */
+    { let bi=-1, bl=0; WP.forEach(i=>{ const e=E(i); if(Math.abs(e.uy)<0.05&&e.ny>0.5&&e.L>bl){ bl=e.L; bi=i; } });
+      if(bi>=0&&q(bl)>45){ const e=E(bi), mx=(e.a.x+e.b.x)/2, X=gx(mx)-12, Y=gy(e.a.y+40)-6;
+        A.pl([[X,Y],[X+24,Y],[X+24,Y+3.6]],'none',0.25,'#111',null,true); A.text(X+12, Y-1.4, '1/100', 2.8,'middle','#111',true); A.text(X+12, Y+7.6, '水勾配', 2.6,'middle','#111'); } }
 
-    /* --- 右：工法・層構成・注記 --- */
-    const rx=SH.ax0+boxW+34;
-    let ry=SH.ay0+16;
-    A.text(rx, ry, '工法・層構成', 3.6,'start','#111',true); ry+=6;
-    A.text(rx, ry, sp.name, 3.1,'start','#333'); ry+=6;
-    layersOf(sp).forEach((L,i)=>{
-      A.rect(rx, ry-3, 3.4, 3.4, 0.2, L[2]);
-      A.text(rx+5.2, ry, (i+1)+'. '+L[0]+'　'+L[1], 2.9,'start','#111');
-      ry+=5.2;
-    });
-    ry+=4;
-    A.text(rx, ry, '断面の情報', 3.6,'start','#111',true); ry+=6;
-    [['全幅', Math.round(wMM)+' mm'],
-     ['全高', Math.round(hMM)+' mm'],
-     ['頂点数', P.length+' 点'],
-     ['防水層を巻く辺', (s.wp||[]).length+' 辺'],
-     ['奥行き（3D表示用）', (s.depth||2)+' m']].forEach(r=>{
-      A.text(rx, ry, r[0], 2.9,'start','#555');
-      A.text(rx+42, ry, r[1], 2.9,'start','#111');
-      ry+=5;
-    });
-    ry+=4;
-    A.text(rx, ry, '注記', 3.4,'start','#111',true); ry+=5.4;
-    ['1. 寸法の単位は mm。現地実測にもとづく施工用の断面図です。',
-     '2. 太線（色つき）が防水層の位置を示します。厚さは実寸ではありません。',
-     '3. 下地の状態により、納まりは現場で調整することがあります。',
-     '4. 本図は建築確認申請図ではありません。'].forEach(t=>{
-      A.text(rx, ry, t, 2.6,'start','#333'); ry+=4.2;
-    });
+    /* --- 寸法：下＝横の連続寸法（物の下の面から）→その外に全幅、右＝縦の連続寸法（右の面から）→その外に全高。
+       補助線は物から1.5mm離し、寸法線を1.5mm越すだけ（物を横切る長い補助線を作らない） --- */
+    const xs=[...new Set(P.map(p=>Math.round(p.x)))].sort((a,b)=>a-b), ys=[...new Set(P.map(p=>Math.round(p.y)))].sort((a,b)=>a-b);
+    const DC='#14449c', G=1.5, OV=1.5;
+    const yB1=gy(y0)+8, yB2=gy(y0)+15, xR1=gx(x1)+8, xR2=gx(x1)+15;
+    const ext=(xa,ya,xb,yb)=>A.line(xa,ya,xb,yb,0.1,'#6b7a90');
+    const chainX=xs.length>2&&xs.slice(1).some((x,i)=>q(x-xs[i])>=4), chainY=ys.length>2&&ys.slice(1).some((y,i)=>q(y-ys[i])>=4);
+    if(chainX){ for(let i=0;i+1<xs.length;i++){ const d=xs[i+1]-xs[i]; if(q(d)<4) continue; A.dim(gx(xs[i]),yB1,gx(xs[i+1]),yB1,String(d),2.7,DC); }
+      xs.forEach(x=>ext(gx(x),gy(y0)+G,gx(x),(x===xs[0]||x===xs[xs.length-1]?yB2:yB1)+OV)); }
+    else { ext(gx(x0),gy(y0)+G,gx(x0),yB2+OV); ext(gx(x1),gy(y0)+G,gx(x1),yB2+OV); }
+    A.dim(gx(x0),chainX?yB2:yB1,gx(x1),chainX?yB2:yB1,String(Math.round(wMM)),2.9,DC);
+    if(chainY){ for(let i=0;i+1<ys.length;i++){ const d=ys[i+1]-ys[i]; if(q(d)<4) continue; A.dim(xR1,gy(ys[i]),xR1,gy(ys[i+1]),String(d),2.7,DC); }
+      ys.forEach(y=>ext(gx(x1)+G,gy(y),(y===ys[0]||y===ys[ys.length-1]?xR2:xR1)+OV,gy(y))); }
+    else { ext(gx(x1)+G,gy(y0),xR2+OV,gy(y0)); ext(gx(x1)+G,gy(y1),xR2+OV,gy(y1)); }
+    A.dim(chainY?xR2:xR1,gy(y0),chainY?xR2:xR1,gy(y1),String(Math.round(hMM)),2.9,DC);
+    const xR=chainY?xR2:xR1;
+    /* スラブ天端（±0）の印 */
+    if(y0<0 && y1>0){ A.line(gx(x0)-4, gy(0), xR+4, gy(0), 0.13, '#666', '6 1.5 1 1.5'); A.text(xR+5, gy(0)+1, '▽ スラブ天端 ±0', 2.5,'start','#555'); }
 
-    /* 下地の名前も図面に出す */
-    if(window.nnKouzou) A.text(SH.ax0, SH.ay0+11.5, '下地：'+nnKouzou().n, 3.2,'start','#333');
+    /* --- 引出線（★§1628 本人「選択線長すぎる」）：文字は指す物のすぐ近くの空いている所に置き、線は短く（斜め8mm＋水平4mm）。
+       向き：dx,dy＝紙の上での向き（右＝＋x、上＝−y）。文字は水平線の先に書く --- */
+    const labs=[];
+    const add=(px,py,t,dx,dy)=>labs.push({px,py,t,dx,dy});
+    const ctrX=(x0+x1)/2;
+    { const vI=[...WP].filter(i=>Math.abs(E(i).ux)<0.3).sort((a,b)=>E(b).L-E(a).L)[0];
+      if(vI!=null){ const e=E(vI), my=(e.a.y+e.b.y)/2, mx=e.a.x; const out=e.nx<0?-1:1;   /* 立上りの外側（防水層のある側）へ引き出す */
+        add(gx(mx+e.nx*14), gy(my+e.ny*14), '防水層 立上り', out, -0.6); } }
+    { const hI=[...WP].filter(i=>Math.abs(E(i).uy)<0.05&&E(i).ny>0.5).sort((a,b)=>E(b).L-E(a).L)[0];
+      if(hI!=null){ const e=E(hI); const tx=e.a.x+(e.b.x-e.a.x)*0.25; add(gx(tx), gy(e.a.y+14), '防水層 平場（'+sp.code+'）', 0.35, -1); } }
+    if(mens.length){ const m=mens[0], cx=(m[0].x+m[1].x+m[2].x)/3, cy=(m[0].y+m[1].y+m[2].y)/3; add(gx(cx), gy(cy), '入隅 面木＋増張り', (m[1].x>ctrX?-1:1), -0.8); }
+    /* 端末は寸法線と重ならないよう、物のいちばん上より上まで引き上げて書く */
+    ends.forEach(o=>{ const L=labs.length; add(o.lx, o.ly, '端末押え金物＋シーリング', (o.p.x>ctrX?0.35:-0.35), -1); labs[L].upTo=gy(y1)-7; });
+    { /* 躯体の名前：躯体の中、いちばん広い所に文字だけ（線なし） */
+      const yy=y0+Math.min(hMM*0.5, 75); const kt=(window.nnKouzou?nnKouzou().n:'コンクリート')+'（躯体）'; A.rect(gx(x0+wMM*0.18)-1, gy(yy)-3.4, kt.length*2.7+2, 4.6, 0, '#fff', 'none');
+      A.text(gx(x0+wMM*0.18), gy(yy), kt, 2.7,'start','#111'); }
+    /* 置いてみて、文字どうしが重なるときは同じ向きのものを上へずらす */
+    const placed=[];
+    labs.forEach(o=>{ const sx=o.dx>=0?1:-1, nrm=Math.hypot(o.dx,o.dy)||1;
+      let ey=o.py+o.dy*8/nrm; if(o.upTo!=null) ey=Math.min(ey,o.upTo);
+      const tw=o.t.length*2.75+2, k0=(o.py-ey)/(-o.dy/nrm||1);
+      for(let k=0;k<12;k++){ const ex=o.px+o.dx/nrm*((o.py-ey)/(-o.dy/nrm||1)), bx=sx>0?ex+4:ex-4-tw, hit=placed.some(r=>bx<r.x1&&bx+tw>r.x0&&ey-3.4<r.y1&&ey+1>r.y0); if(!hit) break; ey-=5; }
+      const ex=o.px+o.dx/nrm*((o.py-ey)/(-o.dy/nrm||1)), hx=ex+sx*4, bx=sx>0?hx+0.8:hx-0.8-tw; placed.push({x0:bx,x1:bx+tw,y0:ey-3.4,y1:ey+1});
+      A.dot(o.px,o.py,0.5,'#111'); A.line(o.px,o.py,ex,ey,0.13,'#333'); A.line(ex,ey,hx,ey,0.13,'#333');
+      A.text(sx>0?hx+0.8:hx-0.8, ey+1, o.t, 2.7, sx>0?'start':'end', '#111'); });
+
+    /* --- 図の下の帯：左＝工法・層構成（2列）、右＝注記 --- */
+    const iy0=SH.ay1-infoH+4, ix0=SH.ax0+4, colW=(AW-8)*0.24;
+    A.line(SH.ax0, iy0-5, SH.ax1, iy0-5, 0.13, '#999');
+    A.text(ix0, iy0, '工法・層構成（下から施工順）　'+A.fit(sp.code+'　'+sp.name,3,colW*1.6), 3.3,'start','#111',true);
+    const LL=layersOf(sp), per=Math.ceil(LL.length/2);
+    LL.forEach((L,i)=>{ const col=Math.floor(i/per), row=i%per, x=ix0+col*colW, y=iy0+7+row*9.2;
+      A.rect(x, y-2.8, 3.2, 3.2, 0.2, L[2]); A.text(x+4.8, y, A.fit(circled(i+1)+' '+L[0],2.7,colW-6), 2.7,'start','#111');
+      A.text(x+8, y+4, A.fit(L[1],2.4,colW-9), 2.4,'start','#555'); });
+    { const nx=ix0+colW*2+4, NW=SH.ax1-((A3?104:84))-nx-4; let ny=iy0;
+      A.text(nx, ny, '注記', 3.2,'start','#111',true); ny+=5;
+      ['1. 寸法の単位は mm。現地実測にもとづく施工用の断面図。',
+       '2. 防水層（3本線）・押え金物・シーリングの厚さは誇張して表す。',
+       '3. 入隅は面木または成形役物。出隅・入隅は増張りする。',
+       '4. 端末は押え金物＋シーリング（笠木がある場合は笠木の下）。',
+       '5. 下地の状態により、納まりは現場で調整することがある。'].forEach(t=>{ A.text(nx, ny, A.fit(t,2.4,NW), 2.4,'start','#333'); ny+=4; }); }
+
     nameBox(A,SH,'断面詳細図','1/'+DS);
     titleStrip(A,SH,'断面詳細図（部位専用図）','1/'+DS+'（A'+(A3?'3':'4')+'横）','-S');
-    openSheet(svgWrap(SH, HATCH_C+(window.nnKouzouSvgDefs?nnKouzouSvgDefs():''), A.S), A3,
+    /* コンクリートの模様：45°の斜線（2本ずつ）＋骨材の点・小さな三角 */
+    const KZC='<pattern id="kzc" width="8" height="8" patternUnits="userSpaceOnUse">'
+      +'<rect width="8" height="8" fill="#f4f3ee"/>'
+      +'<path d="M-1,1 L1,-1 M0,8 L8,0 M7,9 L9,7" stroke="#8d8a80" stroke-width="0.16"/>'
+      +'<path d="M-1,5 L5,-1 M3,9 L9,3" stroke="#8d8a80" stroke-width="0.16"/>'
+      +'<circle cx="2.1" cy="6.3" r="0.32" fill="#77746b"/><circle cx="6.2" cy="5.4" r="0.24" fill="#77746b"/><circle cx="5.1" cy="2.0" r="0.2" fill="#77746b"/>'
+      +'<path d="M1.6,2.6 l0.9,0 l-0.45,-0.8 z" fill="none" stroke="#77746b" stroke-width="0.15"/>'
+      +'<path d="M4.4,7.3 l0.8,0 l-0.4,-0.7 z" fill="none" stroke="#77746b" stroke-width="0.15"/></pattern>';
+    openSheet(svgWrap(SH, HATCH_C+KZC+(window.nnKouzouSvgDefs?nnKouzouSvgDefs():''), A.S), A3,
       (plFill().title||'防水施工')+' 断面詳細図');
   };
 
