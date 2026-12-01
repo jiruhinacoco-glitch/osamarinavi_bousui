@@ -7054,7 +7054,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-01p';
+const NN_VER='2026-12-01q';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8925,6 +8925,119 @@ header button.nn-back.nn-backimg::after{
      ③断面で描いた輪郭（state.sect）を、キリのいい縮尺でそのまま断面詳細図にする。
      「防水層」に指定した辺は工法の色で太く描き、寸法・層構成・注記を添える。
      ============================================================ */
+  /* ============================================================
+     ★§1629 段めくり図（立体の施工手順図）。本人「田島のこういう図面（ガムクール GSS-2S の立体図）つくれる？」「作って」。
+     描いた断面（state.sect）を奥へ伸ばして立体にし、防水層を下の層ほど手前まで・上の層ほど奥で止めて「段々にめくった」見え方にする。
+     ・見え方：正面＝断面そのまま（実寸）、奥行きは左上へ斜め（cabinet 斜投影）→ 正面・上の面・左を向いた面（立上りの内側）が見える
+     ・塗り：面は白で塗りつぶして後ろの線を隠す（描く順＝躯体 → 下の層 → 上の層）。正面の切り口だけ模様
+     ・層の厚さは誇張（1層 6mm）。名前は工法の層構成（layersOf）から取り、下地と端末の行は層として描かない
+     ============================================================ */
+  window.nnSectIsoPDF=function(){
+    const s=state.sect;
+    if(!s||!s.closed||s.pts.length<3){ toast('先に断面の輪郭を描いて、始点をタップして閉じてください'); return; }
+    const WPs=(s.wp||[]); if(!WPs.length){ toast('「🛡防水層」で防水層を巻く辺を選んでください'); return; }
+    const sp=spec(), A3=(PL.paper!=='a4'), SH=sheetGeom(A3), A=mk();
+    frame(A,SH);
+    const P=s.pts.map(p=>({x:p.x*1000, y:p.y*1000})), NP=P.length;
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; P.forEach(p=>{x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);});
+    const wMM=x1-x0, hMM=y1-y0;
+    let ar=0; for(let i=0;i<NP;i++){ const p=P[i],r=P[(i+1)%NP]; ar+=p.x*r.y-r.x*p.y; } const sgn=ar>0?1:-1;
+    const E=i=>{ const a=P[i], b=P[(i+1)%NP], dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1; return {a,b,L,ux:dx/L,uy:dy/L,nx:(dy/L)*sgn,ny:(-dx/L)*sgn}; };
+    const concave=i=>{ const e1=E((i-1+NP)%NP), e2=E(i); return (e1.ux*e2.uy-e1.uy*e2.ux)*sgn<-1e-9; };
+    const WP=new Set(WPs.filter(i=>i>=0&&i<NP));
+    /* いちばん長いつながり（防水層の道筋）。入隅はキャント材 75mm */
+    const chains=[], done=new Set();
+    [...WP].sort((a,b)=>a-b).forEach(i=>{ if(done.has(i)) return; let st=i,g=0; while(WP.has((st-1+NP)%NP)&&(st-1+NP)%NP!==i&&g++<NP) st=(st-1+NP)%NP;
+      const ch=[]; let k=st,g2=0; while(WP.has(k)&&!done.has(k)&&g2++<NP){ ch.push(k); done.add(k); k=(k+1)%NP; } chains.push(ch); });
+    const ch=chains.sort((a,b)=>b.reduce((t,i)=>t+E(i).L,0)-a.reduce((t,i)=>t+E(i).L,0))[0];
+    const MK=75, base=[{x:E(ch[0]).a.x,y:E(ch[0]).a.y}], cants=[];
+    for(let j=0;j+1<ch.length;j++){ const v=(ch[j]+1)%NP, e1=E(ch[j]), e2=E(ch[j+1]);
+      if(concave(v)&&e1.L>MK*1.5&&e2.L>MK*1.5){ const p1={x:P[v].x-e1.ux*MK,y:P[v].y-e1.uy*MK}, p2={x:P[v].x+e2.ux*MK,y:P[v].y+e2.uy*MK}; base.push(p1,p2); cants.push([p1,{x:P[v].x,y:P[v].y},p2]); }
+      else base.push({x:P[v].x,y:P[v].y}); }
+    base.push({x:E(ch[ch.length-1]).b.x,y:E(ch[ch.length-1]).b.y});
+    const offPath=(pts,d)=>{ const N=[]; for(let i=0;i+1<pts.length;i++){ const dx=pts[i+1].x-pts[i].x, dy=pts[i+1].y-pts[i].y, l=Math.hypot(dx,dy)||1; N.push({x:(dy/l)*sgn,y:(-dx/l)*sgn}); }
+      const out=[{x:pts[0].x+N[0].x*d,y:pts[0].y+N[0].y*d}];
+      for(let i=1;i<pts.length-1;i++){ const a={x:pts[i].x+N[i-1].x*d,y:pts[i].y+N[i-1].y*d}, da={x:pts[i].x-pts[i-1].x,y:pts[i].y-pts[i-1].y};
+        const b={x:pts[i].x+N[i].x*d,y:pts[i].y+N[i].y*d}, db={x:pts[i+1].x-pts[i].x,y:pts[i+1].y-pts[i].y}, den=da.x*db.y-da.y*db.x;
+        if(Math.abs(den)<1e-9){ out.push(b); continue; } const t=((b.x-a.x)*db.y-(b.y-a.y)*db.x)/den; out.push({x:a.x+da.x*t,y:a.y+da.y*t}); }
+      const L=pts.length-1; out.push({x:pts[L].x+N[L-1].x*d,y:pts[L].y+N[L-1].y*d}); return out; };
+    /* 層：下地・端末の行を除く */
+    const LS=layersOf(sp).filter(L=>!/下地|端末/.test(L[0])); const NL=Math.max(1,LS.length);
+    const TH=Math.max(10, Math.min(30, Math.max(wMM,hMM)/90));     /* 1層の見かけの厚さ（mm）＝誇張 */
+    const D=Math.max(900, Math.min(2400, wMM*1.1)), Z0=D*0.12, STEP=(D*0.70)/NL;   /* 奥行きと、層ごとのずらし */
+    /* 投影：奥行き z は左上へ（角度 35°・0.5倍） */
+    const ang=35*Math.PI/180, kz=0.5, cx=-Math.cos(ang)*kz, cy=Math.sin(ang)*kz;
+    const pr=(x,y,z)=>({X:x+z*cx, Y:-(y)-z*cy});   /* 紙の上の座標（mm、あとで縮尺） */
+    /* 縮尺：全体が図の枠に入るように */
+    const allP=[]; [[x0,y0],[x1,y0],[x0,y1],[x1,y1]].forEach(([x,y])=>[0,D].forEach(z=>allP.push(pr(x,y,z))));
+    const bX0=Math.min(...allP.map(p=>p.X)), bX1=Math.max(...allP.map(p=>p.X)), bY0=Math.min(...allP.map(p=>p.Y)), bY1=Math.max(...allP.map(p=>p.Y));
+    const AW=SH.ax1-SH.ax0, AH=SH.ay1-SH.ay0, boxX=SH.ax0+14, boxY=SH.ay0+28, boxW=AW-28, boxH=AH-28-34;
+    const sc=Math.min(boxW/(bX1-bX0), boxH/(bY1-bY0));
+    const ox=boxX+(boxW-(bX1-bX0)*sc)/2-bX0*sc, oy=boxY+(boxH-(bY1-bY0)*sc)/2-bY0*sc;
+    const G=(x,y,z)=>{ const q=pr(x,y,z); return [ox+q.X*sc, oy+q.Y*sc]; };
+    /* 見出し（断面詳細図と同じ2行） */
+    { const wn=sp.name.replace(/（/,'／').replace(/）/,''), kz2=(window.nnKouzou?nnKouzou().n:'RC');
+      A.text(SH.ax0+2, SH.ay0+6.5, '施工手順図（段めくり）　'+wn, 4.2,'start','#111',true);
+      A.text(SH.ax1-2, SH.ay0+6.5, 'A-02-S', 4.2,'end','#111',true);
+      A.text(SH.ax0+2, SH.ay0+12.5, (plFill().title||'防水施工')+'　下地：'+kz2+'　／　'+sp.code+'　／　立上り・平場（入隅）', 3.2,'start','#333');
+      A.text(SH.ax1-2, SH.ay0+12.5, 'NTS（A'+(A3?'3':'4')+'）', 3.4,'end','#111',true);
+      A.line(SH.ax0, SH.ay0+15, SH.ax1, SH.ay0+15, 0.13, '#999'); }
+    /* 押し出し（断面の折れ線 pts を z=za..zb に）の、見える面と切り口を描く。fillFront＝正面の切り口の塗り */
+    const LW=0.18;
+    const sweep=(pts,closed,za,zb,faceFill,frontFill)=>{
+      const n=pts.length, segs=closed?n:n-1;
+      /* 側面：外向きの向きが見える側（−x：左、＋y：上）のものだけ。奥のものから */
+      const F=[];
+      for(let i=0;i<segs;i++){ const a=pts[i], b=pts[(i+1)%n], dx=b.x-a.x, dy=b.y-a.y, l=Math.hypot(dx,dy)||1, nx=(dy/l)*sgn, ny=(-dx/l)*sgn;
+        if(nx*(-1)+ny*1<=0.05&&!(ny>0.5)&&!(nx<-0.5)) continue; F.push({a,b,d:(a.y+b.y)/2-(a.x+b.x)/2}); }
+      F.sort((p,q)=>q.d-p.d);
+      F.forEach(f=>A.pl([G(f.a.x,f.a.y,za),G(f.b.x,f.b.y,za),G(f.b.x,f.b.y,zb),G(f.a.x,f.a.y,zb)], faceFill||'#fff', LW, '#111', null, true));
+    };
+    /* 1) 躯体 */
+    sweep(P,true,0,D,'#fff');
+    A.pl(P.map(p=>G(p.x,p.y,0)), 'url(#kzc)', LW, '#111', null, true);
+    /* 2) キャント材（入隅の三角） */
+    cants.forEach(c=>{ sweep(c,true,Z0*0.5,D,'#fff'); A.pl(c.map(p=>G(p.x,p.y,Z0*0.5)),'url(#cant)',LW,'#111',null,true); });
+    /* 3) 防水層：下から。層 k は 内側 k*TH 〜 外側 (k+1)*TH、奥行き z0=Z0+k*STEP 〜 D */
+    const PAT=['url(#ly0)','url(#ly1)','url(#ly2)','url(#ly3)','url(#ly4)','url(#ly5)'];
+    const bands=[];
+    LS.forEach((L,k)=>{ const inn=offPath(base,k*TH+0.01), out=offPath(base,(k+1)*TH), za=Z0+k*STEP;
+      /* 上の面（外側の道筋）を描く */
+      for(let i=0;i+1<out.length;i++){ const a=out[i], b=out[i+1], dx=b.x-a.x, dy=b.y-a.y, l=Math.hypot(dx,dy)||1, nx=(dy/l)*sgn, ny=(-dx/l)*sgn;
+        if(!(ny>0.3||nx<-0.3)) continue;
+        A.pl([G(a.x,a.y,za),G(b.x,b.y,za),G(b.x,b.y,D),G(a.x,a.y,D)], PAT[k%PAT.length], LW, '#111', null, true); }
+      /* 切り口（めくった端） */
+      A.pl(inn.concat(out.slice().reverse()).map(p=>G(p.x,p.y,za)), '#fff', LW, '#111', null, true);
+      bands.push({k,za,zb:(k+1<LS.length?Z0+(k+1)*STEP:D),out,name:L[0],sub:L[1]}); });
+    /* 4) 名前：田島の図のように、層の名前は見えている面（めくった帯）の上に直接書く（引出線なし）。
+       細い物（キャント材）と躯体だけ短い引出線（斜め8mm＋水平4mm） */
+    const flatI=(()=>{ const b=base; let bi=-1,bl=0; for(let i=0;i+1<b.length;i++){ const l=Math.hypot(b[i+1].x-b[i].x,b[i+1].y-b[i].y); if(Math.abs(b[i+1].y-b[i].y)<1&&l>bl){ bl=l; bi=i; } } return bi; })();
+    const putOn=(px,py,t,sub)=>{ const tw=Math.max(t.length*2.95, sub?sub.length*2.45:0)+2.4, th=sub?8.2:4.6;
+      A.rect(px-tw/2, py-3.6, tw, th, 0, '#fff', 'none'); A.text(px, py, t, 2.9,'middle','#111',true); if(sub) A.text(px, py+4.2, sub, 2.4,'middle','#555'); };
+    if(flatI>=0) bands.forEach(B=>{ const o=B.out, a=o[flatI], b=o[flatI+1]; const x=a.x+(b.x-a.x)*0.42, z=(B.za+B.zb)/2; const [px,py]=G(x,a.y,z); putOn(px,py-1,circled(B.k+1)+' '+B.name,B.sub); });
+    const shortLab=(px,py,t,dx,dy)=>{ const n=Math.hypot(dx,dy)||1, ex=px+dx/n*8, ey=py+dy/n*8, sx=dx>=0?1:-1, hx=ex+sx*4;
+      const tw=t.length*2.85+1.6; A.rect(sx>0?hx+0.2:hx-0.2-tw, ey-2.8, tw, 4.4, 0, '#fff', 'none');
+      A.dot(px,py,0.5,'#111'); A.line(px,py,ex,ey,0.13,'#333'); A.line(ex,ey,hx,ey,0.13,'#333'); A.text(sx>0?hx+0.8:hx-0.8, ey+1, t, 2.8, sx>0?'start':'end','#111',true); };
+    if(cants.length){ const c=cants[0], m={x:(c[0].x+c[1].x+c[2].x)/3,y:(c[0].y+c[1].y+c[2].y)/3}; const [px,py]=G(m.x,m.y,Z0*0.5); shortLab(px,py,'入隅 キャント材',-0.5,0.9); }
+    { const [px,py]=G(x0+wMM*0.55, y0+Math.min(hMM*0.25,50), 0); putOn(px,py,(window.nnKouzou?nnKouzou().n:'コンクリート')+'（躯体）',''); }
+    /* 注記 */
+    { let ny=SH.ay1-26; ['※層の厚さ・めくり幅は見やすくするための誇張です（縮尺なし）。','※番号は施工の順番（下の層から）。入隅・出隅は増張りする。']
+        .forEach(t=>{ A.text(SH.ax0+4, ny, A.fit(t,2.5,AW*0.6), 2.5,'start','#333'); ny+=4.2; }); }
+    nameBox(A,SH,'施工手順図','NTS');
+    titleStrip(A,SH,'施工手順図（段めくり）','縮尺なし（A'+(A3?'3':'4')+'横）','-S');
+    const KZC='<pattern id="kzc" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">'
+      +'<rect x="-1" y="-1" width="24" height="24" fill="#fff"/><path d="M0,0 V22 M0.8,0 V22 M1.6,0 V22" stroke="#a9a9a9" stroke-width="0.12"/></pattern>'
+      +'<pattern id="cant" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="1.6" fill="#fff"/><path d="M0,0 V1.6 M0,0 H1.6" stroke="#999" stroke-width="0.1"/></pattern>'
+      /* 層の模様（田島の図の破線・網目にならい、色は使わない） */
+      +'<pattern id="ly0" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#fff"/><circle cx="1.5" cy="1.5" r="0.22" fill="#888"/></pattern>'
+      +'<pattern id="ly1" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><rect width="2.2" height="2.2" fill="#fff"/><path d="M0,0 H2.2" stroke="#9a9a9a" stroke-width="0.12"/></pattern>'
+      +'<pattern id="ly2" width="6" height="4" patternUnits="userSpaceOnUse"><rect width="6" height="4" fill="#fff"/><path d="M0.5,1 h2 v2 h2" fill="none" stroke="#999" stroke-width="0.12" stroke-dasharray="0.8 0.5"/></pattern>'
+      +'<pattern id="ly3" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="2.4" fill="#fff"/><path d="M0,0 V2.4 M0,0 H2.4" stroke="#aaa" stroke-width="0.1"/></pattern>'
+      +'<pattern id="ly4" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><rect width="1.6" height="1.6" fill="#fff"/><circle cx="0.8" cy="0.8" r="0.18" fill="#777"/></pattern>'
+      +'<pattern id="ly5" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#fff"/></pattern>';
+    openSheet(svgWrap(SH, KZC, A.S), A3, (plFill().title||'防水施工')+' 施工手順図');
+  };
+
   window.nnSectDrawPDF=function(){
     /* ★§1628 実務で使える断面詳細図に作り直し（本人「矩計図の設計図面、おかしい」「線が太すぎ」「入角が食い込む」「斜線はコンクリートの斜線に」
        「まだまだ実践で使えるレベルではない」）。パラペット納まり図（nnSectionPDF）と同じ描き方にそろえる：
@@ -9405,6 +9518,7 @@ box.innerHTML='<canvas id="secCv"></canvas>'
   +'<button class="pdf" type="button" id="sec_3d" style="margin-left:auto">⬔ 3Dで見る</button>'
   +'<button class="pdf" type="button" id="sec_theme" style="margin-left:6px">🌙 画面</button>'
   +'<button class="pdf" type="button" id="sec_pdf" style="margin-left:6px">📐 PDFで出す</button>'
+  +'<button class="pdf" type="button" id="sec_iso" style="margin-left:6px" title="層を1枚ずつずらした立体の施工手順図（田島の図のような段めくり）">🧱 段めくり図</button>'
   +'</div>'
   +'<div id="secNote"></div>';
 wrap.appendChild(box);
@@ -9454,6 +9568,7 @@ document.getElementById('sec_poly').addEventListener('change',function(){
   selE=-1; fillSelects(); nnSecDraw(); });
 document.getElementById('sec_3d').addEventListener('click',()=>{ if(window.nnSec3D)nnSec3D(); });
 document.getElementById('sec_edge').addEventListener('change',function(){ selE=+this.value; nnSecDraw(); });
+document.getElementById('sec_iso').addEventListener('click',()=>{ if(window.nnSectIsoPDF) nnSectIsoPDF(); });
 document.getElementById('sec_pdf').addEventListener('click',()=>{
   if(freeMode()){ if(window.nnSectDrawPDF) nnSectDrawPDF(); return; }
   if(window.nnSectionPDF) nnSectionPDF();

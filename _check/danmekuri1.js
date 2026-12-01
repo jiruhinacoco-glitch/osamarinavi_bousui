@@ -1,0 +1,43 @@
+/* 段めくり図（§1629・本人「田島のこういう図面（ガムクールの立体図）つくれる？」「作って」）。node _check/danmekuri1.js [zumen_sekisan.html の代わり]
+   断面図モードで見本（平場900・立上り300・天端250・AS-T1）→「🧱 段めくり図」で：
+   ①層の数＝工法の層構成から下地・端末を除いた数（AS-T1＝3：プライマー・下層・上層）だけ、めくった切り口がある
+   ②めくりは段々：切り口の位置（紙の上で、奥ほど左上）が、下の層から上の層へ順に奥へ（左上へ）ずれる
+   ③層の名前（①②③…）が図に入り、入隅のキャント材・躯体の名前がある
+   ④引出線は短い（25mm以下）
+   ⑤見出し（施工手順図（段めくり）・工法名） */
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+const ZF=process.argv[2]||'zumen_sekisan.html';
+let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.stringify(d))); if(!c)ng++; };
+(async()=>{
+ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+ const ctx=await b.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
+ await ctx.addInitScript(()=>{ window.print=function(){}; try{localStorage.setItem('nn_view_mode','pc')}catch(_){} });
+ const p=await ctx.newPage(); p.on('dialog',d=>d.accept()); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await p.goto('http://localhost:8899/'+ZF); await p.waitForTimeout(2200);
+ await p.evaluate(()=>{ const L=[...document.querySelectorAll('button,[onclick],a')]; const e=L.find(x=>(x.innerText||'').replace(/\s+/g,' ').trim().startsWith('矩計図作成')); e&&e.click(); }); await p.waitForTimeout(800);
+ await p.locator('.zmGoB:visible').filter({hasText:'はじめる'}).first().click(); await p.waitForTimeout(2000);
+ await p.locator('button:visible').filter({hasText:'見本'}).first().click(); await p.waitForTimeout(1200);
+ const btn=await p.locator('#sec_iso').count();
+ ok('断面図モードに「段めくり図」のボタンがある', btn===1, btn);
+ if(!btn){ await b.close(); console.log('★NG '+ng+'件'); return; }
+ const [np]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.click('#sec_iso')]);
+ if(!np){ ok('段めくり図の画面が開く',false); await b.close(); return; }
+ await np.waitForLoadState('load'); await np.waitForTimeout(1500);
+ const r=await np.evaluate(()=>{ const svg=document.querySelector('svg'); const paths=[...svg.querySelectorAll('path')];
+   const num=d=>(d.match(/-?\d+(\.\d+)?/g)||[]).map(Number);
+   /* 切り口＝白塗り・閉じた多角形で、層の模様（#ly）の面のすぐあとに描かれるもの。重心で順番を見る */
+   const cuts=[]; paths.forEach((e,i)=>{ if(/url\(#ly\d\)/.test(e.getAttribute('fill')||'')){ const nx=paths.slice(i+1).find(x=>!/url\(#ly\d\)/.test(x.getAttribute('fill')||'')); if(nx&&nx.getAttribute('fill')==='#fff'&&!cuts.includes(nx)) cuts.push(nx); } });
+   const cen=cuts.map(e=>{ const a=num(e.getAttribute('d')); let sx=0,sy=0,n=0; for(let k=0;k+1<a.length;k+=2){ sx+=a[k]; sy+=a[k+1]; n++; } return [sx/n,sy/n]; });
+   const txt=[...svg.querySelectorAll('text')].map(t=>t.textContent);
+   const lines=[...svg.querySelectorAll('line')].map(l=>['x1','y1','x2','y2'].map(k=>+l.getAttribute(k)));
+   const dots=[...svg.querySelectorAll('circle')].filter(c=>+c.getAttribute('r')===0.5).map(c=>[+c.getAttribute('cx'),+c.getAttribute('cy')]);
+   const lead=dots.map(([x,y])=>{ const l=lines.find(L=>Math.hypot(L[0]-x,L[1]-y)<0.05); if(!l) return 0; const h=lines.find(L=>Math.hypot(L[0]-l[2],L[1]-l[3])<0.05&&Math.abs(L[1]-L[3])<0.05); return Math.hypot(l[2]-l[0],l[3]-l[1])+(h?Math.abs(h[2]-h[0]):0); });
+   return {n:cuts.length, cen:cen.map(c=>c.map(v=>Math.round(v))), txt, lead:lead.map(v=>Math.round(v*10)/10)}; });
+ ok('①めくった切り口が3つ（AS-T1：プライマー・下層・上層）', r.n===3, r.n);
+ ok('②段々：上の層ほど奥（左上）で止まる', r.cen.length===3&&r.cen[0][0]>r.cen[1][0]&&r.cen[1][0]>r.cen[2][0]&&r.cen[0][1]>r.cen[1][1]&&r.cen[1][1]>r.cen[2][1], r.cen);
+ ok('③層の名前①②③・キャント材・躯体の名前', ['① アスファルトプライマー','② 改質アスシート（下層）','③ 改質アスシート（上層・砂付）'].every(t=>r.txt.includes(t))&&r.txt.some(t=>/キャント材/.test(t))&&r.txt.some(t=>/（躯体）/.test(t)), r.txt.slice(0,14));
+ ok('④引出線は25mm以下', r.lead.length>=1&&r.lead.every(v=>v>0&&v<=25), r.lead);
+ ok('⑤見出し', r.txt.some(t=>/^施工手順図（段めくり）.*改質アスファルトシート防水/.test(t)), r.txt.slice(0,3));
+ ok('JSエラーなし', !errs.length, errs.slice(0,3));
+ await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○');
+})();
