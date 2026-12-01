@@ -7050,7 +7050,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-11-30q';
+const NN_VER='2026-12-01a';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -7845,6 +7845,7 @@ header button.nn-back.nn-backimg::after{
      +'<button id="nnPlanBtn" class="pbtn" type="button">📄 平面図</button>'
      +'<button id="nnSectBtn" class="pbtn" type="button">📐 断面詳細図（パラペット納まり）</button>'
      +'<button id="nnWariBtn" class="pbtn" type="button">🧵 割付図（平場のシート割り）</button>'
+     +'<button id="nnShitajiBtn" class="pbtn" type="button">🧱 下地処理図（撤去・補修・埋め戻し・下地調整）</button>'
      +'<div class="pnote">押すと印刷画面が開きます。iPhoneは共有ボタンから「PDFとして保存」でファイルにできます。<br>'
      +'※現地実測にもとづく<b>施工用の図面</b>です（建築確認申請図ではありません）。</div>';
     host.parentNode.insertBefore(box, host);
@@ -7863,6 +7864,7 @@ header button.nn-back.nn-backimg::after{
       docFill(); }
     go('nnPlanBtn',()=>nnPlanPDF()); go('nnSectBtn',()=>nnSectionPDF());
     go('nnWariBtn',()=>nnWariPDF());
+    go('nnShitajiBtn',()=>nnShitajiPDF());
   }
   if(document.readyState==='loading') addEventListener('DOMContentLoaded',build); else build();
   setTimeout(build,400);
@@ -8681,6 +8683,87 @@ header button.nn-back.nn-backimg::after{
     nameBox(A,SH,'平面図','1/'+SC);
     titleStrip(A,SH,'平面図','1/'+SC+'（A'+(A3?'3':'4')+'横）','');
     openSheet(svgWrap(SH, hatchRoof(sp)+HATCH_C, A.S), A3, (plFill().title||'防水施工')+' 平面図');
+  };
+
+  /* ============================================================
+     ★2026-12-01a（§1616）下地処理図（平面図とは別の紙）
+     本人「既存防水層の撤去部分・埋め戻し部分・下地調整材・平滑剤を平面図に追記できると現場が使いやすい」→「別の紙でOK・厚さで」。
+     記録（劣化・下地処理＝repair_takeoff.js の nnRepairList）を 色分け（撤去＝赤・補修＝橙・埋め戻し＝茶・下地調整＝灰・屋根全体＝青）＋番号でかき、
+     右に 凡例・一覧表（番号・種類・屋根・数量・厚さ）。屋根は輪郭だけ（防水の斜線はかかない＝下地の図なので）。
+     ============================================================ */
+  window.nnShitajiPDF=function(){
+    if(!state.polys.length){ toast('先に屋根を作図してください'); return; }
+    const L=(window.nnRepairList?nnRepairList():[]);
+    if(!L.length){ toast('下地処理の記録がまだありません（条件の「劣化・下地処理」から拾ってください）'); return; }
+    const sM=state.scaleM, A3=(PL.paper!=='a4'), SH=sheetGeom(A3), A=mk();
+    frame(A,SH);
+    const infoW=A3?104:84, bx0=SH.ax1-infoW;
+    const px0=SH.ax0+12, px1=bx0-12, py0=SH.ay0+16, py1=SH.ay1-10;
+    const B=bboxM();
+    let SC=SCALES[SCALES.length-1];
+    for(const c of SCALES){ if(B.w*1000/c<=px1-px0 && B.h*1000/c<=py1-py0){ SC=c; break; } }
+    const mm=v=>v*1000/SC;
+    const ox=px0+((px1-px0)-mm(B.w))/2, oy=py0+((py1-py0)-mm(B.h))/2;
+    const X=x=>ox+mm(x*sM-B.minX), Y=y=>oy+mm(y*sM-B.minY);
+    const path=pts=>'M'+pts.map((q,i)=>(i?'L':'')+A.r2(X(q.x))+' '+A.r2(Y(q.y))).join(' ')+' Z';
+    A.text(SH.ax0, SH.ay0+6, '下地処理図（既存防水の撤去・補修・埋め戻し・下地調整の範囲）', 5,'start','#111',true);
+    /* 屋根全体の記録（薄い塗り）→ 屋根の輪郭 → 部分の記録 → 番号 */
+    L.filter(r=>r.roofAll!=null&&state.polys[r.roofAll]).forEach(r=>{ const P=state.polys[r.roofAll];
+      let d=path(P.pts); (P.holes||[]).forEach(h=>{ if(h&&h.pts&&h.pts.length>2) d+=' '+path(h.pts); });
+      A.S.push('<path d="'+d+'" fill="'+r.fill+'" fill-rule="evenodd" stroke="none"/>'); });
+    state.polys.forEach((P,pi)=>{
+      let d=path(P.pts); (P.holes||[]).forEach(h=>{ if(h&&h.pts&&h.pts.length>2) d+=' '+path(h.pts); });
+      A.S.push('<path d="'+d+'" fill="none" fill-rule="evenodd" stroke="#333" stroke-width="0.5" stroke-linejoin="round"/>');
+    });
+    const repP=r=>{ const P=r.pts; if(r.roofAll!=null&&state.polys[r.roofAll]){ const c=polyCenter(state.polys[r.roofAll].pts); return c; }
+      if(r.kind==='point') return P[0]; if(r.kind==='line'){ const i=Math.floor((P.length-1)/2); return {x:(P[i].x+P[i+1].x)/2,y:(P[i].y+P[i+1].y)/2}; }
+      return {x:P.reduce((a,q)=>a+q.x,0)/P.length,y:P.reduce((a,q)=>a+q.y,0)/P.length}; };
+    L.forEach(r=>{ if(r.roofAll!=null) return;
+      if(r.kind==='area') A.S.push('<path d="'+path(r.pts)+'" fill="'+r.fill+'" stroke="'+r.color+'" stroke-width="0.45"'+(r.cat==='tekkyo'?' stroke-dasharray="1.6 0.8"':'')+'/>');
+      else if(r.kind==='line') A.pl(r.pts.map(q=>[X(q.x),Y(q.y)]), 'none', 0.9, r.color, r.cat==='tekkyo'?'2 1':'', false);
+      else A.circ(X(r.pts[0].x),Y(r.pts[0].y),1.3,0.4,r.fill,r.color); });
+    /* 屋根の名前（小さく・輪郭の左上の内側） */
+    state.polys.forEach((P,pi)=>{ const xs=P.pts.map(q=>X(q.x)), ys=P.pts.map(q=>Y(q.y)); const c=polyCenter(P.pts);
+      A.text(X(c.x), Y(c.y)+(L.some(r=>r.roofAll===pi)?7:0), A.fit(P.name||('屋根'+(pi+1)),2.6,Math.max(16,Math.max(...xs)-Math.min(...xs)-4)), 2.6,'middle','#777',true); });
+    /* 番号の丸（重なったら少しずらす） */
+    const used=[];
+    L.forEach(r=>{ const c=repP(r); let x=X(c.x), y=Y(c.y)+(r.kind==='point'?-3.2:0);
+      for(let k=0;k<8&&used.some(u=>Math.hypot(u.x-x,u.y-y)<4.4);k++){ x+=3.4; }
+      used.push({x,y}); A.circ(x,y,2.1,0.35,'#fff',r.color); A.text(x,y+1,String(r.no),2.4,'middle',r.color,true); });
+    /* --- 右：凡例・一覧 --- */
+    let by=SH.ay0+4;
+    A.text(bx0, by+3, '凡 例', 3.6,'start','#111',true); by+=7;
+    const CA=window.NN_REPAIR_CATS||{};
+    ['tekkyo','hoshu','ume','chosei','zentai','other'].filter(k=>L.some(r=>r.cat===k)).forEach(k=>{ const C=CA[k]||{c:'#999',f:'#eee',n:k};
+      A.rect(bx0, by-3, 7, 4, 0.35, C.f, C.c, k==='tekkyo'?'1.6 0.8':''); A.text(bx0+9, by, C.n+(k==='tekkyo'?'（破線）':k==='zentai'?'（屋根全体に薄く）':''), 2.8,'start','#111'); by+=5.5; });
+    A.text(bx0, by, '線＝m・面＝㎡・点＝か所／丸の数字＝下の表の No.', 2.4,'start','#444'); by+=6.5;
+    A.text(bx0, by, '下地処理の一覧', 3.6,'start','#111',true); by+=2.5;
+    const bw=infoW-2, cw=[bw*0.08,bw*0.42,bw*0.22,bw*0.16,bw*0.12], cxs=[bx0]; cw.forEach((w,i)=>cxs.push(cxs[i]+w));
+    const th=4.8;
+    A.rect(bx0, by, bw, th, 0.25, '#eef2ec');
+    ['No.','種類','屋根','数量','厚さ'].forEach((t,i)=>A.text(cxs[i]+cw[i]/2, by+3.4, t, 2.4,'middle','#111',true)); by+=th;
+    const maxRows=Math.max(4,Math.floor((SH.ay1-34-by)/th));
+    L.slice(0,maxRows).forEach(r=>{ A.rect(bx0, by, bw, th, 0.15);
+      A.rect(cxs[0]+0.6, by+0.8, 1.6, th-1.6, 0, r.color, 'none');
+      A.text(cxs[0]+cw[0]/2+0.8, by+3.4, String(r.no), 2.3,'middle','#111',true);
+      A.text(cxs[1]+1, by+3.4, A.fit(r.name,2.2,cw[1]-2), 2.2,'start','#111');
+      A.text(cxs[2]+1, by+3.4, A.fit(r.roofName+(r.roofAll!=null?'（全体）':''),2.2,cw[2]-2), 2.2,'start','#333');
+      A.text(cxs[4]-1, by+3.4, (r.kind==='point'?String(Math.round(r.q))+'か所':r.q.toFixed(1)+r.u), 2.3,'end','#111');
+      A.text(cxs[5]-1, by+3.4, r.t?r.t+'mm':'—', 2.3,'end','#111');
+      by+=th; });
+    cxs.slice(1,-1).forEach(x=>A.line(x, by-th*(Math.min(L.length,maxRows)+1), x, by, 0.15,'#888'));
+    if(L.length>maxRows){ A.text(bx0, by+3.5, 'ほか '+(L.length-maxRows)+' 件は数量根拠書を見てください', 2.4,'start','#a33',true); by+=5; }
+    /* 種類ごとの合計 */
+    by+=4; A.text(bx0, by, '種類ごとの合計', 3.2,'start','#111',true); by+=4.5;
+    const sums={}; L.forEach(r=>{ const k=r.name+'|'+r.u+'|'+(r.t||''); (sums[k]=sums[k]||{n:r.name,u:r.u,t:r.t,q:0,c:r.color}).q+=r.q; });
+    Object.keys(sums).slice(0,10).forEach(k=>{ const g=sums[k]; A.rect(bx0, by-2.6, 1.6, 3, 0, g.c, 'none');
+      A.text(bx0+3, by, A.fit(g.n+(g.t?'（'+g.t+'mm）':''),2.4,bw-24), 2.4,'start','#111'); A.text(bx0+bw-1, by, g.u==='箇所'?Math.round(g.q)+' か所':(Math.round(g.q*10)/10).toFixed(1)+' '+g.u, 2.4,'end','#111',true); by+=4; });
+    by+=3; A.text(bx0, by, '注 記', 3.2,'start','#111',true); by+=4;
+    ['1. 現地調査にもとづく下地処理の範囲図。数量は平面上の概算。','2. 同じ場所の撤去と埋め戻しは別々に数える（重なりは控除しない）。','3. 埋め戻し・下地調整の厚さは平均の目安。現場で確認する。']
+      .forEach(t=>{ A.text(bx0, by, A.fit(t,2.3,bw), 2.3,'start','#222'); by+=3.6; });
+    nameBox(A,SH,'下地処理図','1/'+SC);
+    titleStrip(A,SH,'下地処理図','1/'+SC+'（A'+(A3?'3':'4')+'横）','');
+    openSheet(svgWrap(SH, '', A.S), A3, (plFill().title||'防水施工')+' 下地処理図');
   };
 
   /* ============================================================
@@ -11112,6 +11195,7 @@ window.NN_DOCS=[
   ['plan'  ,'📄 平面図'        ,'nnPlanPDF'   ],
   ['sect'  ,'📐 断面詳細図'    ,'nnSectionPDF'],
   ['wari'  ,'🧵 割付図'        ,'nnWariPDF'   ],
+  ['shitaji','🧱 下地処理図'   ,'nnShitajiPDF'],
   ['detail','📘 標準納まり詳細図','nnDetailPDF'],
   ['iso'   ,'📦 施工層構成図'  ,'nnIsoPDF'    ],
   ['mitsu' ,'🧾 御見積書'      ,'nnMitsuPDF'  ],
@@ -31711,7 +31795,7 @@ document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.
 })();
 </script>
 
-<script src="./repair_takeoff.js?v=2026-10-15a"></script>
+<script src="./repair_takeoff.js?v=2026-12-01a"></script>
 <!-- ★2026-11-29y 声で聞き取った言葉を数字（m）にする（§1504）。
      もとは「寸法で入れる」（2026-10-25g）の中にあった。寸法で入れるは機能ごと削除したが、描画の「🎤 長さを声で」がこの聞き取りを使っているので、ここだけ残した。
      例：「5メートル20」＝5.20m／「60センチ」＝0.6m／「1250ミリ」「千二百五十ミリ」＝1.25m／「5点2」＝5.2m／「5200」＝5.2m（小数点なしで100以上＝mm）。向きの言葉：右・左・上（奥）・下（手前）。 -->

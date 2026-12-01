@@ -19,7 +19,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
      files:q.files.length, jinku:q.jinku.length, extras:q.extras.length, m:q.m, mstr:String(q.m), gantt:(q.gantt||[]).length }; });
  ok('①見本1・見本2が両方入り、番号がぶつからない', r&&r.c1!==r.c2, r);
  ok('①見本2：屋根4つ・防水4種類・既存3種類・外注1', r&&r.roofs===4&&r.kos===4&&r.exs===3&&r.gz===1, r);
- ok('①見本2：ファイル18・人工27・追加工事2（工程表は入れない §543）', r&&r.files===18&&r.jinku===27&&r.extras===2&&r.gantt===0, r);
+ ok('①見本2：ファイル19（下地処理図を含む §1616）・人工27・追加工事2（工程表は入れない §543）', r&&r.files===19&&r.jinku===27&&r.extras===2&&r.gantt===0, r);
  ok('④数量は 969.3（小数の誤差なし）', r&&r.mstr==='969.3', r&&r.mstr);
  /* 図面・積算で開く */
  const sid=await p.evaluate(code=>JSON.parse(localStorage.getItem('nn_zumen_saves_v1')).find(z=>z.code===code).id, r.c2);
