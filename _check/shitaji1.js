@@ -55,7 +55,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  /* ⑦保存→開き直し */
  await p.reload(); await p.waitForTimeout(2500);
  const r7=await p.evaluate(()=>(state.repairs||[]).map(r=>(r.type||'')+':'+(r.t==null?'':r.t)+':'+(r.roofAll==null?'':r.roofAll)));
- ok('⑦開き直しても 種類・厚さ・屋根全体が残る（古い記録は other）', JSON.stringify(r7)===JSON.stringify(['other::','osae::','ume:30:','chosei:2:0','chosei:2:1']), r7);
+ ok('⑦開き直しても 種類・厚さ（押えコン撤去は標準80mm §1617）・屋根全体が残る（古い記録は other）', JSON.stringify(r7)===JSON.stringify(['other::','osae:80:','ume:30:','chosei:2:0','chosei:2:1']), r7);
  ok('JSエラーなし', !errs.length, errs.slice(0,3));
  await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○');
 })();
