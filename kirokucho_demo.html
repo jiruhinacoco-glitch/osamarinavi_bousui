@@ -2317,6 +2317,20 @@ window.nnYoNmFit=function(){ if(!window.nnYoOn||!nnYoOn()) return;
     var k=String(p.spec||p.kouhou||''), c=CYC.filter(function(r){ return r[0].test(k); })[0];
     if(c) o.cy={a:d.getFullYear()+c[1], b:d.getFullYear()+c[2], n1:c[1], n2:c[2], nm:c[3]};
     return o; };
+  /* ★2026-12-01d（§1618）下地処理（図面・積算で拾った撤去・補修・埋め戻し・下地調整）を物件の概要に出す。
+     図面を保存したときに入れた要約（nn_zumen_saves_v1 の1件の shitaji）を読むだけ（記録帳で計算しない）。いちばん新しい保存の要約を使う。
+     屋根ごとにまとめ、材料の目安・産廃の目安と、図面・積算の「下地処理図」へのリンク */
+  window.nnShitajiPanel=function(p){ if(!p||!p.code) return '';
+    var L=[]; try{ var S=JSON.parse(localStorage.getItem('nn_zumen_saves_v1')||'[]'); if(Array.isArray(S)) L=S.filter(function(x){ return x&&typeof x==='object'&&String(x.code||'')===String(p.code)&&x.shitaji&&Array.isArray(x.shitaji.rows)&&x.shitaji.rows.length; }); }catch(_){}
+    if(!L.length) return ''; var it=L[0], sm=it.shitaji, by={}, ord=[];
+    sm.rows.forEach(function(r){ var k=String(r.roof||'—'); if(!by[k]){ by[k]=[]; ord.push(k); } by[k].push(r); });
+    var q=function(r){ return r.u==='箇所'?(Math.round(+r.q||0)+'か所'):((+r.q||0).toFixed(1)+(r.u||'')); };
+    var h='<div class="panel nnsjp"><h4>下地処理（図面・積算で拾った範囲）<a class="nnsjL" href="./zumen_sekisan.html?open='+encodeURIComponent(String(it.id||''))+'&doc=shitaji">🧱 下地処理図</a></h4><div class="nnsjG">';
+    h+=ord.map(function(k){ return '<div class="nnsjR"><b>'+E(k)+'</b>'+by[k].map(function(r){ return '<span class="nnsjI" style="border-left-color:'+E(r.color||'#888')+'"><i>'+E(r.catName||'')+'</i>'+E(r.name||'')+(r.all?'（全体）':'')+' <b>'+q(r)+'</b>'+(r.t?' '+E(r.t)+'mm':'')+'</span>'; }).join('')+'</div>'; }).join('');
+    h+='</div>';
+    if((sm.mats||[]).length||(sm.waste||[]).length) h+='<div class="nnsjS">'+(sm.mats||[]).map(function(g){ return '<span>材料：'+E(g.m)+' <b>'+E(g.n)+E(g.pu)+'</b>（'+E(g.pk)+'kg）</span>'; }).join('')
+      +(sm.waste||[]).map(function(w){ return '<span>産廃：'+E(w.name)+' <b>'+(+w.t||0).toFixed(1)+'t</b></span>'; }).join('')+'</div>';
+    return h+'</div>'; };
   window.nnMtPanel=function(p){ if(!p||p.stRaw!=='kan') return '';
     var mt=p.mt||{}, S=nnMtSame(p), N=nnNextVals(p);
     var h='<div class="panel nnmt"><h4>工事のまとめ<button type="button" class="nnmtB" onclick="nnMtEdit('+p.id+')">'+((mt.ng||mt.nx)?'直す':'書く')+'</button></h4>'
@@ -3943,6 +3957,7 @@ function renderTab(p){
       ${window.nnMtPanel?nnMtPanel(p):''}
       ${p.tb?`<div class="panel" style="border-color:#e8b0a8"><h4 style="color:var(--warn)">⚠ 確認が必要です</h4><p style="font-weight:700">${nnE(p.tb)}</p></div>`:''}
       ${window.nnYakuPanel?nnYakuPanel(p):''}
+      ${window.nnShitajiPanel?nnShitajiPanel(p):''}
       <div class="g-two">
         <div>
           <div class="dcol1">${nnHacchuPanel(p)}
@@ -7075,7 +7090,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-01c';
+const NN_VER='2026-12-01d';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -20980,6 +20995,10 @@ html[data-pcy="1"]:not([data-nnphone="1"]) body #list#list#list#list#list#list .
 <style id="nn-mt-css">
 /* ★2026-11-22zd 工事のまとめ・次の点検と改修（詳細の概要）＋まとめを書く小窓。見た目は既存の表（緑の見出し・細い線・角は立てる）にそろえる */
 #detail .panel.nnmt h4, #detail .panel.nnnx h4{display:flex; align-items:center; gap:8px;}
+.nnsjp h4{display:flex;align-items:center;gap:8px;} .nnsjp .nnsjL{margin-left:auto;font-size:12px;font-weight:800;padding:2px 10px;border:1.5px solid #1c6b3c;background:#eef7f0;color:#143d27;text-decoration:none;}
+.nnsjp .nnsjG{display:flex;flex-direction:column;gap:4px;} .nnsjp .nnsjR{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;font-size:12px;} .nnsjp .nnsjR>b{min-width:9em;font-size:12px;}
+.nnsjp .nnsjI{border-left:5px solid #888;background:#fff;padding:1px 6px;} .nnsjp .nnsjI i{font-style:normal;font-size:10px;color:#5b6b5e;margin-right:3px;}
+.nnsjp .nnsjS{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;border-top:1px dashed #b9c4b4;padding-top:4px;}
 .nnmtB{margin-left:auto; font:inherit; font-size:12px; font-weight:800; padding:2px 12px; border:1.5px solid #1c6b3c; background:#eef7f0; color:#143d27; cursor:pointer; border-radius:0;}
 .nnmtG{display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:10px; align-items:start;}
 table.nnmtT{border-collapse:collapse; width:100%; font-size:12.5px;}

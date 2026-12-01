@@ -21,10 +21,10 @@ const TYPES={
   hakuri:{cat:'hoshu',kind:'area',n:'浮き・はく離部 撤去補修',p:3500,w:{g:'mix',per:6}},
   hibi:{cat:'hoshu',kind:'line',n:'ひび割れ補修（Uカット・シール）',p:1500},
   tougai:{cat:'hoshu',kind:'line',n:'凍害 天端の欠け補修',p:3000,w:{g:'gara',per:3}},
-  ume:{cat:'ume',kind:'area',n:'撤去部 埋め戻し（ポリマーセメントモルタル）',p:4500,t:10,mat:{m:'埋め戻し材（ポリマーセメントモルタル）',mu:1.7,pk:25,pu:'袋'}},
-  kesson:{cat:'ume',kind:'area',n:'欠損部 埋め戻し',p:5500,t:20,mat:{m:'埋め戻し材（ポリマーセメントモルタル）',mu:1.7,pk:25,pu:'袋'}},
-  chosei:{cat:'chosei',kind:'area',n:'下地調整材',p:1200,t:2,all:1,mat:{m:'下地調整材（セメント系）',mu:1.6,pk:25,pu:'袋'}},
-  heikatsu:{cat:'chosei',kind:'area',n:'下地平滑剤',p:900,t:1,all:1,mat:{m:'下地平滑剤',mu:1.4,pk:20,pu:'缶'}},
+  ume:{cat:'ume',kind:'area',n:'撤去部 埋め戻し（ポリマーセメントモルタル）',p:4500,t:10,mat:{m:'埋め戻し材（ポリマーセメントモルタル）',mu:1.7,pk:25,pu:'袋',pp:4800}},
+  kesson:{cat:'ume',kind:'area',n:'欠損部 埋め戻し',p:5500,t:20,mat:{m:'埋め戻し材（ポリマーセメントモルタル）',mu:1.7,pk:25,pu:'袋',pp:4800}},
+  chosei:{cat:'chosei',kind:'area',n:'下地調整材',p:1200,t:2,all:1,mat:{m:'下地調整材（セメント系）',mu:1.6,pk:25,pu:'袋',pp:3600}},
+  heikatsu:{cat:'chosei',kind:'area',n:'下地平滑剤',p:900,t:1,all:1,mat:{m:'下地平滑剤',mu:1.4,pk:20,pu:'缶',pp:8500}},
   senjo:{cat:'zentai',kind:'area',n:'高圧洗浄・ケレン',p:300,all:1,only:1},
   other:{cat:'other',kind:null,n:'',p:null}};
 const tOf=r=>TYPES[r&&r.type]||TYPES.other, cOf=r=>CATS[tOf(r).cat];
@@ -34,7 +34,7 @@ const LOSS=1.10, WG={gara:{n:'コンクリートがら',p:12000},mix:{n:'防水�
 function opt(){ const o=state.repairOpt&&typeof state.repairOpt==='object'&&!Array.isArray(state.repairOpt)?state.repairOpt:{}; const wp=o.wp&&typeof o.wp==='object'?o.wp:{};
   const out={wp:{}}; Object.keys(WG).forEach(k=>{ const v=wp[k]; out.wp[k]=(v!==null&&v!==''&&Number.isFinite(+v)&&+v>=0&&+v<=1e7)?Math.round(+v):WG[k].p; }); return out; }
 function matOf(r){ const M=tOf(r).mat; if(!M||!(r.t>0))return null; const mu=r.mu>0?r.mu:M.mu, pk=r.pk>0?r.pk:M.pk;
-  const kg=quantity(r)*r.t*mu*LOSS; return {m:M.m,mu,pk,pu:M.pu,kg,n:Math.ceil(kg/pk-1e-9)}; }
+  const kg=quantity(r)*r.t*mu*LOSS; return {m:M.m,mu,pk,pu:M.pu,pp:M.pp||0,kg,n:Math.ceil(kg/pk-1e-9)}; }
 function wasteOf(r){ const W=tOf(r).w; if(!W)return null; let kg=0;
   if(W.dens){ if(!(r.t>0))return null; kg=quantity(r)*r.t/1000*W.dens; } else kg=quantity(r)*W.per;
   return {g:W.g,kg}; }
@@ -43,12 +43,28 @@ const r2=n=>Math.round(n*100)/100;
 const t1=kg=>kg>0?Math.max(0.1,Math.round(kg/100)/10):0;
 /* 合計：材料（同じ材料・同じ荷姿でまとめる）と産廃（区分ごと） */
 function totals(){ const mats={}, ws={};
-  records().forEach(r=>{ const m=matOf(r); if(m){ const k=m.m+'|'+m.pk+'|'+m.pu; const g=mats[k]=mats[k]||{m:m.m,pk:m.pk,pu:m.pu,kg:0}; g.kg+=m.kg; }
+  records().forEach(r=>{ const m=matOf(r); if(m){ const k=m.m+'|'+m.pk+'|'+m.pu; const g=mats[k]=mats[k]||{m:m.m,pk:m.pk,pu:m.pu,pp:m.pp,kg:0}; g.kg+=m.kg; }
     const w=wasteOf(r); if(w){ ws[w.g]=(ws[w.g]||0)+w.kg; } });
   const O=opt();
   return {mats:Object.keys(mats).map(k=>{ const g=mats[k]; return Object.assign(g,{kg:Math.round(g.kg*10)/10,n:Math.ceil(g.kg/g.pk-1e-9)}); }),
     waste:Object.keys(WG).filter(k=>ws[k]>0).map(k=>({g:k,name:WG[k].n,kg:Math.round(ws[k]*10)/10,t:t1(ws[k]),price:O.wp[k]}))}; }
 window.nnRepairTotals=totals;
+/* ★2026-12-01d（§1618・3段目）図面を保存するときに、下地処理の要約を保存の記録（nn_zumen_saves_v1 の1件）に一緒に入れる＝現場記録帳が読む
+   （記録帳には図面の計算が無いので、図面・積算で数えた結果だけを渡す）。屋根ごとの行・材料・産廃 */
+window.nnRepairSummary=function(){ const L=window.nnRepairList?nnRepairList():[]; if(!L.length) return null; const T=totals();
+  return {v:1, at:Date.now(), rows:L.map(r=>({no:r.no,cat:r.cat,catName:r.catName,color:r.color,name:r.name,roof:r.roofName,all:r.roofAll!=null?1:0,q:r.q,u:r.u,t:r.t})),
+    mats:T.mats.map(g=>({m:g.m,kg:g.kg,n:g.n,pk:g.pk,pu:g.pu})), waste:T.waste.map(w=>({name:w.name,kg:w.kg,t:w.t,price:w.price}))}; };
+/* ★§1618 材料を発注画面へ送る：図面が物件に紐づいているときだけ。発注画面は記録帳からの一時メモ nn_from_kiroku（{to,code,name,t}）を読む作り
+   （hacchu.html の §1173 の仕組み）。そこに lines（下地の材料の明細）と note を足して使い回す */
+window.nnRepairToHacchu=function(){
+  const T=totals(); if(!T.mats.length){ toast('発注できる下地の材料がありません（埋め戻し・下地調整に厚さを入れてください）'); return false; }
+  const c=window.nnCurSave?nnCurSave():null;
+  if(!c||!c.code){ toast('先に「💾 保存」でこの図面を物件（現場記録帳）に紐づけてください。発注はその物件で作ります'); return false; }
+  const lines=T.mats.map(g=>({ref:null,n:g.m,sp:g.pk+'kg／'+g.pu,u:g.pu,p:g.pp||0,q:g.n,lock:false}));
+  try{ sessionStorage.setItem('nn_from_kiroku',JSON.stringify({to:'hacchu',code:String(c.code),name:String(c.bukken||c.name||''),t:Date.now(),lines,note:'下地処理の材料（図面・積算より・ロス1割込みの目安）'})); }catch(_){ toast('発注画面へ渡せませんでした'); return false; }
+  if(window.nnGoPage) nnGoPage('./hacchu.html'); else location.href='./hacchu.html';
+  return true;
+};
 const round=n=>Math.round(n*10)/10;
 let mode=null, pts=[], editing=null, down=null, pointers=new Set(), multi=false;
 const validPt=p=>p&&typeof p.x==='number'&&typeof p.y==='number'&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<1e6&&Math.abs(p.y)<1e6;
@@ -124,11 +140,12 @@ function list(){
     +'<div class="rp-actions"><span class="rp-free">自由に名前を付けて拾う：</span><button data-new="line">線で拾う（m）</button><button data-new="area">面で拾う（㎡）</button><button data-new="point">点で拾う（箇所）</button></div>'
     +(()=>{ const T=totals(), O=opt(); if(!T.mats.length&&!T.waste.length) return '';
       return '<div class="rp-sum"><b>材料の目安（発注用・ロス1割込み）</b>'+(T.mats.length?T.mats.map(g=>'<div>'+esc(g.m)+'：約'+g.kg.toLocaleString()+'kg → <b>'+g.n+g.pu+'</b>（'+g.pk+'kg）</div>').join(''):'<div>—</div>')
-        +'<b>産廃の目安（撤去物）</b>'+(T.waste.length?T.waste.map(w=>'<div>'+esc(w.name)+'：約'+w.kg.toLocaleString()+'kg（<b>'+w.t.toFixed(1)+'t</b>）<label class="rp-wp">運搬・処分の単価（円/t）<input data-wp="'+w.g+'" type="number" inputmode="numeric" min="0" max="10000000" step="1" value="'+O.wp[w.g]+'"></label></div>').join(''):'<div>—</div>')+'</div>'; })()
+        +(T.mats.length?'<div class="rp-actions"><button type="button" data-hacchu>📦 この材料を発注する</button></div>':'')+'<b>産廃の目安（撤去物）</b>'+(T.waste.length?T.waste.map(w=>'<div>'+esc(w.name)+'：約'+w.kg.toLocaleString()+'kg（<b>'+w.t.toFixed(1)+'t</b>）<label class="rp-wp">運搬・処分の単価（円/t）<input data-wp="'+w.g+'" type="number" inputmode="numeric" min="0" max="10000000" step="1" value="'+O.wp[w.g]+'"></label></div>').join(''):'<div>—</div>')+'</div>'; })()
     +'<p class="rp-note">線・面は図面の縮尺による平面上の数量です。立面や実測値とは異なります。面の重なり・開口部は自動控除しないため、施工範囲ごとに分けて囲んでください。</p>'
     +(records().length?'<div class="rp-list">'+records().map((r,i)=>'<button class="rp-record" data-id="'+esc(r.id)+'" style="border-left:8px solid '+cOf(r).c+'"><b>'+(i+1)+'. '+esc(cOf(r).n)+'　'+esc(r.name)+'</b><span>'+esc(roofName(roofOf(r)))+(r.location?'・'+esc(r.location):'')+(tTxt(r)?' ｜ '+tTxt(r):'')+' ｜ '+round(quantity(r)).toFixed(1)+' '+kinds[r.kind][1]+' ｜ '+(r.price==null?'単価未設定':r.price.toLocaleString()+'円/'+kinds[r.kind][1])+' ｜ 写真 '+photoPins(r).length+'件</span></button>').join('')+'</div>':'<p>まだ記録がありません。「線・面・点で拾う」から始めてください。</p>');
   body.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>start(b.dataset.new));
   body.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>pickRoof(b.dataset.all));
+  { const hb=body.querySelector('[data-hacchu]'); if(hb) hb.onclick=()=>{ if(window.nnRepairToHacchu(this)) close(); }; }
   body.querySelectorAll('[data-wp]').forEach(i=>i.onchange=()=>{ const v=i.value; if(v!==''&&!(Number.isInteger(+v)&&+v>=0&&+v<=1e7)){ toast('単価は0〜10,000,000円の整数で入力してください。'); return; }
     const o=opt(); o.wp[i.dataset.wp]=v===''?WG[i.dataset.wp].p:+v; state.repairOpt=o; save(); toast('産廃の単価を見積りに反映しました'); });
   body.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{ const k=b.dataset.type; if(TYPES[k].only) pickRoof(k); else start(TYPES[k].kind,null,k); });
@@ -280,6 +297,7 @@ function table(){
   { const T=totals(); if(T.mats.length||T.waste.length){ const x=document.createElement('div'); x.className='rp-sum2';
       x.innerHTML=(T.mats.length?'<h5>下地の材料（発注の目安・ロス1割込み）</h5><table class="qt"><tr><th>材料</th><th>量</th><th>荷姿</th></tr>'+T.mats.map(g=>'<tr><td>'+esc(g.m)+'</td><td>'+g.kg.toLocaleString()+' kg</td><td>'+g.n+' '+g.pu+'（'+g.pk+'kg）</td></tr>').join('')+'</table>':'')
         +(T.waste.length?'<h5>産廃（撤去物）の目安</h5><table class="qt"><tr><th>区分</th><th>量</th><th>処分費</th></tr>'+T.waste.map(w=>'<tr><td>'+esc(w.name)+'</td><td>'+w.t.toFixed(1)+' t</td><td>'+Math.round(w.t*w.price).toLocaleString()+'</td></tr>').join('')+'</table>':'');
+      if(T.mats.length){ const hb=document.createElement('button'); hb.type='button'; hb.textContent='📦 この材料を発注する'; hb.onclick=()=>nnRepairToHacchu(); x.appendChild(hb); }
       d.insertBefore(x,d.querySelector('button')); } }
   d.querySelector('button').onclick=list;host.appendChild(d);
   const D=nnEstimateData(),total=D.rows.concat(D.parts).reduce((n,r)=>n+r.q*r.p,0);
@@ -293,8 +311,46 @@ window.nnRepairEvidenceHTML=function(){
   }).join('')+'</table>'+(()=>{ const T=totals(); return (T.mats.length?'<h3>下地の材料（目安）</h3><table><tr><th>材料</th><th>量</th><th>荷姿</th></tr>'+T.mats.map(g=>'<tr><td>'+esc(g.m)+'</td><td>'+g.kg.toLocaleString()+' kg</td><td>'+g.n+' '+g.pu+'（'+g.pk+'kg）</td></tr>').join('')+'</table>':'')
     +(T.waste.length?'<h3>産廃（撤去物）の目安</h3><table><tr><th>区分</th><th>量</th><th>運搬・処分の単価</th></tr>'+T.waste.map(w=>'<tr><td>'+esc(w.name)+'</td><td>'+w.kg.toLocaleString()+' kg（'+w.t.toFixed(1)+' t）</td><td>'+w.price.toLocaleString()+' 円/t</td></tr>').join('')+'</table>':''); })()+'<div class="note">材料＝面積×厚さ×使用量（kg/㎡・1mm）×1.1（ロス）。産廃＝撤去の面積×重さの目安（押えコンは 面積×厚さ×2.3t/㎥）。どれも目安。<br>線＝図面の各区間の長さの合計、面＝囲んだ平面の面積、点＝1箇所。数量は小数1位で計上。別記録どうしの重なり・開口部は自動控除していません。写真は図面の同番号のピンで確認できます。</div>';
 };
+/* ★§1618 3D：工程の表示が「① 下地」「② 既存防水」のときだけ、下地処理の場所を屋根の上に色で出す（施工後は出さない＝仕上がりを見る表示なので）。
+   面＝屋根の床の高さ（勾配込み・nnDeckHFn）に沿った薄い板／線＝細い帯／点＝丸い板／番号の札。
+   材質・番号の絵は使い回す（罠15：材質を捨てるとシェーダーを作り直す）。形は組み直しのたびに T.group ごと作り直される。
+   当たり判定は持たせない（3Dで役物や屋根を選ぶ操作のじゃまをしない） */
+const MAT3={}, SPR3={};
+const OFF={zentai:.025,chosei:.035,ume:.045,tekkyo:.055,hoshu:.065,other:.06};
+function mat3(c,op){ op=op||.6; const k=c+'|'+op; return MAT3[k]||(MAT3[k]=new THREE.MeshBasicMaterial({color:new THREE.Color(c),transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide})); }
+function spr3(no,c){ const k=no+'|'+c; if(SPR3[k])return SPR3[k]; const cv=document.createElement('canvas'); cv.width=cv.height=64; const x=cv.getContext('2d');
+  x.fillStyle='#fff'; x.beginPath(); x.arc(32,32,28,0,Math.PI*2); x.fill(); x.lineWidth=6; x.strokeStyle=c; x.stroke(); x.fillStyle=c; x.font='bold 30px sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(String(no),32,34);
+  const tx=new THREE.CanvasTexture(cv); return SPR3[k]=new THREE.SpriteMaterial({map:tx,depthTest:false,transparent:true}); }
+function draw3D(){
+  if(typeof T==='undefined'||!T||!T.group||typeof THREE==='undefined')return;
+  const st=window.nnStageGet?nnStageGet():''; if(st!=='body'&&st!=='exist')return;
+  const L=records(); if(!L.length)return; const s=+state.scaleM||.5;
+  const G=new THREE.Group(); G.name='nnRepair3D';
+  const hOf=i=>{ const P=state.polys[i]; if(!P)return ()=>0; try{ const f=window.nnDeckHFn?nnDeckHFn(P):null; return f?((x,z)=>f(x,z)):(()=>+P.lv||0); }catch(_){ return ()=>+P.lv||0; } };
+  const noHit=m=>{ m.raycast=function(){}; m.renderOrder=3; return m; };
+  L.forEach((r,i)=>{ const C=cOf(r), ri=roofOf(r), h=hOf(ri>=0?ri:0), off=OFF[tOf(r).cat]||.05, M=mat3(C.c, r.roofAll!=null?.2:.6);   /* 屋根全体は薄く（既存防水・下地の見た目を隠さない） */
+    const at=(gx,gz)=>new THREE.Vector3(gx*s, h(gx*s,gz*s)+off, gz*s);
+    if(r.kind==='area'){ const P=r.roofAll!=null&&state.polys[r.roofAll]?state.polys[r.roofAll]:null;
+      const outer=(P?P.pts:r.pts).map(q=>new THREE.Vector2(q.x,q.y)), holes=P?(P.holes||[]).filter(hh=>hh&&hh.pts&&hh.pts.length>2).map(hh=>hh.pts.map(q=>new THREE.Vector2(q.x,q.y))):[];
+      const all=outer.concat(...holes), tri=THREE.ShapeUtils.triangulateShape(outer,holes), pos=[];
+      tri.forEach(t3=>t3.forEach(k=>{ const v=at(all[k].x,all[k].y); pos.push(v.x,v.y,v.z); }));
+      const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); G.add(noHit(new THREE.Mesh(g,M))); }
+    else if(r.kind==='line'){ for(let k=0;k+1<r.pts.length;k++){ const a=at(r.pts[k].x,r.pts[k].y), b=at(r.pts[k+1].x,r.pts[k+1].y), L2=a.distanceTo(b); if(L2<1e-3)continue;
+        const m=noHit(new THREE.Mesh(new THREE.BoxGeometry(L2,.05,.16),M)); m.position.copy(a).add(b).multiplyScalar(.5); m.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x); G.add(m); } }
+    else { const p=at(r.pts[0].x,r.pts[0].y), m=noHit(new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.05,20),M)); m.position.copy(p); G.add(m); }
+    const c=repPt(r), sp=new THREE.Sprite(spr3(i+1,C.c)), pp=at(c.x,c.y); sp.position.set(pp.x,pp.y+.6,pp.z); sp.scale.set(.7,.7,.7); noHit(sp); sp.renderOrder=5; G.add(sp);
+  });
+  T.group.add(G);
+}
+window.nnRepairDraw3D=draw3D;
 function boot(){
   state.repairs=normal(state.repairs);
+  try{ const b3=window.build3D; if(typeof b3==='function') window.build3D=function(){ const o=b3.apply(this,arguments); try{ draw3D(); }catch(e){} return o; }; }catch(_){}
+  /* 保存のとき、下地処理の要約を一緒に入れる（現場記録帳の概要に出す） */
+  try{ const sv=window.nnSaveDwgDo; if(typeof sv==='function') window.nnSaveDwgDo=function(){ const o=sv.apply(this,arguments);
+    try{ const S=JSON.parse(localStorage.getItem('nn_zumen_saves_v1')||'[]'), c=window.nnCurSave?nnCurSave():null; const it=Array.isArray(S)&&c?S.find(x=>x&&x.id===c.id):null;
+      if(it){ const sm=window.nnRepairSummary(); if(sm) it.shitaji=sm; else delete it.shitaji; localStorage.setItem('nn_zumen_saves_v1',JSON.stringify(S)); } }catch(_){}
+    return o; }; }catch(_){}
   if(state.repairOpt!=null) state.repairOpt=opt();
   const css=document.createElement('style');css.textContent=`
   #nnRepairDialog{position:fixed;inset:0;z-index:10020;background:#0007;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
