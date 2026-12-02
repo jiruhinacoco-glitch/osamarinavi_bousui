@@ -7056,7 +7056,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-03y';
+const NN_VER='2026-12-03z';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8805,21 +8805,22 @@ header button.nn-back.nn-backimg::after{
     A.text(SH.ax0, SH.ay0+6, 'パラペット（立上り）納まり 断面詳細図　S=1/'+DS+(DP?'　［'+(DP.name||'屋根')+'］':''), 5,'start','#111',true);
 
     /* --- 躯体（スラブ／パラペット。パラペットの下端は破断線） --- */
-    A.rect(gx(0), gy(0), q(SL), q(150), 0.5, 'url(#cc)');
+    /* ★2026-12-03z（§1649）田島の図面に合わせる：右上がりの細線2本ひと組（まばら）・切った所（スラブの右端・壁の下）は線を引かない・破断線の山形はやめる */
+    A.rect(gx(0), gy(0), q(SL), q(150), 0, 'url(#kzs)', 'none');
+    A.line(gx(0),gy(0),gx(SL),gy(0),0.35,'#111'); A.line(gx(0),gy(-150),gx(SL),gy(-150),0.35,'#111');
     if(AG.on){
       /* ★2026-08-30f 壁とアゴを1つの輪郭で（納まり図§255）：
          天端→上面の勾配25→先端上の面取り→たれ壁170→先端の下面→水切りの段差20→
          アゴ裏→立上り（防水の裏）→破断線 */
-      A.pl([[gx(-Wp),gy(H+AGT+25)],[gx(0),gy(H+AGT+25)],[gx(AG.d-20),gy(H+AGT)],[gx(AG.d),gy(H+AGT-20)],
-            [gx(AG.d),gy(H-20)],[gx(AG.d-30),gy(H-20)],[gx(AG.d-30),gy(H)],[gx(0),gy(H)],
-            [gx(0),gy(-260)],
-            [gx(-Wp*0.30),gy(-230)],[gx(-Wp*0.62),gy(-290)],[gx(-Wp),gy(-260)]],
-           'url(#cc)', 0.5, '#111', null, true);
+      const T8=[[gx(-Wp),gy(H+AGT+25)],[gx(0),gy(H+AGT+25)],[gx(AG.d-20),gy(H+AGT)],[gx(AG.d),gy(H+AGT-20)],
+            [gx(AG.d),gy(H-20)],[gx(AG.d-30),gy(H-20)],[gx(AG.d-30),gy(H)],[gx(0),gy(H)]];
+      A.pl(T8.concat([[gx(0),gy(-260)],[gx(-Wp),gy(-260)]]), 'url(#kzs)', 0, 'none', null, true);
+      A.pl([[gx(-Wp),gy(-260)]].concat(T8,[[gx(0),gy(0)]]), 'none', 0.35, '#111');
     }else{
-      A.pl([[gx(-Wp),gy(H)],[gx(0),gy(H)],[gx(0),gy(-260)],
-            [gx(-Wp*0.30),gy(-230)],[gx(-Wp*0.62),gy(-290)],[gx(-Wp),gy(-260)]],
-           'url(#cc)', 0.5, '#111', null, true);
+      A.pl([[gx(-Wp),gy(H)],[gx(0),gy(H)],[gx(0),gy(-260)],[gx(-Wp),gy(-260)]], 'url(#kzs)', 0, 'none', null, true);
+      A.pl([[gx(-Wp),gy(-260)],[gx(-Wp),gy(H)],[gx(0),gy(H)],[gx(0),gy(0)]], 'none', 0.35, '#111');
     }
+    A.line(gx(0),gy(-150),gx(0),gy(-260),0.35,'#111');      /* 床スラブの下の壁の内側（天井側） */
     /* 入隅の面木（三角） */
     A.pl([[gx(0),gy(0)],[gx(75),gy(0)],[gx(0),gy(75)]], '#e8e2d6', 0.3, '#555', null, true);
 
@@ -8884,16 +8885,17 @@ header button.nn-back.nn-backimg::after{
       A.text(tx+12, ty+9, '水勾配', 3,'middle','#111',true);
     })();
 
-    /* --- 引出線（★右に1列そろえる。指す先には●） --- */
-    const LX=gx(SL)+34, y0=SH.ay0+28;
-    /* ★2026-08-29h 引出線の文字は、紙の右端までに収める。
-       A4横（幅297mm）だと工法名の長いものが紙から2mmほど飛び出していた。 */
-    const labW=SH.ix1-2-(LX+1.5);
+    /* --- 引出線。★§1649 本人「引出線が無駄に長すぎる」：右に1列そろえるのをやめ、指す場所のすぐ右上に名前（田島と同じ短い線）。
+       上下が重なるときは上へずらす。文字は紙の右端までに収める（§2026-08-29h） --- */
+    const LBS=[];
     const lab=(px,py,ly,txt)=>{
+      let tx=px+9, ty=py-6; const tw=Math.min(txt.length*2.9, SH.ix1-2-tx);
+      for(let k=0;k<12;k++){ const hit=LBS.some(b=>Math.abs(b.y-ty)<4.4 && tx<b.x+b.w && b.x<tx+tw+6); if(!hit) break; ty-=4.6; }
+      LBS.push({x:tx,y:ty,w:tw});
       A.dot(px,py,0.6,'#111');
-      A.line(px,py, LX-10, ly, 0.18,'#333');
-      A.line(LX-10, ly, LX, ly, 0.18,'#333');
-      A.text(LX+1.5, ly-1.2, A.fit(txt,2.9,labW), 2.9,'start','#111');
+      A.line(px,py, tx-4, ty, 0.18,'#333');
+      A.line(tx-4, ty, tx, ty, 0.18,'#333');
+      A.text(tx+1, ty-1.2, A.fit(txt,2.9,Math.max(20,SH.ix1-2-tx-1)), 2.9,'start','#111');
     };
     if(AG.on){
       lab(gx(AG.d*0.5), gy(H+80), y0+7,  '水切りアゴ（コンクリート打増し）');
@@ -8919,7 +8921,10 @@ header button.nn-back.nn-backimg::after{
 
     nameBox(A,SH,'断面詳細図','1/'+DS);
     titleStrip(A,SH,'断面詳細図（パラペット納まり）','1/'+DS,'-S');
-    openSheet(svgWrap(SH, HATCH_C, A.S), A3, (plFill().title||'防水施工')+' 断面詳細図');
+    const KZS='<pattern id="kzs" width="'+q(330).toFixed(2)+'" height="'+q(330).toFixed(2)+'" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+      +'<rect x="-1" y="-1" width="'+(q(330)+2).toFixed(2)+'" height="'+(q(330)+2).toFixed(2)+'" fill="#fff"/>'
+      +'<path d="M0,0 V'+q(330).toFixed(2)+' M1.1,0 V'+q(330).toFixed(2)+'" stroke="#333" stroke-width="0.13"/></pattern>';      /* §1649 田島と同じ右上がり2本ひと組（現場の約0.45mごと） */
+    openSheet(svgWrap(SH, HATCH_C+KZS, A.S), A3, (plFill().title||'防水施工')+' 断面詳細図');
   };
 
   /* ============================================================
