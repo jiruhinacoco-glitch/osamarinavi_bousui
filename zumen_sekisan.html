@@ -7054,7 +7054,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-02b';
+const NN_VER='2026-12-02c';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -9009,6 +9009,13 @@ header button.nn-back.nn-backimg::after{
       /* 切り口（めくった端） */
       A.pl(inn.concat(out.slice().reverse()).map(p=>G(p.x,p.y,za)), '#fff', LW, '#111', null, true);
       bands.push({k,za,zb:(k+1<LS.length?Z0+(k+1)*STEP:D),out,name:L[0],sub:L[1]}); });
+    /* 3b) ★§1632 手前に出たコンクリート（アゴなど、防水層を巻かない面）と正面の切り口を、層の上から描き直す。
+       見る向き（左・上・手前）から見て、これらは層より必ず手前にある（層はみな z>0 で始まり、躯体の外側の低い所にある）。
+       前は躯体を先に描いて層をあとから描いたので、アゴの裏の立上りの層がアゴの前面に重なって見えていた */
+    { const vis=[]; for(let i=0;i<NP;i++){ if(WP.has(i)) continue; const e=E(i); if(e.ny>0.5||e.nx<-0.5) vis.push(e); }
+      vis.sort((p,q)=>((q.a.y+q.b.y)-(q.a.x+q.b.x))-((p.a.y+p.b.y)-(p.a.x+p.b.x)));
+      vis.forEach(e=>A.pl([G(e.a.x,e.a.y,0),G(e.b.x,e.b.y,0),G(e.b.x,e.b.y,D),G(e.a.x,e.a.y,D)],'#fff',LW,'#111',null,true));
+      A.pl(P.map(p=>G(p.x,p.y,0)), 'url(#kzc)', LW, '#111', null, true); }
     /* 4) 名前：田島の図のように、層の名前は見えている面（めくった帯）の上に直接書く（引出線なし）。
        細い物（キャント材）と躯体だけ短い引出線（斜め8mm＋水平4mm） */
     const flatI=(()=>{ const b=base; let bi=-1,bl=0; for(let i=0;i+1<b.length;i++){ const l=Math.hypot(b[i+1].x-b[i].x,b[i+1].y-b[i].y); if(Math.abs(b[i+1].y-b[i].y)<1&&l>bl){ bl=l; bi=i; } } return bi; })();
@@ -9145,7 +9152,7 @@ header button.nn-back.nn-backimg::after{
 
     /* --- 水勾配の記号：防水層のいちばん長い水平の辺の上 --- */
     { let bi=-1, bl=0; WP.forEach(i=>{ const e=E(i); if(Math.abs(e.uy)<0.05&&e.ny>0.5&&e.L>bl){ bl=e.L; bi=i; } });
-      if(bi>=0&&q(bl)>45){ const e=E(bi), mx=e.a.x+(e.b.x-e.a.x)*0.62, X=gx(mx)-8, Y=gy(e.a.y+Math.min(hMM*0.55,260));   /* 平場の上の高い所（平場の文字と重ならない） */
+      if(bi>=0&&q(bl)>45){ const e=E(bi), mx=e.a.x+(e.b.x-e.a.x)*0.62, X=gx(mx)-8, Y=gy(e.a.y+Math.min(hMM*0.4,200));   /* 平場の上の高い所（平場の文字と重ならない） */
         /* 田島の記号：左が高い三角（左の縦の辺→右下へ斜め） */
         A.pl([[X,Y],[X,Y+3.2],[X+14,Y+3.2]],'none',0.18,'#111',null,true); A.text(X+5, Y-1.6, '1/50～1/20', 2.7,'start','#111'); A.text(X+1, Y+7.4, '水勾配', 2.7,'start','#111'); } }
 
@@ -9180,7 +9187,11 @@ header button.nn-back.nn-backimg::after{
       if(hI!=null){ const e=E(hI); const tx=e.a.x+(e.b.x-e.a.x)*0.25; add(gx(tx), gy(e.a.y+4), sp.name.replace(/（.*$/,'')+'（平場）', 0.35, -1); } }
     if(mens.length){ const m=mens[0], cx=(m[0].x+m[1].x+m[2].x)/3, cy=(m[0].y+m[1].y+m[2].y)/3; add(gx(cx), gy(cy), '入隅 キャント材（ギルキャント等）', (m[1].x>ctrX?-1:1), -0.8); }
     /* 端末は寸法線と重ならないよう、物のいちばん上より上まで引き上げて書く */
-    ends.forEach(o=>{ const L=labs.length; add(o.lx, o.ly, '端末：アルミアングル＋シーリング', (o.p.x>ctrX?0.35:-0.35), -1); labs[L].upTo=gy(y1)-4; });
+    ends.forEach(o=>{ const L=labs.length;
+      /* ★§1632 端末の真上にコンクリート（アゴの裏）があるときは、上へ引き上げると線がアゴを横切る → 開いている側（屋根側）へ横に出す */
+      const vi=P.reduce((bi,q,i)=>Math.hypot(q.x-o.p.x,q.y-o.p.y)<Math.hypot(P[bi].x-o.p.x,P[bi].y-o.p.y)?i:bi,0);
+      if(concave(vi)){ add(o.lx, o.ly, '端末：アルミアングル＋シーリング', (o.p.x>ctrX?-1:1), 0.25); }
+      else { add(o.lx, o.ly, '端末：アルミアングル＋シーリング', (o.p.x>ctrX?0.35:-0.35), -1); labs[L].upTo=gy(y1)-4; } });
     { /* 躯体の名前：躯体の中、いちばん広い所に文字だけ（線なし） */
       const yy=y0+Math.min(hMM*0.5, 75); const kt=(window.nnKouzou?nnKouzou().n:'コンクリート')+'（躯体）'; A.rect(gx(x0+wMM*0.18)-1, gy(yy)-3.4, kt.length*2.7+2, 4.6, 0, '#fff', 'none');
       A.text(gx(x0+wMM*0.18), gy(yy), kt, 2.7,'start','#111'); }

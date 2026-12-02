@@ -38,6 +38,18 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  ok('③層の名前①②③・キャント材・躯体の名前', ['① アスファルトプライマー','② 改質アスシート（下層）','③ 改質アスシート（上層・砂付）'].every(t=>r.txt.includes(t))&&r.txt.some(t=>/キャント材/.test(t))&&r.txt.some(t=>/（躯体）/.test(t)), r.txt.slice(0,14));
  ok('④引出線は25mm以下', r.lead.length>=1&&r.lead.every(v=>v>0&&v<=25), r.lead);
  ok('⑤見出し', r.txt.some(t=>/^施工手順図（段めくり）.*改質アスファルトシート防水/.test(t)), r.txt.slice(0,3));
+ /* ⑥アゴあり（§1632）：手前に出たアゴのコンクリートは、層の上から描き直す（あとに描く＝手前）。直す前は層が アゴの前に重なって見えた */
+ await p.bringToFront();
+ await p.evaluate(()=>{ const s=state.sect; s.closed=true; s.pts=[{x:0,y:0},{x:0.9,y:0},{x:0.9,y:0.3},{x:0.75,y:0.3},{x:0.75,y:0.48},{x:1.15,y:0.5},{x:1.15,y:-0.15},{x:0,y:-0.15}]; s.wp=[0,1]; });
+ const [np2]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.click('#sec_iso')]);
+ if(np2){ await np2.waitForLoadState('load'); await np2.waitForTimeout(1200);
+   const r2=await np2.evaluate(()=>{ const ps=[...document.querySelectorAll('svg path')]; const fl=e=>e.getAttribute('fill')||'';
+     const lastLy=ps.map(fl).map((f,i)=>/url\(#ly\d\)/.test(f)?i:-1).reduce((a,b)=>Math.max(a,b),-1);
+     const lastKz=ps.map(fl).map((f,i)=>/url\(#kzc\)/.test(f)?i:-1).reduce((a,b)=>Math.max(a,b),-1);
+     /* アゴの前の面（x=0.75 の縦の面）：白い面で、層のあとに描かれているか */
+     return {lastLy,lastKz}; });
+   ok('⑥アゴあり：アゴ（コンクリートの正面）は層のあとに描く＝手前に見える', r2.lastKz>r2.lastLy&&r2.lastLy>=0, r2); }
+ else ok('⑥アゴありの段めくり図が開く', false);
  ok('JSエラーなし', !errs.length, errs.slice(0,3));
  await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○');
 })();
