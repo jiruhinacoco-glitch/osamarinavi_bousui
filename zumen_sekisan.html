@@ -7054,7 +7054,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-02i';
+const NN_VER='2026-12-02j';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8925,6 +8925,48 @@ header button.nn-back.nn-backimg::after{
      ③断面で描いた輪郭（state.sect）を、キリのいい縮尺でそのまま断面詳細図にする。
      「防水層」に指定した辺は工法の色で太く描き、寸法・層構成・注記を添える。
      ============================================================ */
+  /* ★§1639 天端の出隅を面取り（テーパー）にする（本人「天端の出隅テーパーがなく直角になっています」）。
+     防水層が回る出隅（外へ出っ張った角）を 30mm の斜めに切る＝躯体の輪郭も防水層の道筋も斜めになる。
+     対象：両どなりの辺が防水層の出隅（立上り→天端の角）。外壁側の角は面取りしない（§1640）。
+     平場の切った端（いちばん低い所の角）は面取りしない。点が増えるので、防水層の辺の番号も付け直して返す */
+  /* ★§1641 納まりの設定（本人「こういう具体的な箇所の詳細の設定もできるようにしたい」「全部」）。断面（state.sect.opt）に保存＝図面ごとに覚える。
+     chIn＝天端の屋根側の角の面取り／chOut＝外壁側の角の面取り／cant＝入隅のキャント材／term＝端末（kana＝押え金物＋シーリング・kasagi＝笠木の下）と巻き下げ／ago＝アゴと水切り溝の寸法（見本に効く） */
+  window.nnSectOpt=function(){
+    const st=(typeof state!=='undefined'&&state)?state:{}; const s=st.sect||(st.sect={cell:0.1,pts:[],closed:false,wp:[],depth:2});
+    const o=s.opt&&typeof s.opt==='object'?s.opt:(s.opt={});
+    const num=(v,d,lo,hi)=>{ v=+v; return isFinite(v)&&v>=lo&&v<=hi?v:d; };
+    const sec=(k,d)=>{ const x=o[k]&&typeof o[k]==='object'?o[k]:(o[k]={}); return x; };
+    const ci=sec('chIn'), co=sec('chOut'), ca=sec('cant'), te=sec('term'), ag=sec('ago');
+    return { chIn:{on:ci.on!==false, c:num(ci.c,30,5,200)}, chOut:{on:co.on===true, c:num(co.c,30,5,200)},
+      cant:{on:ca.on!==false, c:num(ca.c,75,10,300)}, term:{type:te.type==='kasagi'?'kasagi':'kana', down:num(te.down,70,0,500)},
+      ago:{d:num(ag.d,100,30,500), t:num(ag.t,170,50,600), gw:num(ag.gw,15,0,60), gd:num(ag.gd,10,0,40), ge:num(ag.ge,25,5,200)} };
+  };
+  function nnChamferOut(P0, wp0, OPT){
+    const OP=OPT||(window.nnSectOpt?nnSectOpt():{chIn:{on:true,c:30},chOut:{on:false,c:30}}); let C=30; const N=P0.length; if(N<3) return {P:P0, wp:(wp0||[]).slice()};
+    const W=new Set((wp0||[]).filter(i=>i>=0&&i<N));
+    let ar=0; for(let i=0;i<N;i++){ const p=P0[i],r=P0[(i+1)%N]; ar+=p.x*r.y-r.x*p.y; } const sg=ar>0?1:-1;
+    const wpY=[]; W.forEach(i=>{ wpY.push(P0[i].y, P0[(i+1)%N].y); }); const flatY=wpY.length?Math.min(...wpY):-1e9;
+    const len=i=>Math.hypot(P0[(i+1)%N].x-P0[i].x, P0[(i+1)%N].y-P0[i].y);
+    const out=[], wp=[], chs=[];
+    for(let v=0;v<N;v++){
+      const ip=(v-1+N)%N, a=P0[ip], b=P0[v], c=P0[(v+1)%N];
+      const d1x=b.x-a.x, d1y=b.y-a.y, d2x=c.x-b.x, d2y=c.y-b.y, cr=d1x*d2y-d1y*d2x;
+      const convex=cr*sg>1e-9, wIn=W.has(ip), wOut=W.has(v);
+      /* ★§1640 外壁側の角（天端と外壁の角）は面取りしない（本人「外壁側は普通テーパーがありません」）＝両どなりが防水層の出隅（立上り→天端の角）だけ */
+      const inner=convex && wIn && wOut, outer=convex && (wIn!==wOut) && b.y>flatY+50;   /* 屋根側の角／外壁側の角（天端と外壁） */
+      C=inner?OP.chIn.c:OP.chOut.c;
+      const hit=((inner&&OP.chIn.on)||(outer&&OP.chOut.on)) && len(ip)>C*2.5 && len(v)>C*2.5;
+      /* この頂点から出る辺（v→v+1）は、out の中で「最後に足した点」から始まる。入ってくる辺の終わりは面取りの1点目 */
+      if(hit){ const l1=Math.hypot(d1x,d1y), l2=Math.hypot(d2x,d2y);
+        out.push({x:b.x-d1x/l1*C, y:b.y-d1y/l1*C}); chs.push(out.length-1); if(wIn||wOut) wp.push(out.length-1);   /* 面取りの辺（斜め）も防水層 */
+        out.push({x:b.x+d2x/l2*C, y:b.y+d2y/l2*C}); }
+      else out.push({x:b.x, y:b.y});
+      if(wOut) wp.push(out.length-1);
+    }
+    return {P:out, wp:[...new Set(wp)].sort((p,q)=>p-q), ch:chs};   /* ch＝面取りの1点目の番号（2点目はその次） */
+  }
+  window.nnChamferOut=nnChamferOut;
+
   /* ============================================================
      ★§1629 段めくり図（立体の施工手順図）。本人「田島のこういう図面（ガムクール GSS-2S の立体図）つくれる？」「作って」。
      描いた断面（state.sect）を奥へ伸ばして立体にし、防水層を下の層ほど手前まで・上の層ほど奥で止めて「段々にめくった」見え方にする。
@@ -8943,7 +8985,7 @@ header button.nn-back.nn-backimg::after{
     const WPs=(s.wp||[]); if(!WPs.length){ toast('「🛡防水層」で防水層を巻く辺を選んでください'); return; }
     const sp=spec(), A3=(PL.paper!=='a4'), SH=sheetGeom(A3), A=mk();
     frame(A,SH);
-    const P=s.pts.map(p=>({x:p.x*1000, y:p.y*1000})), NP=P.length;
+    const CHM=nnChamferOut(s.pts.map(p=>({x:p.x*1000, y:p.y*1000})), WPs), P=CHM.P, NP=P.length;   /* ★§1639 出隅の面取り */
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; P.forEach(p=>{x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);});
     const wMM=x1-x0, hMM=y1-y0;
     /* ★§1637 本人「平場面を右側の紙いっぱいまで伸ばして」：平場の切った端（パラペットと反対側のいちばん外の点）を、さらに外へ 6倍ぶん伸ばす。
@@ -8953,15 +8995,15 @@ header button.nn-back.nn-backimg::after{
     let ar=0; for(let i=0;i<NP;i++){ const p=P[i],r=P[(i+1)%NP]; ar+=p.x*r.y-r.x*p.y; } const sgn=ar>0?1:-1;
     const E=i=>{ const a=P[i], b=P[(i+1)%NP], dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1; return {a,b,L,ux:dx/L,uy:dy/L,nx:(dy/L)*sgn,ny:(-dx/L)*sgn}; };
     const concave=i=>{ const e1=E((i-1+NP)%NP), e2=E(i); return (e1.ux*e2.uy-e1.uy*e2.ux)*sgn<-1e-9; };
-    const WP=new Set(WPs.filter(i=>i>=0&&i<NP));
+    const WP=new Set(CHM.wp.filter(i=>i>=0&&i<NP));
     /* いちばん長いつながり（防水層の道筋）。入隅はキャント材 75mm */
     const chains=[], done=new Set();
     [...WP].sort((a,b)=>a-b).forEach(i=>{ if(done.has(i)) return; let st=i,g=0; while(WP.has((st-1+NP)%NP)&&(st-1+NP)%NP!==i&&g++<NP) st=(st-1+NP)%NP;
       const ch=[]; let k=st,g2=0; while(WP.has(k)&&!done.has(k)&&g2++<NP){ ch.push(k); done.add(k); k=(k+1)%NP; } chains.push(ch); });
     const ch=chains.sort((a,b)=>b.reduce((t,i)=>t+E(i).L,0)-a.reduce((t,i)=>t+E(i).L,0))[0];
-    const MK=75, base=[{x:E(ch[0]).a.x,y:E(ch[0]).a.y}], cants=[];
+    const OPT=window.nnSectOpt?nnSectOpt():null, MK=(OPT&&!OPT.cant.on)?0:(OPT?OPT.cant.c:75), base=[{x:E(ch[0]).a.x,y:E(ch[0]).a.y}], cants=[];   /* §1641 キャント材の設定 */
     for(let j=0;j+1<ch.length;j++){ const v=(ch[j]+1)%NP, e1=E(ch[j]), e2=E(ch[j+1]);
-      if(concave(v)&&e1.L>MK*1.5&&e2.L>MK*1.5){ const p1={x:P[v].x-e1.ux*MK,y:P[v].y-e1.uy*MK}, p2={x:P[v].x+e2.ux*MK,y:P[v].y+e2.uy*MK}; base.push(p1,p2); cants.push([p1,{x:P[v].x,y:P[v].y},p2]); }
+      if(MK>0&&concave(v)&&e1.L>MK*1.5&&e2.L>MK*1.5){ const p1={x:P[v].x-e1.ux*MK,y:P[v].y-e1.uy*MK}, p2={x:P[v].x+e2.ux*MK,y:P[v].y+e2.uy*MK}; base.push(p1,p2); cants.push([p1,{x:P[v].x,y:P[v].y},p2]); }
       else base.push({x:P[v].x,y:P[v].y}); }
     base.push({x:E(ch[ch.length-1]).b.x,y:E(ch[ch.length-1]).b.y});
     const offPath=(pts,d)=>{ const N=[]; for(let i=0;i+1<pts.length;i++){ const dx=pts[i+1].x-pts[i].x, dy=pts[i+1].y-pts[i].y, l=Math.hypot(dx,dy)||1; N.push({x:(dy/l)*sgn,y:(-dx/l)*sgn}); }
@@ -9095,7 +9137,7 @@ header button.nn-back.nn-backimg::after{
     const sp=spec(), A3=(PL.paper!=='a4');
     const SH=sheetGeom(A3), A=mk();
     frame(A,SH);
-    const P=s.pts.map(p=>({x:p.x*1000, y:p.y*1000})), NP=P.length;
+    const CHM=nnChamferOut(s.pts.map(p=>({x:p.x*1000, y:p.y*1000})), s.wp||[]), P=CHM.P, NP=P.length;   /* ★§1639 出隅の面取り */
     /* ★§1633 左右反転（本人「右側にパラペットがあると違和感」）：いちばん高い所（パラペット）が右にあるときは、左右を入れ替えて左に置く（田島の納まり図と同じ向き） */
     { let ti=0, mnx=1e9, mxx=-1e9; P.forEach((p,i)=>{ if(p.y>P[ti].y) ti=i; mnx=Math.min(mnx,p.x); mxx=Math.max(mxx,p.x); });
       if(P[ti].x>(mnx+mxx)/2) P.forEach(p=>{ p.x=mnx+mxx-p.x; }); }
@@ -9128,7 +9170,7 @@ header button.nn-back.nn-backimg::after{
     const E=i=>{ const a=P[i], b=P[(i+1)%NP], dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1; return {a,b,L,ux:dx/L,uy:dy/L,nx:(dy/L)*sgn,ny:(-dx/L)*sgn}; };
     /* 頂点 i がへこんだ角（入隅）か：前の辺から次の辺へ、外向きの側へ曲がる */
     const concave=i=>{ const e1=E((i-1+NP)%NP), e2=E(i); const cr=e1.ux*e2.uy-e1.uy*e2.ux; return cr*sgn<-1e-9; };
-    const WP=new Set((s.wp||[]).filter(i=>i>=0&&i<NP));
+    const WP=new Set(CHM.wp.filter(i=>i>=0&&i<NP));
 
     /* --- 切った所（破断線）：輪郭の左右いちばん外の短い縦の辺で、となりが防水層の水平の辺 --- */
     const cutE=new Set();
@@ -9144,7 +9186,7 @@ header button.nn-back.nn-backimg::after{
       A.line(gx(e.a.x),gy(e.a.y),gx(e.b.x),gy(e.b.y),0.25,'#111'); }
 
     /* --- 防水層：つながった辺を1本の道筋に。入隅は面木（75mm）で斜めに回す。端末は外の下がる面へ70mm 回す --- */
-    const MK=75, chains=[], done=new Set();
+    const OPT=window.nnSectOpt?nnSectOpt():null, MK=(OPT&&!OPT.cant.on)?0:(OPT?OPT.cant.c:75), chains=[], done=new Set();   /* §1641 キャント材の設定 */
     [...WP].sort((a,b)=>a-b).forEach(i=>{ if(done.has(i)) return;
       let st=i, g=0; while(WP.has((st-1+NP)%NP)&&(st-1+NP)%NP!==i&&g++<NP) st=(st-1+NP)%NP;
       const ch=[]; let k=st, g2=0; while(WP.has(k)&&!done.has(k)&&g2++<NP){ ch.push(k); done.add(k); k=(k+1)%NP; } chains.push(ch); });
@@ -9161,13 +9203,13 @@ header button.nn-back.nn-backimg::after{
       /* 道筋の点：はじめの辺の始点 → 各つなぎ目（入隅は面木の2点） → 終わりの辺の終点 */
       let path=[{x:E(first).a.x,y:E(first).a.y}];
       for(let j=0;j+1<ch.length;j++){ const v=(ch[j]+1)%NP, e1=E(ch[j]), e2=E(ch[j+1]);
-        if(concave(v)&&e1.L>MK*1.5&&e2.L>MK*1.5){ const p1={x:P[v].x-e1.ux*MK,y:P[v].y-e1.uy*MK}, p2={x:P[v].x+e2.ux*MK,y:P[v].y+e2.uy*MK};
+        if(MK>0&&concave(v)&&e1.L>MK*1.5&&e2.L>MK*1.5){ const p1={x:P[v].x-e1.ux*MK,y:P[v].y-e1.uy*MK}, p2={x:P[v].x+e2.ux*MK,y:P[v].y+e2.uy*MK};
           path.push(p1,p2); mens.push([p1,{x:P[v].x,y:P[v].y},p2]); }
         else path.push({x:P[v].x,y:P[v].y}); }
       path.push({x:E(last).b.x,y:E(last).b.y});
       /* 端末：終わりの頂点が出隅で、次の辺が下へ向かう（外の面）なら70mm 回す。はじめ側も同じ */
       const tail=(vIdx,edgeIdx,rev)=>{ const e=E(edgeIdx); if(WP.has(edgeIdx)||cutE.has(edgeIdx)) return null; if(concave(vIdx)) return null;
-        const dirx=rev?-e.ux:e.ux, diry=rev?-e.uy:e.uy; if(diry>-0.7) return null; const L=Math.min(70,e.L*0.5); return {x:P[vIdx].x+dirx*L,y:P[vIdx].y+diry*L}; };
+        const dirx=rev?-e.ux:e.ux, diry=rev?-e.uy:e.uy; if(diry>-0.7) return null; const L=Math.min(OPT?OPT.term.down:70,e.L*0.5); if(!(L>0)) return null; return {x:P[vIdx].x+dirx*L,y:P[vIdx].y+diry*L}; };
       const vEnd=(last+1)%NP, tEnd=tail(vEnd,vEnd,false); if(tEnd) path.push(tEnd);
       const vSt=first, tSt=tail(vSt,(first-1+NP)%NP,true); if(tSt) path.unshift(tSt);
       /* ★§1628 田島の納まり図（cad.tajima.jp asr-1-2 ほか）にならい、防水層は面に沿った細い1本の色線 */
@@ -9183,10 +9225,17 @@ header button.nn-back.nn-backimg::after{
       let best=null, bd=1e9; for(let i=0;i<NP;i++){ const e=E(i), t=Math.max(0,Math.min(e.L,(p.x-e.a.x)*e.ux+(p.y-e.a.y)*e.uy)), cx=e.a.x+e.ux*t, cy=e.a.y+e.uy*t, d=Math.hypot(p.x-cx,p.y-cy); if(d<bd){ bd=d; best=e; } }
       const n={x:best.nx,y:best.ny}, u={x:best.ux,y:best.uy};
       const c=(a,b)=>[gx(p.x+n.x*a+u.x*b),gy(p.y+n.y*a+u.y*b)];
-      A.pl([c(4,-14),c(4,14),c(8,14),c(8,-14)],'#fff',0.15,'#111',null,true);           /* 押え金物（アルミアングル）：細い輪郭 */
+      if(!(OPT&&OPT.term.type==='kasagi')) A.pl([c(4,-14),c(4,14),c(8,14),c(8,-14)],'#fff',0.15,'#111',null,true);           /* 押え金物（アルミアングル）：細い輪郭（笠木の下のときは笠木の金物で押さえる） */
       const up=(u.y>0===!o.dir)?1:-1;
       A.pl([c(0,14*up+0),c(9,14*up),c(0,14*up+10*up)],'#ddd',0.15,'#555',null,true);    /* シーリング */
       o.lx=gx(p.x+n.x*8); o.ly=gy(p.y); });
+    /* ★§1641 端末＝笠木の下：天端（いちばん高い水平の辺）の上にアルミ笠木（かぶせ 20・両側へ 40 張り出して 60 たれる）。防水層の端は笠木の下に隠れる */
+    let kasagiLab=null;
+    if(OPT&&OPT.term.type==='kasagi'){ let ti=-1, ty=-1e9; for(let i=0;i<NP;i++){ const e=E(i); if(Math.abs(e.uy)<0.05&&e.ny>0.5&&e.a.y>ty){ ty=e.a.y; ti=i; } }
+      if(ti>=0){ const e=E(ti), xa=Math.min(e.a.x,e.b.x), xb=Math.max(e.a.x,e.b.x), yT=e.a.y+20, ov=40, dr=Math.max(60,(OPT.term.down||0)+40);   /* たれは防水層の端（巻き下げ）より下まで＝端が笠木の下に隠れる */
+        A.pl([[gx(xa-ov),gy(yT-dr)],[gx(xa-ov),gy(yT)],[gx(xb+ov),gy(yT)],[gx(xb+ov),gy(yT-dr)]],'none',0.35,'#111');
+        A.pl([[gx(xa-ov+4),gy(yT-dr+6)],[gx(xa-ov+4),gy(yT-4)],[gx(xb+ov-4),gy(yT-4)],[gx(xb+ov-4),gy(yT-dr+6)]],'none',0.15,'#555');
+        kasagiLab={px:gx((xa+xb)/2), py:gy(yT)}; } }
 
     /* --- 水勾配の記号：防水層のいちばん長い水平の辺の上 --- */
     { let bi=-1, bl=0; WP.forEach(i=>{ const e=E(i); if(Math.abs(e.uy)<0.05&&e.ny>0.5&&e.L>bl){ bl=e.L; bi=i; } });
@@ -9207,7 +9256,12 @@ header button.nn-back.nn-backimg::after{
         let inside=false; const tx=mx+inward*0.5, ty=my+inwy*0.5; for(let k=0,l=NP-1;k<NP;l=k++){ const pk=P[k],pl=P[l]; if(((pk.y>ty)!==(pl.y>ty))&&(tx<(pl.x-pk.x)*(ty-pk.y)/(pl.y-pk.y)+pk.x)) inside=!inside; }
         if(inside) continue;
         grooves.push({a,b,c,d,w:Math.round(bc),h:Math.round(ab)}); [0,1,2,3].forEach(k=>gIdx.add((i+k)%NP)); } }
-    const PD=P.filter((p,k)=>!gIdx.has(k));
+    /* ★§1639 面取りの2点は寸法の点から外し、代わりに元の角（面取りする前の角）を入れる＝寸法は 300・250 のまま */
+    const chIdx=new Set(), corners=[];
+    (CHM.ch||[]).forEach(k=>{ const a=P[(k-1+NP)%NP], p1=P[k], p2=P[(k+1)%NP], c=P[(k+2)%NP]; chIdx.add(k); chIdx.add((k+1)%NP);
+      const d1={x:p1.x-a.x,y:p1.y-a.y}, d2={x:c.x-p2.x,y:c.y-p2.y}, den=d1.x*d2.y-d1.y*d2.x; if(Math.abs(den)<1e-9) return;
+      const t=((p2.x-a.x)*d2.y-(p2.y-a.y)*d2.x)/den; corners.push({x:a.x+d1.x*t, y:a.y+d1.y*t}); });
+    const PD=P.filter((p,k)=>!gIdx.has(k)&&!chIdx.has(k)).concat(corners);
     const xs=[...new Set(PD.map(p=>Math.round(p.x)))].sort((a,b)=>a-b), ys=[...new Set(PD.map(p=>Math.round(p.y)))].sort((a,b)=>a-b);
     const DC='#111', G=1.5, OV=1.5;
     const yB1=gy(y0)+8, yB2=gy(y0)+15;
@@ -9243,8 +9297,11 @@ header button.nn-back.nn-backimg::after{
     ends.forEach(o=>{ const L=labs.length;
       /* ★§1632 端末の真上にコンクリート（アゴの裏）があるときは、上へ引き上げると線がアゴを横切る → 開いている側（屋根側）へ横に出す */
       const vi=P.reduce((bi,q,i)=>Math.hypot(q.x-o.p.x,q.y-o.p.y)<Math.hypot(P[bi].x-o.p.x,P[bi].y-o.p.y)?i:bi,0);
-      if(concave(vi)){ add(o.lx, o.ly, '端末：アルミアングル＋シーリング', (o.p.x>ctrX?-1:1), 0.25); }
-      else { add(o.lx, o.ly, '端末：アルミアングル＋シーリング', (o.p.x>ctrX?-0.001:0.001), -1); labs[L].upTo=gy(y1)-4; } });
+      const tt=(OPT&&OPT.term.type==='kasagi')?'端末：笠木の下でシーリング':'端末：アルミアングル＋シーリング';
+      if(concave(vi)){ add(o.lx, o.ly, tt, (o.p.x>ctrX?-1:1), 0.25); }
+      else if(OPT&&OPT.term.type==='kasagi'){ add(o.lx, o.ly, tt, (o.p.x>ctrX?-1:1), 0.6); }
+      else { add(o.lx, o.ly, tt, (o.p.x>ctrX?-0.001:0.001), -1); labs[L].upTo=gy(y1)-4; } });
+    if(kasagiLab){ const L=labs.length; add(kasagiLab.px, kasagiLab.py, 'アルミ笠木', 0.4, -1); }
     grooves.forEach(g=>{ const cx=(g.b.x+g.c.x)/2, cy=(g.a.y+g.b.y)/2; add(gx(cx), gy(cy), '水切り溝 '+g.w+'×'+g.h, (cx>ctrX?-1:1)*0.5, 1); });   /* ★§1634 屋根側の下へ（アゴの下の空いた所）。端末のあとに置く＝ぶつかったら溝の方が下へよける */   /* 真上に引き上げてから屋根側へ（斜めだとパラペットの角を横切る） */   /* 文字は内側（屋根側）の上へ＝紙のはしや寸法に寄らない（§1633） */
     { /* 躯体の名前：躯体の中、いちばん広い所に文字だけ（線なし） */
       const yy=y0+Math.min(hMM*0.5, 75); const kt=(window.nnKouzou?nnKouzou().n:'コンクリート')+'（躯体）'; A.rect(gx(x0+wMM*0.18)-1, gy(yy)-3.4, kt.length*2.7+2, 4.6, 0, '#fff', 'none');
@@ -9580,7 +9637,8 @@ box.innerHTML='<canvas id="secCv"></canvas>'
   +'<span class="lb hidesp">辺</span><select id="sec_edge" title="辺"></select>'
   /* ★2026-08-18g 断面は「平面図と同じように描く」方式（本人の指示）。UIは nn-sectdraw-js が差し込む */
   +'<span id="secFree" style="display:none"></span>'
-  +'<button class="pdf" type="button" id="sec_3d" style="margin-left:auto">⬔ 3Dで見る</button>'
+  +'<button class="pdf" type="button" id="sd_opt" style="margin-left:auto" title="天端の面取り・入隅のキャント材・端末・アゴの寸法">⚙ 納まり</button>'   /* §1641 上の道具の列が2段にならないよう、こちらの列に置く */
+  +'<button class="pdf" type="button" id="sec_3d" style="margin-left:6px">⬔ 3Dで見る</button>'
   +'<button class="pdf" type="button" id="sec_theme" style="margin-left:6px">🌙 画面</button>'
   +'<button class="pdf" type="button" id="sec_pdf" style="margin-left:6px">📐 PDFで出す</button>'
   +'<button class="pdf" type="button" id="sec_iso" style="margin-left:6px" title="層を1枚ずつずらした立体の施工手順図（田島の図のような段めくり）">🧱 段めくり図</button>'
@@ -13808,12 +13866,13 @@ function sampleShape(ago){
     msg:'見本の断面を入れました（アゴなし：平場900・立上り'+Math.round(H*1000)+'・天端'+Math.round(W*1000)+'）'};
   /* アゴ：屋根側へ 100 出す・たれ壁（アゴの厚み）170・天端は外へ 25 上がる（雨を屋根側へ流す）。
      アゴの裏に水切り溝（幅15×深さ10）を、先端から 25 の所に。防水層は平場と立上り（アゴの下まで）。アゴの上は防水層を巻かない */
-  const D=0.10, T=0.17, gw=0.015, gd=0.010, ge=0.025, xw=0.9, xt=xw-D;
-  const pts=[{x:0,y:0},{x:xw,y:0},{x:xw,y:H},
-    {x:xt+ge+gw,y:H},{x:xt+ge+gw,y:H+gd},{x:xt+ge,y:H+gd},{x:xt+ge,y:H},   /* 水切り溝 */
-    {x:xt,y:H},{x:xt,y:H+T},{x:xw+W,y:H+T+0.025},{x:xw+W,y:-0.15},{x:0,y:-0.15}];
+  const AO=(window.nnSectOpt?nnSectOpt().ago:{d:100,t:170,gw:15,gd:10,ge:25});   /* §1641 アゴ・水切り溝の寸法は「納まりの設定」 */
+  const D=AO.d/1000, T=AO.t/1000, gw=AO.gw/1000, gd=AO.gd/1000, ge=AO.ge/1000, xw=0.9, xt=xw-D;
+  const groove=(gw>0&&gd>0&&ge+gw<D-0.005)?[{x:xt+ge+gw,y:H},{x:xt+ge+gw,y:H+gd},{x:xt+ge,y:H+gd},{x:xt+ge,y:H}]:[];   /* 水切り溝（幅か深さが 0 なら無し） */
+  const pts=[{x:0,y:0},{x:xw,y:0},{x:xw,y:H}].concat(groove,
+    [{x:xt,y:H},{x:xt,y:H+T},{x:xw+W,y:H+T+0.025},{x:xw+W,y:-0.15},{x:0,y:-0.15}]);
   pts.forEach(p=>{ p.x=+p.x.toFixed(4); p.y=+p.y.toFixed(4); });
-  return {pts, wp:[0,1], msg:'見本の断面を入れました（アゴあり：立上り'+Math.round(H*1000)+'・アゴの出100・水切り溝15×10・天端'+Math.round(W*1000)+'）'};
+  return {pts, wp:[0,1], msg:'見本の断面を入れました（アゴあり：立上り'+Math.round(H*1000)+'・アゴの出'+AO.d+'・'+(groove.length?'水切り溝'+AO.gw+'×'+AO.gd:'水切り溝なし')+'・天端'+Math.round(W*1000)+'）'};
 }
 function sampleApply(ago){
   const s=S();
@@ -13868,6 +13927,48 @@ function zoom(k){
 document.getElementById('sd_zin').addEventListener('click',()=>zoom(1.25));
 document.getElementById('sd_zout').addEventListener('click',()=>zoom(1/1.25));
 document.getElementById('sd_sample').addEventListener('click',sample);
+/* ★§1641 納まりの設定（窓）。値は state.sect.opt に入れて保存（図面ごと）。断面詳細図・段めくり図・アゴの見本に効く。
+   1画面に収める（本人の決まり：余白を詰める・見出し左・欄右の1行） */
+function optDlg(){
+  const old=document.getElementById('nnSdOptDlg'); if(old){ old.remove(); return; }
+  const O=nnSectOpt(), raw=S().opt;
+  const d=document.createElement('div'); d.id='nnSdOptDlg';
+  const yn=(k,on)=>'<span class="yn" data-k="'+k+'"><button type="button" data-v="1"'+(on?' class="on"':'')+'>あり</button><button type="button" data-v="0"'+(on?'':' class="on"')+'>なし</button></span>';
+  const nm=(k,v,u)=>'<input type="number" inputmode="numeric" data-n="'+k+'" value="'+v+'"><i>'+(u||'mm')+'</i>';
+  d.innerHTML='<section><h5>⚙ 納まりの設定<small>断面詳細図・段めくり図に効きます</small><button type="button" class="x" data-close>✕</button></h5>'
+   +'<div class="r"><b>天端の面取り（屋根側）</b>'+yn('chIn',O.chIn.on)+nm('chIn.c',O.chIn.c)+'</div>'
+   +'<div class="r"><b>天端の面取り（外壁側）</b>'+yn('chOut',O.chOut.on)+nm('chOut.c',O.chOut.c)+'</div>'
+   +'<div class="r"><b>入隅のキャント材</b>'+yn('cant',O.cant.on)+nm('cant.c',O.cant.c)+'</div>'
+   +'<div class="r"><b>端末</b><span class="yn" data-k="term"><button type="button" data-v="kana"'+(O.term.type==='kana'?' class="on"':'')+'>押え金物＋シーリング</button><button type="button" data-v="kasagi"'+(O.term.type==='kasagi'?' class="on"':'')+'>笠木の下</button></span></div>'
+   +'<div class="r"><b>端末の巻き下げ</b>'+nm('term.down',O.term.down)+'<em>天端から外壁側へ下げる長さ</em></div>'
+   +'<div class="r"><b>アゴ</b>出'+nm('ago.d',O.ago.d)+'厚さ'+nm('ago.t',O.ago.t)+'</div>'
+   +'<div class="r"><b>水切り溝</b>幅'+nm('ago.gw',O.ago.gw)+'深さ'+nm('ago.gd',O.ago.gd)+'先端から'+nm('ago.ge',O.ago.ge)+'</div>'
+   +'<div class="f"><button type="button" data-ago>アゴありの見本をこの寸法で入れ直す</button><button type="button" class="ok" data-close>閉じる</button></div></section>';
+  document.body.appendChild(d);
+  const opt=()=>{ const s=S(); if(!s.opt||typeof s.opt!=='object') s.opt={}; return s.opt; };
+  const sub=k=>{ const o=opt(); if(!o[k]||typeof o[k]!=='object') o[k]={}; return o[k]; };
+  d.querySelectorAll('.yn').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{ g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    const k=g.dataset.k; if(k==='term') sub('term').type=b.dataset.v; else sub(k).on=(b.dataset.v==='1'); save(); }));
+  d.querySelectorAll('input[data-n]').forEach(inp=>inp.onchange=()=>{ const [k,f]=inp.dataset.n.split('.'); const v=+inp.value;
+    if(!isFinite(v)||v<0){ toast('0以上の数字を入れてください'); return; } sub(k)[f]=v; save();
+    const N=nnSectOpt(); const back=N[k][f]; if(back!==v){ inp.value=back; toast('入れられる範囲に直しました（'+back+'）'); } });
+  d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.remove());
+  d.querySelector('[data-ago]').onclick=()=>{ d.remove(); sampleApply(true); };
+  d.addEventListener('pointerdown',e=>{ if(e.target===d) d.remove(); });
+}
+window.nnSdOptDlg=optDlg;
+document.getElementById('sd_opt').addEventListener('click',optDlg);
+{ const st=document.createElement('style'); st.textContent=
+  '#nnSdOptDlg{position:fixed;inset:0;z-index:10060;background:#0006;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;}'
+ +'#nnSdOptDlg section{background:#fff;border:3px solid var(--green-deep,#1c6b3c);width:560px;max-width:100%;max-height:96%;overflow:auto;padding:6px 10px 8px;box-sizing:border-box;font-size:13px;color:#1f2a24;}'
+ +'#nnSdOptDlg h5{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:15px;color:var(--green-deep,#1c6b3c);} #nnSdOptDlg h5 small{font-size:11px;color:#667;font-weight:700;margin-right:auto;}'
+ +'#nnSdOptDlg .r{display:flex;align-items:center;gap:5px;padding:3px 0;border-top:1px solid #e4e8e2;white-space:nowrap;flex-wrap:wrap;} #nnSdOptDlg .r>b{flex:0 0 10.5em;font-size:12.5px;}'
+ +'#nnSdOptDlg input{width:3.6em;font:inherit;font-size:16px;padding:2px 4px;border:1px solid #9aa;text-align:right;} #nnSdOptDlg i{font-style:normal;font-size:11px;color:#556;margin-right:4px;} #nnSdOptDlg em{font-style:normal;font-size:11px;color:#778;}'
+ +'#nnSdOptDlg button{font:inherit;font-weight:800;padding:3px 9px;min-height:30px;border:2px solid var(--green-deep,#1c6b3c);background:#fff;color:#1c6b3c;cursor:pointer;white-space:nowrap;}'
+ +'#nnSdOptDlg .yn{display:inline-flex;gap:0;} #nnSdOptDlg .yn button+button{border-left-width:0;} #nnSdOptDlg button.on{background:#ffe46b;color:#3d3208;border-color:#a87f00;}'
+ +'#nnSdOptDlg .f{display:flex;gap:6px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap;} #nnSdOptDlg .ok{background:var(--green-deep,#1c6b3c);color:#fff;} #nnSdOptDlg .x{min-height:26px;padding:0 8px;}'
+ +'html[data-nnphone="1"] #nnSdOptDlg .r{white-space:normal;gap:3px;} html[data-nnphone="1"] #nnSdOptDlg .r>b{flex:0 0 5.6em;font-size:11.5px;line-height:1.2;} html[data-nnphone="1"] #nnSdOptDlg input{width:3.1em;} html[data-nnphone="1"] #nnSdOptDlg i{margin-right:1px;} html[data-nnphone="1"] #nnSdOptDlg em,html[data-nnphone="1"] #nnSdOptDlg h5 small{display:none;} html[data-nnphone="1"] #nnSdOptDlg button{padding:3px 6px;}';
+  document.head.appendChild(st); }
 document.getElementById('sd_dim').addEventListener('click',function(){
   dimsOn=!dimsOn; this.classList.toggle('on',dimsOn); nnSdDraw(); });
 document.getElementById('sd_undo').addEventListener('click',()=>{

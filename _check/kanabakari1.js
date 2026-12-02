@@ -37,7 +37,8 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
    const txt=[...svg.querySelectorAll('text')].map(t=>t.textContent);
    const onEdge=L=>poly.some((q,i)=>{ const r=poly[(i+1)%poly.length]; return (Math.hypot(q[0]-L[0],q[1]-L[1])<0.3&&Math.hypot(r[0]-L[2],r[1]-L[3])<0.3)||(Math.hypot(q[0]-L[2],q[1]-L[3])<0.3&&Math.hypot(r[0]-L[0],r[1]-L[1])<0.3); });
    const dimIn=lines.filter(L=>Math.hypot(L[2]-L[0],L[3]-L[1])>15&&!onEdge(L)).filter(L=>inside((L[0]+L[2])/2,(L[1]+L[3])/2)).length;   /* 躯体の輪郭の線そのものは除く */
-   return {mem:mem.length, memW:mem.map(e=>+e.getAttribute('stroke-width')), memIn:memPts.filter(([x,y])=>inside(x,y)).length, cant, pw, dots, leadLen:leadLen.map(v=>Math.round(v*10)/10), dimIn,
+   const cham=(()=>{ let c=0; for(let i=0;i<poly.length;i++){ const p=poly[i], q=poly[(i+1)%poly.length], dx=Math.abs(q[0]-p[0]), dy=Math.abs(q[1]-p[1]); if(dx>4&&dx<8&&Math.abs(dx-dy)<0.3) c++; } return c; })();
+   return {np:poly.length, cham, mem:mem.length, memW:mem.map(e=>+e.getAttribute('stroke-width')), memIn:memPts.filter(([x,y])=>inside(x,y)).length, cant, pw, dots, leadLen:leadLen.map(v=>Math.round(v*10)/10), dimIn,
      head:txt.some(t=>/断面詳細図（部位専用図）.*改質アスファルトシート防水/.test(t))&&txt.includes('A-01-S')&&txt.some(t=>/^1\/\d+（A[34]）$/.test(t))}; });
  ok('①防水層は細い1本の線（0.5mm 以下）', r.mem>=1&&r.memW.every(w=>w<=0.5), r);
  ok('①入隅にキャント材（三角）があり、防水層の線が躯体の中に入らない', r.cant>=1&&r.memIn===0, r);
@@ -45,6 +46,8 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  ok('③引出線はどれも25mm以下', r.leadLen.length>=3&&r.leadLen.every(v=>v>0&&v<=25), r.leadLen);
  ok('④長い線（寸法線など）が躯体の中を通らない', r.dimIn===0, r.dimIn);
  ok('⑤見出しに工法名・図面番号・縮尺', r.head, r);
+ /* ⑦§1639・§1640 天端の出隅は面取り：屋根側の角だけが 30mm（紙で 6mm）の 45°に切られて 7点。外壁側の角は直角 */
+ ok('⑦天端の出隅は屋根側の1つだけ面取り（45°・紙で約6mm）・外壁側の角は直角（§1640）', r.cham===1&&r.np===7, {np:r.np,cham:r.cham});
  /* ⑥アゴあり（§1634）：見本で「アゴあり」を選ぶと、アゴと水切り溝（幅15×深さ10）の付いた断面が入り、断面詳細図にも溝が出る */
  await p.bringToFront();
  await p.locator('button:visible').filter({hasText:'見本'}).first().click(); await p.waitForTimeout(300);
@@ -65,6 +68,23 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
      ok('⑥断面詳細図の躯体の輪郭に溝の点も入る（12点）', k.n===12, k);
      /* 自分で計算：天端250＋アゴの出100＋平場800＝1150。たれ壁170。溝の点で寸法を細切れにしない（60 は出ない） */
      ok('⑥溝に「水切り溝 15×10」の名前・寸法は 250/100/800 と 170（溝で細切れにしない）', k.lab&&k.d100&&!k.d60&&k.d170, k); } else ok('⑥アゴありの断面詳細図が開く', false); }
+ /* ⑧納まりの設定（§1641）：外壁側も面取り・キャント材なしにすると、輪郭は面取り2つ・キャント材の三角なし／端末＝笠木の下で笠木が出る */
+ await p.bringToFront();
+ const hasOpt=await p.evaluate(()=>typeof window.nnSectOpt==='function'&&!!document.getElementById('sd_opt'));
+ ok('⑧「⚙ 納まり」のボタンと設定がある', hasOpt, hasOpt);
+ if(hasOpt){
+   await p.evaluate(()=>{ const s=state.sect; s.closed=true; s.pts=[{x:0,y:0},{x:0.9,y:0},{x:0.9,y:0.3},{x:1.15,y:0.3},{x:1.15,y:-0.15},{x:0,y:-0.15}]; s.wp=[0,1,2]; s.opt={chOut:{on:true},cant:{on:false}}; });
+   const [q1]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.click('#sec_pdf')]);
+   await q1.waitForLoadState('load'); await q1.waitForTimeout(800);
+   const a1=await q1.evaluate(()=>{ const b=[...document.querySelectorAll('svg path')].find(e=>/url\(#kzc\)/.test(e.getAttribute('fill')||'')); const n=b?(b.getAttribute('d').match(/-?\d+(\.\d+)?/g)||[]).length/2:0; return {n, cant:[...document.querySelectorAll('svg path')].filter(e=>/url\(#cant\)/.test(e.getAttribute('fill')||'')).length}; });
+   ok('⑧外壁側も面取り（8点）・キャント材なし', a1.n===8&&a1.cant===0, a1); await q1.close();
+   await p.evaluate(()=>{ state.sect.opt={term:{type:'kasagi'}}; });
+   const [q2]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.click('#sec_pdf')]);
+   await q2.waitForLoadState('load'); await q2.waitForTimeout(800);
+   const a2=await q2.evaluate(()=>[...document.querySelectorAll('svg text')].map(t=>t.textContent));
+   ok('⑧端末＝笠木の下：「アルミ笠木」「笠木の下でシーリング」が出る', a2.includes('アルミ笠木')&&a2.some(t=>/笠木の下でシーリング/.test(t)), a2.filter(t=>/笠木|端末/.test(t))); await q2.close();
+   await p.evaluate(()=>{ state.sect.opt={}; });
+ }
  ok('JSエラーなし', !errs.length, errs.slice(0,3));
  await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○');
 })();
