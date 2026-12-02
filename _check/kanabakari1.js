@@ -17,7 +17,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  await p.goto('http://localhost:8899/'+ZF); await p.waitForTimeout(2200);
  await p.evaluate(()=>{ const L=[...document.querySelectorAll('button,[onclick],a')]; const e=L.find(x=>(x.innerText||'').replace(/\s+/g,' ').trim().startsWith('矩計図作成')); e&&e.click(); }); await p.waitForTimeout(800);
  await p.locator('.zmGoB:visible').filter({hasText:'はじめる'}).first().click(); await p.waitForTimeout(2000);
- await p.locator('button:visible').filter({hasText:'見本'}).first().click(); await p.waitForTimeout(1200);
+ await p.locator('button:visible').filter({hasText:'見本'}).first().click(); await p.waitForTimeout(300); if(await p.locator('#nnSdSampleDlg').count()) await p.click('#nnSdSampleDlg [data-ago="0"]'); await p.waitForTimeout(1200);
  const [np]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.locator('button:visible').filter({hasText:'PDFで出す'}).first().click()]);
  if(!np){ ok('PDFの画面が開く',false); await b.close(); return; }
  await np.waitForLoadState('load'); await np.waitForTimeout(1500);
@@ -45,6 +45,26 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  ok('③引出線はどれも25mm以下', r.leadLen.length>=3&&r.leadLen.every(v=>v>0&&v<=25), r.leadLen);
  ok('④長い線（寸法線など）が躯体の中を通らない', r.dimIn===0, r.dimIn);
  ok('⑤見出しに工法名・図面番号・縮尺', r.head, r);
+ /* ⑥アゴあり（§1634）：見本で「アゴあり」を選ぶと、アゴと水切り溝（幅15×深さ10）の付いた断面が入り、断面詳細図にも溝が出る */
+ await p.bringToFront();
+ await p.locator('button:visible').filter({hasText:'見本'}).first().click(); await p.waitForTimeout(300);
+ const dlg=await p.locator('#nnSdSampleDlg [data-ago="1"]').count();
+ ok('⑥見本で「アゴなし／アゴあり」を選べる', dlg===1, dlg);
+ if(dlg){ await p.click('#nnSdSampleDlg [data-ago="1"]'); await p.waitForTimeout(500);
+   const g=await p.evaluate(()=>{ const s=state.sect, P=s.pts.map(q=>({x:Math.round(q.x*1000),y:Math.round(q.y*1000)}));
+     /* 自分で探す：アゴの裏（立上りの上端の高さ H）から 10 上がって 15 横に動いて 10 下がる、の4点 */
+     const H=Math.max(...P.filter((q,i)=>Math.abs(q.x-900)<1).map(q=>q.y).filter(y=>y>0&&y<1000).concat([0]));
+     let groove=null; for(let i=0;i+3<P.length;i++){ const a=P[i],b=P[i+1],c=P[i+2],d=P[i+3]; if(a.y===H&&b.x===a.x&&b.y===H+10&&c.y===H+10&&Math.abs(c.x-b.x)===15&&d.x===c.x&&d.y===H) groove={x:Math.min(b.x,c.x),w:15,dd:10}; }
+     const tip=Math.min(...P.filter(q=>q.y>=H&&q.y<=H+200).map(q=>q.x));
+     return {n:P.length, wp:s.wp, H, groove, tip}; });
+   ok('⑥アゴありの断面：アゴの出100・溝15×10が先端から25・防水層は平場と立上りだけ', g.groove&&g.tip===800&&g.groove.x-g.tip===25&&JSON.stringify(g.wp)==='[0,1]', g);
+   const [np2]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.locator('button:visible').filter({hasText:'PDFで出す'}).first().click()]);
+   if(np2){ await np2.waitForLoadState('load'); await np2.waitForTimeout(1200);
+     const k=await np2.evaluate(()=>{ const b=[...document.querySelectorAll('svg path')].find(e=>/url\(#kzc\)/.test(e.getAttribute('fill')||'')); const t=[...document.querySelectorAll('svg text')].map(x=>x.textContent);
+       return {n:b?(b.getAttribute('d').match(/-?\d+(\.\d+)?/g)||[]).length/2:0, lab:t.includes('水切り溝 15×10'), d100:t.includes('100'), d60:t.includes('60'), d170:t.includes('170')}; });
+     ok('⑥断面詳細図の躯体の輪郭に溝の点も入る（12点）', k.n===12, k);
+     /* 自分で計算：天端250＋アゴの出100＋平場800＝1150。たれ壁170。溝の点で寸法を細切れにしない（60 は出ない） */
+     ok('⑥溝に「水切り溝 15×10」の名前・寸法は 250/100/800 と 170（溝で細切れにしない）', k.lab&&k.d100&&!k.d60&&k.d170, k); } else ok('⑥アゴありの断面詳細図が開く', false); }
  ok('JSエラーなし', !errs.length, errs.slice(0,3));
  await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○');
 })();

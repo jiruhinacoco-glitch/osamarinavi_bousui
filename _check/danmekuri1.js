@@ -16,7 +16,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  await p.goto('http://localhost:8899/'+ZF); await p.waitForTimeout(2200);
  await p.evaluate(()=>{ const L=[...document.querySelectorAll('button,[onclick],a')]; const e=L.find(x=>(x.innerText||'').replace(/\s+/g,' ').trim().startsWith('矩計図作成')); e&&e.click(); }); await p.waitForTimeout(800);
  await p.locator('.zmGoB:visible').filter({hasText:'はじめる'}).first().click(); await p.waitForTimeout(2000);
- await p.locator('button:visible').filter({hasText:'見本'}).first().click(); await p.waitForTimeout(1200);
+ await p.locator('button:visible').filter({hasText:'見本'}).first().click(); await p.waitForTimeout(300); if(await p.locator('#nnSdSampleDlg').count()) await p.click('#nnSdSampleDlg [data-ago="0"]'); await p.waitForTimeout(1200);
  const btn=await p.locator('#sec_iso').count();
  ok('断面図モードに「段めくり図」のボタンがある', btn===1, btn);
  if(!btn){ await b.close(); console.log('★NG '+ng+'件'); return; }
