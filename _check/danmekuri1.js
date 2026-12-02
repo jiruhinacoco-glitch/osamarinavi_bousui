@@ -63,6 +63,10 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
        return {inside: Math.min(...xs)>=X0&&Math.max(...xs)<=X1&&Math.min(...ys)>=Y0&&Math.max(...ys)<=Y1, ymin:Math.round(Math.min(...ys)), cutY:cuts.length?Math.round(Math.min(...num(cuts[cuts.length-1].getAttribute('d')).filter((v,k)=>k%2))):0}; });
      const top=await np3.evaluate(()=>{ const c=document.querySelector('clipPath#isoClip rect'); return c?+c.getAttribute('y'):null; });
      /* §1636 本人「紙の一番上まで届かせて」：奥へ続く形が、見出しの下の線（図の範囲の上の端）まで届く（そこで切る） */
+     const right=await np3.evaluate(()=>{ const c=document.querySelector('clipPath#isoClip rect'); if(!c) return null; const X1=+c.getAttribute('x')+(+c.getAttribute('width'));
+       const num=d=>(d.match(/-?\d+(\.\d+)?/g)||[]).map(Number); const all=[...document.querySelectorAll('svg path')]; let li=-1; all.forEach((e,k)=>{ if(/url\(#ly0\)/.test(e.getAttribute('fill')||'')) li=k; }); const cut=all.slice(li+1).find(e=>e.getAttribute('fill')==='#fff'); let mx=-1e9; if(cut){ const a=num(cut.getAttribute('d')); for(let k=0;k<a.length;k+=2) mx=Math.max(mx,a[k]); } return {X1,mx}; });   /* いちばん下の層の手前の切り口（めくった端）の右の端 */
+     /* §1637 本人「平場面を右側の紙いっぱいまで伸ばして」：いちばん下の層（平場）が紙の右の端まで届く */
+     ok('⑧平場（いちばん下の層の手前の切り口）が紙の右の端まで届く', right&&right.mx>=right.X1-0.5, right);
      ok('⑦奥へ続き、紙の上の端（見出しの下の線）まで届く', top!=null&&r3.ymin<=top+0.5&&(r3.cutY-r3.ymin)>=30, {top,ymin:r3.ymin,cutY:r3.cutY}); } else ok('⑦段めくり図が開く',false); }
  ok('JSエラーなし', !errs.length, errs.slice(0,3));
  await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○');
