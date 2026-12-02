@@ -100,8 +100,9 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
   const doc=await pop.evaluate(()=>({txt:document.body.textContent,
     paths:document.querySelectorAll('svg path').length, dims:document.querySelectorAll('svg text').length}));
   /* 図の本体＝<path>（躯体の輪郭＋防水層の帯）。寸法は line/text で描かれるので paths は2で正しい */
-  ok('描いた断面のPDFが出る（断面詳細図・全幅/全高・層構成・注記）',
-     /断面詳細図/.test(doc.txt)&&/全幅/.test(doc.txt)&&/全高/.test(doc.txt)
+  /* §1628 で「全幅 ◯」「全高 ◯」の文字はやめ、外側の寸法（数字だけ）にした＝ここでは見出し・層構成・注記と寸法の文字の数を見る */
+  ok('描いた断面のPDFが出る（断面詳細図・層構成・注記・寸法）',
+     /断面詳細図/.test(doc.txt)
      &&/工法・層構成/.test(doc.txt)&&/注記/.test(doc.txt)&&doc.paths>=2&&doc.dims>10,
      {paths:doc.paths, texts:doc.dims, 断面詳細図:/断面詳細図/.test(doc.txt), 全幅:/全幅/.test(doc.txt),
       全高:/全高/.test(doc.txt), 層構成:/工法・層構成/.test(doc.txt), 注記:/注記/.test(doc.txt)});
