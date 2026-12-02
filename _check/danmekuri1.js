@@ -34,7 +34,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
    const lead=dots.map(([x,y])=>{ const l=lines.find(L=>Math.hypot(L[0]-x,L[1]-y)<0.05); if(!l) return 0; const h=lines.find(L=>Math.hypot(L[0]-l[2],L[1]-l[3])<0.05&&Math.abs(L[1]-L[3])<0.05); return Math.hypot(l[2]-l[0],l[3]-l[1])+(h?Math.abs(h[2]-h[0]):0); });
    return {n:cuts.length, cen:cen.map(c=>c.map(v=>Math.round(v))), txt, lead:lead.map(v=>Math.round(v*10)/10)}; });
  ok('①めくった切り口が3つ（AS-T1：プライマー・下層・上層）', r.n===3, r.n);
- ok('②段々：上の層ほど奥（左上）で止まる', r.cen.length===3&&r.cen[0][0]>r.cen[1][0]&&r.cen[1][0]>r.cen[2][0]&&r.cen[0][1]>r.cen[1][1]&&r.cen[1][1]>r.cen[2][1], r.cen);
+ ok('②段々：上の層ほど奥（右上＝パラペットを左に置くので §1633）で止まる', r.cen.length===3&&r.cen[0][0]<r.cen[1][0]&&r.cen[1][0]<r.cen[2][0]&&r.cen[0][1]>r.cen[1][1]&&r.cen[1][1]>r.cen[2][1], r.cen);
  ok('③層の名前①②③・キャント材・躯体の名前', ['① アスファルトプライマー','② 改質アスシート（下層）','③ 改質アスシート（上層・砂付）'].every(t=>r.txt.includes(t))&&r.txt.some(t=>/キャント材/.test(t))&&r.txt.some(t=>/（躯体）/.test(t)), r.txt.slice(0,14));
  ok('④引出線は25mm以下', r.lead.length>=1&&r.lead.every(v=>v>0&&v<=25), r.lead);
  ok('⑤見出し', r.txt.some(t=>/^施工手順図（段めくり）.*改質アスファルトシート防水/.test(t)), r.txt.slice(0,3));

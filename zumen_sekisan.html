@@ -7054,7 +7054,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-02c';
+const NN_VER='2026-12-02d';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8967,7 +8967,10 @@ header button.nn-back.nn-backimg::after{
     const D=Math.max(900, Math.min(2400, wMM*1.1)), Z0=D*0.12, STEP=(D*0.70)/NL;   /* 奥行きと、層ごとのずらし */
     /* 投影：奥行き z は左上へ（角度 35°・0.5倍） */
     const ang=35*Math.PI/180, kz=0.5, cx=-Math.cos(ang)*kz, cy=Math.sin(ang)*kz;
-    const pr=(x,y,z)=>({X:x+z*cx, Y:-(y)-z*cy});   /* 紙の上の座標（mm、あとで縮尺） */
+    /* ★§1633 左右反転（本人「右側にパラペットがあると違和感」）：見え方そのものを鏡に映す。パラペットが左・平場が右・奥行きは右上へ。
+       鏡に映すだけなので、どの面が見えるか・描く順は今までのまま正しい */
+    const MIR=(()=>{ let ti=0; P.forEach((p,i)=>{ if(p.y>P[ti].y) ti=i; }); return P[ti].x>(x0+x1)/2; })();
+    const pr=(x,y,z)=>({X:(MIR?-1:1)*(x+z*cx), Y:-(y)-z*cy});   /* 紙の上の座標（mm、あとで縮尺） */
     /* 縮尺：全体が図の枠に入るように */
     const allP=[]; [[x0,y0],[x1,y0],[x0,y1],[x1,y1]].forEach(([x,y])=>[0,D].forEach(z=>allP.push(pr(x,y,z))));
     const bX0=Math.min(...allP.map(p=>p.X)), bX1=Math.max(...allP.map(p=>p.X)), bY0=Math.min(...allP.map(p=>p.Y)), bY1=Math.max(...allP.map(p=>p.Y));
@@ -9025,7 +9028,7 @@ header button.nn-back.nn-backimg::after{
     const shortLab=(px,py,t,dx,dy)=>{ const n=Math.hypot(dx,dy)||1, ex=px+dx/n*8, ey=py+dy/n*8, sx=dx>=0?1:-1, hx=ex+sx*4;
       const tw=t.length*2.85+1.6; A.rect(sx>0?hx+0.2:hx-0.2-tw, ey-2.8, tw, 4.4, 0, '#fff', 'none');
       A.dot(px,py,0.5,'#111'); A.line(px,py,ex,ey,0.13,'#333'); A.line(ex,ey,hx,ey,0.13,'#333'); A.text(sx>0?hx+0.8:hx-0.8, ey+1, t, 2.8, sx>0?'start':'end','#111',true); };
-    if(cants.length){ const c=cants[0], m={x:(c[0].x+c[1].x+c[2].x)/3,y:(c[0].y+c[1].y+c[2].y)/3}; const [px,py]=G(m.x,m.y,Z0*0.5); shortLab(px,py,'入隅 キャント材',-0.5,0.9); }
+    if(cants.length){ const c=cants[0], m={x:(c[0].x+c[1].x+c[2].x)/3,y:(c[0].y+c[1].y+c[2].y)/3}; const [px,py]=G(m.x,m.y,Z0*0.5); shortLab(px,py,'入隅 キャント材',MIR?0.5:-0.5,0.9); }
     { const [px,py]=G(x0+wMM*0.55, y0+Math.min(hMM*0.25,50), 0); putOn(px,py,(window.nnKouzou?nnKouzou().n:'コンクリート')+'（躯体）',''); }
     /* 注記 */
     { let ny=SH.ay1-26; ['※層の厚さ・めくり幅は見やすくするための誇張です（縮尺なし）。','※番号は施工の順番（下の層から）。入隅・出隅は増張りする。']
@@ -9061,6 +9064,9 @@ header button.nn-back.nn-backimg::after{
     const SH=sheetGeom(A3), A=mk();
     frame(A,SH);
     const P=s.pts.map(p=>({x:p.x*1000, y:p.y*1000})), NP=P.length;
+    /* ★§1633 左右反転（本人「右側にパラペットがあると違和感」）：いちばん高い所（パラペット）が右にあるときは、左右を入れ替えて左に置く（田島の納まり図と同じ向き） */
+    { let ti=0, mnx=1e9, mxx=-1e9; P.forEach((p,i)=>{ if(p.y>P[ti].y) ti=i; mnx=Math.min(mnx,p.x); mxx=Math.max(mxx,p.x); });
+      if(P[ti].x>(mnx+mxx)/2) P.forEach(p=>{ p.x=mnx+mxx-p.x; }); }
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
     P.forEach(p=>{x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);});
     const wMM=Math.max(1,x1-x0), hMM=Math.max(1,y1-y0);
@@ -9152,7 +9158,7 @@ header button.nn-back.nn-backimg::after{
 
     /* --- 水勾配の記号：防水層のいちばん長い水平の辺の上 --- */
     { let bi=-1, bl=0; WP.forEach(i=>{ const e=E(i); if(Math.abs(e.uy)<0.05&&e.ny>0.5&&e.L>bl){ bl=e.L; bi=i; } });
-      if(bi>=0&&q(bl)>45){ const e=E(bi), mx=e.a.x+(e.b.x-e.a.x)*0.62, X=gx(mx)-8, Y=gy(e.a.y+Math.min(hMM*0.4,200));   /* 平場の上の高い所（平場の文字と重ならない） */
+      if(bi>=0&&q(bl)>45){ const e=E(bi), lo=Math.min(e.a.x,e.b.x), hi=Math.max(e.a.x,e.b.x), tX=P.reduce((m,p)=>p.y>m.y?p:m,P[0]).x, mx=(tX<(x0+x1)/2)?lo+(hi-lo)*0.62:hi-(hi-lo)*0.62, X=gx(mx)-8,   /* パラペットから遠い側（§1633） */ Y=gy(e.a.y+Math.min(hMM*0.4,200));   /* 平場の上の高い所（平場の文字と重ならない） */
         /* 田島の記号：左が高い三角（左の縦の辺→右下へ斜め） */
         A.pl([[X,Y],[X,Y+3.2],[X+14,Y+3.2]],'none',0.18,'#111',null,true); A.text(X+5, Y-1.6, '1/50～1/20', 2.7,'start','#111'); A.text(X+1, Y+7.4, '水勾配', 2.7,'start','#111'); } }
 
@@ -9160,7 +9166,10 @@ header button.nn-back.nn-backimg::after{
        補助線は物から1.5mm離し、寸法線を1.5mm越すだけ（物を横切る長い補助線を作らない） --- */
     const xs=[...new Set(P.map(p=>Math.round(p.x)))].sort((a,b)=>a-b), ys=[...new Set(P.map(p=>Math.round(p.y)))].sort((a,b)=>a-b);
     const DC='#111', G=1.5, OV=1.5;
-    const yB1=gy(y0)+8, yB2=gy(y0)+15, xR1=gx(x1)+8, xR2=gx(x1)+15;
+    const yB1=gy(y0)+8, yB2=gy(y0)+15;
+    /* 縦の寸法はパラペットの側（いちばん高い所のある側）に出す */
+    const topX=P.reduce((m,p)=>p.y>m.y?p:m,P[0]).x, LEFT=topX<(x0+x1)/2, sd=LEFT?-1:1, xE=LEFT?gx(x0):gx(x1);
+    const xR1=xE+sd*8, xR2=xE+sd*15;
     const ext=(xa,ya,xb,yb)=>A.line(xa,ya,xb,yb,0.1,'#6b7a90');
     const chainX=xs.length>2&&xs.slice(1).some((x,i)=>q(x-xs[i])>=4), chainY=ys.length>2&&ys.slice(1).some((y,i)=>q(y-ys[i])>=4);
     if(chainX){ for(let i=0;i+1<xs.length;i++){ const d=xs[i+1]-xs[i]; if(q(d)<4) continue; A.dim(gx(xs[i]),yB1,gx(xs[i+1]),yB1,String(d),2.7,DC); }
@@ -9168,12 +9177,12 @@ header button.nn-back.nn-backimg::after{
     else { ext(gx(x0),gy(y0)+G,gx(x0),yB2+OV); ext(gx(x1),gy(y0)+G,gx(x1),yB2+OV); }
     A.dim(gx(x0),chainX?yB2:yB1,gx(x1),chainX?yB2:yB1,String(Math.round(wMM)),2.9,DC);
     if(chainY){ for(let i=0;i+1<ys.length;i++){ const d=ys[i+1]-ys[i]; if(q(d)<4) continue; A.dim(xR1,gy(ys[i]),xR1,gy(ys[i+1]),String(d),2.7,DC); }
-      ys.forEach(y=>ext(gx(x1)+G,gy(y),(y===ys[0]||y===ys[ys.length-1]?xR2:xR1)+OV,gy(y))); }
-    else { ext(gx(x1)+G,gy(y0),xR2+OV,gy(y0)); ext(gx(x1)+G,gy(y1),xR2+OV,gy(y1)); }
+      ys.forEach(y=>ext(xE+sd*G,gy(y),(y===ys[0]||y===ys[ys.length-1]?xR2:xR1)+sd*OV,gy(y))); }
+    else { ext(xE+sd*G,gy(y0),xR2+sd*OV,gy(y0)); ext(xE+sd*G,gy(y1),xR2+sd*OV,gy(y1)); }
     A.dim(chainY?xR2:xR1,gy(y0),chainY?xR2:xR1,gy(y1),String(Math.round(hMM)),2.9,DC);
     const xR=chainY?xR2:xR1;
-    /* スラブ天端（±0）の印 */
-    if(y0<0 && y1>0){ A.line(gx(x1)+G, gy(0), xR+4, gy(0), 0.13, '#666', '6 1.5 1 1.5');   /* 躯体の中は通さない（外側だけ） */ A.text(xR+5, gy(0)+1, '▽ スラブ天端 ±0', 2.5,'start','#555'); }
+    /* スラブ天端（±0）の印：寸法の側の外だけ */
+    if(y0<0 && y1>0){ A.line(xE+sd*G, gy(0), xR+sd*4, gy(0), 0.13, '#666', '6 1.5 1 1.5'); A.text(xR+sd*5, gy(0)+1, (LEFT?'スラブ天端 ±0 ▽':'▽ スラブ天端 ±0'), 2.5, LEFT?'end':'start','#555'); }
 
     /* --- 引出線（★§1628 本人「選択線長すぎる」）：文字は指す物のすぐ近くの空いている所に置き、線は短く（斜め8mm＋水平4mm）。
        向き：dx,dy＝紙の上での向き（右＝＋x、上＝−y）。文字は水平線の先に書く --- */
@@ -9191,7 +9200,7 @@ header button.nn-back.nn-backimg::after{
       /* ★§1632 端末の真上にコンクリート（アゴの裏）があるときは、上へ引き上げると線がアゴを横切る → 開いている側（屋根側）へ横に出す */
       const vi=P.reduce((bi,q,i)=>Math.hypot(q.x-o.p.x,q.y-o.p.y)<Math.hypot(P[bi].x-o.p.x,P[bi].y-o.p.y)?i:bi,0);
       if(concave(vi)){ add(o.lx, o.ly, '端末：アルミアングル＋シーリング', (o.p.x>ctrX?-1:1), 0.25); }
-      else { add(o.lx, o.ly, '端末：アルミアングル＋シーリング', (o.p.x>ctrX?0.35:-0.35), -1); labs[L].upTo=gy(y1)-4; } });
+      else { add(o.lx, o.ly, '端末：アルミアングル＋シーリング', (o.p.x>ctrX?-0.001:0.001), -1); labs[L].upTo=gy(y1)-4; } });   /* 真上に引き上げてから屋根側へ（斜めだとパラペットの角を横切る） */   /* 文字は内側（屋根側）の上へ＝紙のはしや寸法に寄らない（§1633） */
     { /* 躯体の名前：躯体の中、いちばん広い所に文字だけ（線なし） */
       const yy=y0+Math.min(hMM*0.5, 75); const kt=(window.nnKouzou?nnKouzou().n:'コンクリート')+'（躯体）'; A.rect(gx(x0+wMM*0.18)-1, gy(yy)-3.4, kt.length*2.7+2, 4.6, 0, '#fff', 'none');
       A.text(gx(x0+wMM*0.18), gy(yy), kt, 2.7,'start','#111'); }
