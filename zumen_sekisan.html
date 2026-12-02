@@ -7056,7 +7056,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-04d';
+const NN_VER='2026-12-04e';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -35755,5 +35755,32 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
   try{ var _st=window.setTab; if(typeof _st==='function'){ window.setTab=function(t){ try{ var cur0=(typeof tab!=='undefined')?tab:null; if(t!==cur0){ if(view) close(); if(on) stop(); } }catch(_){} return _st.apply(this,arguments); }; } }catch(_){}      /* 絵の大きさは画面の px で決めているので、窓の大きさが変わったら描き直す */
   window.nnKanaOpen=function(pi,k){ var s=S(), poly=s&&s.polys&&s.polys[pi]; if(!poly) return false; var P=poly.pts, n=P.length;
     open({pi:pi, ri:-1, k:k, e:poly.edges[k], p:P[k], q:P[(k+1)%n]}); return true; };
+})();
+</script>
+<!-- ★2026-12-04e（§1653）本人「こういうプルダウン式で数字が出るもの（▲▼）は、マウス押しっぱなしで自動で数字が変更するようにして」。
+     屋根の小窓（#nnRoofBox）とパラペットの詳細（#nnKana）の ▲▼ を押さえたままにすると、0.4秒後から続けて増減する（はじめ1ずつ・長く押すと10ずつ）。
+     1回目は今までの「押す」がそのまま効く。続けての分は、欄に値を入れて change を起こす＝手で打ったときと同じ受け口（§174）。
+     押すたびに小窓が作り直されるので、欄は毎回「data-f（と data-e）」で探し直す。 -->
+<script>
+(function(){
+  var hold=null;
+  function findInp(h){ var root=document.querySelector(h.root); if(!root) return null;
+    return root.querySelector('input[data-f="'+h.f+'"]'+(h.e!=null?'[data-e="'+h.e+'"]':'')); }
+  function tick(){ if(!hold) return; var inp=findInp(hold); if(!inp){ stopHold(); return; }
+    hold.n++; var st=hold.n>15?10:1, v=parseFloat(inp.value); if(!isFinite(v)) v=0;
+    var nv=Math.round((v+hold.d*st)*1000)/1000, mn=parseFloat(inp.min), mx=parseFloat(inp.max);
+    if(isFinite(mn)) nv=Math.max(mn,nv); if(isFinite(mx)) nv=Math.min(mx,nv);
+    if(nv!==v){ inp.value=String(nv); inp.dispatchEvent(new Event('change',{bubbles:true})); }
+    hold.t=setTimeout(tick, hold.n>15?90:70); }
+  function stopHold(){ if(hold&&hold.t) clearTimeout(hold.t); hold=null; }
+  document.addEventListener('pointerdown',function(e){
+    var b=e.target.closest&&e.target.closest('#nnRoofBox .spa button, #nnKana .spa button'); if(!b) return;
+    var inp=b.closest('.spn')&&b.closest('.spn').querySelector('input'); if(!inp) return;
+    stopHold();
+    hold={root:b.closest('#nnKana')?'#nnKana':'#nnRoofBox', f:inp.getAttribute('data-f'), e:inp.getAttribute('data-e'), d:+b.getAttribute('data-d')||0, n:0, t:0};
+    hold.t=setTimeout(tick,400);
+  },true);
+  ['pointerup','pointercancel','blur'].forEach(function(t){ window.addEventListener(t,stopHold,true); });
+  document.addEventListener('visibilitychange',stopHold);
 })();
 </script>
