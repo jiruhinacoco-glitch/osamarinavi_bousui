@@ -7,6 +7,8 @@
    ⑤見出し（施工手順図（段めくり）・工法名） */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const ZF=process.argv[2]||'zumen_sekisan.html';
+/* §1638 段めくり図のボタンは「線画／色付き／素地」の窓を出す（無い版ではそのまま開く） */
+const isoClick=async(p,m)=>{ await p.click('#sec_iso'); await p.waitForTimeout(250); if(await p.locator('#nnIsoModeDlg').count()) await p.click('#nnIsoModeDlg [data-m="'+m+'"]'); };
 let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.stringify(d))); if(!c)ng++; };
 (async()=>{
  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
@@ -20,7 +22,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  const btn=await p.locator('#sec_iso').count();
  ok('断面図モードに「段めくり図」のボタンがある', btn===1, btn);
  if(!btn){ await b.close(); console.log('★NG '+ng+'件'); return; }
- const [np]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.click('#sec_iso')]);
+ const [np]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), isoClick(p,'line')]);
  if(!np){ ok('段めくり図の画面が開く',false); await b.close(); return; }
  await np.waitForLoadState('load'); await np.waitForTimeout(1500);
  const r=await np.evaluate(()=>{ const svg=document.querySelector('svg'); const paths=[...svg.querySelectorAll('path')];
@@ -41,7 +43,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  /* ⑥アゴあり（§1632）：手前に出たアゴのコンクリートは、層の上から描き直す（あとに描く＝手前）。直す前は層が アゴの前に重なって見えた */
  await p.bringToFront();
  await p.evaluate(()=>{ const s=state.sect; s.closed=true; s.pts=[{x:0,y:0},{x:0.9,y:0},{x:0.9,y:0.3},{x:0.75,y:0.3},{x:0.75,y:0.48},{x:1.15,y:0.5},{x:1.15,y:-0.15},{x:0,y:-0.15}]; s.wp=[0,1]; });
- const [np2]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.click('#sec_iso')]);
+ const [np2]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), isoClick(p,'line')]);
  if(np2){ await np2.waitForLoadState('load'); await np2.waitForTimeout(1200);
    const r2=await np2.evaluate(()=>{ const ps=[...document.querySelectorAll('svg path')]; const fl=e=>e.getAttribute('fill')||'';
      const lastLy=ps.map(fl).map((f,i)=>/url\(#ly\d\)/.test(f)?i:-1).reduce((a,b)=>Math.max(a,b),-1);
@@ -51,7 +53,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
    ok('⑥アゴあり：アゴ（コンクリートの正面）は層のあとに描く＝手前に見える', r2.lastKz>r2.lastLy&&r2.lastLy>=0, r2); }
  else ok('⑥アゴありの段めくり図が開く', false);
  /* ⑦奥行き（§1635・§1636）：形は めくりの部分より奥へ続き、紙の上の端まで届く */
- { const [np3]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.click('#sec_iso')]);
+ { const [np3]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), isoClick(p,'line')]);
    if(np3){ await np3.waitForLoadState('load'); await np3.waitForTimeout(1200);
      const r3=await np3.evaluate(()=>{ const svg=document.querySelector('svg'); const fr=[...svg.querySelectorAll('rect')].sort((a,b)=>(+b.getAttribute('width'))*(+b.getAttribute('height'))-(+a.getAttribute('width'))*(+a.getAttribute('height')))[0];
        const X0=+fr.getAttribute('x'), Y0=+fr.getAttribute('y'), X1=X0+(+fr.getAttribute('width')), Y1=Y0+(+fr.getAttribute('height'));
@@ -68,6 +70,20 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
      /* §1637 本人「平場面を右側の紙いっぱいまで伸ばして」：いちばん下の層（平場）が紙の右の端まで届く */
      ok('⑧平場（いちばん下の層の手前の切り口）が紙の右の端まで届く', right&&right.mx>=right.X1-0.5, right);
      ok('⑦奥へ続き、紙の上の端（見出しの下の線）まで届く', top!=null&&r3.ymin<=top+0.5&&(r3.cutY-r3.ymin)>=30, {top,ymin:r3.ymin,cutY:r3.cutY}); } else ok('⑦段めくり図が開く',false); }
+ /* ⑨見せ方（§1638）：「線画／色付き／素地」を選べる。色付き＝層の面がその層の色、素地＝シートに質感の絵（プライマーは絵なし）で、絵のファイルが読める */
+ await p.evaluate(()=>{ const s=state.sect; s.closed=true; s.pts=[{x:0,y:0},{x:0.9,y:0},{x:0.9,y:0.3},{x:1.15,y:0.3},{x:1.15,y:-0.15},{x:0,y:-0.15}]; s.wp=[0,1,2]; });
+ for(const m of ['color','tex']){
+   await p.bringToFront();
+   const [pg]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), isoClick(p,m)]);
+   if(!pg){ ok('⑨'+m+'の段めくり図が開く', false); continue; }
+   await pg.waitForLoadState('load'); await pg.waitForTimeout(1200);
+   const r=await pg.evaluate(async()=>{ const P=[...document.querySelectorAll('pattern[id^="lyM"]')]; const used=[...document.querySelectorAll('svg path')].filter(e=>/url\(#lyM\d\)/.test(e.getAttribute('fill')||'')).length;
+     const info=P.map(pt=>{ const im=pt.querySelector('image'), rc=pt.querySelector('rect'); return {id:pt.id, img:im?im.getAttribute('href'):'', fill:rc?rc.getAttribute('fill'):''}; });
+     const ok2=[]; for(const x of info) if(x.img){ try{ const rs=await fetch(x.img); ok2.push(rs.ok); }catch(_){ ok2.push(false); } }
+     return {used, info, fetched:ok2}; });
+   if(m==='color') ok('⑨色付き：層の面3つがそれぞれ色の模様（白でない・絵なし）', r.used>=3&&r.info.length===3&&r.info.every(x=>!x.img&&x.fill&&x.fill!=='#fff'&&x.fill!=='#ffffff')&&new Set(r.info.map(x=>x.fill)).size===3, r);
+   else ok('⑨素地：シート2層に質感の絵（読める）・プライマーは絵なし', r.used>=3&&!r.info[0].img&&r.info[1].img&&r.info[2].img&&r.fetched.length===2&&r.fetched.every(Boolean), r);
+ }
  ok('JSエラーなし', !errs.length, errs.slice(0,3));
  await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○');
 })();

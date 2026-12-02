@@ -7054,7 +7054,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-02h';
+const NN_VER='2026-12-02i';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8932,7 +8932,12 @@ header button.nn-back.nn-backimg::after{
      ・塗り：面は白で塗りつぶして後ろの線を隠す（描く順＝躯体 → 下の層 → 上の層）。正面の切り口だけ模様
      ・層の厚さは誇張（1層 6mm）。名前は工法の層構成（layersOf）から取り、下地と端末の行は層として描かない
      ============================================================ */
-  window.nnSectIsoPDF=function(){
+  window.nnSectIsoPDF=function(mode){
+    /* ★§1638 見せ方（本人「色付きだったり、素地で表示できたりする？」「やってみて」）：'line'＝線画（今まで）／'color'＝色付き（層の色＋模様）／'tex'＝素地（3Dと同じ質感の絵を貼る） */
+    mode=(mode==='color'||mode==='tex')?mode:'line';
+    /* 色を明るく（t>0）・暗く（t<0） */
+    const shade=(hex,t)=>{ const m=/^#?([0-9a-f]{6})$/i.exec(hex||''); if(!m) return '#ddd'; const n=parseInt(m[1],16); let r=n>>16,g=(n>>8)&255,b=n&255;
+      const f=v=>Math.round(t>0?v+(255-v)*t:v*(1+t)); return '#'+[f(r),f(g),f(b)].map(v=>Math.max(0,Math.min(255,v)).toString(16).padStart(2,'0')).join(''); };
     const s=state.sect;
     if(!s||!s.closed||s.pts.length<3){ toast('先に断面の輪郭を描いて、始点をタップして閉じてください'); return; }
     const WPs=(s.wp||[]); if(!WPs.length){ toast('「🛡防水層」で防水層を巻く辺を選んでください'); return; }
@@ -9009,8 +9014,9 @@ header button.nn-back.nn-backimg::after{
     /* DF は縮尺を決める前に決めてある。ここから下の形は、見出しの下の線から下・図枠の内側だけに描く */
     A.S.push('<defs><clipPath id="isoClip"><rect x="'+(SH.ax0)+'" y="'+(SH.ay0+15)+'" width="'+(AW)+'" height="'+(AH-15-31)+'"/></clipPath></defs><g clip-path="url(#isoClip)">');
     /* 1) 躯体 */
-    sweep(P,true,0,DF,'#fff');
-    A.pl(P.map(p=>G(p.x,p.y,0)), 'url(#kzc)', LW, '#111', null, true);
+    const BODY=mode==='line'?'#fff':(mode==='color'?'#e9e6df':'url(#kzT)'), FRONT=mode==='line'?'url(#kzc)':(mode==='color'?'url(#kzcC)':'url(#kzcT)');
+    sweep(P,true,0,DF,BODY);
+    A.pl(P.map(p=>G(p.x,p.y,0)), FRONT, LW, '#111', null, true);
     /* 2) キャント材（入隅の三角） */
     cants.forEach(c=>{ sweep(c,true,Z0*0.5,DF,'#fff'); A.pl(c.map(p=>G(p.x,p.y,Z0*0.5)),'url(#cant)',LW,'#111',null,true); });
     /* 3) 防水層：下から。層 k は 内側 k*TH 〜 外側 (k+1)*TH、奥行き z0=Z0+k*STEP 〜 DF */
@@ -9020,17 +9026,17 @@ header button.nn-back.nn-backimg::after{
       /* 上の面（外側の道筋）を描く */
       for(let i=0;i+1<out.length;i++){ const a=out[i], b=out[i+1], dx=b.x-a.x, dy=b.y-a.y, l=Math.hypot(dx,dy)||1, nx=(dy/l)*sgn, ny=(-dx/l)*sgn;
         if(!(ny>0.3||nx<-0.3)) continue;
-        A.pl([G(a.x,a.y,za),G(b.x,b.y,za),G(b.x,b.y,DF),G(a.x,a.y,DF)], PAT[k%PAT.length], LW, '#111', null, true); }
+        A.pl([G(a.x,a.y,za),G(b.x,b.y,za),G(b.x,b.y,DF),G(a.x,a.y,DF)], mode==='line'?PAT[k%PAT.length]:'url(#lyM'+k+')', LW, '#111', null, true); }
       /* 切り口（めくった端） */
-      A.pl(inn.concat(out.slice().reverse()).map(p=>G(p.x,p.y,za)), '#fff', LW, '#111', null, true);
+      A.pl(inn.concat(out.slice().reverse()).map(p=>G(p.x,p.y,za)), mode==='line'?'#fff':shade(L[2],-0.18), LW, '#111', null, true);
       bands.push({k,za,zb:(k+1<LS.length?Z0+(k+1)*STEP:D),out,name:L[0],sub:L[1]}); });
     /* 3b) ★§1632 手前に出たコンクリート（アゴなど、防水層を巻かない面）と正面の切り口を、層の上から描き直す。
        見る向き（左・上・手前）から見て、これらは層より必ず手前にある（層はみな z>0 で始まり、躯体の外側の低い所にある）。
        前は躯体を先に描いて層をあとから描いたので、アゴの裏の立上りの層がアゴの前面に重なって見えていた */
     { const vis=[]; for(let i=0;i<NP;i++){ if(WP.has(i)) continue; const e=E(i); if(e.ny>0.5||e.nx<-0.5) vis.push(e); }
       vis.sort((p,q)=>((q.a.y+q.b.y)-(q.a.x+q.b.x))-((p.a.y+p.b.y)-(p.a.x+p.b.x)));
-      vis.forEach(e=>A.pl([G(e.a.x,e.a.y,0),G(e.b.x,e.b.y,0),G(e.b.x,e.b.y,DF),G(e.a.x,e.a.y,DF)],'#fff',LW,'#111',null,true));
-      A.pl(P.map(p=>G(p.x,p.y,0)), 'url(#kzc)', LW, '#111', null, true); }
+      vis.forEach(e=>A.pl([G(e.a.x,e.a.y,0),G(e.b.x,e.b.y,0),G(e.b.x,e.b.y,DF),G(e.a.x,e.a.y,DF)],BODY,LW,'#111',null,true));
+      A.pl(P.map(p=>G(p.x,p.y,0)), FRONT, LW, '#111', null, true); }
     A.S.push('</g>');
     /* 4) 名前：田島の図のように、層の名前は見えている面（めくった帯）の上に直接書く（引出線なし）。
        細い物（キャント材）と躯体だけ短い引出線（斜め8mm＋水平4mm） */
@@ -9058,7 +9064,20 @@ header button.nn-back.nn-backimg::after{
       +'<pattern id="ly3" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="2.4" fill="#fff"/><path d="M0,0 V2.4 M0,0 H2.4" stroke="#aaa" stroke-width="0.1"/></pattern>'
       +'<pattern id="ly4" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><rect width="1.6" height="1.6" fill="#fff"/><circle cx="0.8" cy="0.8" r="0.18" fill="#777"/></pattern>'
       +'<pattern id="ly5" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#fff"/></pattern>';
-    openSheet(svgWrap(SH, KZC, A.S), A3, (plFill().title||'防水施工')+' 施工手順図');
+    /* ★§1638 色付き・素地の模様。色は層構成の色（L[2]）。素地は3Dと同じ質感の絵（textures/）。絵の場所は別窓でも読めるように絶対URL */
+    let MD='';
+    if(mode!=='line'){
+      const T=n=>new URL('textures/'+n, location.href).href;
+      const texOf=nm=>/プライマー|接着剤|断熱/.test(nm)?'':/砂付|上層|仕上|露出/.test(nm)?'roof_as_new_c.jpg':/塩ビ|ビニル|高分子|ゴム/.test(nm)?'roof_vinyl_c.jpg':/トップコート|塗料|ウレタン|塗膜/.test(nm)?'roof_coat_c.jpg':/押え|保護|コンクリート/.test(nm)?'roof_osae_c.jpg':/シート|ルーフィング|通気|緩衝|改質|アスファルト/.test(nm)?'roof_as_aged_c.jpg':'';
+      const motif=['<circle cx="1.5" cy="1.5" r="0.22" fill="#0005"/>','<path d="M0,0.5 H3 M0,2 H3" stroke="#0004" stroke-width="0.12"/>','<path d="M0.4,0.6 h1.2 v1.2 h1.2" fill="none" stroke="#0004" stroke-width="0.12"/>','<path d="M0,0 L3,3 M3,0 L0,3" stroke="#0003" stroke-width="0.1"/>','<circle cx="0.8" cy="0.8" r="0.18" fill="#0005"/><circle cx="2.3" cy="2.2" r="0.18" fill="#0005"/>',''];
+      LS.forEach((L,k)=>{ const tx=mode==='tex'?texOf(L[0]):'';
+        if(tx) MD+='<pattern id="lyM'+k+'" width="36" height="36" patternUnits="userSpaceOnUse"><image href="'+T(tx)+'" x="0" y="0" width="36" height="36" preserveAspectRatio="none"/></pattern>';
+        else MD+='<pattern id="lyM'+k+'" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="'+shade(L[2],mode==='color'?0.25:0.1)+'"/>'+(mode==='color'?motif[k%motif.length]:'')+'</pattern>'; });
+      MD+='<pattern id="kzcC" width="70" height="70" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect x="-1" y="-1" width="72" height="72" fill="#d9d6ce"/><path d="M0,0 V70 M0.8,0 V70 M1.6,0 V70" stroke="#8c887e" stroke-width="0.12"/></pattern>';
+      MD+='<pattern id="kzT" width="60" height="30" patternUnits="userSpaceOnUse"><image href="'+T('concrete_color.jpg')+'" x="0" y="0" width="60" height="30" preserveAspectRatio="none"/></pattern>';
+      MD+='<pattern id="kzcT" width="60" height="30" patternUnits="userSpaceOnUse"><image href="'+T('concrete_color.jpg')+'" x="0" y="0" width="60" height="30" preserveAspectRatio="none"/><path d="M0,30 L30,0 M30,30 L60,0" stroke="#0003" stroke-width="0.15"/></pattern>';
+    }
+    openSheet(svgWrap(SH, KZC+MD, A.S), A3, (plFill().title||'防水施工')+' 施工手順図'+(mode==='color'?'（色付き）':mode==='tex'?'（素地）':''));
   };
 
   window.nnSectDrawPDF=function(){
@@ -9614,7 +9633,18 @@ document.getElementById('sec_poly').addEventListener('change',function(){
   selE=-1; fillSelects(); nnSecDraw(); });
 document.getElementById('sec_3d').addEventListener('click',()=>{ if(window.nnSec3D)nnSec3D(); });
 document.getElementById('sec_edge').addEventListener('change',function(){ selE=+this.value; nnSecDraw(); });
-document.getElementById('sec_iso').addEventListener('click',()=>{ if(window.nnSectIsoPDF) nnSectIsoPDF(); });
+/* ★§1638 段めくり図は「線画／色付き／素地」を選んで出す（見本の窓 §1634 と同じ作り） */
+document.getElementById('sec_iso').addEventListener('click',()=>{
+  const old=document.getElementById('nnIsoModeDlg'); if(old){ old.remove(); return; }
+  const btn=document.getElementById('sec_iso'), q=btn.getBoundingClientRect(), z=(window.nnPZ||1);
+  const d=document.createElement('div'); d.id='nnIsoModeDlg'; d.className='nnSdPick';
+  d.innerHTML='<b>段めくり図</b><button type="button" data-m="line" class="on">線画</button><button type="button" data-m="color">色付き</button><button type="button" data-m="tex">素地（質感）</button>';
+  d.style.cssText='position:fixed;z-index:10050;left:0;top:'+Math.round((q.bottom+4)/z)+'px;';
+  document.body.appendChild(d);
+  { const vw=document.documentElement.clientWidth/z, w=d.offsetWidth; d.style.left=Math.round(Math.max(4, Math.min(q.left/z, vw-w-4)))+'px'; }
+  d.querySelectorAll('button').forEach(b=>b.onclick=()=>{ d.remove(); if(window.nnSectIsoPDF) nnSectIsoPDF(b.dataset.m); });
+  setTimeout(()=>{ const off=e=>{ if(!d.contains(e.target)&&e.target!==btn){ d.remove(); document.removeEventListener('pointerdown',off,true); } }; document.addEventListener('pointerdown',off,true); },0);
+});
 document.getElementById('sec_pdf').addEventListener('click',()=>{
   if(freeMode()){ if(window.nnSectDrawPDF) nnSectDrawPDF(); return; }
   if(window.nnSectionPDF) nnSectionPDF();
@@ -13814,10 +13844,10 @@ function sample(){
 }
 window.nnSdSample=sampleApply;
 { const st=document.createElement('style'); st.textContent=
-  '#nnSdSampleDlg{display:flex;gap:6px;align-items:center;background:#fff;border:2px solid var(--green-deep,#1c6b3c);padding:5px 6px;box-shadow:0 3px 0 rgba(0,0,0,.25);font-size:13px;}'
- +'#nnSdSampleDlg b{font-size:12px;color:var(--green-deep,#1c6b3c);margin-right:2px;white-space:nowrap;}'
- +'#nnSdSampleDlg button{font:inherit;font-weight:800;padding:5px 10px;border:2px solid var(--green-deep,#1c6b3c);background:#fff;color:#1c6b3c;cursor:pointer;white-space:nowrap;min-height:32px;}'
- +'#nnSdSampleDlg button.on{background:#ffe46b;color:#3d3208;border-color:#a87f00;}'
+  '#nnSdSampleDlg,#nnIsoModeDlg{display:flex;gap:6px;align-items:center;background:#fff;border:2px solid var(--green-deep,#1c6b3c);padding:5px 6px;box-shadow:0 3px 0 rgba(0,0,0,.25);font-size:13px;}'
+ +'#nnIsoModeDlg b,#nnSdSampleDlg b{font-size:12px;color:var(--green-deep,#1c6b3c);margin-right:2px;white-space:nowrap;}'
+ +'#nnIsoModeDlg button,#nnSdSampleDlg button{font:inherit;font-weight:800;padding:5px 10px;border:2px solid var(--green-deep,#1c6b3c);background:#fff;color:#1c6b3c;cursor:pointer;white-space:nowrap;min-height:32px;}'
+ +'#nnIsoModeDlg button.on,#nnSdSampleDlg button.on{background:#ffe46b;color:#3d3208;border-color:#a87f00;}'
  +'html[data-nnphone="1"] #nnSdSampleDlg{flex-wrap:wrap;max-width:calc(100vw - 8px);box-sizing:border-box;}';
   document.head.appendChild(st); }
 
