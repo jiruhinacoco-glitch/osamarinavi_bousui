@@ -50,6 +50,19 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
      return {lastLy,lastKz}; });
    ok('⑥アゴあり：アゴ（コンクリートの正面）は層のあとに描く＝手前に見える', r2.lastKz>r2.lastLy&&r2.lastLy>=0, r2); }
  else ok('⑥アゴありの段めくり図が開く', false);
+ /* ⑦奥行き（§1635）：形は めくりの部分より奥へ続き（奥の端まで）、その奥の端も図の枠の中に入る（切れない） */
+ { const [np3]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}).catch(()=>null), p.click('#sec_iso')]);
+   if(np3){ await np3.waitForLoadState('load'); await np3.waitForTimeout(1200);
+     const r3=await np3.evaluate(()=>{ const svg=document.querySelector('svg'); const fr=[...svg.querySelectorAll('rect')].sort((a,b)=>(+b.getAttribute('width'))*(+b.getAttribute('height'))-(+a.getAttribute('width'))*(+a.getAttribute('height')))[0];
+       const X0=+fr.getAttribute('x'), Y0=+fr.getAttribute('y'), X1=X0+(+fr.getAttribute('width')), Y1=Y0+(+fr.getAttribute('height'));
+       const ps=[...svg.querySelectorAll('path')].filter(e=>/url\(#ly\d\)/.test(e.getAttribute('fill')||''));
+       const num=d=>(d.match(/-?\d+(\.\d+)?/g)||[]).map(Number); let xs=[],ys=[];
+       ps.forEach(e=>{ const a=num(e.getAttribute('d')); for(let k=0;k+1<a.length;k+=2){ xs.push(a[k]); ys.push(a[k+1]); } });
+       /* 層の帯の奥行き（紙の上の斜めの長さ）：いちばん上の層の帯の、手前の切り口から奥の端まで */
+       const cuts=[]; const all=[...svg.querySelectorAll('path')]; all.forEach((e,i)=>{ if(/url\(#ly\d\)/.test(e.getAttribute('fill')||'')){ const nx=all[i+1]; if(nx&&nx.getAttribute('fill')==='#fff') cuts.push(nx); } });
+       return {inside: Math.min(...xs)>=X0&&Math.max(...xs)<=X1&&Math.min(...ys)>=Y0&&Math.max(...ys)<=Y1, ymin:Math.round(Math.min(...ys)), cutY:cuts.length?Math.round(Math.min(...num(cuts[cuts.length-1].getAttribute('d')).filter((v,k)=>k%2))):0}; });
+     /* 上の層の切り口から奥の端まで（紙の上で上下に）30mm 以上続く＝めくりの所で終わらない */
+     ok('⑦奥へ続き（上の層の切り口から奥の端まで紙の上で30mm以上）、奥の端も図の中に入る', r3.inside&&(r3.cutY-r3.ymin)>=30, r3); } else ok('⑦段めくり図が開く',false); }
  ok('JSエラーなし', !errs.length, errs.slice(0,3));
  await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○');
 })();
