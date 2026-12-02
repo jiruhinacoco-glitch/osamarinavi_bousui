@@ -14,7 +14,9 @@
     function add(f,d){if(d<.035)candidates.push({pk:{p:pi,r:ring.r,e:i,f},d});}
     if(n.y>.98&&hh>0&&cross>=-.015&&cross<=th+.02)add('top',Math.abs(w.y-top-(ed.ago?0:.012)));
     if(Math.abs(n.y)<.02){if(inward<-.99)add('out',Math.abs(cross));if(inward>.99&&hh>0&&w.y<=nnWallLv(p)+hh+.015)add('in',Math.abs(cross-th));
-     if(Math.abs(along)>.999&&hh>0&&cross>=-.01&&cross<=th+(ed.ago?Math.max(.05,(ed.agoD||100)/1000):0)+.02){const edge=jc.eds[i];if(edge){for(const [f,start] of [['endA',true],['endB',false]]){if((start&&along>0)||(!start&&along<0))continue;const end=jc.jointH(jc.eds[(i+(start?N-1:1))%N],edge,start?edge.a:edge.b,0,start?-1:1);add(f,Math.abs((w.x-end.x)*ux+(w.z-end.y)*uz));}}}
+     if(Math.abs(along)>.999&&hh>0&&cross>=-.01&&cross<=th+(ed.ago?Math.max(.05,(ed.agoD||100)/1000):0)+.02){const edge=jc.eds[i];if(edge){for(const [f,start] of [['endA',true],['endB',false]]){if((start&&along>0)||(!start&&along<0)){
+      /* §1659 高い壁が角まで伸びるとき、となりの低い壁より上に出た角の面（辺の向きを向く）も、その壁の小口として選ぶ（本人「側面全体が選択されるはず」） */
+      const j=(i+(start?N-1:1))%N,en=ek(ring.edges[j]),hN=(en.h||0)/1000,eg=jc.eds[j];if(!eg||hN>=hh||w.y<=nnWallLv(p)+hN+.003)continue;const end2=jc.jointH(eg,edge,start?edge.a:edge.b,0,start?-1:1),tE=Math.abs((w.x-end2.x)*ux+(w.z-end2.y)*uz);add(f,Math.abs(tE-nnWallTh(en)));continue;}const end=jc.jointH(jc.eds[(i+(start?N-1:1))%N],edge,start?edge.a:edge.b,0,start?-1:1);add(f,Math.abs((w.x-end.x)*ux+(w.z-end.y)*uz));}}}
     }
     if(n.y>.1&&n.y<.98&&inward>.1&&hh>0){const ch=ed.ch!=null?Math.max(.002,Math.min(ed.ch/1000,th*.98,hh*.98)):Math.min(.02,th*.25,hh*.25);add('cham',Math.abs(cross+w.y-(th+nnWallLv(p)+hh-ch+.012))/Math.SQRT2);}
    });
