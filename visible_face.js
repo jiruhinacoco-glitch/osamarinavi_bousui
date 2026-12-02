@@ -13,13 +13,16 @@
     if(t< -th-1e-3||t>L+th+1e-3)return;
     function add(f,d){if(d<.035)candidates.push({pk:{p:pi,r:ring.r,e:i,f},d});}
     if(n.y>.98&&hh>0&&cross>=-.015&&cross<=th+.02)add('top',Math.abs(w.y-top-(ed.ago?0:.012)));
-    if(Math.abs(n.y)<.02){if(inward<-.99)add('out',Math.abs(cross));if(inward>.99&&hh>0)add('in',Math.abs(cross-th));
+    if(Math.abs(n.y)<.02){if(inward<-.99)add('out',Math.abs(cross));if(inward>.99&&hh>0&&w.y<=nnWallLv(p)+hh+.015)add('in',Math.abs(cross-th));
      if(Math.abs(along)>.999&&hh>0&&cross>=-.01&&cross<=th+(ed.ago?Math.max(.05,(ed.agoD||100)/1000):0)+.02){const edge=jc.eds[i];if(edge){for(const [f,start] of [['endA',true],['endB',false]]){if((start&&along>0)||(!start&&along<0))continue;const end=jc.jointH(jc.eds[(i+(start?N-1:1))%N],edge,start?edge.a:edge.b,0,start?-1:1);add(f,Math.abs((w.x-end.x)*ux+(w.z-end.y)*uz));}}}
     }
     if(n.y>.1&&n.y<.98&&inward>.1&&hh>0){const ch=ed.ch!=null?Math.max(.002,Math.min(ed.ch/1000,th*.98,hh*.98)):Math.min(.02,th*.25,hh*.25);add('cham',Math.abs(cross+w.y-(th+nnWallLv(p)+hh-ch+.012))/Math.SQRT2);}
    });
   }
-  candidates.sort((a,b)=>a.d-b.d||a.pk.r-b.pk.r||a.pk.e-b.pk.e);return candidates[0]?.pk||null;
+  /* §1659 本人「面選択で小口（端の面）が一部しか選ばれない」：低い壁の内側の面と、高い壁の小口が同じ平面にあると同点になり、辺の番号順で低い壁の面に取られていた。
+    → 内側の面はその壁の高さまでだけ。同点（0.1mm以内）なら小口を先にする */
+  const endR=c=>/^end/.test(c.pk.f)?0:1;
+  candidates.sort((a,b)=>(Math.abs(a.d-b.d)>1e-4?a.d-b.d:0)||endR(a)-endR(b)||a.d-b.d||a.pk.r-b.pk.r||a.pk.e-b.pk.e);return candidates[0]?.pk||null;
  }
  function refresh(){if(group===T.group&&revision===window.nnSurfaceRevision)return;group=T.group;revision=window.nnSurfaceRevision;entries=[];byMesh=new WeakMap();ringCache.clear();T.group.updateMatrixWorld(true);
   T.group.traverse(mesh=>{if(!window.nnPaintMeshVisible||!nnPaintMeshVisible(mesh)||mesh.userData.nnRoofOwner==null)return;const g=mesh.geometry,at=g?.attributes.position;if(!at)return;const index=g.index,count=index?index.count:at.count,list=[];
