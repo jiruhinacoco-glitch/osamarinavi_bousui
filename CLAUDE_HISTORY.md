@@ -25322,3 +25322,7 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   ③離した合図は pointerup／mouseup／touchend のどれか1つで終える＋マウスを動かしたときボタンが離れていたら（buttons===0）そこで終える。
   ④断面の線は画面の px で固定（`vector-effect="non-scaling-stroke"`）：外形2px・防水層3px・寸法線と引き出し線1px・斜線は細く。前は外形が約11pxあった。
   ★内蔵ブラウザの自動操作では通っても、本人のブラウザ（実際のマウス）では通らないことがある。受け口は1本の合図に頼らない。
+- 2026-12-03j：本人の画面で「辺に当たりませんでした」（離した合図は i で届くようになった）。原因はマウス位置→図面の座標の換算：
+  自前で「見た目の幅÷offsetWidth」で割っていたが、本人のPCの画面倍率では作図（`updMouse`＝キャンバスの画素数÷devicePixelRatio÷見た目の幅）とずれた。
+  ★作図と同じ `updMouse` を呼んで `mouse.rawx/rawy` を使う。線の絵も作図と同じ `gx2px`、svg の viewBox はキャンバスの画素数÷dpr。
+  ★内蔵ブラウザ（倍率1）では両方の換算が同じ値になるので、ずれが見えない。新しく座標を換算するときは、自前で書かず作図の関数を使う。

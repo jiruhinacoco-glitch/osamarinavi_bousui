@@ -7056,7 +7056,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-03i';
+const NN_VER='2026-12-03j';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -35424,6 +35424,10 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
   function cpx(e){ var r=cv.getBoundingClientRect(), k=(cv.offsetWidth>0)?r.width/cv.offsetWidth:1; k=k||1;
     return {x:(e.clientX-r.left)/k, y:(e.clientY-r.top)/k}; }
   function g(p){ return {x:(p.x-ox)/cellPx, y:(p.y-oy)/cellPx}; }
+  /* ★2026-12-03j 本人の画面で「辺に当たりませんでした」：自前の換算（見た目の幅÷offsetWidth）が、本人のPCの画面倍率では作図とずれた。
+     作図の線を引くときと同じ updMouse（キャンバスの中の画素数÷devicePixelRatio÷見た目の幅）で図面の座標を出す＝作図で打てる所なら必ず当たる */
+  function gp(e){ var q=e.touches?(e.touches[0]||e.changedTouches&&e.changedTouches[0]):e;
+    try{ updMouse(q); return {x:mouse.rawx, y:mouse.rawy}; }catch(_){ return g(cpx(q)); } }
   function start(){
     try{ if(typeof tab!=='undefined' && tab!=='zu') setTab('zu'); }catch(_){}
     try{ if(window.nnDrawStop) nnDrawStop(); }catch(_){}      /* ★§1646 本人の画面で線を引いても開かなかった：描く道具が生きていると、そちらが入力を取る */
@@ -35461,19 +35465,22 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     var q=e.touches?e.touches[0]:e, r=cv.getBoundingClientRect();
     return !!q && q.clientX>=r.left && q.clientX<=r.right && q.clientY>=r.top && q.clientY<=r.bottom; }
   function down(e){ if(!isCv(e)) return; e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault();
-    var p=cpx(e.touches?e.touches[0]:e); drag={a:p, b:p}; paint(); }
+    var p=gp(e); drag={a:p, b:p}; paint(); }
   function move(e){ if(!on||!drag) return; e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault();
     if(e.pointerType==='mouse' && e.buttons===0){ up(e); return; }     /* ボタンはもう離れている＝離した合図が届かなかった（本人の画面で線が残ったまま） */
-    drag.b=cpx(e.touches?e.touches[0]:e); paint(); }
+    drag.b=gp(e); paint(); }
   function up(e){ if(!on||!drag) return; e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault();
     var a=drag.a, b=drag.b; drag=null; paint();
-    if(Math.hypot(b.x-a.x,b.y-a.y)<8){ msg('パラペットを横切るように、線を引いてください'); return; }
-    var c=hit(g(a),g(b));
+    if(Math.hypot(b.x-a.x,b.y-a.y)*cellPx<8){ msg('パラペットを横切るように、線を引いてください'); return; }
+    var c=hit(a,b);
     if(!c){ msg('辺に当たりませんでした。屋根のふち（パラペット）を横切るように引いてください'); return; }
     stop(); open(c); }
   function block(e){ if(isCv(e)||(on&&drag)){ e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault(); } }
-  function paint(){ if(!svgL) return; svgL.innerHTML=drag?('<line x1="'+drag.a.x+'" y1="'+drag.a.y+'" x2="'+drag.b.x+'" y2="'+drag.b.y+'" stroke="#e6005c" stroke-width="5" stroke-linecap="round"/>'
-    +'<circle cx="'+drag.a.x+'" cy="'+drag.a.y+'" r="5" fill="#e6005c"/>'):''; }
+  function paint(){ if(!svgL) return;
+    var vw=cv.width/(window.devicePixelRatio||1), vh=cv.height/(window.devicePixelRatio||1); svgL.setAttribute('viewBox','0 0 '+vw+' '+vh); svgL.setAttribute('preserveAspectRatio','none');
+    if(!drag){ svgL.innerHTML=''; return; }
+    var ax=gx2px(drag.a.x), ay=gy2px(drag.a.y), bx=gx2px(drag.b.x), by=gy2px(drag.b.y);
+    svgL.innerHTML='<line x1="'+ax+'" y1="'+ay+'" x2="'+bx+'" y2="'+by+'" stroke="#e6005c" stroke-width="5" stroke-linecap="round"/><circle cx="'+ax+'" cy="'+ay+'" r="5" fill="#e6005c"/>'; }
   ['pointerdown'].forEach(function(t){ window.addEventListener(t,down,true); });
   ['pointermove'].forEach(function(t){ window.addEventListener(t,move,{capture:true,passive:false}); });
   ['pointerup','pointercancel','mouseup','touchend','touchcancel'].forEach(function(t){ window.addEventListener(t,up,true); });   /* 離した合図はどれか1つ届けば終える（2回目は drag が空なので何もしない） */
