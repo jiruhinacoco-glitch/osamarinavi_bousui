@@ -7056,7 +7056,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-03u';
+const NN_VER='2026-12-03v';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -9752,7 +9752,7 @@ window.nnSecDraw=function(){
   note.textContent='立上り '+HH+'mm ／ 天端 '+(KABE?'—':WW+'mm')+(AGO?'＋アゴ'+AGD:'')+'　'+t.lb;
 
   /* 図の範囲（mm）。原点＝入隅（平場と立上りの交わり） */
-  const PL=900, SLAB=150, CAP=40, BRK=420;          /* 平場の長さ・スラブ厚・笠木・破断線までの深さ */
+  const PL=600, SLAB=150, CAP=40, BRK=290;          /* 平場の長さ・スラブ厚・笠木・破断線までの深さ。★§1649 本人「本当にこれが見やすいのか」：図が小さかった → 平場900→600・下280→290（壁は下へ250） */
   /* ★2026-08-30f アゴは屋根側（−x）へ張り出す厚いハンチ（納まり図の実測§255）。
      壁の上端が195mm上がるので、上の余白もそのぶん足す */
   const AGH=AGO?(AGT+25):0;
@@ -9788,16 +9788,18 @@ window.nnSecDraw=function(){
      図の左端 x0 を padL に合わせるには x0*K のぶんを引いておく（引き忘れると図が画面外に出る）。 */
   const ox=padL-x0*K+((W-padL-padR)-(x1-x0)*K)/2;
   const oy=padT+y1*K+((Hh-padT-padB)-(y1-y0)*K)/2;
-  const X=mm=>ox+mm*K, Y=mm=>oy-mm*K;
+  /* ★2026-12-03u（§1649）本人「矩計図作成の断面図も田島の図面に合わせる」。田島の図（asr-1-5／2-3）は壁が左・平場が右 → 左右を反転（同じ範囲の中で鏡写し） */
+  const X=mm=>ox+(x0+x1-mm)*K, Y=mm=>oy-mm*K;
 
-  const bodyC=dark?'#33414e':'#d9d5cc', bodyE=dark?'#5a6b7a':'#8d9298';
+  const bodyC=dark?'#1f2a33':'#fff', bodyE=dark?'#c9d6de':'#111';      /* §1649 塗りなし（紙の色）・外形は黒の細線 */
   const ink=dark?'#dbe7ee':'#233';
-  const dimC=dark?'#7cc0ff':'#14449c';
+  const dimC=dark?'#dbe7ee':'#222';                                    /* §1649 寸法は黒（田島と同じ） */
 
-  /* --- 躯体（スラブ＋パラペット。下端は破断線） --- */
-  cS.fillStyle=bodyC; cS.strokeStyle=bodyE; cS.lineWidth=1.2;
-  cS.beginPath();
-  cS.moveTo(X(-PL),Y(0)); cS.lineTo(X(0),Y(0));
+  /* --- 躯体（スラブ＋パラペット）。★§1649 田島の図と同じ：塗りなし・右上がりの細線2本ひと組をまばらに・壁は下へ続ける・切った所は線を引かない --- */
+  const BP=[[-PL,0],[0,0]];
+  const _bl={moveTo:function(){}, lineTo:function(x,y){ BP.push([x,y]); }};
+  const _X0=X, _Y0=Y;
+  { const X=mm=>mm, Y=mm=>mm, cS=_bl;
   if(!KABE&&AGO){
     /* ★2026-08-30f アゴの輪郭（納まり図§255）：立上り→アゴ裏→水切りの段差→
        先端の下面→たれ壁170→先端上の面取り→上面の勾配25→天端 */
@@ -9809,27 +9811,31 @@ window.nnSecDraw=function(){
     cS.lineTo(X(-(AGD-20)),Y(HH+AGT));
     cS.lineTo(X(0),Y(HH+AGT+25));
     cS.lineTo(X(WW),Y(HH+AGT+25));
-    cS.lineTo(X(WW),Y(-SLAB));
   }
-  else if(!KABE){ cS.lineTo(X(0),Y(HH)); cS.lineTo(X(WW),Y(HH)); cS.lineTo(X(WW),Y(-SLAB)); }
-  else { cS.lineTo(X(0),Y(HH+900)); cS.lineTo(X(220),Y(HH+900)); cS.lineTo(X(220),Y(-SLAB)); }
-  cS.lineTo(X(-PL),Y(-SLAB));
-  cS.closePath(); cS.fill(); cS.stroke();
-  /* ★破断線＝躯体の左端に、スラブの厚みの範囲でギザギザを描く（この先は省略、の意味）。
-     躯体の外に飛び出させないこと（図面として意味が変わってしまう）。 */
-  cS.strokeStyle=bodyE; cS.lineWidth=1.5; cS.beginPath();
-  cS.moveTo(X(-PL), Y(0));
-  let sgn=1;
-  for(let yy=0; yy>-SLAB; yy-=SLAB/4){ cS.lineTo(X(-PL)+sgn*6, Y(yy-SLAB/8)); sgn=-sgn; }
-  cS.lineTo(X(-PL), Y(-SLAB));
-  cS.stroke();
+  else if(!KABE){ cS.lineTo(X(0),Y(HH)); cS.lineTo(X(WW),Y(HH)); }
+  else { cS.lineTo(X(0),Y(HH+900)); cS.lineTo(X(220),Y(HH+900)); }
+  }
+  const WB=KABE?220:WW, YB=-SLAB-250;          /* 壁は床スラブの下へ250mm 続けて、そこで切る */
+  BP.push([WB,YB]); const nTop=BP.length;      /* ここまでが外形の線（上側）。次の [WB,YB]→[0,YB] は切った所 */
+  BP.push([0,YB],[0,-SLAB],[-PL,-SLAB]);       /* 天井側の線。最後の [-PL,-SLAB]→[-PL,0] も切った所 */
+  cS.beginPath(); BP.forEach((q,i)=>i?cS.lineTo(X(q[0]),Y(q[1])):cS.moveTo(X(q[0]),Y(q[1]))); cS.closePath();
+  cS.fillStyle=bodyC; cS.fill();
+  { cS.save(); cS.clip();
+    let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9; BP.forEach(q=>{ const xx=X(q[0]), yy=Y(q[1]); a0=Math.min(a0,xx); a1=Math.max(a1,xx); b0=Math.min(b0,yy); b1=Math.max(b1,yy); });
+    const hh=b1-b0, sp=Math.max(30, 450*K);
+    cS.strokeStyle=dark?'rgba(200,215,225,.6)':'#333'; cS.lineWidth=.7;
+    for(let d=-hh; d<a1-a0+hh; d+=sp){ for(const o of [0,3]){ cS.beginPath(); cS.moveTo(a0+d+o, b1); cS.lineTo(a0+d+o+hh, b0); cS.stroke(); } }
+    cS.restore(); }
+  cS.strokeStyle=bodyE; cS.lineWidth=1.1; cS.lineJoin='miter';
+  cS.beginPath(); for(let i=0;i<nTop;i++){ const q=BP[i]; i?cS.lineTo(X(q[0]),Y(q[1])):cS.moveTo(X(q[0]),Y(q[1])); } cS.stroke();
+  cS.beginPath(); for(let i=nTop+1;i<BP.length;i++){ const q=BP[i]; i>nTop+1?cS.lineTo(X(q[0]),Y(q[1])):cS.moveTo(X(q[0]),Y(q[1])); } cS.stroke();
 
   /* --- アゴ裏の端末（押え金物＋コーキング）。アゴの形そのものは躯体の輪郭で描いた --- */
   if(AGO){
     cS.fillStyle=dark?'#6b7a89':'#9aa2ab';
-    cS.fillRect(X(-6), Y(HH-4), 24*K, 40*K);          /* 押え金物（上端＝アゴ裏の4mm下） */
+    cS.fillRect(X(18), Y(HH-4), 24*K, 40*K);          /* 押え金物（上端＝アゴ裏の4mm下）。§1649 左右反転で左端は X(18) */
     cS.fillStyle=dark?'#caa66a':'#d8b477';
-    cS.fillRect(X(-8), Y(HH+4), 28*K, 10*K);          /* コーキング（アゴ裏との取り合い） */
+    cS.fillRect(X(20), Y(HH+4), 28*K, 10*K);          /* コーキング（アゴ裏との取り合い） */
   }
   /* ★2026-09-05h 既存の層（改修・かぶせ工法の想定）＝ 既存防水層／既存断熱材／押えコンクリート を厚みで描く（§290）。
      新規の防水はその上（HB）から立ち上がる。撤去して施工する場合は入口メニューの断熱を「なし」・既存防水を「不明」に。 */
@@ -9840,7 +9846,7 @@ window.nnSecDraw=function(){
     STK.forEach(l=>{ const tmm=Math.round(l.t*1000); if(tmm<=0) return;
       const col=(l.k==='ins')?(dark?'#8a7a3a':'#f0dfa8'):(l.k==='osae')?(dark?'#5b625c':'#cfd3cb'):(dark?'#2a2724':'#4a4440');
       cS.fillStyle=col; cS.strokeStyle=dark?'#889':'#6a6e66'; cS.lineWidth=.8;
-      cS.beginPath(); cS.rect(X(-PL), Y(acc+tmm), PL*K, tmm*K); cS.fill(); cS.stroke();
+      cS.beginPath(); cS.rect(X(0), Y(acc+tmm), PL*K, tmm*K); cS.fill(); cS.stroke();
       if(l.k==='osae'){ cS.fillStyle=dark?'#8a9089':'#8f948c'; for(let xx=-PL+18; xx<-6; xx+=26){ cS.beginPath(); cS.arc(X(xx), Y(acc+tmm*0.5), 1.4, 0, 7); cS.fill(); } }
       if(l.k==='ins'){ cS.strokeStyle=dark?'#b9a25a':'#b89a3c'; cS.lineWidth=.7; cS.beginPath();
         for(let xx=-PL; xx<0; xx+=24){ cS.moveTo(X(xx),Y(acc)); cS.lineTo(X(Math.min(0,xx+tmm)),Y(acc+tmm)); } cS.stroke(); }
@@ -9873,28 +9879,26 @@ window.nnSecDraw=function(){
   /* --- 笠木（アルミ）とシーリング（アゴのときは出さない） --- */
   if(!KABE && !AGO){
     cS.fillStyle=dark?'#6b7a89':'#9aa2ab'; cS.strokeStyle=dark?'#8b9aa9':'#6f7780'; cS.lineWidth=1;
-    cS.beginPath(); cS.rect(X(-35),Y(HH+CAP+18), (WW+70)*K, CAP*K); cS.fill(); cS.stroke();
+    cS.beginPath(); cS.rect(X(WW+35),Y(HH+CAP+18), (WW+70)*K, CAP*K); cS.fill(); cS.stroke();
     /* シーリング（笠木の下端・内側） */
     cS.fillStyle=dark?'#caa66a':'#d8b477';
-    cS.beginPath(); cS.rect(X(-35),Y(HH+18), 26*K, 18*K); cS.fill();
+    cS.beginPath(); cS.rect(X(-9),Y(HH+18), 26*K, 18*K); cS.fill();
   }
 
   /* ===== 寸法（数値はすべて横書き） ===== */
   const dimTx=(tx,x,y)=>{
     cS.font='800 12px sans-serif'; cS.textAlign='center'; cS.textBaseline='middle';
-    const w=cS.measureText(tx).width+10;
-    cS.fillStyle=TH.labBg; cS.fillRect(x-w/2,y-9,w,18);
-    cS.strokeStyle=dimC; cS.lineWidth=.9; cS.strokeRect(x-w/2,y-9,w,18);
+    cS.lineWidth=3; cS.strokeStyle=dark?'#1f2a33':'#fff'; cS.lineJoin='round'; cS.strokeText(tx,x,y);     /* §1649 枠はやめて白いふち（田島と同じく文字だけ） */
     cS.fillStyle=dimC; cS.fillText(tx,x,y); cS.textAlign='left'; cS.textBaseline='alphabetic';
   };
   const dot=(x,y)=>{ cS.beginPath(); cS.arc(x,y,2.6,0,7); cS.fillStyle=dimC; cS.fill(); };
   cS.strokeStyle=dimC; cS.lineWidth=1;
   /* 立上りH（左に縦の寸法線。★数値は横書きで線の左に置く） */
-  const hx=X(-PL)-14;
+  const hx=X(-260);      /* §1649 反転したので、平場の側（壁から260mm）に縦の寸法線 */
   cS.beginPath(); cS.moveTo(hx,Y(0)); cS.lineTo(hx,Y(HH)); cS.stroke();
   dot(hx,Y(0)); dot(hx,Y(HH));
   cS.beginPath(); cS.moveTo(hx,Y(0)); cS.lineTo(X(0),Y(0)); cS.moveTo(hx,Y(HH)); cS.lineTo(X(0),Y(HH)); cS.stroke();
-  dimTx('立上り H='+HH, hx+2, (Y(0)+Y(HH))/2);
+  dimTx('立上り H='+HH, hx+48, (Y(0)+Y(HH))/2);
   /* 天端W（上に横の寸法線） */
   if(!KABE&&WW>0){
     const wy=Y(HH+AGH+CAP+58);
@@ -9906,14 +9910,14 @@ window.nnSecDraw=function(){
       cS.beginPath(); cS.moveTo(X(-AGD),wy); cS.lineTo(X(0),wy); cS.stroke();
       dot(X(-AGD),wy);
       cS.beginPath(); cS.moveTo(X(-AGD),wy); cS.lineTo(X(-AGD),Y(HH+AGT-20)); cS.stroke();
-      dimTx('アゴ '+AGD, X(-AGD)-40, wy+2);
+      dimTx('アゴ '+AGD, X(-AGD)+40, wy+2);
     }
   }
   /* スラブ厚 */
-  const sx=X(-PL)+40;
+  const sx=X(-PL)-40;
   cS.beginPath(); cS.moveTo(sx,Y(0)); cS.lineTo(sx,Y(-SLAB)); cS.stroke();
   dot(sx,Y(0)); dot(sx,Y(-SLAB));
-  dimTx('スラブ t='+SLAB, sx+58, (Y(0)+Y(-SLAB))/2);
+  dimTx('スラブ t='+SLAB, sx-58, (Y(0)+Y(-SLAB))/2);
 
   /* ===== 引出線＋材料名（右に1列そろえる。文字は横書き） ===== */
   const items=[];
@@ -9927,7 +9931,7 @@ window.nnSecDraw=function(){
   if(HB>0){ let acc2=0; STK.forEach(l=>{ const tmm=Math.round(l.t*1000);
       items.push([l.n+' t='+tmm, -PL*0.72, acc2+tmm*0.5]); acc2+=tmm; }); }
   items.push(['コンクリート躯体', -PL*0.75, -SLAB*0.6]);
-  const list=lowH?items.filter((_,i)=>i<4):items;   /* 低い画面は主要な4つだけ */
+  const list=(lowH?items.filter((_,i)=>i<4):items).slice().sort((a,b)=>Y(a[2])-Y(b[2]));   /* 低い画面は主要な4つだけ。★§1649 指す場所の高さの順に並べる（線が交差しない） */
   const lx=W-padR+26;
   cS.font=(lowH?'700 11px':'700 12px')+' sans-serif'; cS.textBaseline='middle';
   list.forEach((it,i)=>{
