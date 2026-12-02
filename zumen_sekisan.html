@@ -7065,7 +7065,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-04k';
+const NN_VER='2026-12-04m';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -26984,6 +26984,7 @@ function cornerPartFaces(pi,ri,i,wMM,dMM,tMM,hMM,zMM){
 window.nnCornerPartTest=cornerPartFaces;
 window.nnSheetCornerDimensions=function(s){var p=s.part;return p&&p.kind==='corner'?cornerPartFaces(p.pi,p.ri,p.i,p.w,p.d,Math.round((s.t||.004)*1000),p.h,p.z).dimensions||[]:[];};
 window.nnSheetCurrentFaces=function(sheet){
+  try{if(window.nnSheetSizeRefit)nnSheetSizeRefit(sheet);}catch(_){}      /* §1659 建物の形が変わったら、覚えた位置から貼り直す */
   var list=sheet.faces||[],part=sheet.part;
   if(part&&part.kind==='corner'){
     var r=cornerPartFaces(part.pi,part.ri,part.i,part.w,part.d,Math.round((sheet.t||.004)*1000),part.h,part.z);
@@ -27152,7 +27153,7 @@ function faceArea(f){
 function polyArea2(P){ var a=0; for(var i=0;i<P.length;i++){ var q=P[i], r=P[(i+1)%P.length]; a+=q[0]*r[1]-r[0]*q[1]; } return Math.abs(a)/2; }
 function cornerUsage(s){var p=s.part;if(!p||p.kind!=='corner')return null;var r=cornerPartFaces(p.pi,p.ri,p.i,p.w,p.d,Math.round((s.t||.004)*1000),p.h,p.z);return r.usage||null;}
 window.nnSheetCornerUsage=cornerUsage;
-function sheetArea(s){var usage=cornerUsage(s);return usage?usage.coverage:(s.faces||[]).reduce(function(a,f){return a+faceArea(f);},0);}
+function sheetArea(s){try{if(window.nnSheetSizeRefit)nnSheetSizeRefit(s);}catch(_){}var usage=cornerUsage(s);return usage?usage.coverage:(s.faces||[]).reduce(function(a,f){return a+faceArea(f);},0);}
 window.nnSheetArea=sheetArea;
 window.nnSheetDel=function(i){ var A=sheets(); if(i<0||i>=A.length) return; A.splice(i,1); if(selIdx===i) selIdx=-1; else if(selIdx>i) selIdx--; after('防水層を1つ消しました'); };
 window.nnSheetSelect=function(i){ selIdx=(i>=0&&i<sheets().length)?i:-1; try{ dirty3d=true; build3D(); }catch(_){} renderBoxSoon(); };
@@ -27383,7 +27384,7 @@ function table(){
 var _rc=window.recalc;
 if(typeof _rc==='function' && !_rc._nnSheet){ window.recalc=function(){ var r=_rc.apply(this,arguments); try{ table(); }catch(_){} return r; }; window.recalc._nnSheet=1; }
 /* 寸法指定シート。実面を展開して長方形で切り、同じ面を予告と確定に使う。 */
-var sizeHit=null, sizeFaces=[], sizePointer=null;
+var sizeHit=null, sizeFaces=[], sizePointer=null, sizeAnc=null;
 function sizeMode(){return window.nnSheetMode&&nnSheetMode.kind==='size';}
 window.nnSheetSizeFaces=function(hit,wMM,dMM,angle){
   if(!hit||!hit.point)return [];
@@ -27500,6 +27501,64 @@ window.nnSheetSizeCornerAnchor=function(hit,w,d,angle){
   }
   return {hit:adjusted,half:Math.round(span*1000),angle:Math.round(Math.acos(Math.max(-1,Math.min(1,V(wall.n).dot(V(c.next.n)))))*180/Math.PI)};
 };
+/* ★2026-12-04m（§1659）本人「増し貼りがうまくできない。徹底的に直して」「増し貼りを貼ったあとに立上りを高くしたらバラバラになった」。
+   原因①：貼った形を「面ごとの切れ端」で保存していた。立上りを高くすると天端側の切れ端だけ新しい天端へ移り、壁側は元の高さに残る＝バラバラ。
+     → 貼った位置（どの面の・どこを押したか）も覚えておき、建物の形・見せる状態が変わったら、同じ手順で貼り直す（sizeRefit）。
+   原因②：入隅の近くを押しても、押した高さを中心にしていたので、床側が足りない・既存の層（断熱材など）があると壁の埋まった部分に貼られて床に届かなかった。
+     → 「角の中央に合わせる」のとき、押した所から床までが半分以内なら、入隅の線（床の高さ）を中心にする＝壁と床に半分ずつ。
+       床の分は床から、壁の分は壁から別々に貼って合わせる（床より下の壁＝埋まっている所には貼らない）。 */
+function sizeDeckY(pi,pt){
+  var m=pfMap(),best=null;
+  Object.keys(m).forEach(function(k){var F=m[k];if(F.actual||!F.id||F.id.pi!==pi||F.id.k!=='deck')return;
+    var n=V(F.n);if(Math.abs(n.y)<.5)return;var p=V(F.p),y=p.y-((pt.x-p.x)*n.x+(pt.z-p.z)*n.z)/n.y;
+    var d=new THREE.Vector3(pt.x,y,pt.z).sub(p),q=[d.dot(V(F.u)),d.dot(V(F.v))];
+    if(!surfaceAllowed2(surfaceContours(F),q,.06))return;
+    if(best===null||Math.abs(y-pt.y)<Math.abs(best-pt.y))best=y;});
+  return best;
+}
+function sizeBuild(hit,w,d,angle,center){
+  var res={faces:[],anchor:null,fl:false,anc:null};
+  if(!hit||!hit.point)return res;
+  var root0=nnPaintAt(hit.point,hit.n);
+  if(root0&&!root0.actual){var d0=hit.point.clone().sub(V(root0.p));res.anc={id:Object.assign({},root0.id),q:[d0.dot(V(root0.u)),d0.dot(V(root0.v))]};}
+  var anchor=center!==false?nnSheetSizeCornerAnchor(hit,w,d,angle):null,h2=anchor?anchor.hit:hit;res.anchor=anchor;
+  var root=h2.sizeSurface||nnPaintAt(h2.point,h2.n),deckY=null,wall=null,pp=null;
+  if(center!==false&&root&&!root.actual&&(root.id.k==='wall'||root.id.k==='cham')){
+    wall=root.id.k==='wall'?root:pfMap()[root.id.pi+'/'+root.id.ri+'/'+root.id.ei+'/wall'];
+    if(wall&&Math.abs(V(wall.v).y)>.99){
+      var pt=(h2.sizeOrigin||h2.point).clone(),wn=V(wall.n),half=(Math.abs(Math.sin((+angle||0)*Math.PI/180))>.5?w:d)/2000;
+      deckY=sizeDeckY(wall.id.pi,pt);
+      if(deckY!=null&&deckY>=V(wall.p).y-1e-4&&pt.y-deckY<=half+1e-6){
+        pp=pt.addScaledVector(wn,-pt.clone().sub(V(wall.p)).dot(wn));pp.y=deckY;res.fl=true;}
+    }
+  }
+  if(!res.fl){res.faces=nnSheetSizeFaces(h2,w,d,angle);return res;}
+  var A=nnSheetSizeFaces({point:pp.clone(),n:V(wall.n)},w,d,angle),out=[];
+  A.forEach(function(f){
+    if(f.id&&(f.id.k==='deck'||(f.id.k==='mesh'&&f.n[1]>.9)))return;
+    if(f.id&&f.id.k==='wall'&&Math.abs(f.v[1])>.99){var y0=deckY-f.p[1];
+      if(y0>1e-4){var P=clipHalf2(f.pts,0,f.v[1]>0?1:-1,-y0);if(!P||area2(P)<1e-8)return;f=Object.assign({},f,{pts:P,am:area2(P)});}}
+    out.push(f);});
+  var wu=V(wall.u),dAng=Math.atan2(-wu.z,wu.x)*180/Math.PI+(+angle||0);
+  nnSheetSizeFaces({point:new THREE.Vector3(pp.x,deckY,pp.z),n:new THREE.Vector3(0,1,0)},w,d,dAng).forEach(function(f){
+    if(f.id&&(f.id.k==='deck'||(f.id.k==='mesh'&&f.n[1]>.9)))out.push(f);});
+  res.faces=out;return res;
+}
+function sizeKey(){var st=S()||{};return pfKey()+'|'+JSON.stringify([st.genkyo,(st.polys||[]).map(function(p){return [p.genkyo,p.kizon,p.dannetsu,p.dannetsuT,p.kizonT];})]);}
+window.nnSheetSizeBuild=sizeBuild;
+window.nnSheetSizeRefit=function(s){
+  try{
+    var p=s&&s.part;if(!p||p.kind!=='size'||!p.anc||!p.anc.id||typeof THREE==='undefined')return false;
+    var key=sizeKey();if(s._fk===key)return false;s._fk=key;
+    var F=pfMap()[p.anc.id.pi+'/'+p.anc.id.ri+'/'+p.anc.id.ei+'/'+p.anc.id.k];if(!F)return false;
+    var C=surfaceContours(F),xs=[],ys=[];C.forEach(function(P){P.forEach(function(q){xs.push(q[0]);ys.push(q[1]);});});
+    var q0=Math.max(Math.min.apply(null,xs),Math.min(Math.max.apply(null,xs),p.anc.q[0])),q1=Math.max(Math.min.apply(null,ys),Math.min(Math.max.apply(null,ys),p.anc.q[1]));
+    var pt=V(F.p).addScaledVector(V(F.u),q0).addScaledVector(V(F.v),q1);
+    var r=sizeBuild({point:pt,n:V(F.n)},+p.w,+p.d,+p.angle||0,p.center);
+    if(!r.faces.length)return false;
+    s.faces=JSON.parse(JSON.stringify(r.faces));s.fold=s.faces.length>1?1:0;return true;
+  }catch(_){return false;}
+};
 function sizeBar(){
   var bar=document.getElementById('nnSheetSizeBar');
   /* ★2026-09-26m 本人「ここに貼る・90度・やめる の操作がわかりにくい」→ 3つを色と記号で分けた大きめのボタンに。
@@ -27522,12 +27581,12 @@ function sizeBar(){
 window.nnSheetSizeRefresh=function(hit){
   if(!sizeMode()||!ok3())return;
   var mode=nnSheetMode;if(hit)sizeHit=hit;
-  var anchor=mode.center!==false&&sizeHit?nnSheetSizeCornerAnchor(sizeHit,mode.w,mode.d,mode.angle):null;
-  nnSheetCornerPreviewClear();sizeFaces=sizeHit?nnSheetSizeFaces(anchor?anchor.hit:sizeHit,mode.w,mode.d,mode.angle):[];
+  var built=sizeHit?sizeBuild(sizeHit,mode.w,mode.d,mode.angle,mode.center):{faces:[],anchor:null,fl:false,anc:null},anchor=built.anchor;      /* §1659 予告と貼るのは同じ手順 */
+  nnSheetCornerPreviewClear();sizeFaces=built.faces;sizeAnc=built.anc;
   var bar=sizeBar();bar.style.display='block';document.body.classList.add('nnSizeOn');bar.querySelector('[data-size-commit]').disabled=!sizeFaces.length;
   bar.querySelector('[data-size-status]').textContent=mode.w+'×'+mode.d+'mm';
   bar.querySelector('[data-size-center]').checked=mode.center!==false;
-  bar.querySelector('.sbs span').textContent=anchor?'角から左右 '+anchor.half+'mm ／ 曲がり '+anchor.angle+'°':sizeFaces.length?'水色＝貼る位置（指でずらせる）':'貼る面をタップしてください';
+  bar.querySelector('.sbs span').textContent=built.fl?('入隅に合わせました（壁と床に半分ずつ）'+(anchor?'／角から左右 '+anchor.half+'mm':'')):anchor?'角から左右 '+anchor.half+'mm ／ 曲がり '+anchor.angle+'°':sizeFaces.length?'水色＝貼る位置（指でずらせる）':'貼る面をタップしてください';
   if(!sizeFaces.length)return;
   var g=cornerPreviewGroup();sheetSolidGeometries(sizeFaces,(+mode.t||4)/1000,.003).forEach(function(geo){
     var material=new THREE.MeshBasicMaterial({color:0x00b8ef,transparent:true,opacity:.55,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-18,polygonOffsetUnits:-32});
@@ -27537,7 +27596,8 @@ window.nnSheetSizeRefresh=function(hit){
 window.nnSheetSizeCommit=function(){
   if(!sizeMode()||!sizeFaces.length)return false;
   var mode=nnSheetMode,faces=JSON.parse(JSON.stringify(sizeFaces));
-  sheets().push({m:Object.assign({},mode.mat),t:(+mode.t||4)/1000,faces:faces,fold:faces.length>1?1:0,part:{kind:'size',w:mode.w,d:mode.d,angle:mode.angle||0}});
+  sheets().push({m:Object.assign({},mode.mat),t:(+mode.t||4)/1000,faces:faces,fold:faces.length>1?1:0,_fk:sizeKey(),
+    part:{kind:'size',w:mode.w,d:mode.d,angle:mode.angle||0,center:mode.center!==false,anc:sizeAnc?JSON.parse(JSON.stringify(sizeAnc)):null}});      /* §1659 貼った位置も覚える（形が変わったら貼り直す） */
   nnSheetOnce();after(mode.w+' × '+mode.d+' mm の増貼りを設置しました');return true;
 };
 function sizeClear(){sizeFaces=[];sizePointer=null;sizeHit=null;var b=document.getElementById('nnSheetSizeBar');if(b)b.style.display='none';document.body.classList.remove('nnSizeOn');}
@@ -35454,6 +35514,7 @@ html:root:not([data-nnphone="1"]) #nnSecMore{display:none !important;}
 #nnKana .na{color:#8a948d;}
 #nnKana .kn{font-size:10px; color:#55625a; line-height:1.25; margin:0;}
 #nnKana .kdim{cursor:pointer;}
+#nnKana .khd:hover .khl, #nnKana .khd.on .khl{stroke:rgba(0,150,255,0.28);}
 #nnKana .kv{overflow:hidden; touch-action:none; cursor:grab;}
 #nnKana .kz{position:absolute; left:6px; bottom:6px; z-index:3; display:flex; gap:4px;}      /* 左下（上だと天端の寸法にかぶった） */
 #nnKana .kz button{font:inherit; font-weight:900; font-size:12px; min-width:30px; height:28px; padding:0 8px; cursor:pointer; background:#fffbe6; border:1.5px solid #c9a227; border-radius:3px; color:#111;}
@@ -35610,7 +35671,7 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
 
   function figure(E, kw, kh){
     var H=E.h, W=Math.max(E.w,1), ago=!!E.ago&&H>0, D=E.agoD, T=E.agoT, SL=150, KS=!!E.kasagi&&H>0&&(E.stg||'new')==='new';      /* 笠木は施工後だけ（§1655） */
-    var CH=(H>0&&!ago)?Math.max(0,Math.min(Math.min(W,H)*0.5, E.ch)):0;      /* 天端の屋根側の面取り（mm） */
+    var CH=(H>0&&!ago)?Math.max(0,Math.min(W*0.98, H*0.98, E.ch)):0;      /* 天端の屋根側の面取り（mm）。★§1659 3D（build3D）と同じ上限＝壁の厚み・高さの98%（前は半分で止めていて、3Dで215に広げても詳細図は193になっていた） */
     var CANT=!!E.cant;
     var top=H>0?(ago?H+T+25:H):0, xr=H>0?(ago?W+D:W):0;
     var PH=document.documentElement.getAttribute('data-nnphone')==='1';
@@ -35740,18 +35801,16 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     }
     if(GND){ s+='<line x1="'+X(minX)+'" y1="'+Y(-SL)+'" x2="'+X(0)+'" y2="'+Y(-SL)+'" stroke="#111" stroke-width="1.6"'+NS+'/>'+txt(minX+u(14),-SL+u(9),'GL（地面）','start','auto'); }
     else s+=txt(minX+u(14),-SL-u(14),'GL＋'+(Math.round(E.lv*1000)/1000)+'m（この下は建物が続く）','start','middle');
-    /* ★2026-12-04k（§1658）本人「立上りや天端の厚みや高さをドラッグで直感的に変更できるように」：赤い両矢印をつかんで動かす。
-       天端の上（上下＝立上り高さ）／立上りの屋根側の面（左右＝天端幅＝壁の厚み）／アゴの先端（左右＝アゴの出） */
+    /* ★2026-12-04m（§1659）本人「赤い矢印はあくまでイメージなので不要。ドラッグしてサイズを調整できるように」
+       → 矢印は出さず、図の線そのものをつかむ：天端の線（上下＝立上り高さ）／立上りの屋根側の面（左右＝天端幅）／アゴの先端（左右＝アゴの出）。
+       線の上に指・マウスが来たら薄い水色で示し、カーソルが ↕／↔ になる */
     if(H>0){
-      var hd=function(cx,cy,dir,f,tip){ var L=u(15), a=u(6), b=u(4), pts, line;
-        if(dir==='v'){ line=[[cx,cy-L],[cx,cy+L]]; pts=P([[cx,cy+L+a],[cx-b,cy+L],[cx+b,cy+L]])+'" /><polygon fill="#e0002a" points="'+P([[cx,cy-L-a],[cx-b,cy-L],[cx+b,cy-L]]); }
-        else { line=[[cx-L,cy],[cx+L,cy]]; pts=P([[cx+L+a,cy],[cx+L,cy-b],[cx+L,cy+b]])+'" /><polygon fill="#e0002a" points="'+P([[cx-L-a,cy],[cx-L,cy-b],[cx-L,cy+b]]); }
-        return '<g data-hd="'+f+'" style="cursor:'+(dir==='v'?'ns-resize':'ew-resize')+'"><title>'+tip+'</title>'
-          +'<polyline points="'+P(line)+'" stroke="rgba(0,0,0,0.001)" stroke-width="22"'+NS+' fill="none" pointer-events="stroke"/>'
-          +'<polyline points="'+P(line)+'" stroke="#e0002a" stroke-width="2.4"'+NS+' fill="none"/><polygon fill="#e0002a" points="'+pts+'"/></g>'; };
-      s+=hd(u(18), top, 'v', 'h', '上下にドラッグ＝立上り高さ');
-      s+=hd(W, H*0.5, 'h', 'w', '左右にドラッグ＝天端幅（壁の厚み）');
-      if(ago) s+=hd(W+D, H+T*0.45, 'h', 'agoD', '左右にドラッグ＝アゴの出');
+      var hd=function(A2,dir,f,tip){
+        return '<g data-hd="'+f+'" class="khd" style="cursor:'+(dir==='v'?'ns-resize':'ew-resize')+'"><title>'+tip+'</title>'
+          +'<polyline class="khl" points="'+P(A2)+'" stroke="rgba(0,0,0,0.001)" stroke-width="18"'+NS+' fill="none" pointer-events="stroke" stroke-linecap="round"/></g>'; };
+      s+=hd([[0,top],[ago?W+D:W,top]], 'v', 'h', '上下にドラッグ＝立上り高さ');
+      s+=hd([[W,0],[W,ago?H:H]], 'h', 'w', '左右にドラッグ＝天端幅（壁の厚み）');
+      if(ago) s+=hd([[W+D,H],[W+D,H+T]], 'h', 'agoD', '左右にドラッグ＝アゴの出');
     }
     s+=txt(minX+u(12),maxY-u(16),'見せる状態：'+({body:'下地（躯体だけ）',exist:'既存防水',new:'施工後'})[STG],'start','middle');
     return s+'</svg>';
