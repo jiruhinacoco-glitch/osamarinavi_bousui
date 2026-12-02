@@ -7065,7 +7065,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-04f';
+const NN_VER='2026-12-04g';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -35559,7 +35559,10 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     else if(f==='agoD'){ e.agoD=Math.max(20,Math.min(300,Math.round(n))); }
     else if(f==='agoT'){ e.agoT=Math.max(50,Math.min(600,Math.round(n))); }
     else if(f==='kasagi'){ e.kasagi=(v==='1'); }
-    else if(f==='taper'){ if(v==='1') delete e.ch; else e.ch=0; }      /* §1650 天端の面取り：あり＝既定（20mm・3Dと同じ）／なし＝0 */
+    else if(f==='taper'){ if(v==='1') delete e.ch; else e.ch=0; }
+    else if(f==='stg'){ var st=S(), pl=st&&st.polys&&st.polys[cur.pi]; if(!pl) return;      /* §1655 見せる状態：屋根の小窓の「見せる状態」と同じ値（poly.genkyo）＝平面図・3Dもいっしょに変わる */
+      if(v==='body'||v==='exist'){ pl.genkyo=v; delete pl.step; delete pl.mk; }
+      else { if(st.genkyo==='body'||st.genkyo==='exist') pl.genkyo='new'; else delete pl.genkyo; delete pl.step; delete pl.mk; } }      /* §1650 天端の面取り：あり＝既定（20mm・3Dと同じ）／なし＝0 */
     apply(); render();
   }
   function num(f,v,mn,mx){ return '<span class="u"><span class="spn"><input type="number" inputmode="numeric" data-f="'+f+'" min="'+mn+'" max="'+mx+'" step="1" value="'+v+'">'
@@ -35574,7 +35577,7 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
      ・拡大・縮小（zf）と移動（panX/panY）・「立体」の見え方（solid：3Dと同じ素地の絵＋奥行き） */
   var zf=1, panX=0, panY=0, solid=false;
   function figure(E, kw, kh){
-    var H=E.h, W=Math.max(E.w,1), ago=!!E.ago&&H>0, D=E.agoD, T=E.agoT, SL=150, KS=!!E.kasagi&&H>0;
+    var H=E.h, W=Math.max(E.w,1), ago=!!E.ago&&H>0, D=E.agoD, T=E.agoT, SL=150, KS=!!E.kasagi&&H>0&&(E.stg||'new')==='new';      /* 笠木は施工後だけ（§1655） */
     var CH=(H>0&&!ago)?Math.max(0,Math.min(Math.min(W,H)*0.5, E.ch)):0;      /* 天端の屋根側の面取り（mm） */
     var CANT=!!E.cant;
     var top=H>0?(ago?H+T+25:H):0, xr=H>0?(ago?W+D:W):0;
@@ -35634,10 +35637,27 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     if(solid) s+=ext(body,'url(#kzT)',0.12);
     s+='<polygon points="'+P(body)+'" fill="'+(solid?'url(#kzT)':'url(#kzc2)')+'" stroke="none"/>'+ol(A)+ol(B);
     /* 防水層（帯）。キャント材があるときは入隅で斜めに回す */
-    var t=Math.max(6,u(3.2)), c=CANT?40:0, q=0.4142*t, wpY=t/2;
+    /* ★2026-12-04g（§1655）本人「既存に断熱材があるのに矩計図ではない。見るモードによって防水層や下地が異なる。根本から直して」
+       「表示しているところが躯体なら躯体だけ見せる（平面図も3D投影も矩計図も）」。
+       → 3D と同じ入口を使う：見せる状態＝屋根ごとの genkyo（無ければ図面全体）、既存の層＝nnLayerStack(屋根)（下から 既存防水層／既存断熱材／押えコン・厚み）。
+         下地（body）＝躯体だけ／既存防水（exist）＝既存の層だけ／施工後（new）＝既存の層の上に新しい防水（端末・笠木・キャント材もこのときだけ）。
+         既存の層があるときはキャント材を入れない（層に埋まる＝断面図モードと同じ） */
+    var STG=E.stg||'new', STK=E.stack||[], HB=0; STK.forEach(function(l){ HB+=l.t; });
+    var NEW=(STG==='new');
+    var t=Math.max(6,u(3.2)), c=(CANT&&NEW&&HB<=0)?40:0, q=0.4142*t, wpY=HB+t/2;
     var bandFill=solid?'url(#wpT)':'#fde7cf';
-    if(H>0){
-      var L=c>0?[[FAR,0],[W+c,0],[W,c]]:[[FAR,0],[W,0]], U=c>0?[[FAR,t],[W+c+q,t],[W+t,c+q]]:[[FAR,t],[W+t,t]];
+    s+='<defs><pattern id="kins" width="'+u(5)+'" height="'+u(5)+'" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="'+u(5)+'" height="'+u(5)+'" fill="#f6e7b0"/>'
+      +'<path d="M0,0 V'+u(5)+' M0,0 H'+u(5)+'" stroke="#9a7a1c" stroke-width="'+u(0.6)+'"/></pattern></defs>';
+    var x0L=(H>0)?W:minX-u(10), acc=0, layLab=[];
+    STK.forEach(function(l){
+      var fl=(l.k==='ins')?'url(#kins)':(l.k==='osae')?(solid?'url(#kzT)':'url(#kzc2)'):'#4a4440';
+      var r4=[[x0L,acc],[FAR,acc],[FAR,acc+l.t],[x0L,acc+l.t]];
+      if(solid) s+=ext(r4, fl, 0.12);
+      s+='<polygon points="'+P(r4)+'" fill="'+fl+'" stroke="#111" stroke-width="0.7"'+NS+'/>';
+      layLab.push({y:acc+l.t/2, n:l.n+'　t='+l.t}); acc+=l.t; });
+    if(NEW){
+     if(H>0){
+      var L=c>0?[[FAR,HB],[W+c,HB],[W,HB+c]]:[[FAR,HB],[W,HB]], U=c>0?[[FAR,HB+t],[W+c+q,HB+t],[W+t,HB+c+q]]:[[FAR,HB+t],[W+t,HB+t]];
       if(ago){ L.push([W,H-6]); U.push([W+t,H-6]); }
       else if(CH>0){ L.push([W,H-CH],[W-CH,H],[0,H]); U.push([W+t,H-CH+q],[W-CH+q,H+t],[0,H+t]); }
       else { L.push([W,H],[0,H]); U.push([W+t,H+t],[0,H+t]); }
@@ -35650,8 +35670,9 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
       else if(!KS){      /* 天端の端末：押え金物（天端の上・外の端から）＋シール（端） */
         s+='<rect x="'+X(4)+'" y="'+Y(H+t+u(3))+'" width="'+Math.min(60,W*0.4)+'" height="'+u(3)+'" fill="#111"/>'
           +'<polygon points="'+P([[0,H+t],[0,H+t+u(6)],[u(6),H+t]])+'" fill="#555"/>'; }
-    } else {
-      s+='<polygon points="'+P([[minX-u(10),0],[FAR,0],[FAR,t],[minX-u(10),t]])+'" fill="'+bandFill+'" stroke="#111" stroke-width="0.8"'+NS+'/>';
+     } else {
+      s+='<polygon points="'+P([[minX-u(10),HB],[FAR,HB],[FAR,HB+t],[minX-u(10),HB+t]])+'" fill="'+bandFill+'" stroke="#111" stroke-width="0.8"'+NS+'/>';
+     }
     }
     var topK=ago?top+8:H+t+8;
     if(KS){ s+='<polyline points="'+P([[-6,topK-55],[-14,topK-55],[-14,topK+10],[xr+14,topK+10],[xr+14,topK-55],[xr+6,topK-55]])+'" fill="none" stroke="#111" stroke-width="1.1"'+NS+'/>'; }
@@ -35671,7 +35692,8 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
       s+=dimV(0,H,xD,'立上り '+H,xr+u(26),ago?xr+u(3):W+u(3),'h');
       if(ago) s+=dimV(H,H+T,xD,'たれ壁 '+T,xr+u(3),xr+u(3),'agoT');      /* たれ壁＝先端の下面（＝アゴ裏）から先端の上まで */
       var wx=W+(PH?150:430);
-      s+=lead(wx,wpY,wx+u(26),wpY+u(46),'防水層'+(E.spec?('（'+esc2(E.spec)+'）'):''));
+      layLab.forEach(function(L2,li){ var px=W+(PH?40:110)+li*(PH?40:70); s+=lead(px,L2.y,px+u(28),HB+u(30)+li*u(18),L2.n); });      /* 既存の層の名前と厚み */
+      if(NEW) s+=lead(wx,wpY,wx+u(26),wpY+u(46)+layLab.length*u(18),'防水層'+(E.spec?('（'+esc2(E.spec)+'）'):''));
       s+=lead(W+(PH?60:120),-SL*0.55,W+(PH?60:120)+u(26),-SL-u(30),'コンクリート');
       if(KS) s+=lead(xr+14,topK-30,xD+u(18),topK-u(18),'アルミ笠木');      /* §1650 天端の寸法と重ならないよう、右下（立上りの寸法線の外）へ */
       if(CH>0) s+=lead(W-CH/2,H-CH/2,xD+u(18),H-CH/2-u(KS?36:4),'テーパー（面取り '+Math.round(CH)+'）');
@@ -35679,9 +35701,10 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
       s+=txt(minX+vw-u(10),t+u(8),'平場（屋根の側）','end','auto');
       s+=txt(-u(8),u(10),'外','end','auto');
     } else {
-      s+=lead(minX+u(120),wpY,minX+u(150),u(40),'防水層'+(E.spec?('（'+esc2(E.spec)+'）'):''));
-      s+=txt(minX+u(30),u(80),'この辺は立上りなし（平場だけ）','start','auto');
+      if(NEW) s+=lead(minX+u(120),wpY,minX+u(150),HB+u(40),'防水層'+(E.spec?('（'+esc2(E.spec)+'）'):''));
+      s+=txt(minX+u(30),HB+u(80),'この辺は立上りなし（平場だけ）','start','auto');
     }
+    s+=txt(minX+u(12),maxY-u(16),'見せる状態：'+({body:'下地（躯体だけ）',exist:'既存防水',new:'施工後'})[STG],'start','middle');
     return s+'</svg>';
   }
   function render(){
@@ -35691,6 +35714,10 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     var F={h:+E.h||0, w:+E.w||0, ago:!!E.ago, agoD:E.agoD, agoT:E.agoT, kasagi:!!E.kasagi, spec:(R&&R.spec)||'', specName:spN,
            ch:(E.ch==null)?20:+E.ch,
            cant:/アスファルト/.test(spN) && !(OPT&&OPT.cant&&OPT.cant.on===false)};      /* §1650 キャント材はアスファルト系だけ（塩ビシート・ゴムシート・塗膜は入れない） */
+    /* §1655 見せる状態と既存の層は 3D と同じ入口から（屋根ごとの genkyo → 図面全体／nnLayerStack） */
+    var poly=s&&s.polys&&s.polys[cur.pi];
+    F.stg=(poly&&poly.genkyo==='new')?'new':((poly&&(poly.genkyo==='body'||poly.genkyo==='exist'))?poly.genkyo:((s&&(s.genkyo==='body'||s.genkyo==='exist'))?s.genkyo:'new'));
+    F.stack=[]; try{ F.stack=(window.nnLayerStack?nnLayerStack(poly):[]).map(function(l){ return {k:l.k, n:l.n, t:Math.round(l.t*1000)}; }); }catch(_){}
     var para=(E.k==='para'&&F.h>0);
     var kv=view.querySelector('.kv'); kv.innerHTML=figure(F, kv.clientWidth, kv.clientHeight)
       +'<div class="kz"><button type="button" data-z="in" title="拡大（ホイールでも）">＋</button><button type="button" data-z="out" title="縮小">－</button><button type="button" data-z="fit" title="全体を出す">全体</button>'
@@ -35699,6 +35726,7 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     view.querySelector('.kp').innerHTML='<div class="kh"><b>パラペットの詳細<br><small>'+esc2(nm)+'・'+((cur.ring&&cur.ring.r>=0)?'中抜きの':'')+'辺'+(cur.k+1)+'（'+L.toFixed(1)+'m）</small></b>'
       +'<button type="button" class="kb" data-k="back">'+((typeof tab!=='undefined'&&tab==='d3')?'← 3Dに戻る':'← 平面図に戻る')+'</button></div>'
       +'<table>'
+      +'<tr><th>見せる状態</th><td class="yl"><select data-f="stg">'+[['body','下地（躯体だけ）'],['exist','既存防水'],['new','施工後']].filter(function(o){ return !(o[0]==='exist'&&R&&R.kubun==='shinchiku'); }).map(function(o){ return '<option value="'+o[0]+'"'+(F.stg===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></td></tr>'
       +'<tr><th>立上り高さ</th><td class="yl">'+num('h',F.h,0,30000)+'</td></tr>'
       +'<tr><th>天端幅</th><td class="yl">'+(para?num('w',F.w,0,10000):'<span class="na">—</span>')+'</td></tr>'
       +(para&&!F.ago?('<tr><th>テーパー</th><td class="yl">'+sel2('taper',F.ch>0,'なし','あり（面取り '+(F.ch>0?Math.round(F.ch):20)+'）')+'</td></tr>'):'')
