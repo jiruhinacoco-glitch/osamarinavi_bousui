@@ -7065,7 +7065,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-04p';
+const NN_VER='2026-12-04q';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -12405,15 +12405,14 @@ html[data-nnphone="1"] #d3edit .d3e-kind button{font-size:9.5px; padding:5px 1px
               var k=ri+':'+ei; if(st.h0s[k]!=null) ed.h=st.h0s[k]; }); });
             pp.lv=st.lv0;if(st.wallLv0!=null)pp.wallLv=st.wallLv0; }
         }else if(st.fi){
+          if(st.endI && st.endI.restore) st.endI.restore();
           /* ★2026-09-06e 向き（軸）を変えられるようになったので、
              「つかんだ面」ではなく **さわった可能性のあるもの全部** を元に戻す（§299）。 */
           var ring=selRing(), ed=ring?ring.edges[sel.e]:null;
           if(ed){ ed.h=st.h0; ed.w=st.w0;
             if(st.ch0==null) delete ed.ch; else ed.ch=st.ch0; }
           st.fi.a.x=st.ax; st.fi.a.y=st.ay; st.fi.b.x=st.bx; st.fi.b.y=st.by;
-          if(st.endI && ring){ var _N=ring.pts.length, _p0=ring.pts[st.endI.j], _p1=ring.pts[(st.endI.j+1)%_N];
-            if(_p0){ _p0.x=st.endI.p0.x; _p0.y=st.endI.p0.y; }
-            if(_p1){ _p1.x=st.endI.p1.x; _p1.y=st.endI.p1.y; } }
+          if(st.endI && st.endI.restore) st.endI.restore();      /* §1660 小口：始めた時の形（点・辺の数も）に戻す */
         }
       }catch(_){}
       st=null;
@@ -12627,22 +12626,41 @@ html[data-nnphone="1"] #d3edit .d3e-kind button{font-size:9.5px; padding:5px 1px
         var l2=Math.hypot(sx2,sy2)||1;
         var mv=(dx*(sx2/l2)+dy*(sy2/l2))*(sM2/l2)/sM2;   /* → マス */
         var rd2=function(v){ return Math.round(v*100)/100; };
-        /* ★2026-09-06g 小口をつかんだら、**そこで直角に立っている隣の壁ごと**動かす（§304）。
-           以前は頂点を1つだけ動かしていたので、その頂点を共有する2枚の壁が
-           **斜めに傾いて**いた（本人の指摘「垂直に触れているパラペットまで追随して斜めになる」）。
-           いまは隣の壁を平行移動し、その先の辺は nnSlideEnds で向きを保ったまま伸び縮みする。 */
-        var _rgE=selRing(), _ptsE=_rgE?_rgE.pts:null;
-        if(_ptsE && window.nnSlideEnds){
-          var _NE=_ptsE.length, _iE=sel.e;
+        /* ★2026-12-04q（§1660）本人「対象の部位面を伸ばそうとしたら、隣の立上り面ごと移動してきた。選択面だけが変わるはず。抜本的に仕様が間違い」
+           前（§304）は「小口＝その先の壁ごと平行移動」だった。→ **選んだ壁の端だけ**を動かす。となりの壁は動かさない。
+           ・となりの辺が一直線につながっている（高さが違う壁の切れ目）…切れ目の点を辺に沿って動かす＝選んだ壁が伸び縮みし、となりは同じだけ縮み伸びる
+           ・角（となりの辺が曲がっている）で縮める …辺を途中で分け、角側の短い部分はとなりの壁と同じ設定にする（選んだ壁だけが短くなる）
+           ・角で伸ばす …角より先は屋根の外なので伸ばさない（となりの壁を動かさないため）
+           毎回ドラッグを始めた時の形に戻してから作り直す（分けた点を消すのも戻すだけ）。取り消しも同じ戻し方。 */
+        var _rgE=selRing();
+        if(_rgE){
+          var _ptsE=_rgE.pts, _edE=_rgE.edges;
           if(!st.endI){
-            var _jE=(F==='endA')?((_iE-1+_NE)%_NE):((_iE+1)%_NE);
-            st.endI={j:_jE, p0:{x:_ptsE[_jE].x, y:_ptsE[_jE].y},
-                            p1:{x:_ptsE[(_jE+1)%_NE].x, y:_ptsE[(_jE+1)%_NE].y}};
+            var _N0=_ptsE.length, _i0=sel.e, _isA=(F==='endA'), _vi=_isA?_i0:(_i0+1)%_N0, _oi=_isA?(_i0+1)%_N0:_i0, _jn=_isA?(_i0-1+_N0)%_N0:(_i0+1)%_N0;
+            var _V=_ptsE[_vi], _O=_ptsE[_oi], _far=_isA?_ptsE[_jn]:_ptsE[(_jn+1)%_N0];
+            var _ox=_V.x-_O.x, _oy=_V.y-_O.y, _oL=Math.hypot(_ox,_oy)||1, _nx=_far.x-_V.x, _ny=_far.y-_V.y, _nL=Math.hypot(_nx,_ny)||1;
+            var _col=Math.abs((_ox*_ny-_oy*_nx)/(_oL*_nL))<1e-3 && (_ox*_nx+_oy*_ny)>0;
+            var snap={pts:_ptsE.slice(), xy:_ptsE.map(function(q){return [q.x,q.y];}), edges:_edE.slice(), e:sel.e};
+            st.endI={isA:_isA, i0:_i0, vi:_vi, col:_col, V0:{x:_V.x,y:_V.y}, dx:_ox/_oL, dy:_oy/_oL, Ls:_oL, Ln:_nL, nb:Object.assign({},_edE[_jn]),
+              restore:function(){ _ptsE.length=0; snap.pts.forEach(function(q,k){ q.x=snap.xy[k][0]; q.y=snap.xy[k][1]; _ptsE.push(q); });
+                _edE.length=0; snap.edges.forEach(function(e){ _edE.push(e); }); sel.e=snap.e; }};
           }
-          var _ne=nnSlideEnds(_ptsE, st.endI.j, st.endI.p0, st.endI.p1, exn, eyn, mv);
-          var _P0=_ptsE[st.endI.j], _P1=_ptsE[(st.endI.j+1)%_NE];
-          _P0.x=rd2(_ne[0].x); _P0.y=rd2(_ne[0].y);
-          _P1.x=rd2(_ne[1].x); _P1.y=rd2(_ne[1].y);
+          var EI=st.endI; EI.restore();
+          var minG=0.05/sM2, ext=(EI.isA?-mv:mv);                    /* ＋＝選んだ壁が長くなる（マス） */
+          if(EI.col){
+            ext=Math.max(-(EI.Ls-minG), Math.min(EI.Ln-minG, ext));
+            var _Vm=_ptsE[EI.vi]; _Vm.x=rd2(EI.V0.x+EI.dx*ext); _Vm.y=rd2(EI.V0.y+EI.dy*ext);
+          }else if(ext< -minG){
+            ext=Math.max(-(EI.Ls-minG), ext);
+            var np={x:rd2(EI.V0.x+EI.dx*ext), y:rd2(EI.V0.y+EI.dy*ext)}, nbE=Object.assign({},EI.nb);
+            if(EI.isA){ _ptsE.splice(EI.i0+1,0,np); _edE.splice(EI.i0,0,nbE); sel.e=EI.i0+1; }      /* 角側（V→np）＝となりと同じ壁、np→B＝選んだ壁 */
+            else      { _ptsE.splice(EI.i0+1,0,np); _edE.splice(EI.i0+1,0,nbE); }                   /* A→np＝選んだ壁、np→V（角側）＝となりと同じ壁 */
+            if(window.nnSelMulti) nnSelMulti.length=0;
+          }else{
+            if(ext>minG){ st.moved=Math.abs(dx)+Math.abs(dy); nnBuild3DSoon(); try{ toast('角より先は屋根の外なので伸ばせません（となりの壁は動かしません）'); }catch(_){} return; }
+            ext=0;
+          }
+          mv=EI.isA?-ext:ext;
         }else{
           if(F==='endA'){ st.fi.a.x=rd2(st.ax+exn*mv); st.fi.a.y=rd2(st.ay+eyn*mv); }
           else          { st.fi.b.x=rd2(st.bx+exn*mv); st.fi.b.y=rd2(st.by+eyn*mv); }
