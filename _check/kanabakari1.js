@@ -41,7 +41,7 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
      head:txt.some(t=>/断面詳細図（部位専用図）.*改質アスファルトシート防水/.test(t))&&txt.includes('A-01-S')&&txt.some(t=>/^1\/\d+（A[34]）$/.test(t))}; });
  ok('①防水層は細い1本の線（0.5mm 以下）', r.mem>=1&&r.memW.every(w=>w<=0.5), r);
  ok('①入隅にキャント材（三角）があり、防水層の線が躯体の中に入らない', r.cant>=1&&r.memIn===0, r);
- ok('②コンクリートはまばらな斜線（3本ひと組の組と組の間隔 35mm以上・§1630・点なし）', r.pw>=35&&r.dots===0, r);
+ ok('②コンクリートはまばらな斜線（3本ひと組の組と組の間隔 60mm以上・§1630・§1631・点なし）', r.pw>=60&&r.dots===0, r);
  ok('③引出線はどれも25mm以下', r.leadLen.length>=3&&r.leadLen.every(v=>v>0&&v<=25), r.leadLen);
  ok('④長い線（寸法線など）が躯体の中を通らない', r.dimIn===0, r.dimIn);
  ok('⑤見出しに工法名・図面番号・縮尺', r.head, r);
