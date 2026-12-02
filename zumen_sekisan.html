@@ -7056,7 +7056,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-03zb';
+const NN_VER='2026-12-04a';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -35416,6 +35416,11 @@ html:root:not([data-nnphone="1"]) #nnSecMore{display:none !important;}
 #nnKana .na{color:#8a948d;}
 #nnKana .kn{font-size:10px; color:#55625a; line-height:1.25; margin:0;}
 #nnKana .kdim{cursor:pointer;}
+#nnKana .kv{overflow:hidden; touch-action:none; cursor:grab;}
+#nnKana .kz{position:absolute; left:6px; top:6px; z-index:3; display:flex; gap:4px;}
+#nnKana .kz button{font:inherit; font-weight:900; font-size:12px; min-width:30px; height:28px; padding:0 8px; cursor:pointer; background:#fffbe6; border:1.5px solid #c9a227; border-radius:3px; color:#111;}
+#nnKana .kz button.on{background:#1c6b3c; border-color:#1c6b3c; color:#fff;}
+html[data-nnphone="1"] #nnKana .kz button{height:34px; min-width:36px;}
 #nnKana .kde{position:absolute; z-index:5; display:flex; align-items:center; gap:2px; background:#fff; border:1.5px solid #c9a227; padding:1px 3px; font-size:11px; font-weight:800; color:#33433a;}
 #nnKana .kde input{width:72px; height:24px; box-sizing:border-box; font:inherit; font-weight:900; font-size:13px; text-align:right; padding:0 4px; background:#fffbe6; border:1.5px solid #c9a227; border-radius:3px; color:#111; -moz-appearance:textfield; appearance:textfield;}
 #nnKana .kde input::-webkit-inner-spin-button, #nnKana .kde input::-webkit-outer-spin-button{-webkit-appearance:none; margin:0;}
@@ -35433,8 +35438,20 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
 <script>
 (function(){
   var on=false, drag=null, svgL=null, tip=null, view=null, cur=null;
-  function wrap(){ return document.getElementById('canvaswrap'); }
+  /* ★2026-12-04（§1650）本人「3Dの状態でも矩計図で見るための線を引けるようにして」：3Dのときは three-wrap に重ね、線は画面の点で引いて、離したら3Dの面に当てて図面の座標に直す */
+  var mode3=false;
+  function d3el(){ try{ return (T&&T.renderer)?T.renderer.domElement:null; }catch(_){ return null; } }
+  function wrap(){ return document.getElementById((typeof tab!=='undefined'&&tab==='d3')?'three-wrap':'canvaswrap'); }
   function btn(){ return document.getElementById('tl_kana'); }
+  function scr3(q){ var el=d3el(), r=el.getBoundingClientRect(), z=(el.offsetWidth>0)?r.width/el.offsetWidth:1; z=z||1; return {x:(q.clientX-r.left)/z, y:(q.clientY-r.top)/z}; }
+  /* 3Dの画面の点 → 図面の座標（3Dの x,z ÷ 縮尺）。面に当たらなければ地面（高さ0）に当てる */
+  function d3plan(pt){ try{ var el=d3el(); var v=new THREE.Vector2(pt.x/el.offsetWidth*2-1, -pt.y/el.offsetHeight*2+1);
+      var rc=new THREE.Raycaster(); rc.setFromCamera(v,T.camera);
+      var hs=rc.intersectObjects(T.scene.children,true)||[], h=null;
+      for(var i=0;i<hs.length;i++){ var o=hs[i].object; if(o&&o.visible!==false&&!(o.isSprite)&&!(o.isLine)){ h=hs[i]; break; } }
+      var P=h?h.point:null;
+      if(!P){ var out=new THREE.Vector3(); P=rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0), out); }
+      if(!P) return null; var sm=kSM(); return {x:P.x/sm, y:P.z/sm}; }catch(_){ return null; } }
   function S(){ try{ return state; }catch(_){ return null; } }
   function kSM(){ try{ return (state&&state.scaleM)?state.scaleM:0.5; }catch(_){ return 0.5; } }   /* sM はほかの部品の中にしか無い（ここからは見えない） */
   function esc2(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -35446,14 +35463,17 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
   /* ★2026-12-03j 本人の画面で「辺に当たりませんでした」：自前の換算（見た目の幅÷offsetWidth）が、本人のPCの画面倍率では作図とずれた。
      作図の線を引くときと同じ updMouse（キャンバスの中の画素数÷devicePixelRatio÷見た目の幅）で図面の座標を出す＝作図で打てる所なら必ず当たる */
   function gp(e){ var q=e.touches?(e.touches[0]||e.changedTouches&&e.changedTouches[0]):e;
+    if(mode3) return scr3(q);
     try{ updMouse(q); return {x:mouse.rawx, y:mouse.rawy}; }catch(_){ return g(cpx(q)); } }
   function start(){
-    try{ if(typeof tab!=='undefined' && tab!=='zu') setTab('zu'); }catch(_){}
-    try{ if(window.nnDrawStop) nnDrawStop(); }catch(_){}      /* ★§1646 本人の画面で線を引いても開かなかった：描く道具が生きていると、そちらが入力を取る */
+    try{ if(typeof tab!=='undefined' && tab!=='zu' && tab!=='d3') setTab('zu'); }catch(_){}
+    mode3=(typeof tab!=='undefined' && tab==='d3' && !!d3el());
+    try{ if(!mode3 && window.nnDrawStop) nnDrawStop(); }catch(_){}      /* ★§1646 本人の画面で線を引いても開かなかった：描く道具が生きていると、そちらが入力を取る */
     on=true; var b=btn(); if(b) b.classList.add('on');
     var w=wrap(); if(!w) return;
     if(!svgL){ svgL=document.createElementNS('http://www.w3.org/2000/svg','svg'); svgL.id='nnKanaLine'; }
-    svgL.style.left=cv.offsetLeft+'px'; svgL.style.top=cv.offsetTop+'px'; svgL.style.width=cv.offsetWidth+'px'; svgL.style.height=cv.offsetHeight+'px';
+    var bx=mode3?d3el():cv;
+    svgL.style.left=bx.offsetLeft+'px'; svgL.style.top=bx.offsetTop+'px'; svgL.style.width=bx.offsetWidth+'px'; svgL.style.height=bx.offsetHeight+'px';
     svgL.innerHTML=''; w.appendChild(svgL);
     if(!tip){ tip=document.createElement('div'); tip.id='nnKanaTip'; }
     tip.textContent='パラペットを横切るように線を引いてください（もう一度押す／Esc でやめる）'; w.appendChild(tip);
@@ -35476,7 +35496,7 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
           if(!best || c.wall>best.wall || (c.wall===best.wall && (c.t<best.t-1e-9 || (Math.abs(c.t-best.t)<=1e-9 && (c.pi<best.pi || (c.pi===best.pi && (c.ri<best.ri || (c.ri===best.ri && c.k<best.k)))))))) best=c; } }); });
     return best;
   }
-  function isCv(e){ if(!on) return false; var t=e.target; if(t===cv) return true;
+  function isCv(e){ if(!on) return false; var t=e.target; if(mode3) return !!t && t===d3el(); if(t===cv) return true;
     /* キャンバスに重なった透明な層（照準・ガイドの svg や中身の無い div）を押したときも受ける。ボタン・表・小窓は受けない */
     var w=wrap(); if(!t||!t.closest||!w||!w.contains(t)) return false;
     if(t.closest('button,input,select,textarea,a,label,table,#toolbar,#nnRoofBox,#nnKana,[onclick]')) return false;
@@ -35490,15 +35510,18 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     drag.b=gp(e); paint(); }
   function up(e){ if(!on||!drag) return; e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault();
     var a=drag.a, b=drag.b; drag=null; paint();
-    if(Math.hypot(b.x-a.x,b.y-a.y)*cellPx<8){ msg('パラペットを横切るように、線を引いてください'); return; }
+    if(Math.hypot(b.x-a.x,b.y-a.y)*(mode3?1:cellPx)<8){ msg('パラペットを横切るように、線を引いてください'); return; }
+    if(mode3){ a=d3plan(a); b=d3plan(b); if(!a||!b){ msg('屋根に当たりませんでした。屋根のふち（パラペット）を横切るように引いてください'); return; } }
     var c=hit(a,b);
     if(!c){ msg('辺に当たりませんでした。屋根のふち（パラペット）を横切るように引いてください'); return; }
     stop(); open(c); }
   function block(e){ if(isCv(e)||(on&&drag)){ e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault(); } }
   function paint(){ if(!svgL) return;
-    var vw=cv.width/(window.devicePixelRatio||1), vh=cv.height/(window.devicePixelRatio||1); svgL.setAttribute('viewBox','0 0 '+vw+' '+vh); svgL.setAttribute('preserveAspectRatio','none');
+    if(mode3){ var el=d3el(); svgL.setAttribute('viewBox','0 0 '+el.offsetWidth+' '+el.offsetHeight); }
+    else { var vw=cv.width/(window.devicePixelRatio||1), vh=cv.height/(window.devicePixelRatio||1); svgL.setAttribute('viewBox','0 0 '+vw+' '+vh); }
+    svgL.setAttribute('preserveAspectRatio','none');
     if(!drag){ svgL.innerHTML=''; return; }
-    var ax=gx2px(drag.a.x), ay=gy2px(drag.a.y), bx=gx2px(drag.b.x), by=gy2px(drag.b.y);
+    var ax=mode3?drag.a.x:gx2px(drag.a.x), ay=mode3?drag.a.y:gy2px(drag.a.y), bx=mode3?drag.b.x:gx2px(drag.b.x), by=mode3?drag.b.y:gy2px(drag.b.y);
     svgL.innerHTML='<line x1="'+ax+'" y1="'+ay+'" x2="'+bx+'" y2="'+by+'" stroke="#e6005c" stroke-width="5" stroke-linecap="round"/><circle cx="'+ax+'" cy="'+ay+'" r="5" fill="#e6005c"/>'; }
   ['pointerdown'].forEach(function(t){ window.addEventListener(t,down,true); });
   ['pointermove'].forEach(function(t){ window.addEventListener(t,move,{capture:true,passive:false}); });
@@ -35512,6 +35535,7 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
   function apply(){
     try{ saveState(); }catch(_){} try{ recalc(); }catch(_){} try{ draw(); }catch(_){}
     try{ dirty3d=true; }catch(_){} try{ if(window.nnRoofTbl) nnRoofTbl(true); }catch(_){} try{ if(window.nnRoofBoxRefresh) nnRoofBoxRefresh(); }catch(_){}
+    try{ if(typeof tab!=='undefined'&&tab==='d3') build3D(); }catch(_){}
   }
   function setF(f,v){ var e=cur&&cur.e; if(!e) return;
     var n=+v; if(!isFinite(n)) n=0;
@@ -35523,59 +35547,89 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     else if(f==='agoD'){ e.agoD=Math.max(20,Math.min(300,Math.round(n))); }
     else if(f==='agoT'){ e.agoT=Math.max(50,Math.min(600,Math.round(n))); }
     else if(f==='kasagi'){ e.kasagi=(v==='1'); }
+    else if(f==='taper'){ if(v==='1') delete e.ch; else e.ch=0; }      /* §1650 天端の面取り：あり＝既定（20mm・3Dと同じ）／なし＝0 */
     apply(); render();
   }
   function num(f,v,mn,mx){ return '<span class="u"><span class="spn"><input type="number" inputmode="numeric" data-f="'+f+'" min="'+mn+'" max="'+mx+'" step="1" value="'+v+'">'
     +'<span class="spa"><button type="button" data-d="1" tabindex="-1" aria-label="1ふやす">▲</button><button type="button" data-d="-1" tabindex="-1" aria-label="1へらす">▼</button></span></span><em>mm</em></span>'; }
   function sel2(f,v,a,b){ return '<select data-f="'+f+'"><option value="0"'+(v?'':' selected')+'>'+a+'</option><option value="1"'+(v?' selected':'')+'>'+b+'</option></select>'; }
-  /* 断面の絵（mm）。★2026-12-03s（§1648）本人「田島の図面（asr-1-5／1-7／1-8／2-3）を矩計図を表示する際の参考にして」。田島の描き方に合わせた：
-     ・コンクリート＝右上がりの細線2本ひと組を、まばらに（スラブ厚の約3倍の間隔）。塗りなし
-     ・外形も含めて線は細く黒。切った所（壁の下・スラブの右）は線を引かずにそのまま続ける
-     ・防水層＝躯体の上に細い二重線の帯。入隅にギルキャント（45°の三角）を入れて斜めに回す
-     ・端末＝押え金物（黒い帯）＋シール。アゴありはアゴの下、笠木なしは天端を越えて外側へ70mm 回して止める
-     ・寸法の端は●。縦の寸法の数字は線に沿って縦書き。引出線は●から引いて名前を横に
-     ・左＝外（パラペット）、右＝屋根の側。寸法（青字・下線）は押すと変えられる（§1647） */
+  /* 断面の絵（mm）。★2026-12-03s（§1648）田島の図面（asr-1-5／1-7／1-8／2-3）の描き方：2本ひと組の斜線・細い黒線・切った所は閉じない・二重線の防水層・端末・●の寸法・短い引出線。
+     ★2026-12-04（§1650）本人の指摘で直した所：
+     ・キャント材は**アスファルト系の仕様だけ**（塩ビシート接着などのシート・塗膜は入隅にキャント材を入れない）。「納まりの設定」でキャント材を切っていれば出さない
+     ・天端の屋根側の角に**テーパー（面取り）**。辺の e.ch（mm・null＝既定20＝あり／0＝なし。3Dの天端の面取りと同じ値）
+     ・防水層は**天端の端末で終える**（前は外壁側へ70mm 下ろしていた）。端末は天端の上に押え金物＋シール
+     ・笠木の名前を天端の寸法と重ならない所へ
+     ・拡大・縮小（zf）と移動（panX/panY）・「立体」の見え方（solid：3Dと同じ素地の絵＋奥行き） */
+  var zf=1, panX=0, panY=0, solid=false;
   function figure(E, kw, kh){
     var H=E.h, W=Math.max(E.w,1), ago=!!E.ago&&H>0, D=E.agoD, T=E.agoT, SL=150, KS=!!E.kasagi&&H>0;
+    var CH=(H>0&&!ago)?Math.max(0,Math.min(Math.min(W,H)*0.5, E.ch)):0;      /* 天端の屋根側の面取り（mm） */
+    var CANT=!!E.cant;
     var top=H>0?(ago?H+T+25:H):0, xr=H>0?(ago?W+D:W):0;
     var PH=document.documentElement.getAttribute('data-nnphone')==='1';
     var cx0=0, cx1=xr+(PH?320:600), cy0=-SL-260, cy1=Math.max(top,60)+(KS?30:0);
     var mL=PH?26:40, mR=PH?100:150, mT=ago?90:66, mB=10;
     kw=Math.max(200,kw||600); kh=Math.max(160,kh||400);
-    var k=Math.min((kw-mL-mR)/(cx1-cx0),(kh-mT-mB)/(cy1-cy0)); k=Math.max(0.05,Math.min(1.0,k));
-    var vw=kw/k, vh=kh/k, minX=cx0-mL/k, maxY=cy1+mT/k+Math.max(0,(vh-(cy1-cy0)-(mT+mB)/k)/2);
-    var u=function(n){ return n/k; }, yb=cy0, FAR=minX+vw+u(40);      /* 壁は下へスラブ厚＋260mm まで描いて、そこで切る（田島と同じく線で閉じない） */
+    var k0=Math.min((kw-mL-mR)/(cx1-cx0),(kh-mT-mB)/(cy1-cy0)); k0=Math.max(0.05,Math.min(1.0,k0));
+    var vw0=kw/k0, vh0=kh/k0, minX0=cx0-mL/k0, maxY0=cy1+mT/k0+Math.max(0,(vh0-(cy1-cy0)-(mT+mB)/k0)/2);
+    var cxm=minX0+vw0/2, cym=maxY0-vh0/2;                     /* 拡大・縮小は画面のまん中を中心に */
+    var k=k0*zf, vw=kw/k, vh=kh/k, minX=cxm-vw/2-panX/k, maxY=cym+vh/2+panY/k;
+    var u=function(n){ return n/k; }, yb=cy0, FAR=minX+vw+u(60);
     var X=function(x){ return (x-minX).toFixed(2); }, Y=function(y){ return (maxY-y).toFixed(2); };
     var P=function(a){ return a.map(function(p){ return X(p[0])+','+Y(p[1]); }).join(' '); };
     var NS=' vector-effect="non-scaling-stroke"';
     var Sp=Math.max(380,u(60)), d=Math.max(12,u(3));
+    var TX=function(n){ try{ return new URL('textures/'+n, location.href).href; }catch(_){ return 'textures/'+n; } };
+    var sn=String(E.specName||'');
+    var wpTex=/塩ビ|ビニル|ゴム|高分子/.test(sn)?'roof_vinyl_c.jpg':/ウレタン|塗膜|FRP|コート/.test(sn)?'roof_coat_c.jpg':'roof_as_new_c.jpg';
     var s='<svg viewBox="0 0 '+vw.toFixed(2)+' '+vh.toFixed(2)+'" preserveAspectRatio="xMinYMin meet" xmlns="http://www.w3.org/2000/svg" font-family="inherit">'
       +'<defs><pattern id="kzc2" width="'+Sp+'" height="'+Sp+'" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
       +'<path d="M0,0 V'+Sp+' M'+d+',0 V'+Sp+'" stroke="#333" stroke-width="'+u(0.7)+'"/></pattern>'
       +'<pattern id="kcn" width="'+u(4)+'" height="'+u(4)+'" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
-      +'<rect width="'+u(4)+'" height="'+u(4)+'" fill="#fff"/><path d="M0,0 V'+u(4)+' M0,0 H'+u(4)+'" stroke="#444" stroke-width="'+u(0.6)+'"/></pattern></defs>';
+      +'<rect width="'+u(4)+'" height="'+u(4)+'" fill="#fff"/><path d="M0,0 V'+u(4)+' M0,0 H'+u(4)+'" stroke="#444" stroke-width="'+u(0.6)+'"/></pattern>'
+      +(solid?('<pattern id="kzT" width="600" height="300" patternUnits="userSpaceOnUse"><image href="'+TX('concrete_color.jpg')+'" x="0" y="0" width="600" height="300" preserveAspectRatio="none"/></pattern>'
+              +'<pattern id="wpT" width="300" height="300" patternUnits="userSpaceOnUse"><image href="'+TX(wpTex)+'" x="0" y="0" width="300" height="300" preserveAspectRatio="none"/></pattern>'):'')
+      +'</defs>';
     var ol=function(a){ return '<polyline points="'+P(a)+'" fill="none" stroke="#111" stroke-width="1.1"'+NS+' stroke-linejoin="miter"/>'; };
+    /* 躯体の外形（上側＝A：外の面→天端→屋根側の面→平場。B：スラブ下→壁の内側の下） */
+    var A, B=[[FAR,-SL],[W,-SL],[W,yb]];
     if(H>0){
-      var A=ago?[[0,yb],[0,H+T+25],[W+D,H+T],[W+D,H],[W,H],[W,0],[FAR,0]]:[[0,yb],[0,H],[W,H],[W,0],[FAR,0]];
-      var B=[[FAR,-SL],[W,-SL],[W,yb]];
-      s+='<polygon points="'+P(A.concat(B))+'" fill="url(#kzc2)" stroke="none"/>'+ol(A)+ol(B);
-    } else {
-      var A0=[[minX-u(10),0],[FAR,0]], B0=[[FAR,-SL],[minX-u(10),-SL]];
-      s+='<polygon points="'+P(A0.concat(B0))+'" fill="url(#kzc2)" stroke="none"/>'+ol(A0)+ol(B0);
-    }
-    var t=Math.max(6,u(3.2)), c=40, q=0.4142*t, wpY=t/2;      /* t＝防水層の厚み（見える太さ）、c＝ギルキャントの大きさ */
+      if(ago) A=[[0,yb],[0,H+T+25],[W+D,H+T],[W+D,H],[W,H],[W,0],[FAR,0]];
+      else A=CH>0?[[0,yb],[0,H],[W-CH,H],[W,H-CH],[W,0],[FAR,0]]:[[0,yb],[0,H],[W,H],[W,0],[FAR,0]];
+    } else { A=[[minX-u(10),0],[FAR,0]]; B=[[FAR,-SL],[minX-u(10),-SL]]; }
+    var body=A.concat(B);
+    /* 立体（奥行き）：奥へ（右上へ）ずらした面を先に描く。見える面だけ（外向きの向きが奥行きの向きと同じ側） */
+    var DX=solid?u(46):0, DY=solid?u(30):0;
+    var ext=function(poly, fill, dark){
+      var area=0; for(var i=0;i<poly.length;i++){ var p=poly[i], q2=poly[(i+1)%poly.length]; area+=p[0]*q2[1]-q2[0]*p[1]; }
+      var out='', sg=area>0?1:-1;
+      out+='<polygon points="'+P(poly.map(function(p){ return [p[0]+DX,p[1]+DY]; }))+'" fill="'+fill+'" stroke="#111" stroke-width="0.6"'+NS+'/>';
+      for(var j=0;j<poly.length;j++){ var a=poly[j], b=poly[(j+1)%poly.length], ex=b[0]-a[0], ey=b[1]-a[1], nx=ey*sg, ny=-ex*sg;
+        if(nx*DX+ny*DY<=0) continue;
+        out+='<polygon points="'+P([a,b,[b[0]+DX,b[1]+DY],[a[0]+DX,a[1]+DY]])+'" fill="'+fill+'" stroke="#111" stroke-width="0.6"'+NS+'/>'
+            +'<polygon points="'+P([a,b,[b[0]+DX,b[1]+DY],[a[0]+DX,a[1]+DY]])+'" fill="#000" opacity="'+(dark*(Math.abs(nx)>Math.abs(ny)?1.6:1))+'"/>'; }
+      return out; };
+    if(solid) s+=ext(body,'url(#kzT)',0.12);
+    s+='<polygon points="'+P(body)+'" fill="'+(solid?'url(#kzT)':'url(#kzc2)')+'" stroke="none"/>'+ol(A)+ol(B);
+    /* 防水層（帯）。キャント材があるときは入隅で斜めに回す */
+    var t=Math.max(6,u(3.2)), c=CANT?40:0, q=0.4142*t, wpY=t/2;
+    var bandFill=solid?'url(#wpT)':'#fde7cf';
     if(H>0){
-      var L=[[FAR,0],[W+c,0],[W,c]], U=[[FAR,t],[W+c+q,t],[W+t,c+q]];
+      var L=c>0?[[FAR,0],[W+c,0],[W,c]]:[[FAR,0],[W,0]], U=c>0?[[FAR,t],[W+c+q,t],[W+t,c+q]]:[[FAR,t],[W+t,t]];
       if(ago){ L.push([W,H-6]); U.push([W+t,H-6]); }
-      else { L.push([W,H],[0,H]); U.push([W+t,H+t],[-t,H+t]); if(!KS){ L.push([0,H-70]); U.push([-t,H-70]); } }
-      s+='<polygon points="'+P([[W,0],[W+c,0],[W,c]])+'" fill="url(#kcn)" stroke="#111" stroke-width="0.7"'+NS+'/>';
-      s+='<polygon points="'+P(L.concat(U.slice().reverse()))+'" fill="#fde7cf" stroke="#111" stroke-width="0.8"'+NS+' stroke-linejoin="miter"/>';
-      if(ago){ s+='<rect x="'+X(W+t)+'" y="'+Y(H-12)+'" width="'+u(3)+'" height="'+(38).toFixed(2)+'" fill="#111"/>'
+      else if(CH>0){ L.push([W,H-CH],[W-CH,H],[0,H]); U.push([W+t,H-CH+q],[W-CH+q,H+t],[0,H+t]); }
+      else { L.push([W,H],[0,H]); U.push([W+t,H+t],[0,H+t]); }
+      if(c>0) s+='<polygon points="'+P([[W,0],[W+c,0],[W,c]])+'" fill="url(#kcn)" stroke="#111" stroke-width="0.7"'+NS+'/>';
+      var band=L.concat(U.slice().reverse());
+      if(solid) s+=ext(band,bandFill,0.15);
+      s+='<polygon points="'+P(band)+'" fill="'+bandFill+'" stroke="#111" stroke-width="0.8"'+NS+' stroke-linejoin="miter"/>';
+      if(ago){ s+='<rect x="'+X(W+t)+'" y="'+Y(H-12)+'" width="'+u(3)+'" height="38" fill="#111"/>'
                +'<polygon points="'+P([[W+t,H],[W+t+u(7),H],[W+t,H-u(7)]])+'" fill="#555"/>'; }
-      else if(!KS){ s+='<rect x="'+X(-t-u(3))+'" y="'+Y(H-30)+'" width="'+u(3)+'" height="38" fill="#111"/>'
-               +'<polygon points="'+P([[-t,H-70],[-t-u(6),H-70],[-t,H-70+u(6)]])+'" fill="#555"/>'; }
+      else if(!KS){      /* 天端の端末：押え金物（天端の上・外の端から）＋シール（端） */
+        s+='<rect x="'+X(4)+'" y="'+Y(H+t+u(3))+'" width="'+Math.min(60,W*0.4)+'" height="'+u(3)+'" fill="#111"/>'
+          +'<polygon points="'+P([[0,H+t],[0,H+t+u(6)],[u(6),H+t]])+'" fill="#555"/>'; }
     } else {
-      s+='<polygon points="'+P([[minX-u(10),0],[FAR,0],[FAR,t],[minX-u(10),t]])+'" fill="#fde7cf" stroke="#111" stroke-width="0.8"'+NS+'/>';
+      s+='<polygon points="'+P([[minX-u(10),0],[FAR,0],[FAR,t],[minX-u(10),t]])+'" fill="'+bandFill+'" stroke="#111" stroke-width="0.8"'+NS+'/>';
     }
     var topK=ago?top+8:H+t+8;
     if(KS){ s+='<polyline points="'+P([[-6,topK-55],[-14,topK-55],[-14,topK+10],[xr+14,topK+10],[xr+14,topK-55],[xr+6,topK-55]])+'" fill="none" stroke="#111" stroke-width="1.1"'+NS+'/>'; }
@@ -35597,7 +35651,9 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
       var wx=W+(PH?150:430);
       s+=lead(wx,wpY,wx+u(26),wpY+u(46),'防水層'+(E.spec?('（'+esc2(E.spec)+'）'):''));
       s+=lead(W+(PH?60:120),-SL*0.55,W+(PH?60:120)+u(26),-SL-u(30),'コンクリート');
-      if(KS) s+=lead(xr+14,topK-20,xr+u(60),topK+u(10),'アルミ笠木');
+      if(KS) s+=lead(xr+14,topK-30,xD+u(18),topK-u(18),'アルミ笠木');      /* §1650 天端の寸法と重ならないよう、右下（立上りの寸法線の外）へ */
+      if(CH>0) s+=lead(W-CH/2,H-CH/2,xD+u(18),H-CH/2-u(KS?36:4),'テーパー（面取り '+Math.round(CH)+'）');
+      if(c>0) s+=lead(W+c*0.3,c*0.3,xD+u(18),u(26),'キャント材');
       s+=txt(minX+vw-u(10),t+u(8),'平場（屋根の側）','end','auto');
       s+=txt(-u(8),u(10),'外','end','auto');
     } else {
@@ -35609,15 +35665,21 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
   function render(){
     if(!view||!cur) return; var e=cur.e, E=ek(e), s=S(), R=null; try{ R=nnRoofInfo(cur.pi); }catch(_){}
     var L=0; try{ L=edgeLenM(cur.p,cur.q,kSM()); }catch(_){}
-    var F={h:+E.h||0, w:+E.w||0, ago:!!E.ago, agoD:E.agoD, agoT:E.agoT, kasagi:!!E.kasagi, spec:(R&&R.spec)||''};
+    var spN=(R&&R.specName)||'', OPT=null; try{ OPT=window.nnSectOpt?nnSectOpt():null; }catch(_){}
+    var F={h:+E.h||0, w:+E.w||0, ago:!!E.ago, agoD:E.agoD, agoT:E.agoT, kasagi:!!E.kasagi, spec:(R&&R.spec)||'', specName:spN,
+           ch:(E.ch==null)?20:+E.ch,
+           cant:/アスファルト/.test(spN) && !(OPT&&OPT.cant&&OPT.cant.on===false)};      /* §1650 キャント材はアスファルト系だけ（塩ビシート・ゴムシート・塗膜は入れない） */
     var para=(E.k==='para'&&F.h>0);
-    var kv=view.querySelector('.kv'); kv.innerHTML=figure(F, kv.clientWidth, kv.clientHeight);
+    var kv=view.querySelector('.kv'); kv.innerHTML=figure(F, kv.clientWidth, kv.clientHeight)
+      +'<div class="kz"><button type="button" data-z="in" title="拡大（ホイールでも）">＋</button><button type="button" data-z="out" title="縮小">－</button><button type="button" data-z="fit" title="全体を出す">全体</button>'
+      +'<button type="button" data-z="solid" class="'+(solid?'on':'')+'" title="コンクリートを3Dと同じ素地で、奥行きをつけて見る">'+(solid?'線画に戻す':'立体画像へ変更')+'</button></div>';
     var nm=(R&&R.name)||('屋根'+(cur.pi+1));
     view.querySelector('.kp').innerHTML='<div class="kh"><b>パラペットの詳細<br><small>'+esc2(nm)+'・'+((cur.ring&&cur.ring.r>=0)?'中抜きの':'')+'辺'+(cur.k+1)+'（'+L.toFixed(1)+'m）</small></b>'
-      +'<button type="button" class="kb" data-k="back">← 平面図に戻る</button></div>'
+      +'<button type="button" class="kb" data-k="back">'+((typeof tab!=='undefined'&&tab==='d3')?'← 3Dに戻る':'← 平面図に戻る')+'</button></div>'
       +'<table>'
       +'<tr><th>立上り高さ</th><td class="yl">'+num('h',F.h,0,30000)+'</td></tr>'
       +'<tr><th>天端幅</th><td class="yl">'+(para?num('w',F.w,0,10000):'<span class="na">—</span>')+'</td></tr>'
+      +(para&&!F.ago?('<tr><th>テーパー</th><td class="yl">'+sel2('taper',F.ch>0,'なし','あり（面取り '+(F.ch>0?Math.round(F.ch):20)+'）')+'</td></tr>'):'')
       +'<tr><th>アゴ</th><td class="yl">'+(para?sel2('ago',F.ago,'なし','あり'):'<span class="na">—</span>')+'</td></tr>'
       +(para&&F.ago?('<tr><th>アゴの出</th><td class="yl">'+num('agoD',F.agoD,20,300)+'</td></tr><tr><th>たれ壁の高さ</th><td class="yl">'+num('agoT',F.agoT,50,600)+'</td></tr>'):'')
       +'<tr><th>笠木</th><td class="yl">'+(para?sel2('kasagi',F.kasagi,'なし','アルミ笠木'):'<span class="na">—</span>')+'</td></tr>'
@@ -35634,12 +35696,31 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     var w=wrap(); if(!w) return; close(); cur=c;
     view=document.createElement('div'); view.id='nnKana'; view.innerHTML='<div class="kv"></div><div class="kp"></div>'; w.appendChild(view);
     ['pointerdown','mousedown','touchstart','wheel','dblclick'].forEach(function(t){ view.addEventListener(t,function(ev){ ev.stopPropagation(); },{passive:true}); });
+    zf=1; panX=0; panY=0;
     view.addEventListener('click',function(ev){ var t=ev.target;
-      if(t.closest('[data-k="back"]')){ close(); return; }
+      if(t.closest('[data-k="back"]')){ ev.preventDefault(); ev.stopPropagation(); close(); return; }      /* §1650 押した合図をほかへ伝えない（本人の画面でメニューに戻った） */
+      var zb=t.closest&&t.closest('[data-z]'); if(zb){ var zk=zb.getAttribute('data-z');
+        if(zk==='in') zf=Math.min(8,zf*1.25); else if(zk==='out') zf=Math.max(0.4,zf/1.25); else if(zk==='fit'){ zf=1; panX=0; panY=0; } else if(zk==='solid') solid=!solid;
+        render(); return; }
       var kd=t.closest&&t.closest('[data-kd]'); if(kd){ dimEdit(kd); return; }
       var sp=t.closest('.spa button'); if(sp){ var inp=sp.closest('.spn').querySelector('input'); var v=(parseFloat(inp.value)||0)+(+sp.getAttribute('data-d')||0);
         v=Math.max(+inp.min,Math.min(+inp.max,v)); setF(inp.getAttribute('data-f'),v); } });
     view.addEventListener('change',function(ev){ var f=ev.target.getAttribute('data-f'); if(f) setF(f,ev.target.value); });
+    /* §1650 本人「この画面で拡大縮小できるようにして」：ホイール／2本指で拡大・縮小、ドラッグで移動 */
+    var kvE=view.querySelector('.kv'), pd=null, pts2={};
+    kvE.addEventListener('wheel',function(ev){ ev.preventDefault(); var f0=zf; zf=Math.max(0.4,Math.min(8,zf*(ev.deltaY<0?1.15:1/1.15)));
+      var r=kvE.getBoundingClientRect(), z=(kvE.offsetWidth>0)?r.width/kvE.offsetWidth:1, mx=(ev.clientX-r.left)/z-kvE.offsetWidth/2, my=(ev.clientY-r.top)/z-kvE.offsetHeight/2;
+      panX=mx-(mx-panX)*zf/f0; panY=my-(my-panY)*zf/f0; render(); },{passive:false});
+    kvE.addEventListener('pointerdown',function(ev){ if(ev.target.closest('.kz,.kde,[data-kd]')) return; pts2[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+      var ks=Object.keys(pts2); if(ks.length===1) pd={x:ev.clientX,y:ev.clientY,px:panX,py:panY};
+      else if(ks.length===2){ var a=pts2[ks[0]], b=pts2[ks[1]]; pd={pinch:Math.hypot(a.x-b.x,a.y-b.y), z0:zf, px:panX, py:panY}; }
+      try{ kvE.setPointerCapture(ev.pointerId); }catch(_){} });
+    kvE.addEventListener('pointermove',function(ev){ if(!pd||!pts2[ev.pointerId]) return; pts2[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+      var r=kvE.getBoundingClientRect(), z=(kvE.offsetWidth>0)?r.width/kvE.offsetWidth:1; z=z||1; var ks=Object.keys(pts2);
+      if(pd.pinch&&ks.length>=2){ var a=pts2[ks[0]], b=pts2[ks[1]]; zf=Math.max(0.4,Math.min(8,pd.z0*Math.hypot(a.x-b.x,a.y-b.y)/pd.pinch)); render(); return; }
+      if(!pd.pinch){ panX=pd.px+(ev.clientX-pd.x)/z; panY=pd.py+(ev.clientY-pd.y)/z; render(); } });
+    var pup=function(ev){ delete pts2[ev.pointerId]; if(!Object.keys(pts2).length) pd=null; };
+    kvE.addEventListener('pointerup',pup); kvE.addEventListener('pointercancel',pup);
     render();
     /* ★2026-12-03p スマホで絵の右端に平場の切れ目が見えた：描いた瞬間の絵の枠の高さが、並べ終わった後と違った。枠の大きさが決まったら描き直す */
     try{ var kvR=view.querySelector('.kv'), wh=''; new ResizeObserver(function(){ var k2=kvR.clientWidth+'x'+kvR.clientHeight; if(view&&k2!==wh&&!view.querySelector('.kde')){      /* 寸法を打っている間は描き直さない（スマホはキーボードで枠が縮む） */ wh=k2; render(); } }).observe(kvR); }catch(_){}
@@ -35661,7 +35742,9 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); fin(true); } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); fin(false); } });
     inp.addEventListener('blur',function(){ fin(true); });
   }
-  window.addEventListener('resize',function(){ if(view&&!view.querySelector('.kde')) render(); });      /* 絵の大きさは画面の px で決めているので、窓の大きさが変わったら描き直す */
+  window.addEventListener('resize',function(){ if(view&&!view.querySelector('.kde')) render(); });
+  /* §1650 本人「この画面で3D投影へを押しても3D投影にいかない」：詳細が上にかぶったままだった → 画面（タブ）を替えたら閉じる */
+  try{ var _st=window.setTab; if(typeof _st==='function'){ window.setTab=function(t){ try{ var cur0=(typeof tab!=='undefined')?tab:null; if(t!==cur0){ if(view) close(); if(on) stop(); } }catch(_){} return _st.apply(this,arguments); }; } }catch(_){}      /* 絵の大きさは画面の px で決めているので、窓の大きさが変わったら描き直す */
   window.nnKanaOpen=function(pi,k){ var s=S(), poly=s&&s.polys&&s.polys[pi]; if(!poly) return false; var P=poly.pts, n=P.length;
     open({pi:pi, ri:-1, k:k, e:poly.edges[k], p:P[k], q:P[(k+1)%n]}); return true; };
 })();
