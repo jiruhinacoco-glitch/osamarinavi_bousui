@@ -5705,8 +5705,13 @@ function build3D(){
             /* 壁はアゴの上端まで1本で立てる（面取りはアゴの上面勾配が受けるので無し） */
             strip(O0,O1,I1,I0, hh+agoUp, lv+hh+agoUp, wCol, 'concrete');
             const AG_D=Math.max(0.05,(e.agoD||100)/1000), AGT=nnAgoT(e);   /* ★2026-11-27p たれ壁の高さ（辺ごと） */
-            const yUra=lv+hh, yTip=yUra-0.02;          /* アゴ裏／先端の下面（水切りの段差20mm） */
-            const uStep=th+AG_D-0.03, uCham=th+AG_D-0.02, uTip=th+AG_D;
+            /* ★2026-12-04f（§1654）本人「実際のアゴは水切りが途中にある。歯のような水切りは間違い」（田島 asr-2-2）：
+               アゴの下面は**平ら**（＝アゴ裏 yUra）。途中（先端から ge）に上へ切り込んだ水切り溝（幅 gw×深さ gd）。
+               前は先端の下を20mm下げた段差にしていた。寸法は「納まりの設定」の水切り溝（§1641） */
+            const yUra=lv+hh, yTip=yUra;
+            const AGO_O=(window.nnSectOpt?nnSectOpt().ago:{gw:15,gd:10,ge:25});
+            const gW=AGO_O.gw/1000, gD=AGO_O.gd/1000, gE=AGO_O.ge/1000, hasG=gW>0&&gD>0&&(gE+gW)<AG_D-0.01;
+            const uStep=th+AG_D-0.03, uCham=th+AG_D-0.02, uTip=th+AG_D, uG2=th+AG_D-gE, uG1=uG2-gW;
             /* 角の点：隣もアゴなら留め継ぎ。そうでなければ角で直角に切る */
             const agoOn=o=>o && o.e && o.e.ago && Math.abs((o.hh||0)-hh)<0.002;
             const agoJ=(other,P,off,dir)=>{
@@ -5715,9 +5720,14 @@ function build3D(){
             };
             const q2=off=>[agoJ(prev,P0,off,-1), agoJ(next,P1,off,+1)];
             const [w0,w1]=q2(th), [s0,s1]=q2(uStep), [c0,c1]=q2(uCham), [t0,t1]=q2(uTip);
-            slope(w0,yUra, w1,yUra, s1,yUra, s0,yUra, wCol,'concrete');            /* アゴ裏（端末のひさし） */
-            slope(s0,yUra, s1,yUra, s1,yTip, s0,yTip, wCol,'concrete');            /* 水切りの段差 */
-            slope(s0,yTip, s1,yTip, t1,yTip, t0,yTip, wCol,'concrete');            /* 先端の下面 */
+            if(hasG){
+              const [g10,g11]=q2(uG1), [g20,g21]=q2(uG2);
+              slope(w0,yUra, w1,yUra, g11,yUra, g10,yUra, wCol,'concrete');              /* アゴの下面（壁〜水切り溝） */
+              slope(g10,yUra, g11,yUra, g11,yUra+gD, g10,yUra+gD, wCol,'concrete');      /* 水切り溝の壁側 */
+              slope(g10,yUra+gD, g11,yUra+gD, g21,yUra+gD, g20,yUra+gD, wCol,'concrete');/* 水切り溝の奥 */
+              slope(g20,yUra+gD, g21,yUra+gD, g21,yUra, g20,yUra, wCol,'concrete');      /* 水切り溝の先端側 */
+              slope(g20,yUra, g21,yUra, t1,yUra, t0,yUra, wCol,'concrete');              /* アゴの下面（水切り溝〜先端） */
+            } else slope(w0,yUra, w1,yUra, t1,yUra, t0,yUra, wCol,'concrete');           /* アゴの下面（平ら） */
             slope(t0,yTip, t1,yTip, t1,yUra+AGT-0.02, t0,yUra+AGT-0.02, wCol,'concrete');/* 先端のたれ壁170 */
             slope(t0,yUra+AGT-0.02, t1,yUra+AGT-0.02, c1,yUra+AGT, c0,yUra+AGT, wCol,'concrete'); /* 先端上の面取り */
             slope(c0,yUra+AGT, c1,yUra+AGT, w1,yUra+agoUp, w0,yUra+agoUp, wCol,'concrete'); /* 上面（勾配25） */
@@ -5727,7 +5737,6 @@ function build3D(){
               const pt=off=>offPt(ed,P,off);
               slope(pt(th),yUra+agoUp, pt(uCham),yUra+AGT, pt(uCham),yUra, pt(th),yUra, wCol,'concrete');
               slope(pt(uCham),yUra+AGT, pt(uTip),yUra+AGT-0.02, pt(uTip),yTip, pt(uCham),yTip, wCol,'concrete');
-              slope(pt(uStep),yUra, pt(uCham),yUra, pt(uCham),yTip, pt(uStep),yTip, wCol,'concrete');
             };
             capA(prev,P0); capA(next,P1);
             maxY=Math.max(maxY, lv+hh+agoUp);
@@ -7056,7 +7065,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-04e';
+const NN_VER='2026-12-04f';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8812,8 +8821,9 @@ header button.nn-back.nn-backimg::after{
       /* ★2026-08-30f 壁とアゴを1つの輪郭で（納まり図§255）：
          天端→上面の勾配25→先端上の面取り→たれ壁170→先端の下面→水切りの段差20→
          アゴ裏→立上り（防水の裏）→破断線 */
-      const T8=[[gx(-Wp),gy(H+AGT+25)],[gx(0),gy(H+AGT+25)],[gx(AG.d-20),gy(H+AGT)],[gx(AG.d),gy(H+AGT-20)],
-            [gx(AG.d),gy(H-20)],[gx(AG.d-30),gy(H-20)],[gx(AG.d-30),gy(H)],[gx(0),gy(H)]];
+      const GO=(window.nnSectOpt?nnSectOpt().ago:{gw:15,gd:10,ge:25}), GOK=GO.gw>0&&GO.gd>0&&GO.ge+GO.gw<AG.d-10;      /* §1654 下面は平ら＋途中に水切り溝 */
+      const T8=[[gx(-Wp),gy(H+AGT+25)],[gx(0),gy(H+AGT+25)],[gx(AG.d-20),gy(H+AGT)],[gx(AG.d),gy(H+AGT-20)],[gx(AG.d),gy(H)]]
+            .concat(GOK?[[gx(AG.d-GO.ge),gy(H)],[gx(AG.d-GO.ge),gy(H+GO.gd)],[gx(AG.d-GO.ge-GO.gw),gy(H+GO.gd)],[gx(AG.d-GO.ge-GO.gw),gy(H)]]:[],[[gx(0),gy(H)]]);
       A.pl(T8.concat([[gx(0),gy(-260)],[gx(-Wp),gy(-260)]]), 'url(#kzs)', 0, 'none', null, true);
       A.pl([[gx(-Wp),gy(-260)]].concat(T8,[[gx(0),gy(0)]]), 'none', 0.35, '#111');
     }else{
@@ -9809,9 +9819,9 @@ window.nnSecDraw=function(){
     /* ★2026-08-30f アゴの輪郭（納まり図§255）：立上り→アゴ裏→水切りの段差→
        先端の下面→たれ壁170→先端上の面取り→上面の勾配25→天端 */
     cS.lineTo(X(0),Y(HH));
-    cS.lineTo(X(-(AGD-30)),Y(HH));
-    cS.lineTo(X(-(AGD-30)),Y(HH-20));
-    cS.lineTo(X(-AGD),Y(HH-20));
+    { const GO=(window.nnSectOpt?nnSectOpt().ago:{gw:15,gd:10,ge:25});      /* §1654 下面は平ら＋途中に水切り溝（田島 asr-2-2）。前は先端の下を20下げた段差 */
+      if(GO.gw>0&&GO.gd>0&&GO.ge+GO.gw<AGD-10){ cS.lineTo(X(-(AGD-GO.ge-GO.gw)),Y(HH)); cS.lineTo(X(-(AGD-GO.ge-GO.gw)),Y(HH+GO.gd)); cS.lineTo(X(-(AGD-GO.ge)),Y(HH+GO.gd)); cS.lineTo(X(-(AGD-GO.ge)),Y(HH)); } }
+    cS.lineTo(X(-AGD),Y(HH));
     cS.lineTo(X(-AGD),Y(HH+AGT-20));
     cS.lineTo(X(-(AGD-20)),Y(HH+AGT));
     cS.lineTo(X(0),Y(HH+AGT+25));
@@ -11785,9 +11795,11 @@ html[data-nnphone="1"] #d3edit .d3e-kind button{font-size:9.5px; padding:5px 1px
                                         :Math.min(0.02, th*0.25, h0*0.25);
     if(e.ago && e.h>0){
       var AG=Math.max(0.05,(e.agoD||100)/1000), agT=nnAgoT(e), up=agT+0.025;
-      var uStep=th+AG-0.03, uCham=th+AG-0.02, uTip=th+AG;
-      return [[0,0],[0,hh+up],[th,hh+up],[uCham,hh+agT],[uTip,hh+agT-0.02],
-              [uTip,hh-0.02],[uStep,hh-0.02],[uStep,hh],[th,hh],[th,0]];
+      var uCham=th+AG-0.02, uTip=th+AG;
+      /* ★§1654 アゴの下面は平ら＋途中に水切り溝（build3D と同じ）。前は先端の下を20下げた段差 */
+      var GO=(window.nnSectOpt?nnSectOpt().ago:{gw:15,gd:10,ge:25}), gW=GO.gw/1000, gD=GO.gd/1000, gE=GO.ge/1000;
+      var grv=(gW>0&&gD>0&&(gE+gW)<AG-0.01)?[[th+AG-gE,hh],[th+AG-gE,hh+gD],[th+AG-gE-gW,hh+gD],[th+AG-gE-gW,hh]]:[];
+      return [[0,0],[0,hh+up],[th,hh+up],[uCham,hh+agT],[uTip,hh+agT-0.02],[uTip,hh]].concat(grv,[[th,hh],[th,0]]);
     }
     var CH2=Math.min(CH, hh*0.98);
     return [[0,0],[0,hh],[th-CH2,hh],[th,hh-CH2],[th,0]];
@@ -35596,7 +35608,9 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
     if(H>0){
       /* ★2026-12-04d（§1652）本人「実際のアゴとだいぶ違う。実際のアゴと同じになるように」：3D（build3D のアゴ・§255 の納まり図）と同じ輪郭に。
          壁の上は平ら（H＋たれ壁＋25）→ 上面は屋根側へ25下がる勾配 → 先端上の面取り20 → たれ壁 → 先端の下面（20下がる）→ 水切りの段差（先端から30の所）→ アゴ裏（＝立上りH） */
-      if(ago) A=[[0,yb],[0,H+T+25],[W,H+T+25],[W+D-20,H+T],[W+D,H+T-20],[W+D,H-20],[W+D-30,H-20],[W+D-30,H],[W,H],[W,0],[FAR,0]];
+      if(ago){ var GO=(window.nnSectOpt?nnSectOpt().ago:{gw:15,gd:10,ge:25}), GOK=GO.gw>0&&GO.gd>0&&GO.ge+GO.gw<D-10;      /* §1654 下面は平ら＋途中に水切り溝（田島 asr-2-2） */
+        A=[[0,yb],[0,H+T+25],[W,H+T+25],[W+D-20,H+T],[W+D,H+T-20],[W+D,H]]
+          .concat(GOK?[[W+D-GO.ge,H],[W+D-GO.ge,H+GO.gd],[W+D-GO.ge-GO.gw,H+GO.gd],[W+D-GO.ge-GO.gw,H]]:[],[[W,H],[W,0],[FAR,0]]); }
       else A=CH>0?[[0,yb],[0,H],[W-CH,H],[W,H-CH],[W,0],[FAR,0]]:[[0,yb],[0,H],[W,H],[W,0],[FAR,0]];
     } else { A=[[minX-u(10),0],[FAR,0]]; B=[[FAR,-SL],[minX-u(10),-SL]]; }
     var body=A.concat(B);
@@ -35655,7 +35669,7 @@ html[data-nnphone="1"] #nnKana .kb{min-height:28px;}
       if(ago) s+=dimH(W,W+D,yT+u(22),'アゴの出 '+D,H+T+25+u(3),H+T-20+u(3),'agoD');
       var xD=xr+u(30);
       s+=dimV(0,H,xD,'立上り '+H,xr+u(26),ago?xr+u(3):W+u(3),'h');
-      if(ago) s+=dimV(H-20,H+T-20,xD,'たれ壁 '+T,xr+u(3),xr+u(3),'agoT');      /* たれ壁＝先端の面（3Dと同じく先端の下面から） */
+      if(ago) s+=dimV(H,H+T,xD,'たれ壁 '+T,xr+u(3),xr+u(3),'agoT');      /* たれ壁＝先端の下面（＝アゴ裏）から先端の上まで */
       var wx=W+(PH?150:430);
       s+=lead(wx,wpY,wx+u(26),wpY+u(46),'防水層'+(E.spec?('（'+esc2(E.spec)+'）'):''));
       s+=lead(W+(PH?60:120),-SL*0.55,W+(PH?60:120)+u(26),-SL-u(30),'コンクリート');
