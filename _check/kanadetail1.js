@@ -36,14 +36,10 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  const r3=await p.evaluate(()=>({gone:!document.querySelector('#nnKana [data-lb="wp"]'), btn:!!document.querySelector('#nnKana [data-z="showall"]'), others:!!document.querySelector('#nnKana [data-lb="conc"]')}));
  let back=false; if(r3.btn){ await p.click('#nnKana [data-z="showall"]'); await p.waitForTimeout(200); back=await p.evaluate(()=>!!document.querySelector('#nnKana [data-lb="wp"]')); }
  ok('③「防水層」をタップするとその文字だけ消え、「文字を戻す」で戻る', !!lbPos&&r3.gone&&r3.btn&&r3.others&&back, {lbPos,r3,back});
- /* ④ */
- if(!(await p.locator('#nnKana .kcam').count())){ ok('④右上に十字キー',false,'なし'); await b.close(); process.exit(1); }
- const cam=await p.evaluate(()=>{ const k=document.querySelector('#nnKana .kcam'), v=document.querySelector('#nnKana .kv'); if(!k) return null; const a=k.getBoundingClientRect(), r=v.getBoundingClientRect(); return {right:Math.round(r.right-a.right), top:Math.round(a.top-r.top), n:k.querySelectorAll('button').length}; });
- const sig=()=>p.evaluate(()=>[...document.querySelectorAll('#nnKana .kv svg linearGradient')].map(g=>g.getAttribute('x2')).join(','));
- await p.click('#nnKana .kcam [data-c="r"]'); await p.waitForTimeout(200); const s1=await sig(); const solid1=await p.evaluate(()=>!!document.querySelector('#nnKana [data-z="solid"].on'));
- await p.click('#nnKana .kcam [data-c="l"]'); await p.click('#nnKana .kcam [data-c="l"]'); await p.waitForTimeout(200); const s2=await sig();
- await p.click('#nnKana .kcam [data-c="0"]'); await p.waitForTimeout(200);
- ok('④右上に十字キー（5つ）。▶で立体になり、◀で奥行きの向きが変わる', !!cam&&cam.right<=12&&cam.top<=12&&cam.n===5&&solid1&&s1.length>0&&s1!==s2, {cam,solid1,s1:s1.slice(0,40),s2:s2.slice(0,40)});
+ /* ④ §1690 本人「十字キー不要」→ 十字キーが無いこと。「立体画像へ変更」で立体になること */
+ const nK=await p.locator('#nnKana .kcam').count();
+ await p.click('#nnKana [data-z="solid"]'); await p.waitForTimeout(200); const solid1=await p.evaluate(()=>!!document.querySelector('#nnKana [data-z="solid"].on'));
+ ok('④十字キーは無い（§1690）。「立体画像へ変更」で立体になる', nK===0&&solid1, {nK,solid1});
  ok('ページのエラーなし', errs.length===0, errs.slice(0,3));
  /* ⑤§1662 スマホ横向き：絵が左・表が右に並び、表の幅は 300px 以下・はみ出さない */
  { const c2=await b.newContext({...devices['iPhone 13 landscape'],serviceWorkers:'block'}); const q=await c2.newPage();
