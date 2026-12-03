@@ -25813,3 +25813,12 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   期間の並びのすき間 3→2px → 中身 74px（要る幅 65px）。iPhone は「2026/04/01」の順で出るので、測るときは同じ字で測る（Chromium の表示は mm/dd/yyyy）。
 - 札：6つで 320px＋すき間／入る幅 298px。幅380px未満だけ 札の左右 5→3px・字 11px・すき間 2px・帯の左右 5→3px → 1行。帯の高さ 85→60px。
 - 検査：`_check/kdstbar1.js`（日付の幅・札1行・帯の高さ。直す前は★NG 3件）。
+
+### 1712. 現場マップ：上のバー「2D 地図／2D 写真／3D 立体」がスマホで切れていた（2026-12-04 夜の巡回）
+- iPhone SE 横で「2D 写真」が半分切れ、「3D 立体」は完全に見えなかった（SE 縦でも「3D 立体」が1px切れ）。
+- 原因：スマホ用の `#viewToggle{flex:1}` に `overflow:hidden` が付いていると、flex の自動の最小幅が 0 になり、
+  中身（ボタン3つ）より細く縮められていた。
+- 直し方：スマホの `#viewToggle` に `min-width:max-content`。ただしそれだけだと SE 縦で1px足りず
+  「計測ツール」が次の行へ落ちてバーが27px高くなるので、ボタンの左右余白を 6px→5px に詰めた。
+- 検査：`_check/gmtoggle1.js`（直す前は★NG 2件。切れ＋バーの高さの上限も見る）。
+- ★罠：`overflow:hidden` の flex 子は「中身の幅より小さくならない」が効かない。切れても見た目で気づきにくい。
