@@ -25945,3 +25945,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 症状：iPhone SE 横向きで、キー入力の枠（高さ215px）＋上下の外余白20px×2 が画面（246px）を4px超え、指で少し動く状態だった。
 - 直し方：スマホだけ `#map #setup` の上下の外余白を 20→12px（左右は20pxのまま）。
 - 検査：`_check/gmsetup1.js`（SE/13 横向き・SE/Galaxy S8 縦で、はみ出し0・枠が画面内）。直す前はSE横向きで★NG。
+
+### 1730. 図面・積算「選択部位を回転」の行がSE横向きではみ出していた（2026-12-05zu）
+- 症状：iPhone SE 横向きで、引き出し（#side）の「選択部位を回転 [15]° ⟲ ⟳」の ⟳ が右端から37px出て、引き出し全体が14px横スクロールになっていた。
+- 直し方：スマホだけ、この行のすき間 8→4px、角度の入力欄 64→52px、⟲⟳ボタンの左右の内余白 10→7px（`<style id="nn-rotrow">`）。
+  入力欄の文字は16pxのまま（小さくするとiPhoneが勝手に拡大する）。
+- 検査：`_check/zsrotrow1.js`（SE/13 横向き・SE/Galaxy S8 縦で、横スクロール0・⟳が行の中・入力欄44px以上）。直す前はSE横向きで★NG。
