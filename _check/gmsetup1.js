@@ -1,15 +1,12 @@
-/* 現場マップ：APIキー入力の見出しが言葉の途中で折れていないか・カードの余白（§1696）
-   使い方: node _check/gmsetup1.js [ファイル]（直す前の版では たてSE が★NG） */
+// §1729 現場マップ：APIキー入力の画面が、スマホで縦スクロールにならないか
 const {chromium,devices}=require('/opt/node22/lib/node_modules/playwright');
-const F=process.argv[2]||'genba_map_v36.html'; let NG=0;
+const f=process.argv[2]||'genba_map_v36.html';let ng=0;
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
-for(const dev of ['iPhone SE','iPhone 13','iPhone SE landscape']){
- const c=await b.newContext({...devices[dev],serviceWorkers:'block'}); const p=await c.newPage();
- await p.goto('http://localhost:8899/'+F); await p.waitForTimeout(2000);
- const r=await p.evaluate(()=>{ const h=document.querySelector('#setup h2'); const rg=document.createRange(); rg.selectNodeContents(h);
-  const L=new Set([...rg.getClientRects()].filter(x=>x.width>1).map(x=>Math.round(x.top))).size; const k=document.getElementById('keySave').getBoundingClientRect();
-  return {L, box:document.querySelector('#setup .box').offsetHeight, btn:Math.round(k.height)}; });
- const ok=r.L===1&&r.btn>=36; if(!ok)NG++;
- console.log((ok?'○ ':'★NG ')+dev+' 見出し '+r.L+'行・カード '+r.box+'px・保存ボタン '+r.btn+'px');
- await c.close(); }
-await b.close(); console.log(NG?'★NG '+NG+'件':'全項目○');})();
+for(const dn of ['iPhone SE landscape','iPhone 13 landscape','iPhone SE','Galaxy S8']){
+ const c=await b.newContext({...devices[dn],deviceScaleFactor:1});await c.addInitScript(()=>localStorage.setItem('nn_view_mode','mobile'));const p=await c.newPage();
+ await p.goto('http://localhost:8899/'+f);await p.waitForTimeout(1800);
+ const r=await p.evaluate(()=>{const e=document.getElementById('setup');if(!e||!e.offsetParent&&getComputedStyle(e).position!=='fixed')return {shown:false};
+  const bx=e.querySelector('.box').getBoundingClientRect(),R=e.getBoundingClientRect();
+  return {shown:true,over:e.scrollHeight-e.clientHeight,boxIn:bx.top>=R.top&&bx.bottom<=R.bottom+0.5};});
+ const ok=r.shown&&r.over<=0&&r.boxIn;if(!ok)ng++;console.log(ok?'○':'★NG',dn,JSON.stringify(r));await c.close();}
+await b.close();console.log(ng?'★NG '+ng+'件':'○ 全部OK');})();
