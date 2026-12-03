@@ -30,5 +30,8 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
     const hs=[...e.querySelectorAll('td.yl select, .u input')].filter(x=>x.offsetParent).map(x=>Math.round(x.getBoundingClientRect().height));
     return {left:Math.round(q.left), vw:document.documentElement.clientWidth, maxH:Math.max(...hs)}; });
   ok(dev+'：③屋根の小窓の欄は26px以下・右寄せ（左端が画面の3分の1より右）', rb&&rb.maxH<=26&&rb.left>rb.vw/3, rb);
+  await p.evaluate(()=>{ const g=[...document.querySelectorAll('#nnRoofBox button, #nnRoofBox .gh')].find(x=>/辺ごとに決める/.test(x.textContent)); if(g) g.click(); }); await p.waitForTimeout(500);
+  const eh=await p.evaluate(()=>{ const r=[...document.querySelectorAll('#nnRoofBox .er')].filter(x=>x.offsetParent); return r.length?Math.max(...r.map(x=>Math.round(x.getBoundingClientRect().height))):-1; });
+  ok(dev+'：⑤「辺ごとに決める」の1行は36px以下（▲▼が縦に大きく積まれない）', eh>0&&eh<=36, eh);
   await ctx.close(); }
  await b.close(); console.log(ng?('★NG '+ng+'件'):'すべて○'); process.exit(ng?1:0); })();

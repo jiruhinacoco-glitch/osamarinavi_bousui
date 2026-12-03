@@ -25487,3 +25487,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - ☰ を開くと phoneBars() が帯を光の並びの下へ動かす（インラインで top を !important）。§1663 で入れた bottom:46px が残り、上下から引っぱられて高さ143pxになった。
 - 直し：`#nnMkQty.chip[style*="top"]` のときは bottom:auto。★位置を「上から」と「下から」の両方で決める所は、片方を入れたらもう片方を auto にすること。
 - 検査 `_check/landfix1.js` ④（直す前の版で★NG）。
+
+### 1666. 巡回：屋根の小窓「辺ごとに決める」の1行が79px（▲▼が38pxずつ縦に積まれていた）（12-04・2026-12-04w）
+- §1466 の「スマホの行のボタンは38px」（`.er button{min-height:38px !important}`）が、数字の欄の横の ▲▼ にも効いていた。4辺で約320px。
+- スマホ：▲▼は min-height 0（欄の高さ28pxの中に半分ずつ）、立上りなし・アゴは28px。1行 79→31px。検査 `_check/landfix1.js` ⑤。
+- ★「ボタン全部に◯px」の指定は、▲▼のような部品の中のボタンにも効く。広い指定を入れるときは中の部品を外すこと。
