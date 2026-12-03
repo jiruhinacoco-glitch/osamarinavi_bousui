@@ -25872,3 +25872,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 直し方：スマホ表示のタブの左右の余白 12→6px。幅360px未満はさらに 字12→11.5px・すき間6→4px・帯の左右10→6px、
   タブの「田島」（`#makerName`。すぐ下の「メーカー」の段に出ている）を省き、残る空白は `#cntCat{margin-left:-.28em}` で詰める。
 - 検査：`_check/zrtabs1.js`（直す前は★NG 2件）。zrfold1・zrtight1・zmrowfit1 ○。
+
+### 1719. カメラの入口（スマホ縦）：説明文が言葉の途中で折れていた・初代SE縦で入口が14px上下にめくれた（2026-12-05zf）
+- 説明（看板の下の小さい字）：「防／水材」「平面／図化」と途中で折れていた（「平面／図化」は iPhone 13 でも）。
+  → 3つの説明に `<wbr>` を入れ、`small{word-break:keep-all; overflow-wrap:anywhere}`。「→」が行の頭に来ないよう、前の空白を `&nbsp;` に。
+- めくれ：高さ600px以下の縦だけ、絵 100×88→91×80px・看板の間 40→32px。
+  ★元の設計でも、絵の枠と上の看板の説明のすき間は1pxしかない（絵が看板の上へ39pxはみ出す作り）。間だけ詰めると必ず重なるので、絵を小さくしたぶんだけ詰めた。
+- 検査：`_check/camentry1.js`（①途中の折れ ②めくれる量 ③絵の枠が上の説明にかかるか。直す前は★NG 3件）。cam3・daicho ○。
