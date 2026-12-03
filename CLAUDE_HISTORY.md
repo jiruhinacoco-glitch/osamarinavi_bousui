@@ -25830,3 +25830,12 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - ★幅720px未満（SE・iPhone 8 の横）に同じ直しを入れると工程の列が細くなり、表が縦に1.7〜2.4倍に伸びた
   → 横に送るほうがまし。そこは今までどおり（変えていない）。
 - 検査：`_check/kktblfit1.js`（直す前は★NG 3件）。
+
+### 1714. 国交省仕様（スマホ表示）：SE横で上帯が3段（111px）／初代SE縦で「新築・改修」と切替ボタンが画面の右外（2026-12-05z）
+- SE横（幅568px）：`@media(max-width:640px){.mode-tabs{width:100%}}` でタブが2段目へ落ち、切替が3段目。高さ320pxの画面の1/3が上帯だった。
+  → 縦向き用の1段化（`nn-spmode`）を `@media (orientation:portrait), (max-width:640px)` に広げた。上帯 111→40px。
+- 初代SE縦（幅320px）：§（common.css の `.hicon:not(#nnHdX)`）で題名の左の絵が全ページに出るようになり、国交省仕様だけ右端が 373px まで出ていた。
+  → 幅360px未満だけ絵を出さず、題名の左の余白 31→10px（もとの決まり「国交省仕様は幅が足りないので絵なし」に戻す）。右端 316px。
+- ★罠：説明を足すとき、コメントの閉じ `*/` の**後ろ**に文を書いて CSS を壊した（`@media` ごと無視され、エラーも出ない）。
+  CDP の `CSS.getMatchedStylesForNode` で「当たっている規則」を見て気づいた。
+- 検査：`_check/kkhdr1.js`（上帯の高さ48px以下・はみ出し0。直す前は★NG 2件）。
