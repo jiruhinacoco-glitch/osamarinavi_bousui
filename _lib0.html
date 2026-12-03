@@ -1,0 +1,2648 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<!-- ★2026-10-24q 組み立て中の画面を見せない（本人「メインボタンを押してから重い」）。
+     ページが大きく、読み込みの途中で「見た目の指定が効く前の画面（巨大な戻るボタン等）」が何度も描かれていた。
+     読み終わる（DOMContentLoaded）まで中身を見せず、一度に出す。その間は、前のページで実際に出ていた
+     緑のヘッダーと下のナビの「枠」だけを同じ位置に描く（位置は画面に対する割合で sessionStorage に覚える）。
+     visibility なので中では普通に組み立てる（大きさを測る処理に影響なし）。念のため 3秒で必ず出す。 -->
+<style id="nn-boot">html.nn-boot body{visibility:hidden !important;}
+html.nn-boot.nn-bf::before,html.nn-boot.nn-bf::after{content:'';position:fixed;z-index:2147483000;pointer-events:none;}
+html.nn-boot.nn-bf::before{left:var(--bhx);top:var(--bhy);width:var(--bhw);height:var(--bhh);box-sizing:border-box;border-bottom:2px solid #124a28;
+ background:repeating-linear-gradient(-55deg,rgba(255,255,255,.04) 0 14px,transparent 14px 28px),linear-gradient(#48c274,#2e9e58 55%,#1c6b3c);}
+html.nn-boot.nn-bf::after{left:var(--bnx);top:var(--bny);width:var(--bnw);height:var(--bnh);box-sizing:border-box;border-top:2px solid #0d2a18;
+ background:repeating-linear-gradient(-55deg,rgba(255,255,255,.02) 0 12px,transparent 12px 24px),linear-gradient(#1f5c36,#153f25);}</style>
+<script id="nn-boot-js">(function(){var d=document.documentElement;d.classList.add('nn-boot');
+function key(){var t=window.matchMedia&&matchMedia('(orientation:portrait)').matches?'t':'y';var m=Math.min(screen.width||0,screen.height||0);return 'nn_bootframe_'+t+(m&&m<700?'p':'d');}
+try{var f=JSON.parse(sessionStorage.getItem(key())||'null');if(f&&f.h&&f.n){var P=function(v){return (v*100).toFixed(3)+'%';};
+ [['bhx',f.h[0]],['bhy',f.h[1]],['bhw',f.h[2]],['bhh',f.h[3]],['bnx',f.n[0]],['bny',f.n[1]],['bnw',f.n[2]],['bnh',f.n[3]]].forEach(function(a){d.style.setProperty('--'+a[0],P(a[1]));});
+ d.classList.add('nn-bf');}}catch(e){}
+function remember(){try{var cw=d.clientWidth,ch=d.clientHeight,h=document.querySelector('body > header')||document.querySelector('header'),n=document.getElementById('nav');
+ if(!h||!n||!cw||!ch)return;var a=h.getBoundingClientRect(),b=n.getBoundingClientRect();if(a.height<8||b.height<8||b.top>=ch-2)return;
+ var r=function(x){return [x.left/cw,x.top/ch,x.width/cw,x.height/ch];};sessionStorage.setItem(key(),JSON.stringify({h:r(a),n:r(b)}));}catch(e){}}
+function show(){if(!d.classList.contains('nn-boot'))return;d.classList.remove('nn-boot','nn-bf');setTimeout(remember,300);}
+function ready(){requestAnimationFrame(function(){requestAnimationFrame(show);});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
+setTimeout(show,3000);addEventListener('pageshow',function(e){if(e.persisted)show();});})();</script>
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+<script id="nn-phonemark">
+/* ============================================================
+   ★端末そのものの幅を見て <html> に data-nnphone="1" を付ける。
+     （縮小表示のページでは CSS から見た画面幅が常に980pxになるため、
+       「スマホのときだけ」の指定を画面幅で書くと絶対に効かない）
+   ============================================================ */
+(function(){try{
+  var d = Math.min(screen.width||0, screen.height||0);
+  if(d && d < 700) document.documentElement.setAttribute('data-nnphone','1');
+}catch(e){}})();
+</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="納まりナビ">
+<link rel="manifest" href="./manifest.json">
+<title>納まりナビ – ライブラリ</title>
+<link rel="stylesheet" href="common.css">
+<script src="./nn_trans.js?v=2026-11-14p"></script>
+<script src="./nn_navtip.js?v=2026-10-29w"></script>
+<script src="./nn_dragwin.js?v=2026-11-28x"></script>   <!-- ★2026-11-27d うしろが暗くなる窓をつかんで動かす（全ページ共通・§1448） -->
+<style>
+/* ============================================================
+   納まりナビ ライブラリ（納まり事例集）
+   記録帳＝現場単位の縦アーカイブ／ライブラリ＝納まり単位の横断資産
+   デザイン言語は各デモと共通（緑ヘッダー／下部ナビ）
+   ============================================================ */
+:root{
+  /* 共通カラーパレットは common.css に移動（--green-deep 等） */
+  /* ゲーム風ヘッダー/ナビ用（zairyo基準） */
+  --green-hi:#48c274; --green-edge:#124a28;
+  --yellow:#ffd94d; --yellow-deep:#f0b400; --warn-deep:#b0392f;
+  --stroke-g: 0 1px 1px rgba(18,74,40,.55);
+  --profit:#0a6bd6; --warn:#b0392f; --gold:#8a7a2a;
+  --c-as:#8c2f2f; --c-kai:#c05a20; --c-gs:#2a7a8c; --c-tm:#1f66c0;
+  --radius:10px;
+  font-size:15px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  background:var(--paper); color:var(--ink); height:100vh; height:100dvh;
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.num{font-variant-numeric:tabular-nums;}
+/* ---------- ヘッダー ---------- */
+header{padding-top:calc(5px + env(safe-area-inset-top)) !important;}
+/* 横画面（スマホ）：上部の帯（ヘッダー）を非表示にして表示領域を広げる
+   ※タップ高速化とノッチ左右の余白は、文末の nn-tap / nn-safearea ブロック参照 */
+@media (orientation:landscape) and (max-height:500px){
+  header{display:none !important;}
+}
+header{
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.04) 0 14px, transparent 14px 28px),
+    linear-gradient(180deg, var(--green-hi), var(--green) 55%, var(--green-deep));
+  color:#fff; display:flex; align-items:center; gap:10px; padding:5px 13px; flex:none;
+  border-bottom:2px solid var(--green-edge);
+  box-shadow:0 2px 0 rgba(0,0,0,.08);
+  position:relative; z-index:20;
+}
+header .hicon{font-size:19px; filter:drop-shadow(0 2px 0 rgba(0,0,0,.25));}
+header h1{
+  font-size:17px; font-weight:900; letter-spacing:.04em;
+  text-shadow:var(--stroke-g);
+}
+header .count{margin-left:auto; font-size:12.5px; font-weight:700; white-space:nowrap; text-shadow:0 1px 0 rgba(0,0,0,.3);}
+header .count .np{
+  background:linear-gradient(180deg,#ff6a55,var(--warn-deep));
+  border:1.5px solid #7d251c; border-radius:999px; padding:1px 8px; margin-left:7px; font-size:11px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 #5e1a13;
+}
+button.new-btn{
+  background:linear-gradient(180deg,#ffffff,#e8f5ec);
+  color:var(--green-deep); border:1.5px solid var(--green-deep); border-radius:8px;
+  font-size:12.5px; font-weight:700; padding:4px 10px; cursor:pointer; letter-spacing:.02em; white-space:nowrap;
+  font-family:inherit;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 2px 0 var(--green-edge);
+  transition:transform .06s, box-shadow .06s;
+}
+button.new-btn:hover{background:linear-gradient(180deg,#ffffff,#d7efdf);}
+button.new-btn:active{transform:translateY(2px); box-shadow:inset 0 2px 0 rgba(255,255,255,.9), 0 0 0 var(--green-edge);}
+/* ---------- 検索バー ---------- */
+.searchbar{padding:10px 14px 8px; background:var(--paper); flex:none;}
+.searchbar .box{
+  display:flex; align-items:center; gap:8px; background:#fff; border:1.5px solid var(--line);
+  border-radius:10px; padding:4px 6px 4px 12px; max-width:760px; margin:0 auto;
+}
+.searchbar .box:focus-within{border-color:var(--green);}
+.searchbar .ai{font-size:15px;}
+.searchbar input{flex:1; border:0; outline:none; font-size:15px; padding:7px 0; background:none; min-width:60px;}
+.searchbar button{background:var(--green); color:#fff; border:0; border-radius:7px; padding:8px 16px; font-size:13.5px; font-weight:800; cursor:pointer; white-space:nowrap;}
+
+
+.searchbar .ex{flex:none; font-size:12px; font-weight:700; color:var(--green-deep); background:var(--green-lite); border:1px solid #b8dcc4; border-radius:14px; padding:4px 12px; cursor:pointer; white-space:nowrap;}
+.searchbar .ex:hover{background:#d8ecdf;}
+/* ---------- 絞り込みチップ ---------- */
+.filterbar{display:flex; gap:6px; padding:0 14px 9px; background:var(--paper); flex:none; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; align-items:center;}
+.filterbar::-webkit-scrollbar{display:none;}
+.filterbar .fl{flex:none; font-size:11.5px; font-weight:800; color:var(--ink-sub); white-space:nowrap;}
+.filterbar select{flex:none; padding:6px 8px; border:1.5px solid var(--line); border-radius:8px; font-size:12.5px; font-weight:800; background:#fff; color:var(--ink);}
+.filterbar select:focus{border-color:var(--green); outline:none;}
+.filterbar .clear{flex:none; font-size:12px; font-weight:800; color:var(--warn); cursor:pointer; text-decoration:underline; white-space:nowrap; margin-left:2px;}
+/* ---------- 本体 ---------- */
+main{flex:1; overflow-y:auto; background:#f7f8f5; border-top:1px solid var(--line);}
+.wrap{max-width:980px; margin:0 auto; padding:12px 12px 100px;}
+.result-note{font-size:12.5px; color:var(--ink-sub); font-weight:700; margin:2px 2px 10px; line-height:1.7;}
+.result-note b{color:var(--green-deep);}
+/* ---------- カードグリッド ---------- */
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(215px,1fr)); gap:10px;}
+.card{
+  background:#fff; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; cursor:pointer;
+  display:flex; flex-direction:column; transition:box-shadow .12s, border-color .12s;
+}
+.card:hover{border-color:var(--green); box-shadow:0 3px 10px rgba(42,122,79,.14);}
+.thumb{
+  height:110px; display:flex; align-items:center; justify-content:center; font-size:34px; position:relative;
+  background:linear-gradient(135deg,#dfe7e0,#c8d6cc);
+}
+.thumb.t-as{background:linear-gradient(135deg,#e8d5cd,#caa79a);}
+.thumb.t-ur{background:linear-gradient(135deg,#d4e2ee,#a9c4dd);}
+.thumb.t-en{background:linear-gradient(135deg,#d7e6ea,#a8c8d1);}
+
+
+
+
+.card .tt{font-weight:800; font-size:13.5px; line-height:1.45;}
+
+.tag{display:inline-block; border-radius:4px; padding:2px 7px; font-size:10.5px; font-weight:800; white-space:nowrap;}
+.tag.bui{background:var(--green-lite); color:var(--green-deep); border:1px solid #b8dcc4;}
+.tag.kou{background:#eef0ea; color:var(--ink-sub); border:1px solid var(--line);}
+.tag.kbn-kai{background:#fdeee0; color:#8a4a12; border:1px solid #e8c090;}
+.tag.kbn-shin{background:#e7f0fb; color:var(--profit); border:1px solid #b9d3f0;}
+.tag.share{background:#f3edda; color:var(--gold); border:1px solid #dcd0a0;}
+
+
+/* ---------- 詳細 ---------- */
+.detail-top{display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;}
+.back-list{background:none; border:0; color:var(--green-deep); font-size:13.5px; font-weight:800; cursor:pointer; padding:4px 0;}
+.panel{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:13px 14px; margin-bottom:12px;}
+.panel h4{font-size:13px; font-weight:800; color:var(--green-deep); margin-bottom:9px; letter-spacing:.04em; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.panel h4 .sub{font-weight:700; color:var(--ink-sub); font-size:11.5px;}
+.dhead h2{font-size:18.5px; font-weight:800; line-height:1.5;}
+.dhead .meta{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center;}
+.dhead .src{font-size:12.5px; color:var(--ink-sub); font-weight:700; margin-top:8px; line-height:1.8;}
+.dhead .src a{color:var(--profit); font-weight:800; text-decoration:underline; cursor:pointer;}
+/* 写真ストリップ */
+.photos{display:flex; gap:8px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px;}
+.photos .ph{
+  flex:none; width:132px; height:99px; border-radius:8px; border:1px solid var(--line);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  font-size:26px; cursor:pointer; position:relative;
+  background:linear-gradient(150deg,#e6ebe4,#cbd7cd);
+}
+.photos .ph small{font-size:10px; font-weight:800; color:#3c4440; background:rgba(255,255,255,.75); border-radius:4px; padding:1px 7px;}
+.photos .ph:hover{border-color:var(--green);}
+.photos .add{background:#fff; border:2px dashed #b5c2b8; color:var(--ink-sub); font-size:13px; font-weight:800;}
+/* 3DCGビューア枠 */
+.cgbox{
+  border-radius:10px; border:1px solid var(--line); height:210px; position:relative; overflow:hidden;
+  background:radial-gradient(ellipse at 55% 35%, #3c4a54, #232b31 75%);
+  display:flex; align-items:center; justify-content:center; flex-direction:column; gap:8px; color:#dfe7ea;
+}
+.cgbox .obj{font-size:52px; animation:rot 7s linear infinite; display:inline-block;}
+@keyframes rot{0%{transform:rotateY(0) rotateX(8deg);}100%{transform:rotateY(360deg) rotateX(8deg);}}
+.cgbox .cap{font-size:12px; font-weight:800; letter-spacing:.05em; opacity:.85;}
+.cgbox .ctrl{position:absolute; bottom:8px; right:8px; display:flex; gap:6px;}
+.cgbox .ctrl button{background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:6px; padding:5px 11px; font-size:11.5px; font-weight:800; cursor:pointer;}
+.cgbox .ctrl button:hover{background:rgba(255,255,255,.26);}
+.cgbox .nocg{font-size:13px; font-weight:800; opacity:.8;}
+/* 工程リスト */
+.steps-list{display:flex; flex-direction:column; gap:6px;}
+.step{
+  display:flex; gap:10px; align-items:flex-start; background:#fbfcfa; border:1px solid #e5eae3;
+  border-radius:8px; padding:8px 11px; transition:background .25s, border-color .25s;
+}
+.step .no{flex:none; width:23px; height:23px; border-radius:50%; background:var(--green-lite); color:var(--green-deep); font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; margin-top:1px;}
+.step .bd{font-size:13.5px; line-height:1.65;}
+.step .bd b{font-weight:800;}
+.step .bd small{display:block; color:var(--ink-sub); font-size:11.5px; font-weight:700;}
+.step.hl{background:var(--green-lite); border-color:var(--green);}
+.step.hl .no{background:var(--green); color:#fff;}
+/* 注意点パネル（ここが金） */
+.caution{background:#fdf6f5; border:1.5px solid #e8b0a8; border-radius:var(--radius); padding:13px 14px; margin-bottom:12px;}
+.caution h4{font-size:13px; font-weight:800; color:var(--warn); margin-bottom:9px; letter-spacing:.04em;}
+.caution ul{list-style:none; display:flex; flex-direction:column; gap:7px;}
+.caution li{font-size:13.5px; line-height:1.7; padding-left:22px; position:relative;}
+.caution li::before{content:"⚠️"; position:absolute; left:0; font-size:12px; top:2px;}
+.caution li b{color:var(--warn);}
+/* アクション */
+.actrow{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+.btn-ok{background:var(--green); color:#fff; border:0; border-radius:7px; padding:12px 24px; font-size:14.5px; font-weight:800; cursor:pointer; letter-spacing:.04em;}
+.btn-ok:hover{background:var(--green-deep);}
+.btn-ghost{background:#fff; border:2px solid var(--green); color:var(--green-deep); border-radius:7px; padding:10px 16px; font-size:13.5px; font-weight:800; cursor:pointer;}
+.btn-ghost:hover{background:var(--green-lite);}
+.btn-mini{background:#fff; border:1.5px solid var(--green); color:var(--green-deep); border-radius:6px; padding:6px 12px; font-size:12.5px; font-weight:800; cursor:pointer; white-space:nowrap;}
+.btn-mini:hover{background:var(--green-lite);}
+.hint{font-size:12.5px; color:var(--ink-sub); line-height:1.75;}
+.empty{padding:40px 16px; text-align:center; color:var(--ink-sub); font-size:14px; line-height:2;}
+/* 類似納まり */
+.similar{display:flex; gap:8px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px;}
+.similar .sm{flex:none; width:168px; background:#fbfcfa; border:1px solid var(--line); border-radius:8px; padding:9px 10px; cursor:pointer; font-size:12px; font-weight:800; line-height:1.5;}
+.similar .sm:hover{border-color:var(--green); background:var(--green-lite);}
+.similar .sm small{display:block; color:var(--ink-sub); font-weight:700; font-size:10.5px; margin-top:3px;}
+/* ---------- モーダル ---------- */
+.modal-bg{display:none; position:fixed; inset:0; background:rgba(20,26,22,.5); z-index:60; align-items:center; justify-content:center; padding:14px;}
+.modal-bg.open{display:flex;}
+.modal{background:#fff; border-radius:12px; max-width:520px; width:100%; max-height:88dvh; overflow-y:auto; padding:18px;}
+.modal h3{font-size:16px; font-weight:800; color:var(--green-deep); margin-bottom:12px;}
+.modal .mrow2{display:flex; gap:10px; margin-top:14px; justify-content:flex-end; flex-wrap:wrap;}
+.modal .pick{display:flex; flex-direction:column; gap:8px;}
+.modal .pick .gc{border:1.5px solid var(--line); border-radius:8px; padding:10px 12px; cursor:pointer; font-size:13.5px; font-weight:800; line-height:1.6;}
+.modal .pick .gc:hover{border-color:var(--green); background:var(--green-lite);}
+.modal .pick .gc small{display:block; font-weight:700; color:var(--ink-sub); font-size:11.5px;}
+.regform{display:grid; grid-template-columns:88px 1fr; gap:9px 10px; align-items:center; font-size:13.5px;}
+.regform label{font-weight:800; color:var(--ink-sub);}
+.regform input,.regform select,.regform textarea{padding:8px 10px; border:1px solid var(--line); border-radius:6px; font-size:14px; font-family:inherit;}
+.regform input:focus,.regform select:focus,.regform textarea:focus{border-color:var(--green); outline:none;}
+.regform textarea{grid-column:1/-1; min-height:64px; resize:vertical;}
+.regform .full{grid-column:1/-1;}
+/* ---------- トースト ---------- */
+#toast{
+  position:fixed; left:50%; bottom:86px; transform:translateX(-50%) translateY(20px);
+  background:#202623; color:#fff; padding:11px 20px; border-radius:9px; font-size:14px; font-weight:700;
+  opacity:0; pointer-events:none; transition:.25s; z-index:99; max-width:90vw; text-align:center; line-height:1.6;
+}
+#toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+/* ---------- 下部ナビ ---------- */
+nav{
+  flex:none;
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.02) 0 12px, transparent 12px 24px),
+    linear-gradient(180deg,#1f5c36,#153f25);
+  display:flex; gap:3px; padding:2px 7px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:calc(2px + env(safe-area-inset-bottom)); /* 端末下端の見切れ防止（rev.04 ③） */
+  border-top:2px solid #0d2a18;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.08);
+}
+nav::-webkit-scrollbar{display:none;}
+nav .ni{
+  display:flex; flex-direction:column; align-items:center; gap:2px; color:#cfe6d6;
+  font-size:10.5px; font-weight:700; padding:3px 10px; border-radius:7px; cursor:pointer; white-space:nowrap;
+  transition:transform .06s;
+}
+nav .ni .ic{font-size:19px; line-height:1; filter:drop-shadow(0 1px 0 rgba(0,0,0,.3));}
+nav .ni:hover{background:rgba(255,255,255,.10);}
+nav .ni:active{transform:translateY(1px);}
+nav .ni.on{
+  background:linear-gradient(180deg,var(--yellow),var(--yellow-deep));
+  color:#4d3a00; border:1.5px solid #a87f00;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 2px 0 #7d5f00;
+  text-shadow:0 1px 0 rgba(255,255,255,.5);
+}
+/* ---------- 画像アイコンボタン（ナビ改修指示書 Step3） ---------- */
+nav .ni .ic img, nav#nav .ni .ic img{height:44px; display:block;}
+nav .ni.hasimg, nav#nav .ni.hasimg{padding:0 3px; margin-top:-13px;}
+nav .ni.hasimg > span:last-child, nav#nav .ni.hasimg > span:last-child{display:none;}
+nav .ni.hasimg .ic, nav#nav .ni.hasimg .ic{filter:none;}
+nav .ni.hasimg.on, nav#nav .ni.hasimg.on{background:none; border:none; box-shadow:none; text-shadow:none;
+  filter:drop-shadow(0 0 5px #ffd23f) drop-shadow(0 0 2px #ffd23f);
+  transform:scale(1.14);
+  transform-origin:center bottom;
+  z-index:2; position:relative;
+}
+nav .ni.hasimg, nav#nav .ni.hasimg{transition:transform .15s ease-out, filter .15s ease-out;}
+nav .ni.hasimg:hover, nav#nav .ni.hasimg:hover{transform:scale(1.06);}
+nav .ni.hasimg.on:hover, nav#nav .ni.hasimg.on:hover{transform:scale(1.14);}
+nav, nav#nav{overflow:visible; padding-top:2px;}
+@media (max-width:760px){
+  nav, nav#nav{overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; justify-content:flex-start;}
+  nav::-webkit-scrollbar, nav#nav::-webkit-scrollbar{display:none;}
+  nav .ni .ic img, nav#nav .ni .ic img{height:38px;}
+  nav .ni.hasimg, nav#nav .ni.hasimg{margin-top:0;}
+  nav .ni:first-child, nav#nav .ni:first-child{margin-left:0;}
+  nav .ni:last-child, nav#nav .ni:last-child{margin-right:0;}
+}
+nav .ni:first-child{margin-left:auto;}
+nav .ni:last-child{margin-right:auto;}
+/* ---------- タップ演出（shiyo_toroku基準：タッチ発光） ---------- */
+@keyframes tapfx-glow{
+  0%{opacity:.9; transform:translate(-50%,-50%) scale(.6);}
+  60%{opacity:.7;}
+  100%{opacity:0; transform:translate(-50%,-50%) scale(2.1);}
+}
+@keyframes tapfx-ring{
+  0%{opacity:.7; transform:scale(.5);}
+  100%{opacity:0; transform:scale(1.45);}
+}
+.tapfx{
+  position:fixed; z-index:9998; pointer-events:none;
+  width:9px; height:9px; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(255,217,77,.85) 35%, rgba(255,157,30,.35) 65%, transparent 75%);
+  transform:translate(-50%,-50%) scale(1);
+  animation:tapfx-glow .55s ease-out forwards;
+}
+.tapfx::after{
+  content:""; position:absolute; inset:-4px; border-radius:50%;
+  border:2px solid rgba(255,217,77,.9);
+  animation:tapfx-ring .55s ease-out forwards;
+}
+/* ---------- モバイル ---------- */
+@media (max-width:640px){
+  :root{font-size:14px;}
+  header h1{font-size:18px;}
+  header .count{display:none;}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:8px;}
+  .thumb{height:92px; font-size:28px;}
+  .wrap{padding:10px 8px 100px;}
+  nav .ni{padding:4px 8px; font-size:10px; gap:1px;}
+  nav .ni .ic{font-size:19px;}
+}
+</style>
+<style id="nn-lib1col-1116b">/* ★2026-11-16b 巡回：iPad縦（幅810px）などで一覧が2列のままだと、カード1枚が349pxしかなく
+   「絵150px｜題名・情報｜登録・詳細118px」の真ん中が29pxにつぶれ、題名が1文字ずつ縦に並んでいた → 1100px未満は1列にする */
+@media (max-width:1099px){ html:not([data-nnphone="1"]) .llist:not(#nn-x){grid-template-columns:minmax(0,1fr) !important;} }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="new-btn nn-back nn-backimg" onclick="nnBack()" title="ひとつ前に戻る"><img src="./icons/btn_back.png?v=2026-09-07e" alt="戻る" onerror="var b=this.parentElement;b.classList.remove('nn-backimg');b.textContent='↩';"></button>
+  <span class="hicon"><img src="./icons/icon_library.png" alt="" style="height:28px;vertical-align:middle" onerror="this.parentElement.textContent=ICONS.header"></span>
+  <h1><span class="nnTtl">ライブラリ</span></h1>
+  <span class="hco"><small>納まりCGと現場写真の保管庫</small></span>
+  <span class="count" id="hcount"></span>
+  <button class="new-btn" onclick="openReg()">＋ 納まりを登録</button>
+</header>
+
+<div class="searchbar" id="nnLibBar">
+  <div class="box">
+    <span class="ai">✨</span>
+    <input id="q" placeholder="🔍 現場の言葉で検索…" onkeydown="if(event.key==='Enter')doSearch()" oninput="clearTimeout(window._qT);window._qT=setTimeout(doSearch,250)">
+    <button onclick="doSearch()">AI検索</button>
+  </div>
+  <div class="lchips" id="lchips"></div>
+  <span class="lc" id="nnLibCount"></span>
+</div>
+
+<div class="filterbar" style="display:none">
+  <span class="fl">絞り込み：</span>
+  <select id="f-bui" onchange="render()"><option value="">部位：すべて</option></select>
+  <select id="f-kou" onchange="render()"><option value="">工法：すべて</option></select>
+  <select id="f-kbn" onchange="render()"><option value="">区分：すべて</option><option>改修</option><option>新築</option></select>
+  <select id="f-sort" onchange="render()">
+    <option value="new">並び：新しい順</option>
+    <option value="reuse">並び：転用が多い順</option>
+    <option value="warn">並び：注意あり優先</option>
+  </select>
+  <span class="clear" onclick="clearFilter()">クリア</span>
+</div>
+
+<main><div class="wrap" id="content"></div></main>
+
+<div class="modal-bg" id="modal"><div class="modal" id="modalBody"></div></div>
+<div id="toast"></div>
+<nav id="nav"></nav>
+
+<script>
+/* ================= 下部ナビ（各デモページと共通） ================= */
+const NAV=[['home','ホーム'],['kiroku','現場記録帳'],['map','現場マップ'],['hacchu','発注'],['kokkou','国交省仕様'],['camera','カメラ'],
+           ['library','ライブラリ'],['zumen','図面/積算'],['shiyou','仕様・材料']];
+/* rev.04 ②：用語集・設定はナビから削除（ホームの右側ボタンと同じ扱い） */
+const NAV_LINKS={home:'./index.html', kiroku:'./kirokucho_demo.html', map:'./genba_map_v36.html', hacchu:'./hacchu.html', kokkou:'./kokkosho.html',
+                 camera:'./camera.html', library:'./library.html', yougo:'./yougo.html',
+                 zumen:'./zumen_sekisan.html',
+                 zairyo:'./zairyo_toroku.html', shiyou:'./shiyo_toroku.html'};
+const NAV_ACTIVE='library';
+const ICONS={header:'🗂️', home:'🏠', kiroku:'📋', map:'🗺️', hacchu:'📝', kokkou:'📗', camera:'📷',
+  library:'📁', zumen:'📐', zairyo:'🧱', shiyou:'📚', yougo:'📖', settei:'⚙️'};
+function navGo(k,label){
+  if(k===NAV_ACTIVE)return;
+  if(NAV_LINKS[k]){ nnGoPage(encodeURI(NAV_LINKS[k])); }
+  else alert('「'+label+'」は準備中です');
+}
+/* ページ移動：押した瞬間に画面がフェードし始めるので「固まった」感じがなくなる */
+window.nnGoPage=function(url){
+  /* ★指を離した瞬間（＝タップした瞬間）に、画面いちばん上へ細い進行バーを出す。
+     次のページが出来上がるまでの数百ミリ秒、「反応した」ことが必ず目に見える。
+     画面は隠さないので、前の画面はそのまま見えたまま。 */
+  try{
+    if(!document.getElementById('nnbar')){
+      const bar=document.createElement('div'); bar.id='nnbar'; bar.innerHTML='<i></i>';
+      document.body.appendChild(bar);
+      setTimeout(()=>{try{bar.remove();}catch(_){}} ,4000);   /* 念のための自動消去 */
+    }
+  }catch(_){}
+  document.body.classList.add('nn-leaving');
+  /* ★2026-10-27i ゲームのような切り替え：幕を閉じてから移動（nn_trans.js） */
+  if(window.nnTransGo){ nnTransGo(url); return; }
+  location.href=url;
+};
+/* ★先読みの fetch は削除（2026-07-28）。
+   ページは端末に保存済みなので先読みの意味がなく、指が触れた瞬間に
+   別の取得処理を走らせることで、肝心の画面移動と処理を取り合っていた。 */
+function buildNav(){
+  const n=document.getElementById('nav');
+  n.innerHTML=NAV.map(([k,l])=>{
+    const suf=(k===NAV_ACTIVE)?'_on':'';
+    return `<div class="ni ${k===NAV_ACTIVE?'on':''}" onclick="navGo('${k}','${l}')">
+      <span class="ic"><img src="./icons/nav_${k}${suf}.png?v=2026-10-29c" alt="${l}"
+        onload="this.closest('.ni').classList.add('hasimg')"
+        onerror="if(!this.dataset.f){this.dataset.f=1;this.src='./icons/nav_${k}.png';}
+                 else{this.outerHTML=ICONS['${k}']||'▫️';}"></span><span>${l}</span></div>`;
+  }).join('');
+  /* あふれ時：アクティブなボタンを中央に
+     ★位置の計測（scrollWidth や getBoundingClientRect）は「画面をいったん組み上げる」
+       処理なので、ここで行うと画面が出るまでの待ち時間が伸びる。
+       画面を出したあと（次の描画のタイミング）にまわす。 */
+  addEventListener('load',()=>{
+    const on=n.querySelector('.ni.on');
+    if(on && n.scrollWidth>n.clientWidth){
+      const d=on.getBoundingClientRect().left-n.getBoundingClientRect().left;
+      n.scrollLeft+=d-(n.clientWidth-on.offsetWidth)/2;
+    }
+  },{once:true});
+}
+buildNav();
+
+/* ---------- タップ演出（shiyo_toroku基準：発光＋タップ音） ---------- */
+(function(){
+  /* ---------- ゲーム風タップ音（Web Audio合成・音源ファイル不要） ---------- */
+  let AC=null;
+  function ctx(){
+    if(window.nnAC){ const s=window.nnAC(); if(s) return s; }   /* ★2026-10-27f 対策入りの共通の装置を使う */
+    if(!AC){ AC=new (window.AudioContext||window.webkitAudioContext)(); }
+    if(AC.state==='suspended'){ AC.resume(); }   // iOSは初回タップで解放
+    return AC;
+  }
+  function tapSound(){
+    if(window.nnTapBeep){ window.nnTapBeep(); return; }   /* ★2026-10-27f 共通の短い1音（下は予備） */
+    try{
+      const c=ctx(), t=c.currentTime;
+      // やわらかい水滴風の「ぽん」：低めのサイン波2音（耳に優しい音量）
+      const o=c.createOscillator(), g=c.createGain();
+      o.type='sine';
+      o.frequency.setValueAtTime(523,t);
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.06,t+0.010);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.14);
+      o.connect(g).connect(c.destination);
+      o.start(t); o.stop(t+0.15);
+      // 軽く上に抜ける倍音
+      const o2=c.createOscillator(), g2=c.createGain();
+      o2.type='sine';
+      o2.frequency.setValueAtTime(784,t);
+      g2.gain.setValueAtTime(0.0001,t);
+      g2.gain.exponentialRampToValueAtTime(0.03,t+0.02);
+      g2.gain.exponentialRampToValueAtTime(0.0001,t+0.11);
+      o2.connect(g2).connect(c.destination);
+      o2.start(t+0.005); o2.stop(t+0.12);
+    }catch(e){}
+  }
+
+  /* ---------- タッチ発光 ---------- */
+  function glow(x,y){
+    const el=document.createElement('div');
+    el.className='tapfx';
+    /* ★2026-08-13j パソコンの表示倍率（zoom）で割ること。
+       clientX/Y は倍率を**かけた後**のpx、style.left/top は倍率を**かける前**のpx。
+       割らないと、大きいモニターほど発光が右下の見当違いな場所に出る（§61の落とし穴）。 */
+    const _z=window.nnPZ||1;
+    el.style.left=(x/_z)+'px'; el.style.top=(y/_z)+'px';
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(), 600);
+  }
+
+  /* ---------- イベント委譲 ----------
+     発光＝画面のどこを触っても出す（触った場所のフィードバック）
+     音　＝押せる要素（ボタン・ナビ・チップ・行）に当たったときだけ鳴らす */
+  const PRESSABLE='button, .chip>button, .mk, .mrow, .tabs button, #viewtabs button, .btn-ok, .btn-ghost, .sortbtn, a, [onclick]';
+  let last=0;
+  document.addEventListener('pointerdown', function(e){
+    if(e.pointerType==='mouse' && e.button!==0) return;
+    glow(e.clientX, e.clientY);
+    /* ★下部ナビは専用の音（nav_move.wav）を鳴らすので、ここでは鳴らさない。
+       [onclick] にナビも含まれてしまい、1回のタップで2種類の音が重なって
+       「ココンコン」と聞こえていた原因。 */
+    const tc=(e.target&&e.target.closest)?e.target:null;
+    const hit=(!tc||tc.closest('nav .ni'))?null:tc.closest(PRESSABLE);
+    if(hit && !hit.disabled && !hit.classList.contains('soon')){
+      const now=Date.now();
+      if(now-last>70){ last=now; tapSound(); }   // 連打の二重発音を抑制
+    }
+  }, {passive:true});
+})();
+
+/* ================= ユーティリティ ================= */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){const t=document.getElementById('toast');t.innerHTML=msg;t.classList.add('show');clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.remove('show'),2800);}
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+/* ================= マスタ ================= */
+const BUI=['平場','立上り','パラペット天端','ドレン回り','架台回り','ハト小屋','出入隅','貫通配管','脱気筒','笠木','伸縮目地','ルーフバルコニー'];
+const KOU=['X-1 通気緩衝（ウレタン)','X-2 密着（ウレタン）','AS-T1 トーチ','改質アス常温（粘着）','塩ビ機械固定','塩ビ接着','アスファルト熱工法'];
+const KOU_CLS={'AS-T1 トーチ':'t-as','改質アス常温（粘着）':'t-as','アスファルト熱工法':'t-as',
+  'X-1 通気緩衝（ウレタン)':'t-ur','X-2 密着（ウレタン）':'t-ur','塩ビ機械固定':'t-en','塩ビ接着':'t-en'};
+
+/* 転用先候補（記録帳と連動想定の現場リスト） */
+const GENBA=[
+ {id:'g1', name:'〇〇第2ビル 屋上防水改修工事', st:'施工中'},
+ {id:'g2', name:'（仮称）西区マンション新築工事 屋上', st:'受注済'},
+ {id:'g3', name:'□□物流倉庫 屋根改修工事', st:'見積中'},
+];
+
+/* ================= デモデータ：納まり事例 =================
+   photos: [種別ラベル], steps: [{t:本文, m:材料}], caution: [注意点], cg: 3DCG有無
+   src: 出典現場（記録帳リンク想定）, reuse: 転用回数, share: 'company'|'private' */
+const SEED=[
+ {id:'L1', title:'パラペットH不足のトーチ端末（押え金物＋二重シール）', bui:['立上り','パラペット天端'],
+  kou:'AS-T1 トーチ', kbn:'改修', taishitsu:'RC造・既存押えコン撤去', date:'2026-05-18',
+  src:'△△ビル屋上改修（2026/5）', reuse:4, share:'company', cg:true, warn:true,
+  photos:['現調：立上り全景','現調：天端劣化','施工：端末金物取付','完了：シール打設後'],
+  steps:[
+   {t:'既存立上り面の脆弱部斫り・下地調整', m:'ポリマーセメントモルタル'},
+   {t:'プライマー塗布（立上り・天端まで）', m:'OTプライマーA'},
+   {t:'増張り用シート 立上り先行張り', m:'GOサンキュートNアルデュオ'},
+   {t:'平場シートを立上りへ張り上げ、端末位置を天端手前50mmで揃える', m:'—'},
+   {t:'押え金物をアンカー留め（@450）、上端を二重シール', m:'アルミ押え金物・変成シリコーン'},
+  ],
+  caution:[
+   '<b>立上りH250未満</b>の場合、天端まで張り上げて笠木で押える判断に切替える。中途半端な端末は口開きで漏水した実績あり（△△ビルの隣接区画）',
+   '押え金物の<b>ジョイント部に3mmクリア</b>を取らないと熱伸縮で波打つ',
+   'シールは端末上端だけでなく<b>金物ビス頭も点シール</b>まで含めて拾う',
+  ]},
+ {id:'L2', title:'改修用ドレン（縦型）取合い：既存ストレーナー撤去〜増張り', bui:['ドレン回り'],
+  kou:'AS-T1 トーチ', kbn:'改修', taishitsu:'RC造・既存アス露出', date:'2026-04-22',
+  src:'〇〇第2ビル 屋上防水改修（2026/4）', reuse:7, share:'company', cg:true, warn:true,
+  photos:['現調：既存ドレン','施工：改修ドレン設置','施工：増張り'],
+  steps:[
+   {t:'既存ストレーナー・詰まり撤去、ドレン回り既存防水層を300角でカット', m:'—'},
+   {t:'改修用ドレン（鉛ツバ）を挿入、ツバを平場になじませ密着', m:'改修用鉛ドレン 縦型'},
+   {t:'ツバ全面をトーチで増張り（500角）', m:'GOサンキュートNアルデュオ'},
+   {t:'平場シート本張り時にドレンへ向け水勾配方向で張り重ね', m:'—'},
+  ],
+  caution:[
+   '鉛ツバの<b>なじませ不足</b>が最多の漏水原因。木づちで平場に完全密着させてから増張りする',
+   '既存ドレンの<b>径確認を現調時に必ず実測</b>。カタログ想定と違い当日手配できず1日手戻りした事例あり',
+  ]},
+ {id:'L3', title:'キュービクル架台回り：脚部の絶縁増張りと立上り確保', bui:['架台回り'],
+  kou:'塩ビ機械固定', kbn:'改修', taishitsu:'S造・折板→デッキ改修後', date:'2026-03-10',
+  src:'□□工場屋根改修（2026/3）', reuse:3, share:'company', cg:true, warn:false,
+  photos:['現調：架台全景','現調：脚部','完了：役物処理'],
+  steps:[
+   {t:'架台脚部回りに補強用鋼板を先付け', m:'VT鋼板（役物用）'},
+   {t:'脚部立上りをH150確保して役物シート成形', m:'ビュートップ役物用シート'},
+   {t:'平場シートと熱風融着、脚部天端を液状シールで仕舞い', m:'VT液状シール'},
+  ],
+  caution:[
+   '架台脚が<b>H150取れない場合は電気業者と盤の嵩上げ協議</b>が先。防水側だけで納めない',
+  ]},
+ {id:'L4', title:'貫通配管が密集する設備回り：ウレタン密着での一体処理', bui:['貫通配管'],
+  kou:'X-2 密着（ウレタン）', kbn:'改修', taishitsu:'RC造', date:'2026-06-02',
+  src:'◇◇病院 設備基礎回り補修（2026/6）', reuse:5, share:'company', cg:false, warn:true,
+  photos:['現調：配管密集部','施工：補強布回し','完了'],
+  steps:[
+   {t:'配管根元の旧シール撤去・ケレン', m:'—'},
+   {t:'各配管に補強布を巻き上げ（H100以上）', m:'補強布・オルタックエース'},
+   {t:'配管間の狭小部は刷毛で先行増塗り', m:'オルタックエース'},
+   {t:'平場と一体で2層塗り、上端を耐候シールで押え', m:'オルタックエース・変成シリコーン'},
+  ],
+  caution:[
+   '配管ピッチ<b>50mm未満はローラー不可</b>。刷毛先行を工程に入れないと膜厚不足になる',
+   '<b>保温材付き配管</b>は保温を一部撤去してから巻き上げる。保温材の上に塗った現場は1年で切れた',
+  ]},
+ {id:'L5', title:'PC板ジョイント（挙動大）の通気緩衝＋補強布処理', bui:['伸縮目地','平場'],
+  kou:'X-1 通気緩衝（ウレタン)', kbn:'改修', taishitsu:'PC造・目地挙動あり', date:'2026-02-14',
+  src:'▽▽団地 屋上改修（2026/2）', reuse:2, share:'company', cg:true, warn:true,
+  photos:['現調：目地全景','現調：既存シール破断','施工：絶縁テープ'],
+  steps:[
+   {t:'既存目地シールを撤去し、バックアップ材＋シール打替え', m:'PEバックアップ材・ポリウレタンシール'},
+   {t:'目地上に絶縁テープを通し で貼る', m:'絶縁テープ50mm'},
+   {t:'通気緩衝シートを目地に直交方向で張る', m:'GO-JIN V'},
+   {t:'ウレタン2層＋トップ', m:'オルタックエース・OTコートW'},
+  ],
+  caution:[
+   '目地直上のシートジョイントは<b>厳禁</b>（挙動が集中して破断する）。割付図の段階で目地位置を必ず落とし込む',
+  ]},
+ {id:'L6', title:'塩ビ機械固定：入隅・コーナー部のディスク増し打ち割付', bui:['出入隅','平場'],
+  kou:'塩ビ機械固定', kbn:'新築', taishitsu:'S造デッキ', date:'2026-01-20',
+  src:'（仮称）東区物流センター新築（2026/1）', reuse:6, share:'company', cg:true, warn:false,
+  photos:['施工：ディスク割付','施工：入隅役物','完了'],
+  steps:[
+   {t:'風荷重区分に応じ、周辺部・隅角部のディスクピッチを中央部の1/2に割付', m:'固定ディスク＋専用ビス'},
+   {t:'入隅は成形役物を先張り', m:'ビュートップ成形役物'},
+   {t:'シート本張り→ディスク上IH誘導加熱で融着', m:'ビュートップVT-Aシート'},
+  ],
+  caution:[
+   '隅角部の増し打ちを中央ピッチのまま流した協力会社があった。<b>割付図をライブラリのCGごと渡す</b>ことで防止',
+  ]},
+ {id:'L7', title:'ハト小屋の立上り・天端をウレタンで一体巻き', bui:['ハト小屋','立上り'],
+  kou:'X-1 通気緩衝（ウレタン)', kbn:'改修', taishitsu:'RC造', date:'2025-12-08',
+  src:'〇〇第2ビル 屋上防水改修（2025/12 現調）', reuse:1, share:'private', cg:true, warn:false,
+  photos:['現調：ハト小屋全景','現調：天端'],
+  steps:[
+   {t:'立上り・天端をケレン、脆弱部補修', m:'ポリマーセメントモルタル'},
+   {t:'立上りは密着（補強布入り）、平場は通気緩衝で絶縁', m:'補強布・GO-JIN V'},
+   {t:'天端は水勾配を外側に確認してから塗り包み', m:'オルタックエース'},
+  ],
+  caution:[
+   '天端の<b>水勾配が内側（屋上側）</b>の場合はモルタルで勾配を作り直す。そのまま塗ると天端に水が乗る',
+  ]},
+ {id:'L8', title:'既存脱気筒の存置判断と増設位置（X-1）', bui:['脱気筒','平場'],
+  kou:'X-1 通気緩衝（ウレタン)', kbn:'改修', taishitsu:'RC造・既存ウレタン', date:'2025-11-15',
+  src:'◎◎マンション屋上改修（2025/11）', reuse:2, share:'company', cg:false, warn:false,
+  photos:['現調：既存脱気筒','施工：増設'],
+  steps:[
+   {t:'既存脱気筒の腐食・機能を確認（存置 or 撤去新設を判断）', m:'—'},
+   {t:'50〜100㎡に1箇所を目安に、水上側へ増設', m:'脱気筒（SUS製）'},
+   {t:'ベース回りを補強布で増塗り', m:'補強布・オルタックエース'},
+  ],
+  caution:[
+   '脱気筒は<b>水下に置かない</b>。ベース回りが常時滞水し劣化が早い',
+  ]},
+];
+
+/* ================= 永続化（追加分＋転用回数） ================= */
+let userItems=[]; let reuseAdd={};
+/* ★2026-08-24z 保存が壊れていても「使える形」でなければ使わない。
+   以前は中身をそのまま入れていたので、null や数字に化けていると
+   そのあとの処理で例外になり、**ページが二度と開けなくなって**いた。 */
+/* ★2026-08-29a さらに「1件の中の項目の形」まで直す。
+   部位（bui）は一覧の組み立てで .slice().map() を使うので、
+   文字や欠けていると**一覧が丸ごと出なくなる**（見本8件まで消えて、
+   ライブラリが使えなくなる）。工程・写真・注意も詳細で落ちる。
+   古い版のバックアップを読み込んだときなどに実際に起こり得るので、
+   使える形に直してから使う（捨てずに拾う）。 */
+function nnLibFix(r){
+  const arr=v=>Array.isArray(v)?v:(v==null||v===''?[]:[String(v)]);
+  r.bui=arr(r.bui); r.photos=arr(r.photos); r.caution=arr(r.caution);
+  r.steps=Array.isArray(r.steps)?r.steps.filter(x=>x&&typeof x==='object'):[];
+  r.title=String(r.title==null?'（名称なし）':r.title);
+  r.kou=String(r.kou==null?'':r.kou); r.kbn=String(r.kbn==null?'':r.kbn);
+  return r;
+}
+try{ const _u=JSON.parse(localStorage.getItem('nn_lib_items')||'[]');
+     /* ★2026-08-24ag 1件ずつが箱であることまで確かめる（[null,1] を通さない） */
+     if(Array.isArray(_u)) userItems=_u.filter(r=>r&&typeof r==='object'&&!Array.isArray(r)).map(nnLibFix); }catch(e){}
+try{ const _r=JSON.parse(localStorage.getItem('nn_lib_reuse')||'{}');
+     if(_r && typeof _r==='object' && !Array.isArray(_r)) reuseAdd=_r; }catch(e){}
+/* ★2026-08-24v 端末の保存がいっぱいだと localStorage.setItem は例外を投げる。
+   受け止めていないと、そこで処理が止まり、利用者には「保存されたつもり」で
+   中身だけが消える（いちばん怖い失敗）。受け止めて、理由を知らせる。 */
+function nnSet(key, value){
+  try{ localStorage.setItem(key, value); return true; }
+  catch(err){
+    try{ alert('端末の保存容量がいっぱいで保存できませんでした。\n'
+      +'古い写真を削除するか、ホームの「設定」からデータを書き出してください。'); }catch(e){}
+    return false;
+  }
+}
+function save(){ nnSet('nn_lib_items',JSON.stringify(userItems)); nnSet('nn_lib_reuse',JSON.stringify(reuseAdd)); }
+const allItems=()=>[...userItems,...SEED];
+const reuseOf=it=>(it.reuse||0)+(reuseAdd[it.id]||0);
+
+/* ================= 検索（AI検索デモ：現場言葉→タグ・本文マッチ） =================
+   本実装ではClaude APIで意図解釈→タグ/本文の意味検索。デモは同義語辞書＋部分一致で模擬 */
+const SYN={
+ 'パラペット':['パラペット','立上り','天端'], '低い':['H不足','H250','高さ'],
+ 'トーチ':['AS-T1','トーチ'], '端末':['端末','押え金物','口開き'],
+ '配管':['貫通配管','配管'], '密集':['密集','狭小','ピッチ'],
+ 'ドレン':['ドレン'], '改修':['改修'],
+ '架台':['架台','キュービクル','脚'], '脚':['脚部','脚'],
+ '目地':['伸縮目地','目地','ジョイント'], '動く':['挙動','PC板'],
+ 'ハト小屋':['ハト小屋'], '脱気':['脱気筒'], '入隅':['出入隅','入隅','コーナー'],
+ '塩ビ':['塩ビ'], 'ウレタン':['ウレタン','X-1','X-2'], '笠木':['笠木'],
+};
+let searchState=null; /* {q, ids:[...]} */
+function itemText(it){
+  return [it.title, it.bui.join(' '), it.kou, it.kbn, it.taishitsu,
+    (it.steps||[]).map(s=>s.t+' '+(s.m||'')).join(' '), (it.caution||[]).join(' ')].join(' ');
+}
+function doSearch(){
+  const q=document.getElementById('q').value.trim();
+  if(!q){ searchState=null; render(); return; }
+  const terms=[];
+  Object.keys(SYN).forEach(k=>{ if(q.includes(k)) terms.push(...SYN[k]); });
+  if(!terms.length) terms.push(q);
+  const scored=allItems().map(it=>{
+    const txt=itemText(it);
+    let sc=0; terms.forEach(t=>{ if(txt.includes(t))sc++; });
+    if(txt.includes(q))sc+=2;
+    return {it,sc};
+  }).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc);
+  searchState={q, ids:scored.map(x=>x.it.id)};
+  render();
+  if(!scored.length) toast('該当する納まりが見つかりませんでした。<br>言い回しを変えるか、絞り込みをお試しください');
+}
+function clearFilter(){
+  document.getElementById('q').value=''; searchState=null;
+  ['f-bui','f-kou','f-kbn'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-sort').value='new'; render();
+}
+
+/* ================= フィルタ初期化 ================= */
+(function(){
+  const b=document.getElementById('f-bui'); BUI.forEach(x=>{const o=document.createElement('option');o.textContent=x;b.append(o);});
+  const k=document.getElementById('f-kou'); KOU.forEach(x=>{const o=document.createElement('option');o.textContent=x;k.append(o);});
+})();
+
+/* ================= 状態・レンダリング ================= */
+let detailId=null;
+function render(){
+  document.getElementById('hcount').textContent=`登録 ${allItems().length}件`;
+  const c=document.getElementById('content');
+  if(window.nnLibChips)nnLibChips();                    /* 絞り込みチップ（件数つき）を作り直す */
+  if(detailId){ renderDetail(c); return; }
+  renderGrid(c);
+  if(window.nnLibCountShow)nnLibCountShow(filtered().length, allItems().length);
+  window.scrollTo(0,0);
+}
+
+function filtered(){
+  let list=allItems();
+  if(window.nnLibPass)list=list.filter(nnLibPass);      /* チップ（複数選べる絞り込み） */
+  const fb=document.getElementById('f-bui').value;
+  const fk=document.getElementById('f-kou').value;
+  const fkb=document.getElementById('f-kbn').value;
+  if(fb)list=list.filter(it=>it.bui.includes(fb));
+  if(fk)list=list.filter(it=>it.kou===fk);
+  if(fkb)list=list.filter(it=>it.kbn===fkb);
+  if(searchState){ const order=searchState.ids; list=list.filter(it=>order.includes(it.id)); list.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id)); return list; }
+  const s=(window.nnLibSort&&nnLibSort())||document.getElementById('f-sort').value;
+  if(s==='reuse')list.sort((a,b)=>reuseOf(b)-reuseOf(a));
+  else if(s==='warn')list.sort((a,b)=>(b.warn?1:0)-(a.warn?1:0));
+  else list.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  return list;
+}
+
+/* ★2026-09-24f 工法の絵（発注・国交省と同じ選び方）。全部同じ大きさの四角で出す */
+function kouFile(ko){
+  ko=String(ko||'');
+  const k=/吹付|超速硬化/.test(ko)?'ure_fukitsuke':/密着/.test(ko)&&/ウレタン/.test(ko)?'ure_micchaku':/通気緩衝/.test(ko)?'ure_tsuki'
+    :/常温粘着/.test(ko)?'nenchaku':/トーチ/.test(ko)?'torch':/熱工法/.test(ko)?'netsu'
+    :/機械/.test(ko)?'enbi_kikai':/接着/.test(ko)?'enbi_setchaku':/FRP/i.test(ko)?'frp':/塩ビ/.test(ko)?'enbi_s':/ウレタン/.test(ko)?'ure_s':'as_s';
+  return './icons/kou_'+k+'.png?v=2026-09-24f';
+}
+function renderGrid(c){
+  const list=filtered();
+  const note = searchState
+    ? `<div class="result-note">「<b>${esc(searchState.q)}</b>」の検索結果：${list.length}件　<span style="cursor:pointer;text-decoration:underline;color:var(--warn)" onclick="clearFilter()">検索を解除</span></div>`
+    : '';   /* ★2026-09-24e 説明文は取扱説明書へ（本人の指示：説明文で場所を取らない） */
+  if(!list.length){ c.innerHTML=note+'<div class="empty">条件に合う納まりがありません。<br>絞り込みを解除するか、「＋ 納まりを登録」から追加してください。</div>'; return; }
+  /* ★2026-08-06j カード → 一覧（行）形式。
+     写真が主役のページなので、行の左に大きめのサムネイルを置いて絵は残す。
+     行をタップすると今までどおり詳細（openDetail）が全画面で開く。 */
+  /* ★2026-08-18a 行を現場記録帳の作法に統一（白地・1px枠・角0・区分色の縦棒・記号バッジ）。
+     サムネイルは見本の納まり模式図（icons/lib_th_<id>.png）。ユーザー登録分など絵が無いときは
+     onerror で📷の枠に戻る。工法の記号（AS-T1等）は色付きバッジで見分ける。 */
+  const spec=k=>{const m=String(k).match(/^([A-Z]+[A-Z0-9-]*)\s+(.*)$/); return m?{sp:m[1],nm:m[2]}:{sp:'',nm:k};};
+  const spCls=sp=>/^AS/.test(sp)?'b-as':(/^X/.test(sp)?'b-x':(/^S/.test(sp)?'b-s':'b-etc'));
+  c.innerHTML = note + `<div class="llist">`+ list.map(it=>{
+    const k=spec(it.kou);
+    return `
+    <div class="lr2 lr3 ${it.kbn==='改修'?'k-kai':'k-shin'}" onclick="openDetail('${it.id}')">
+      <div class="l2th"><img src="${it.thumb||('./icons/lib_th_'+it.id+'.png')}" alt=""
+          onerror="this.parentElement.classList.add('noimg');this.remove()">
+        <span class="pc">📷${(it.photos||[]).length}</span>
+        ${it.cg?'<span class="cg">3DCG</span>':''}
+      </div>
+      <div class="l2bd">
+        <div class="l3hd"><span class="l3tt">${esc(it.title)}</span>
+          ${it.warn?'<span class="l3warn">⚠ 注意あり</span>':''}${it.share==='private'?'<span class="l3lock" title="自社のみ">🔒</span>':''}</div>
+        <div class="l3kv">
+          <span class="l3b l3sp"><i>仕様</i>${k.sp?`<span class="l2sp ${spCls(k.sp)}">${esc(k.sp)}</span>`:''}<img class="l2kou" src="${kouFile((k.nm||'')+' '+(it.kou||''))}" alt="" loading="lazy" decoding="async"><b>${esc(k.nm||it.kou)}</b></span>
+          <span class="l3b"><i>部位</i><b>${esc(it.bui.slice(0,3).join('・'))}</b></span>
+          <span class="l3b"><i>区分</i><b class="${it.kbn==='改修'?'kai':'shin'}">${esc(it.kbn)}</b></span>
+        </div>
+      </div>
+      <div class="l2mt">
+        <span class="l3b"><i>登録</i><b class="d">${esc(String(it.date).slice(0,7).replace('-','/'))}</b></span>
+        <span class="l3b"><i>転用</i><b class="re">${reuseOf(it)}回</b></span>
+        <span class="l3go" role="button">詳細</span>
+      </div>
+    </div>`;}).join('') + `</div>`;
+}
+
+/* ================= 詳細 ================= */
+function openDetail(id){ detailId=id; render(); }
+function similarOf(it){
+  return allItems().filter(x=>x.id!==it.id &&
+    (x.bui.some(b=>it.bui.includes(b)) || x.kou===it.kou))
+    .sort((a,b)=>reuseOf(b)-reuseOf(a)).slice(0,4);
+}
+function renderDetail(c){
+  const it=allItems().find(x=>x.id===detailId);
+  if(!it){ detailId=null; render(); return; }
+  const sim=similarOf(it);
+  c.innerHTML=`
+  <div class="detail-top"><button class="back-list" onclick="detailId=null;render()">← ライブラリ一覧へ戻る</button></div>
+  <div class="panel dhead">
+    <h2>${esc(it.title)}</h2>
+    <div class="meta">
+      ${it.bui.map(b=>`<span class="tag bui">${esc(b)}</span>`).join('')}
+      <span class="tag kou">${esc(it.kou)}</span>
+      <span class="tag ${it.kbn==='改修'?'kbn-kai':'kbn-shin'}">${esc(it.kbn)}</span>
+      <span class="tag kou">${esc(it.taishitsu)}</span>
+      ${it.share==='private'
+        ?`<span class="tag share" style="cursor:pointer" onclick="toggleShare('${it.id}')">🔒 自分のみ（タップで社内共有）</span>`
+        :`<span class="tag bui" style="cursor:pointer" onclick="toggleShare('${it.id}')">👥 社内共有中</span>`}
+    </div>
+    <div class="src">出典現場：<a onclick="toast('現場記録帳の該当物件を開きます（記録帳デモと連動想定）')">${esc(it.src)}</a>　｜　登録日 ${esc(it.date)}　｜　↺ 転用 ${reuseOf(it)}回</div>
+  </div>
+
+  <div class="panel">
+    <h4>📷 現場写真 </h4>
+    <div class="photos">
+      ${(it.photos||[]).map(p=>`<div class="ph" onclick="toast('写真ビューア（デモでは省略）')">📷<small>${esc(p)}</small></div>`).join('')}
+      <div class="ph add" onclick="toast('写真の追加は準備中です。現場写真は現場記録帳に保存できます')">＋ 追加</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h4>🧊 納まりCG <span class="sub">図面/積算・工法選択で作成した3DCGがここに紐づきます</span></h4>
+    ${it.cg?`
+    <div class="cgbox">
+      <span class="obj">🏗️</span>
+      <span class="cap">Three.js 3Dビューア（デモではプレースホルダ表示）</span>
+      <div class="ctrl">
+        <button onclick="playSteps()">▶ 工程を順に表示</button>
+        <button onclick="toast('全画面表示は準備中です')">⛶ 全画面</button>
+      </div>
+    </div>`:`
+    <div class="cgbox"><span class="nocg">この納まりはまだCG未作成です</span>
+      <div class="ctrl"><button onclick="toast('図面/積算デモへ（工法選択→3DCG生成）')">＋ CGを作成する</button></div>
+    </div>`}
+  </div>
+
+  <div class="panel">
+    <h4>🛠️ 施工工程 <span class="sub">「▶ 工程を順に表示」でCGと同期して順送りされる想定</span></h4>
+    <div class="steps-list" id="stepsList">
+      ${(it.steps||[]).map((s,i)=>`<div class="step" id="st${i}">
+        <span class="no">${i+1}</span>
+        <div class="bd"><b>${esc(s.t)}</b>${s.m&&s.m!=='—'?`<small>使用材料：${esc(s.m)}</small>`:''}</div>
+      </div>`).join('')}
+    </div>
+  </div>
+
+  ${(it.caution&&it.caution.length)?`
+  <div class="caution">
+    <h4>⚠️ 注意点・しくじりメモ（ここが会社の財産）</h4>
+    <ul>${it.caution.map(x=>`<li>${x}</li>`).join('')}</ul>
+  </div>`:''}
+
+  <div class="panel">
+    <h4>↺ 似ている納まり</h4>
+    ${sim.length?`<div class="similar">${sim.map(x=>`
+      <div class="sm" onclick="openDetail('${x.id}')">${esc(x.title)}<small>${esc(x.kou)}／転用${reuseOf(x)}回</small></div>`).join('')}</div>`
+      :'<div class="hint">類似の登録はまだありません。</div>'}
+  </div>
+
+  <div class="panel">
+    <div class="actrow">
+      <button class="btn-ok" style="flex:1;min-width:190px;white-space:nowrap;padding-left:12px;padding-right:12px" onclick="openReuse('${it.id}')">↺ この納まりを現場に転用</button>
+      <button class="btn-ghost" onclick="toast('納まりカードのPDF出力は準備中です')">📄 PDF出力</button>
+      <button class="btn-mini" onclick="toast('共有リンクは準備中です')">🔗 共有リンク</button>
+    </div>
+    <div class="hint" style="margin-top:9px">※ 転用すると、この納まりのCG・工程・注意点が対象現場の記録帳「保管資料」にコピーされ、割付図・見積の下敷きにできます。</div>
+  </div>`;
+  window.scrollTo(0,0);
+}
+
+/* 工程順送りハイライト（工程アニメの体験用） */
+let playTm=null;
+function playSteps(){
+  const it=allItems().find(x=>x.id===detailId); if(!it)return;
+  clearInterval(playTm);
+  let i=-1;
+  document.querySelectorAll('.step').forEach(s=>s.classList.remove('hl'));
+  playTm=setInterval(()=>{
+    i++;
+    if(i>=(it.steps||[]).length){ clearInterval(playTm); setTimeout(()=>document.querySelectorAll('.step').forEach(s=>s.classList.remove('hl')),900); return; }
+    document.querySelectorAll('.step').forEach(s=>s.classList.remove('hl'));
+    const el=document.getElementById('st'+i);
+    if(el){ el.classList.add('hl'); el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+  },1000);
+  toast('工程アニメとの連動は準備中です');
+}
+
+function toggleShare(id){
+  const u=userItems.find(x=>x.id===id);
+  if(u){ u.share=u.share==='private'?'company':'private'; save(); }
+  else{ const s=SEED.find(x=>x.id===id); if(s) s.share=s.share==='private'?'company':'private'; }
+  render();
+  toast('共有範囲を変更しました');
+}
+
+/* ================= 転用モーダル ================= */
+function openReuse(id){
+  const it=allItems().find(x=>x.id===id); if(!it)return;
+  const bg=document.getElementById('modal'), b=document.getElementById('modalBody');
+  b.innerHTML=`<h3>↺ 転用先の現場を選ぶ</h3>
+    <div class="hint" style="margin-bottom:10px">「${esc(it.title)}」のCG・工程・注意点を、選んだ現場の記録帳（保管資料）にコピーします。</div>
+    <div class="pick">
+      ${GENBA.map(g=>`<div class="gc" onclick="doReuse('${it.id}','${g.id}')">${esc(g.name)}<small>${esc(g.st)}</small></div>`).join('')}
+    </div>
+    <div class="mrow2"><button class="btn-ghost" onclick="closeModal()">キャンセル</button></div>`;
+  bg.classList.add('open');
+}
+function doReuse(id,gid){
+  reuseAdd[id]=(reuseAdd[id]||0)+1; save(); closeModal(); render();
+  const g=GENBA.find(x=>x.id===gid);
+  toast(`↺「${esc(g.name)}」に転用しました<br>記録帳の保管資料に納まりカードが追加されます`);
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+
+/* ================= 新規登録 ================= */
+function openReg(){
+  const bg=document.getElementById('modal'), b=document.getElementById('modalBody');
+  b.innerHTML=`<h3>＋ 納まりを登録</h3>
+    
+    <div class="regform">
+      <label>タイトル</label><input id="r-title" placeholder="例：笠木ジョイント下の口開き補修">
+      <label>部位</label><select id="r-bui">${BUI.map(x=>`<option>${x}</option>`).join('')}</select>
+      <label>工法</label><select id="r-kou">${KOU.map(x=>`<option>${x}</option>`).join('')}</select>
+      <label>区分</label><select id="r-kbn"><option>改修</option><option>新築</option></select>
+      <label>躯体・下地</label><input id="r-tai" placeholder="例：RC造・既存シート撤去">
+      <label>出典現場</label><input id="r-src" placeholder="例：〇〇ビル改修（2026/7）">
+      <label class="full">⚠️ 注意点・しくじりメモ（任意・でも一番大事）</label>
+      <textarea id="r-caution" placeholder="例：この納まりは〇〇すると漏る／□□を先に確認しないと手戻りになる"></textarea>
+    </div>
+    <div class="mrow2">
+      <button class="btn-ghost" onclick="closeModal()">キャンセル</button>
+      <button class="btn-ok" onclick="doReg()">登録する</button>
+    </div>`;
+  bg.classList.add('open');
+}
+function doReg(){
+  const title=document.getElementById('r-title').value.trim();
+  if(!title){ toast('タイトルを入力してください'); return; }
+  const it={ id:uid(), title,
+    bui:[document.getElementById('r-bui').value],
+    kou:document.getElementById('r-kou').value,
+    kbn:document.getElementById('r-kbn').value,
+    taishitsu:document.getElementById('r-tai').value||'—',
+    src:document.getElementById('r-src').value||'（未記入）',
+    date:new Date().toISOString().slice(0,10),
+    reuse:0, share:'private', cg:false,
+    warn:!!document.getElementById('r-caution').value.trim(),
+    photos:['現調写真（デモ）'],
+    steps:[{t:'（工程は後から追記できます）', m:'—'}],
+    caution:document.getElementById('r-caution').value.trim()?[esc(document.getElementById('r-caution').value.trim())]:[] };
+  userItems.unshift(it); save(); closeModal();
+  detailId=it.id; render();
+  toast('登録しました（🔒自分のみ）。<br>内容を確認して社内共有に切り替えられます');
+}
+
+/* ★2026-07-28 表示を速くする：一覧の組み立ては「画面の枠を出したあと」に回す。
+   同時にやると、全部の配置計算が終わるまで画面が出ず、
+   タップしてから何も起きない時間になっていた。 */
+requestAnimationFrame(()=>setTimeout(render,0));
+</script>
+
+<style id="nn-safearea">
+/* ============================================================
+   iPhone横画面フルスクリーン対応（ノッチ左右の帯をなくす）
+   viewport-fit=cover とセットで機能する。
+   バー類の中身はセーフエリア分だけ内側に寄せる。
+   縦画面・PCでは env() が 0 になるため影響しない。
+   ============================================================ */
+@media (orientation:landscape) and (max-height:500px){
+  header,#viewtabs,#makerbar,.toolbar,#gbbar,nav,footer,#memBanner{
+    padding-left:calc(10px + env(safe-area-inset-left,0px)) !important;
+    padding-right:calc(10px + env(safe-area-inset-right,0px)) !important;
+  }
+  main{padding-left:env(safe-area-inset-left,0px); padding-right:env(safe-area-inset-right,0px);}
+}
+</style>
+
+<style id="nn-tap">
+/* ============================================================
+   タップ反応の高速化
+   ・touch-action:manipulation で「ダブルタップ拡大の判定待ち
+     （約300ms）」を無効化し、タップ即反応にする。
+     ピンチ（2本指）での拡大縮小は今までどおり使える。
+     ※一覧モード（縮小表示）はビューポート幅が固定980pxのため
+       この待ち時間が特に長く、体感遅延の主原因だった。
+   ・タップ時のグレーの点滅（iOS標準ハイライト）も消して、
+     ページ側の押し込みアニメーションだけを見せる。
+   ============================================================ */
+html{touch-action:manipulation;
+  /* ★2026-07-28 iPhoneの「文字の自動拡大」を止める。
+     iOS Safari は、幅の広い枠に入った文章の文字を勝手に大きくする。
+     そのため表の「工程」列や、見出し行の文字だけが不自然に大きくなっていた。 */
+  -webkit-text-size-adjust:100%; text-size-adjust:100%;}
+/* ★2026-07-28 入力欄をタップすると画面が勝手に寄る（自動ズーム）のを止める。
+   iOSは「文字が16px未満の入力欄」を触ると自動で拡大する仕様。
+   16px以上にすれば拡大しない。見た目を詰めたいときは余white（padding）で調整する。
+   ※ピンチ（2本指）での拡大は今までどおり使えます。 */
+input:not([type=checkbox]):not([type=radio]):not([type=range]),
+textarea{font-size:16px !important;}
+/* ★2026-08-06m <select>（プルダウン）はこの指定から外した。
+   iPhoneで画面が勝手に拡大するのは「キーボードが出る入力欄」だけで、
+   プルダウンはピッカーが出るだけなので拡大しない。
+   16pxを強制していたせいで、ページ側の指定（12.5px等）が全部打ち消され、
+   絞り込みのプルダウンだけが一覧の見出しより大きく表示されていた。 */
+/* 移動中の進行バー（画面いちばん上・細い線）。タップした瞬間に必ず出る */
+#nnbar{position:fixed; left:0; right:0; top:0; height:4px; z-index:100000; pointer-events:none;
+  background:rgba(0,0,0,.18);}
+#nnbar i{display:block; height:100%; width:38%; border-radius:0 3px 3px 0;
+  background:linear-gradient(90deg,#ffd23f,#ffb020); box-shadow:0 0 8px rgba(255,210,63,.8);
+  animation:nnbarMove .65s cubic-bezier(.4,0,.2,1) infinite;}
+@keyframes nnbarMove{from{transform:translateX(-100%)} to{transform:translateX(300%)}}
+*{-webkit-tap-highlight-color:transparent;}
+</style>
+<style id="nn-navhome">
+/* ============================================================
+   下部ナビ：ホーム画面の下部ナビ準拠
+   ・タテ画面はアイコンを2段構成（横スクロールをやめて折り返し）
+   ・オートハイド用のトランジションと再表示ボタン（右下の▲）
+   ============================================================ */
+@media (orientation:portrait){
+  nav#nav, body>nav{
+    flex-wrap:wrap; overflow-x:visible; justify-content:center; row-gap:2px;
+    padding-bottom:calc(2px + env(safe-area-inset-bottom));
+  }
+  nav .ni.hasimg, nav#nav .ni.hasimg{margin-top:0;}
+}
+nav#nav, body>nav{transition:margin-bottom .3s ease, transform .3s ease; position:relative; z-index:80;}
+#navShowTab{
+  position:fixed; right:10px; bottom:calc(10px + env(safe-area-inset-bottom,0px)); z-index:95;
+  width:40px; height:40px; border-radius:50%; border:2px solid #ffd94d; display:none;
+  background:linear-gradient(180deg,#2e8b4f,#1c6b3c); color:#ffd94d; font-size:16px; font-weight:900;
+  box-shadow:0 2px 6px rgba(0,0,0,.45); cursor:pointer; font-family:inherit; line-height:1;
+}
+#navShowTab:active{transform:translateY(1px);}
+
+/* ============ 全ページ共通：ページ移動を速く・滑らかに（2026-07-26） ============ */
+/* ★body に transform を付けると position:fixed の基準が画面ではなく本文全体になり、
+   下部ナビや固定ボタンが画面下に留まらなくなる。透明度だけで演出すること */
+@keyframes nnPageIn{from{opacity:0} to{opacity:1}}
+body{animation:nnPageIn .10s ease-out both;}
+/* ★以前は移動前に画面を消していた（opacity:0）が、
+   次のページが出るまでの「真っ白な時間」が長く見える原因だったのでやめた。
+   前の画面は、次の画面が出るまでそのまま表示しておく。 */
+body.nn-leaving{opacity:1;}
+@media (prefers-reduced-motion:reduce){ body{animation:none;} body.nn-leaving{transition:none;} }
+
+/* ============ タップ反応の高速化（全ページ共通・2026-07-26） ============
+   ・touch-action:manipulation ＝ 「ダブルタップ拡大かどうか」を見極めるための
+     約300msの待ち時間をなくす。指を離した瞬間に反応するようになる。
+     ピンチ（2本指）での拡大縮小は今までどおり使える。
+   ・押した瞬間に見た目を変える（処理の完了を待たずに手応えを返す） */
+html,body{touch-action:manipulation;}
+*{-webkit-tap-highlight-color:transparent;}
+button,a,label,select,input,summary,.ni,.chip>button,.mk,.mrow,.card,.click,.row,.item,.tab,
+.stchip,.dfrow,.dfclear,.kcell,.kbtn,.pcard,.alert-row,.drow2,.ftag,.freset,.calnav,
+.zx,.colgear,.sortbtn,.back-list,.spec-card,.seg,[onclick],[role=button]{touch-action:manipulation;}
+button:active,.ni:active,.chip>button:active,.mk:active,.stchip:active,.kcell:active,.kbtn:active,
+.pcard:active,.alert-row:active,.drow2:active,.ftag:active,.freset:active,.back-list:active,
+.spec-card:active,[onclick]:active{filter:brightness(.94);}
+@media (prefers-reduced-motion:reduce){
+  button:active,.ni:active,.pcard:active,[onclick]:active{filter:none;}
+}
+
+/* ============ 下部ナビ：アイコンを帯の中央に・選択中をさらに大きく（2026-07-26） ============
+   これまで margin-top:-13px でアイコンを上にずらしていたため、帯からはみ出して
+   本文に重なっていた。ずらしをやめ、帯の中で上下中央に置く。 */
+/* ★帯の厚みには「画面下端のホームバー用の余白」も含まれる。丸ごと足すと実機で
+   帯が1.5倍ほど厚くなるため、半分弱だけ確保する。
+   ★アイコンは帯より大きくして上にはみ出させる（押しやすさを確保しつつ帯は薄く保つ）。
+     帯の高さ＝アイコンの82％＋ホームバー余白。下端で揃えるので、はみ出しは上だけ。 */
+nav, nav#nav{align-items:flex-end !important; overflow:visible !important; flex-wrap:nowrap !important;
+  height:calc(var(--navicon,46px) * 0.80 + env(safe-area-inset-bottom,0px) * var(--nnsaf,1)) !important;
+  min-height:0 !important; box-sizing:border-box !important;
+  padding-top:0 !important;
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) * var(--nnsaf,1)) !important;
+  justify-content:center !important;
+  --navgap:8px; touch-action:none;}
+nav .ni, nav#nav .ni{align-self:flex-end !important;}
+/* ② タテ画面はアイコンを2段に分ける（横に詰め込まず、1つずつ大きく押しやすく）
+   ※縮小表示のページは画面幅が980px扱いになるため、向きはJSが data-nnland で伝える */
+@media (max-width:760px){
+  nav, nav#nav{flex-wrap:wrap !important; --navgap:10px;
+    height:auto !important; padding-top:3px !important;
+    align-content:flex-end !important; row-gap:3px !important;}
+}
+/* 縦向きは1つあたりの幅を確保して、必ず2段に分かれるようにする（押しやすさも上がる） */
+/* 縦向きは1段ちょうど5個に固定（上5・下4できれいに揃う） */
+@media (max-width:760px){ nav .ni, nav#nav .ni{
+  flex:0 0 calc(20% - var(--navgap,8px)) !important; max-width:calc(20% - var(--navgap,8px)) !important; min-width:0 !important;} }
+:root[data-nnland="0"] nav .ni, :root[data-nnland="0"] nav#nav .ni{
+  flex:0 0 calc(20% - var(--navgap,8px)) !important; max-width:calc(20% - var(--navgap,8px)) !important; min-width:0 !important;}
+:root[data-nnland="0"] nav, :root[data-nnland="0"] nav#nav{
+  flex-wrap:wrap !important; --navgap:calc(var(--navicon,40px) * 0.26);
+  height:auto !important; padding-top:calc(var(--navicon,40px) * 0.07) !important;
+  align-content:flex-end !important; row-gap:calc(var(--navicon,40px) * 0.07) !important;}
+/* 帯の厚みを上のヘッダーとそろえる（アイコンを一回り小さくして帯を薄くする） */
+nav .ni .ic img, nav#nav .ni .ic img{height:var(--navicon,46px) !important;}
+/* 縦向き（狭い幅）は9個が1段に収まるサイズにして、帯を薄く保つ */
+@media (max-width:760px){
+  nav .ni .ic img, nav#nav .ni .ic img{height:var(--navicon,40px) !important;}
+  nav, nav#nav{overflow-x:visible !important;}
+  nav, nav#nav{--navgap:2px; padding-left:2px !important; padding-right:2px !important;}
+  nav .ni.hasimg, nav#nav .ni.hasimg{padding:1px 1px !important;}
+}
+nav .ni.hasimg, nav#nav .ni.hasimg{padding:0 3px !important;}
+nav, nav#nav{gap:var(--navgap,3px) !important;}
+nav .ni.hasimg, nav#nav .ni.hasimg{margin-top:0 !important; align-self:center;}
+nav .ni, nav#nav .ni{align-self:center;}
+/* 選択中はさらに一回り大きく（1.14 → 1.25倍）。中心を基準に膨らませる */
+nav .ni.hasimg.on, nav#nav .ni.hasimg.on{transform:scale(1.25) !important; transform-origin:center center !important;}
+nav .ni.hasimg.on:hover, nav#nav .ni.hasimg.on:hover{transform:scale(1.25) !important;}
+nav .ni.hasimg:active, nav#nav .ni.hasimg:active{transform:scale(1.02);}
+nav .ni.hasimg.on:active, nav#nav .ni.hasimg.on:active{transform:scale(1.19) !important;}
+
+/* なぞっている最中のアイコン（指の下にあるもの）を光らせる */
+nav .ni.press, nav#nav .ni.press{filter:drop-shadow(0 0 8px #ffd23f) drop-shadow(0 0 4px #ffd23f) brightness(1.08);
+  transform:scale(1.28); transform-origin:center bottom; z-index:3; position:relative;}
+nav .ni.press.on, nav#nav .ni.press.on{transform:scale(1.42) !important;}
+
+/* ============ ③⑤ 画面到着時の登場演出（2026-07-26 改訂） ============
+   ★演出の対象は「操作画面の中身」。ボタンやカードが所定の位置へ素早く収まる動き。
+     下部アイコンは操作の起点なので動かさない（動くと押しにくいため）。 */
+@keyframes nnSnapIn{
+  0%{opacity:0; transform:translateY(14px);}
+  100%{opacity:1; transform:none;}
+}
+@keyframes nnSnapL{0%{opacity:0; transform:translateX(-34px);} 100%{opacity:1; transform:none;}}
+@keyframes nnSnapR{0%{opacity:0; transform:translateX(34px);} 100%{opacity:1; transform:none;}}
+@keyframes nnDropIn{from{opacity:0; transform:translateY(-100%);} to{opacity:1; transform:none;}}
+header{animation:nnDropIn .16s cubic-bezier(.2,.9,.3,1) both;}
+#viewtabs button{animation:nnSnapL .15s cubic-bezier(.2,.9,.3,1) both;}
+#viewtabs button:nth-child(2){animation-delay:.02s} #viewtabs button:nth-child(3){animation-delay:.04s}
+#viewtabs button:nth-child(4){animation-delay:.06s}
+
+
+ 
+
+
+
+/* ④ 下部アイコンの配置を整える（2段のとき、上下とも中央でそろえる） */
+nav .ni:first-child, nav#nav .ni:first-child{margin-left:0 !important;}
+nav .ni:last-child, nav#nav .ni:last-child{margin-right:0 !important;}
+nav, nav#nav{justify-content:center !important; padding-left:6px !important; padding-right:6px !important;}
+@media (prefers-reduced-motion:reduce){
+  header,#viewtabs button,.stbar,.toolbar,.kgrps .kgrp,.dash-top2,.dash-bot2,
+  #dashboard > .dpanel,main#mainview,#schedview{animation:none !important;}
+}
+
+/* ★2026-08-19b タップの光は「小さく・少し長く」（本人の指摘）。
+   以前は 32px＋輪14px を1.8倍に広げていたので実測108pxもあり、押した場所が分からなかった。
+   いまは 16px＋輪6px を1.45倍＝約42px（4割の大きさ）。消えるまでは .3秒→.55秒。 */
+.tapfx{width:16px !important; height:16px !important;}
+.tapfx::after{inset:-6px !important; border-width:2px !important;}
+</style>
+<script>
+/* 下部ナビ オートハイド：5秒さわらないと自動で隠れて画面が広がり、右下の▲で再表示 */
+(function(){
+  const nav=document.getElementById('nav'); if(!nav) return;
+  const tab=document.createElement('button'); tab.id='navShowTab'; tab.textContent='▲';
+  tab.setAttribute('aria-label','メニューを表示'); document.body.appendChild(tab);
+  let t=null;
+  function hide(){
+    nav.style.marginBottom=(-nav.offsetHeight-6)+'px';   /* 詰めた分メイン画面が広がる */
+    nav.style.transform='translateY(120%)';              /* 画面外へスライド */
+    tab.style.display='block';
+  }
+  function show(){
+    nav.style.marginBottom='0px'; nav.style.transform='none';
+    tab.style.display='none'; arm();
+  }
+  function arm(){ clearTimeout(t); t=setTimeout(hide,5000); }
+  tab.addEventListener('click',show);
+  nav.addEventListener('pointerdown',arm,{passive:true});
+  arm();
+})();
+</script>
+<script>
+/* ページ移動を通信ゼロで一瞬にする（サービスワーカーで全ページを端末に常駐させる） */
+/* ============ 版チェック（2026-07-28） ============
+   端末には速さのためページを保存しているので、こちらで直しても
+   古いものが出続けることがある。そこで ver.txt（数バイト）だけを
+   毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
+   ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
+const NN_VER='2026-12-04zp';
+/* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
+   スマホの実機でどこに時間がかかっているかを数字で出す。
+   ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
+   ・recv ＝中身を受け取り終わるまで
+   ・build＝受け取ってから組み立て終わるまで（解析・JS実行）
+   ・paint＝画面に中身が出たとき
+   結果はホーム画面の左上に出る。原因が分かったらこの仕組みごと外す。 */
+addEventListener('load',()=>{setTimeout(()=>{
+  try{
+    const n=performance.getEntriesByType('navigation')[0]; if(!n)return;
+    const fcp=performance.getEntriesByType('paint').filter(p=>p.name==='first-contentful-paint')[0];
+    const rs=performance.getEntriesByType('resource');
+    let slow=null, rkb=0, fontMs=0, fontN=0;
+    rs.forEach(r=>{ rkb+=(r.transferSize||0);
+      if(!slow||r.duration>slow.duration)slow=r;
+      if(/fonts\.(googleapis|gstatic)/.test(r.name)){fontN++; fontMs=Math.max(fontMs, Math.round(r.responseEnd));}});
+    const rec={p:(location.pathname.split('/').pop()||'index').replace('.html','').slice(0,8),
+      net:Math.round(n.responseStart), recv:Math.round(n.responseEnd),
+      build:Math.round(n.domContentLoadedEventEnd), paint:fcp?Math.round(fcp.startTime):-1,
+      load:Math.round(n.loadEventEnd), kb:Math.round((n.transferSize||0)/1024),
+      res:rs.length, rkb:Math.round(rkb/1024), fn:fontN, fms:fontMs,
+      sl:slow?((slow.name.split('/').pop()||'').slice(0,14)+':'+Math.round(slow.duration)):''};
+    const a=JSON.parse(sessionStorage.getItem('nnPerf')||'[]'); a.push(rec);
+    sessionStorage.setItem('nnPerf',JSON.stringify(a.slice(-7)));
+  }catch(_){}
+},400);});
+const NN_PAGES=['./index.html','./kirokucho_demo.html','./zumen_sekisan.html','./genba_map_v36.html','./hacchu.html',
+  './kokkosho.html','./camera.html','./library.html','./shiyo_toroku.html','./zairyo_toroku.html','./yougo.html','./common.css'];
+window.nnVerNow=NN_VER;
+(async function(){
+  try{
+    const r=await fetch('./ver.txt?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)return;
+    const v=(await r.text()).trim();
+    window.nnVerNew=v;
+    if(!v || v===NN_VER)return;
+    /* ★2026-07-28 修正：以前は保存分を消して読み直すだけだったが、
+       Safari自身が持っている一時保存（HTTPキャッシュ）は消えないため、
+       読み直しても古いページが出続けて更新が止まることがあった。
+       全ページを cache:'reload' で取り直してから読み直す。 */
+    const n=parseInt(sessionStorage.getItem('nnUpdN_'+v)||'0',10);
+    if(n>=2)return;                                   /* 失敗が続いたら止める安全弁 */
+    sessionStorage.setItem('nnUpdN_'+v,String(n+1));
+    if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }
+    /* ★2026-10-26zk 本人「最初に立ち上げたとき、メインボタンを押してから開くまでかなり重い」→ 前は 11ページ全部（約6MB）を取り直してから読み直していた。
+       今開いているページと common.css だけ取り直す（ほかのページは、開いたときに同じ仕組みでそれぞれ新しくなる） */
+    await Promise.all([location.pathname.split('/').pop()||'index.html','common.css'].map(u=>fetch('./'+u,{cache:'reload'}).catch(()=>{})));
+    location.reload();
+  }catch(_){}
+})();
+</script>
+<script>
+/* ★2026-07-28：更新が端末に届かない問題への対策
+   ・毎回「新しい版が出ていないか」を確認する（r.update()）
+   ・新しい版に切り替わったら、その場で1回だけ自動で読み込み直す
+     （＝「再読み込み2回」が不要になり、直したことが必ず反映される） */
+/* ★2026-07-28 検証：サービスワーカーを一時的に止める
+   ホーム(37KB)も現場記録帳(300KB)も、どちらもタップから約0.9秒。
+   中身の重さが10倍近く違うのに時間が同じ＝ページの組み立てではなく、
+   移動のたびにかかる「決まった待ち時間」がある、ということ。
+   iPhoneのSafariでは、この保存の仕組み（サービスワーカー）が
+   眠っていると、移動のたびに起こす時間が数百ミリ秒かかることが知られている。
+   → いったん止めて、これが原因かを確かめる。
+   NN_USE_SW を true に戻せば、オフライン対応ごと元に戻せる。 */
+const NN_USE_SW=false;
+if('serviceWorker' in navigator){
+  if(NN_USE_SW){
+    let nnReloaded=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(nnReloaded)return; nnReloaded=true; location.reload();
+    });
+    addEventListener('load',()=>{
+      navigator.serviceWorker.register('./sw.js').then(r=>{
+        try{r.update();}catch(_){}
+        if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage('nn-precache');
+      }).catch(()=>{});
+    });
+  }else{
+    /* すでに入っている分を取り除き、保存分も消す（1回だけ読み直す） */
+    addEventListener('load',async()=>{
+      try{
+        const rs=await navigator.serviceWorker.getRegistrations();
+        if(rs.length){
+          await Promise.all(rs.map(r=>r.unregister()));
+          if(window.caches){const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k)));}
+          if(!sessionStorage.getItem('nnSwOff')){ sessionStorage.setItem('nnSwOff','1'); location.reload(); }
+        }
+      }catch(_){}
+    });
+  }
+}
+</script>
+<script>
+/* ============ ナビの操作音（2026-07-28 作り直し） ============
+   ★以前は <audio> を2個ずつ用意して音源ファイル(nav_move.wav)を
+     読ませていたが、iPhoneでは音声部品の準備が重く、しかも
+     いつ終わるか読めないため、画面が出るまでの待ち時間に影響していた。
+     → 音源ファイルをやめ、その場で音を合成する方式（Web Audio）に変更。
+       ファイル読み込みゼロ・部品ゼロ・音は今までと同じ「やわらかい1音」。
+   ============================================================ */
+(function(){
+  /* ★2026-07-28 音が出たり出なかったりした原因
+     ①音の装置(AudioContext)を「ナビを最初に押したとき」に作っていた。
+       iPhoneでは作った直後は停止状態で、動き出すまでに少し時間がかかるため、
+       その1回目の音が鳴らないことがあった。
+     ②画面移動が0.09秒後に始まるので、音が長いと途中で切れていた。
+     → 装置は「画面のどこかを最初に触った時点」で作って動かしておく。
+       音は0.07秒に短くして、移動が始まる前に鳴り終わるようにする。 */
+  let AC=null, last=0;
+  function make(){
+    if(AC)return AC;
+    const C=window.AudioContext||window.webkitAudioContext; if(!C)return null;
+    try{ AC=new C(); }catch(_){ return null; }
+    /* 無音を1粒だけ鳴らして、iPhoneの音の仕組みを起こしておく */
+    try{ const b=AC.createBuffer(1,1,22050), s=AC.createBufferSource();
+         s.buffer=b; s.connect(AC.destination); s.start(0); }catch(_){}
+    return AC;
+  }
+  /* ★2026-08-26b 起こしても動かないままの装置がある（電話・他アプリへの切り替えで
+     iPhoneが音の仕組みごと止めることがあり、resume が効かない）。
+     1秒たっても動かなければ、利用者の操作の中で装置を作り直す
+     （作り直しは操作の中なら必ず動く＝§89「操作そのものの中で呼ぶ」と同じ決まり）。 */
+  let deadSince=0;
+  /* ★2026-11-29zzzw（§1581）resume()・close() は「あとで返事をする」作り。起こしてと頼んで待っている間に、1秒動かないので装置を閉じると、
+     待っていた返事が「AudioContext is closed」の失敗で返り、受け止めていないのでページのエラーになっていた（faces3・4回）。返事の失敗は静かに受け止める */
+  function ensureRunning(){
+    let c=make(); if(!c)return null;
+    if(c.state!=='running'){
+      try{ const pr=c.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){}
+      if(!deadSince) deadSince=Date.now();
+      else if(Date.now()-deadSince>1000){
+        try{ const pq=c.close(); if(pq&&pq.catch) pq.catch(function(){}); }catch(_){}
+        AC=null; deadSince=0; c=make();
+        if(c && c.state!=='running'){ try{ const pr=c.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){} }
+      }
+    } else deadSince=0;
+    return c;
+  }
+  function unlock(){ ensureRunning(); }
+  addEventListener('pointerdown',unlock,{passive:true,capture:true});
+  addEventListener('touchstart',unlock,{passive:true,capture:true});
+  /* 画面が戻ってきたときは、止まっている音の装置を起こし直す
+     （iPhoneは他のアプリに切り替えると止めることがある） */
+  function wake(){ const c=AC; if(c && c.state!=='running'){ try{ const pr=c.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){} } }
+  addEventListener('pageshow', wake);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) wake(); });
+
+  /* 実際に音を出す部分。ここは「装置が動いている」ときだけ呼ぶ */
+  /* ★2026-10-27f 本人「もっとシンプルな音」→ ナビもボタンも同じ短い1音「ピッ」にそろえた */
+  function beep(c){
+    const t=c.currentTime;
+    const o=c.createOscillator(), g=c.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(1047,t);       /* ドの音（高め）を1つだけ */
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.3,t+0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.045);
+    o.connect(g).connect(c.destination);
+    o.start(t); o.stop(t+0.055);
+  }
+  /* ★2026-10-27f ボタンの音も、この「起こす・作り直す」対策入りの装置で鳴らす。
+     以前はボタンだけ対策なしの別の装置で、最初の1回やアプリ切り替えの後に鳴らなかった。
+     止まった装置への予約は動き出した瞬間に鳴る（§220）ので、状態を問わず予約する。 */
+  window.nnAC=function(){ return ensureRunning(); };
+  window.nnTapBeep=function(){ try{ const c=ensureRunning(); if(c) beep(c); }catch(_){} };
+
+  /* ★2026-07-31 「鳴ったり鳴らなかったり」の直し方
+     iPhoneは、ページを開いた直後の音の装置が「止まった状態」で始まる。
+     動き出す（resume）のは少し後なので、押してすぐ画面が変わると
+     音が鳴る前に前のページが消えてしまう＝無音になっていた。
+     そこで
+       ・鳴らせたかどうかを返す（true＝すぐ鳴った）
+       ・すぐ鳴らせなかったときは、動き出したら鳴らす（nnSoundReady で待てる）
+     ようにして、ナビ側が「音が出るのを待ってから画面を移る」ようにした。 */
+  window.nnSoundReady=null;
+  window.nnMoveSound=function(){
+    const now=Date.now(); if(now-last<160)return true; last=now;   /* 連続再生を抑える */
+    try{
+      const c=ensureRunning(); if(!c)return true;
+      if(c.state==='running'){ beep(c); return true; }
+      /* まだ動いていない：起こしてから鳴らす。ナビ側はこれを待てる */
+      window.nnSoundReady=new Promise(function(res){
+        let done=false;
+        const fin=function(){ if(done)return; done=true; res(); };
+        /* ★2026-08-26b 「起きてから鳴らす」だと、起きるのが遅い回は画面が変わって
+           鳴らずじまいだった。止まった装置への予約は動き出した瞬間に鳴るので、
+           先に鳴る予約だけ入れておく（＝鳴ったり鳴らなかったりの残りを解消）。 */
+        try{ beep(c); }catch(_){}
+        try{ const p=c.resume(); if(p&&p.then) p.then(fin, fin); else fin(); }catch(_){ fin(); }
+        setTimeout(fin, 120);      /* 起きなくても待たせすぎない */
+      });
+      return false;
+    }catch(_){ return true; }
+  };
+})();
+</script>
+<script>
+/* ============ ナビ：指を触れたまま移動できる操作（2026-07-28 改） ============
+   ・指を置いた瞬間にアイコンが光って音が鳴る
+   ・そのまま 0.09秒 指が止まっていれば、離すのを待たずに移動する（＝速い）
+   ・押したまま横へなぞると指の下のアイコンが反応し、離した先へ移動する
+   ・アイコンの外で離せば移動しない（やめられる）
+   ============================================================ */
+(function(){
+  const nav=document.getElementById('nav')||document.querySelector('nav');
+  if(!nav)return;
+  let dragging=false, cur=null;
+  const itemAt=(x,y)=>{ const el=document.elementFromPoint(x,y); return el&&el.closest?el.closest('nav .ni'):null; };
+  let lastSnd=0;
+  function focus(ni){
+    if(ni===cur)return;
+    if(!ni)return;                     /* アイコンの隙間に指がかかっても、直前の選択を保つ
+                                          （指のわずかな揺れで音が連発するのを防ぐ） */
+    if(cur)cur.classList.remove('press');
+    cur=ni; cur.classList.add('press');
+    /* 音を鳴らす。すぐ鳴らせなかったときは、移動を少しだけ待つ（下の go を参照） */
+    sndNow=true;
+    if(window.nnMoveSound)try{ sndNow=(nnMoveSound()!==false); }catch(_){}
+    /* ★先読みの fetch は削除（2026-07-28）。移動処理と取り合って遅くなっていた。 */
+  }
+  /* ★ここが「遅い」の正体だった（2026-07-28 画面録画の実測で判明）
+     以前は「指を離したとき」に初めて移動していた。画面録画を1コマずつ調べると、
+     アイコンが光ってから画面が変わるまで約0.9秒、その間まったく何も起きていない。
+     ＝ページの読み込みが遅いのではなく、指を離すまで移動を始めていなかった。
+     そこで「指を置いて 0.09秒たっても動かさなければ、離すのを待たずに移動する」
+     方式にした。なぞって選び直したい場合（指を動かした場合）は今までどおり、
+     指を離した先のアイコンへ移動する。 */
+  /* ★2026-10-28c 長押しで説明のテロップ（nn_navtip.js）を出すため、移動は「指を離したとき」に戻した。
+     光と音は今までどおり指が触れた瞬間（focus）＝押した反応はすぐ見える。0.45秒押し続けたら移動せずテロップ */
+  const TIP_MS=450;          /* この時間だけ押し続けたら「長押し」＝移動せず説明を流す */
+  const MOVE_PX=10;          /* この距離より動いたら「なぞり操作」とみなす */
+  let goTm=0, downPt=null, gone=false, tipOn=false;
+  let sndNow=true;
+  function go(t){
+    if(gone)return;
+    if(!t||t.classList.contains('on'))return;
+    const m=(t.getAttribute('onclick')||'').match(/navGo\('([^']*)'\s*,\s*'([^']*)'\)/);
+    if(!(m&&typeof navGo==='function'))return;
+    gone=true;
+    /* ★音がすぐ鳴ったときは今までどおり即移動（速さは変えない）。
+       鳴らなかったときだけ、音が出るのを最大0.16秒待ってから移動する。 */
+    if(sndNow || !window.nnSoundReady){ navGo(m[1],m[2]); return; }
+    let moved=false;
+    const jump=function(){ if(moved)return; moved=true; navGo(m[1],m[2]); };
+    try{ window.nnSoundReady.then(function(){ setTimeout(jump, 30); }); }catch(_){}
+    setTimeout(jump, 160);
+  }
+  function cancelHold(){ if(goTm){clearTimeout(goTm); goTm=0;} }
+  nav.addEventListener('pointerdown',e=>{
+    const ni=e.target.closest&&e.target.closest('.ni'); if(!ni)return;
+    dragging=true; cur=null; gone=false; downPt=[e.clientX,e.clientY]; focus(ni);
+    try{nav.setPointerCapture(e.pointerId);}catch(_){}
+    cancelHold(); tipOn=false;
+    goTm=setTimeout(()=>{ goTm=0; tipOn=true; if(window.nnNavTip&&cur) nnNavTip.show(cur); }, TIP_MS);
+  });
+  nav.addEventListener('pointermove',e=>{
+    if(!dragging)return;
+    if(downPt && Math.abs(e.clientX-downPt[0])+Math.abs(e.clientY-downPt[1])>MOVE_PX) cancelHold();
+    focus(itemAt(e.clientX,e.clientY));
+    if(tipOn&&window.nnNavTip&&cur) nnNavTip.show(cur);   /* 押したままなぞると、指の下のアイコンの説明に替わる */
+  });
+  function finish(e){
+    if(!dragging)return;
+    dragging=false; cancelHold();
+    const t=cur; if(cur){cur.classList.remove('press'); cur=null;}
+    if(tipOn){ tipOn=false; if(window.nnNavTip) nnNavTip.release(); return; }   /* 長押しのあとは移動しない */
+    go(t);
+  }
+  nav.addEventListener('pointerup',finish);
+  nav.addEventListener('pointercancel',()=>{dragging=false; cancelHold(); if(tipOn){ tipOn=false; if(window.nnNavTip) nnNavTip.release(); } if(cur){cur.classList.remove('press'); cur=null;}});
+  /* 上の処理で移動するので、通常のクリックは止める（二重に移動しないように） */
+  nav.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); },true);
+})();
+</script>
+
+<style id="nn-band">
+/* ============================================================
+   共通ヘッダー帯（2026-07-28）
+   現場記録帳と同じ帯を、ホーム以外の全ページに適用する。
+   ・斜めストライプ入りの緑グラデーション＋下辺の濃緑ライン
+   ・左端に「↩（ひとつ前に戻る）」
+   ・タイトルの右に 会社名＋そのページの一言説明
+   ※現場記録帳だけはタイトルが画像。他ページは画像が無いので文字。
+   ============================================================ */
+:root{--green-hi:#48c274; --green-edge:#124a28;}
+header{
+  /* ★色は「変数が無いページでも必ず出る」よう、すべて予備の値つきで書く。
+     var(--green-deep) が未定義だと指定ごと無効になり、帯が真っ白になるため。 */
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.04) 0 14px, transparent 14px 28px),
+    linear-gradient(180deg, var(--green-hi,#48c274), var(--green,#2e9e58) 55%, var(--green-deep,#1c6b3c)) !important;
+  border-bottom:2px solid var(--green-edge,#124a28);
+  box-shadow:0 2px 0 rgba(0,0,0,.08);
+  display:flex !important; align-items:center; gap:10px !important;
+  padding:5px 13px !important; padding-top:calc(5px + env(safe-area-inset-top)) !important;
+  flex:none; color:#fff;
+}
+header h1{font-size:17px !important; font-weight:900 !important; letter-spacing:.04em !important;
+  text-shadow:0 1px 1px rgba(18,74,40,.55); white-space:nowrap;}
+header .hicon{font-size:19px;}
+header .hicon img{height:34px !important; vertical-align:middle;}
+header .count{margin-left:auto; font-size:12.5px !important; font-weight:700 !important;}
+/* 会社名＋一言説明（現場記録帳と同じ位置・同じ大きさ） */
+header .hco{font-size:15px; font-weight:800; line-height:1.4;
+  text-shadow:0 1px 0 rgba(0,0,0,.3); white-space:nowrap;}
+header .hco small{display:block; font-size:12px; font-weight:700; opacity:.85; letter-spacing:.01em;}
+/* 戻るボタン（現場記録帳と同じ見た目） */
+header .nn-back{padding:8px 11px !important; flex:none;}
+/* ★2026-07-28 ④ スマホの丸い四隅で帯の左右の文字が切れないよう内側へ寄せる */
+header{padding-left:calc(13px + env(safe-area-inset-left,0px)) !important;
+       padding-right:calc(13px + env(safe-area-inset-right,0px)) !important;}
+/* 帯の中のボタンは折り返さない（縦画面で帯が3段になっていた） */
+header button{white-space:nowrap;}
+@media (max-width:640px){
+  header button.new-btn{font-size:10.5px !important; padding:5px 8px !important;}
+  header .nn-back{padding:6px 9px !important;}
+}
+@media (max-width:900px){
+  header .hco{font-size:12.5px;} header .hco small{font-size:10px;}
+  header h1{font-size:15px !important;} header .hicon img{height:28px !important;}
+}
+@media (max-width:640px){
+  header .hco small{display:none;}
+  header .hco{font-size:11px;}
+}
+</style>
+
+<script>
+/* ひとつ前に戻る（現場記録帳の ↩ と同じ動き）。
+   同じサイト内から来た場合は前のページへ、直接開かれた場合はホームへ。 */
+window.nnBack=window.nnBack||function(){
+  try{
+    const r=document.referrer||'';
+    if(r && new URL(r).origin===location.origin && history.length>1){ history.back(); return; }
+  }catch(_){}
+  if(window.nnGoPage)nnGoPage('./index.html'); else location.href='./index.html';
+};
+</script>
+<style id="nn-fillh">
+/* ============================================================
+   画面のいちばん下まで使い切る（2026-07-29）
+   ------------------------------------------------------------
+   これまでアプリの高さは 100dvh（＝画面の高さ）で指定していたが、
+   iPhoneをたてに持つと、この値が実際に見えている高さより小さくなり、
+   画面の下のほうに、何も置かれない帯（すき間）ができていた。
+   下の script で「実際に見えている高さ」を測って --nnvh に入れ、
+   それをアプリの高さに使う。
+   ※ズレが無いときは今までと同じ値になるので、見た目は変わらない。
+   ============================================================ */
+body{ height:var(--nnvh,100dvh) !important; }
+</style>
+<script id="nn-fillh-js">
+/* ============================================================
+   画面のいちばん下まで使い切る（2026-07-29）
+   ・--nnvh ＝ 実際に見えている画面の高さ
+   ・表示中の画面（一覧・ダッシュボード等）の下に余りがあれば、そのぶん伸ばす
+   　（すき間があるときだけ動くので、余りが無ければ何もしない）
+   ============================================================ */
+(function(){
+  var VIEWS = null;
+  /* ホーム画面のアイコンから起動しているか（＝全画面のアプリとして開いているか） */
+  function isStandalone(){
+    try{
+      if(navigator.standalone === true) return true;
+      return matchMedia('(display-mode: standalone)').matches
+          || matchMedia('(display-mode: fullscreen)').matches;
+    }catch(e){ return false; }
+  }
+  /* 画面のいちばん下に貼っておく、見えない1pxの目印。
+     ★iPhoneをたてに持つと、端末が申告してくる「画面の高さ」が
+       実際に見えている高さより小さいことがある（このページのように
+       画面を縮めて表示していると起きる）。その申告値をそのまま使うと、
+       画面の下のほうに何も置かれない帯（すき間）が残ってしまう。
+       目印は画面の下端に貼り付いているので、その位置を測れば
+       「本当の下端」が分かる。 */
+  var probe = null;
+  function probeBottom(){
+    if(!probe || !probe.parentNode){
+      probe = document.createElement('div');
+      probe.id = 'nnBtmProbe';
+      probe.setAttribute('style','position:fixed;left:0;bottom:0;width:1px;height:1px;'
+        + 'pointer-events:none;opacity:0;z-index:-1;');
+      (document.body || document.documentElement).appendChild(probe);
+    }
+    return probe.getBoundingClientRect().bottom;
+  }
+  /* ★★2026-09-07e 指で拡大しても画面が崩れないように「組み立ての大きさ」で測る（§319）。
+     iPhoneは指で拡大すると innerWidth・innerHeight まで**いま見えている範囲**の大きさに
+     変わる（パソコンのブラウザは変わらない）。それをそのまま画面の高さ・縮小率に使うと、
+     拡大した分だけ中身が短く・小さくなり、下に何も無い帯が出る＝「ズームすると見切れる」。
+     documentElement の clientWidth/clientHeight は**拡大しても変わらない**ので、こちらで測る。 */
+  function LW(){ var d=document.documentElement; return (d&&d.clientWidth)||window.innerWidth; }
+  function LH(){ var d=document.documentElement; return (d&&d.clientHeight)||window.innerHeight; }
+  function isZoomed(){ var vv=window.visualViewport; return !!(vv && vv.width < LW()*0.96); }
+  function pageH(){
+    var vv = window.visualViewport;
+    var h = LH();
+    /* 文字入力でキーボードが出ると visualViewport は小さくなるので、大きいほうを採る
+       （★指で拡大している間は小さくなって当たり前なので、そのときは見ない） */
+    if(vv && !isZoomed() && vv.height > h) h = vv.height;
+    /* 目印のほうが下にあれば、そちらが本当の下端。
+       ブラウザで開いているときは下のバーの分だけ縮むのが正しいので、この直しは
+       ホーム画面から起動したときだけ効かせる。あり得ない大きさは念のため採らない。 */
+    if(isStandalone()){
+      var t = probeBottom();
+      if(t > h + 1 && t < h * 3) h = t;
+      /* ★2026-08-27a ホーム画面起動＝全画面なので、画面そのもの（screen）の高さが本当の高さ。
+         申告(innerHeight)・visualViewport・目印のすべてが小さいまま嘘をつく端末があり
+         （実機スクショの実測：中身が60pt短く、その下にページの背景色が塗られていた）、
+         その場合は screen だけが正しい。
+         ・iPhoneの screen は向きに関係なく「たて向きの値」なので、よこ向きは短い方を使う
+         ・縮小して表示するページ（width=980）ではCSSのpxと合わないが、
+           そのときは h が screen よりずっと大きいので下の条件に入らない（保護） */
+      var scH = (LW() > LH()) ? Math.min(screen.width, screen.height)
+                              : Math.max(screen.width, screen.height);
+      var scW = (LW() > LH()) ? Math.max(screen.width, screen.height)
+                              : Math.min(screen.width, screen.height);
+      /* ★2026-08-27h 縮小して表示するページ（width=980）は、CSSのpxと画面のptが合わない。
+         「画面の1pt＝CSSの何px」（innerWidth÷画面の幅）を掛けて、CSSのpxに直してから比べる。
+         等倍のページでは innerWidth＝画面の幅なので倍率1＝今までと同じ。
+         （直す前は pt のまま比べていたため、縮小ページだけこの直しが一度も効かず、
+         　下に約60ptの帯が残っていた＝実機で発生） */
+      var sc = (scW > 0) ? scH * (LW() / scW) : scH;
+      if(sc > h + 1 && sc < h * 1.6) h = sc;
+    }
+    return Math.round(h);
+  }
+  /* ★2026-08-24aa 0.8秒ごとの見直しは「変わったときだけ」にする。
+     この処理は画面の高さを測り直すので、そのたびに**画面ぜんぶの置き場所の計算**が走る。
+     ・窓の大きさ ・下部ナビの出入り ・表示中の画面 ・表示倍率
+     のどれも変わっていなければ、測らずにそのまま戻る（見え方は今までどおり）。
+     中身の高さが変わったときは、呼ぶ側が fill(true) で「必ず測る」と伝える。 */
+  var _fsig='';
+  function fillSig(){
+    var vv=window.visualViewport, nav=document.getElementById('nav');
+    var s=[LW(), LH(),
+           /* ★指で拡大している間は vv の大きさが刻々と変わるので、合図には「拡大中」とだけ入れる */
+           isZoomed()?'zoom':(vv?Math.round(vv.width)+'x'+Math.round(vv.height):'-'),
+           nav?(nav.style.marginBottom+'|'+nav.style.transform+'|'+nav.className):'-',
+           window.nnPZ||1];
+    /* ★2026-08-26b ホーム画面から起動したiPhoneは、innerHeight が実際より小さい値の
+       まま変わらないことがある（§5-2）。本当の下端（目印）は起動の少し後に伸びるが、
+       申告値だけを見る合図では「変わっていない」ことになり、
+       「変わったときだけ測る」（2026-08-24ab）が一度も測り直さない
+       ＝画面の下に黒い帯が残っていた（実機で発生）。目印も合図に入れる。 */
+    if(isStandalone()) s.push(Math.round(probeBottom()));
+    if(VIEWS) for(var i=0;i<VIEWS.length;i++){
+      var e=document.getElementById(VIEWS[i]);
+      s.push(e?(e.className+'/'+(e.style.display||'')):'-');
+    }
+    return s.join(',');
+  }
+  function fill(force){
+    if(!force){ var sg=fillSig(); if(sg===_fsig) return; _fsig=sg; }
+    else _fsig=fillSig();
+    /* ★2026-08-11a パソコンで表示倍率（zoom）をかけているときは、
+       innerHeight（実画面のpx）をそのまま使うと body の高さが倍率ぶん大きくなる。
+       倍率で割って「CSSのpx」に直す。 */
+    var _z = window.nnPZ || 1;
+    var pb = pageH() / _z;
+    document.documentElement.style.setProperty('--nnvh', pb + 'px');
+    /* ★2026-08-27h 下部ナビが position:fixed のページ（国交省仕様・現場マップ）では、
+       ナビは「申告された画面の下端」に貼り付く。ホーム画面起動のiPhoneが高さを
+       実際より小さく申告したままだと（§221）、ナビの下に帯が残る＝CSSでは直せない。
+       本当の高さ（pb）との差のぶんだけ下へずらして、本当の下端に貼り直す。
+       ふつうの端末・ふつうのページでは差が0なので何も変わらない。 */
+    try{
+      var _nv=document.getElementById('nav');
+      if(_nv && getComputedStyle(_nv).position==='fixed'){
+        /* ★2026-09-13u 差は「本当の下端 − fixed の下端が実際に来る場所（目印）」で取る。
+           以前は申告された高さ（LH）との差だったため、①申告は正しいのに fixed だけ上に
+           止まる端末では押し下げが 0 で帯の下に空きが残り、②申告が小さい端末では
+           逆に押し下げ過ぎて2段目が画面の外へ出た（本人の実機）。 */
+        var _d=Math.round(pb - probeBottom()/_z);
+        _nv.style.bottom=(_d>2)? (-_d+'px') : '';
+      }
+      /* ▲（ナビを出すボタン）も fixed なので、同じ差のぶん下げる（負の margin で押し下げる） */
+      var _vt=document.getElementById('navShowTab');
+      if(_vt){ var _d2=Math.round(pb - probeBottom()/_z);
+        _vt.style.marginBottom=(_d2>2)? (-_d2+'px') : ''; }
+    }catch(_){}
+    if(_z !== 1){                      /* 倍率をかけているときは下の余白うめをしない（パソコン用） */
+      if(VIEWS) VIEWS.forEach(function(id){ var e=document.getElementById(id); if(e) e.style.minHeight=''; });
+      return;
+    }
+    if(!VIEWS) return;
+    var v = null;
+    for(var i=0;i<VIEWS.length;i++){
+      var e = document.getElementById(VIEWS[i]);
+      if(e && e.offsetParent !== null){ v = e; break; }
+    }
+    if(!v) return;
+    /* 下部ナビが場所を取っている高さ（自動で隠れているときは 0） */
+    var navOcc = 0;
+    var nav = document.getElementById('nav');
+    if(nav){
+      var ns = getComputedStyle(nav);
+      if(ns.display !== 'none' && ns.position !== 'fixed' && ns.position !== 'absolute'){
+        var mb = parseFloat(nav.style.marginBottom || '0') || 0;   /* 隠れているときは負の値 */
+        navOcc = Math.max(0, nav.offsetHeight + mb);
+      }
+    }
+    if(v.style.minHeight) v.style.minHeight = '';      /* いったん元に戻して測る */
+    var r = v.getBoundingClientRect();
+    var gap = (pb - navOcc) - r.bottom;                 /* 下に余っている高さ */
+    if(gap > 2) v.style.minHeight = Math.round(r.height + gap) + 'px';
+  }
+  fill(true);
+  addEventListener('load', function(){ fill(true); });
+  /* ★2026-08-26b 起動直後は画面の高さが何度か変わる（起動アニメ・申告の遅れ）。
+     合図が同じでも、最初だけは念のため測り直す（3回だけ・そのあとは今までどおり） */
+  [300,1200,3000].forEach(function(t){ setTimeout(function(){ fill(true); }, t); });
+  addEventListener('resize', function(){ fill(true); });
+  addEventListener('orientationchange', function(){ setTimeout(function(){ fill(true); }, 300); });
+  setInterval(fill, 800);        /* ナビの自動開閉・画面の切替に追従する */
+  window.nnFillBottom = fill;
+})();
+</script>
+
+<style id="nn-compact">
+/* ============================================================
+   スマホ：ライブラリ本体が画面の半分しか映らない問題を直す（2026-07-29f）
+   ------------------------------------------------------------
+   よこ画面（394pt）で、カードが始まるのが上から245pt＝画面の62%が
+   操作部分と説明文で埋まっていた。内訳は
+     検索の帯96pt ／ 絞り込みの帯42pt ／ 説明文43pt。
+   文字の大きさより「余白」が主因なので、余白を詰めるのを中心に直す。
+   ★検索欄と絞り込みの文字は16pxのまま下げないこと。
+     iPhoneは16px未満の入力欄をタップすると画面を勝手に拡大するため。
+   ============================================================ */
+html[data-nnphone="1"] .searchbar{padding:5px 12px 4px !important;}
+html[data-nnphone="1"] .searchbar .box{padding:1px 5px 1px 10px !important; border-radius:8px !important;}
+html[data-nnphone="1"] .searchbar .ai{font-size:12.5px !important;}
+html[data-nnphone="1"] .searchbar input{padding:4px 0 !important;}
+html[data-nnphone="1"] .searchbar button{padding:5px 13px !important; font-size:12.5px !important; border-radius:6px !important;}
+
+html[data-nnphone="1"] .searchbar .ex{padding:2px 9px !important; font-size:11px !important; border-radius:11px !important;}
+html[data-nnphone="1"] .filterbar{padding:0 12px 5px !important; gap:5px !important;}
+html[data-nnphone="1"] .filterbar select{padding:2px 6px !important; border-radius:6px !important;
+  font-size:12px !important;}   /* 一覧の見出し（13px）より小さく。絞り込みは脇役 */
+html[data-nnphone="1"] .filterbar .fl{font-size:10.5px !important;}
+/* 説明文（このページが何かの案内）は、ヘッダーの「納まりCGと現場写真の保管庫」で
+   足りているので、スマホでは出さない。検索結果の件数表示のほうは残す。 */
+
+html[data-nnphone="1"] #content.wrap{padding-top:6px !important;}
+html[data-nnphone="1"] .result-note{margin:0 2px 6px !important; line-height:1.5 !important;}
+</style>
+
+<style id="nn-hdr-std">
+/* ============================================================
+   上ヘッダーの大きさを全ページでそろえる（2026-07-30／基準＝現場記録帳）
+   ------------------------------------------------------------
+   ★ページごとに「画面の縮み方」が違うのが原因だった。
+     現場記録帳・国交省仕様・仕様登録・材料登録は、幅980で組み立てて
+     端末の幅に合わせて約0.40倍に縮めて表示している。
+     ライブラリ・カメラ・発注・用語集・現場マップは縮めず等倍で表示している。
+     だから同じ「64px」と書いても、前者では画面上25pt・後者では64ptになり、
+     ページを移動するたびにヘッダーの厚みが2.5倍も上下していた。
+     （実測：現場記録帳45pt ／ ライブラリ・カメラ・発注・用語集・現場マップ99pt）
+
+   直し方：現場記録帳の数値に「そのページの倍率」を掛けて指定する。
+     倍率 --nnhm ＝ そのページの組み立て幅 ÷ 980（現場記録帳の組み立て幅）
+     ・幅980のページ  → 1.00（今までどおり）
+     ・等倍のページ    → 約0.40（縮めていない分だけ小さく指定する）
+   これで、どのページでも画面上は同じ大きさで表示される。
+   たて・よこを回しても自動で計算し直すので、向きが変わってもそろう。
+   ============================================================ */
+/* ★`header` だけだと、現場マップの `header#topbar`（ID付き＝より強い指定）に負ける。
+   ID付きの書き方も並べて書くこと。 */
+header, header#topbar{
+  /* ★2026-09-13u env() は実際の画面のpx。縮める倍率 --nnhm ではなく、左右と同じ --nnsaf で割り増す */
+  padding-top:calc(5px * var(--nnhm,1) + env(safe-area-inset-top,0px) * var(--nnsaf,1)) !important;
+  padding-bottom:calc(5px * var(--nnhm,1)) !important;
+  /* ★左右は「ノッチ（丸角）の逃げ」を足す。
+     よこ向きのiPhoneは左右に59ptの使えない帯ができるため、
+     これを入れないと両端のボタンが隠れて押せなくなる。
+     ★逃げの量は --nnsaf で割り増しする。env() が返す値は
+       「組み立てたときの px」なので、画面を0.40倍に縮めるページでは
+       そのまま使うと0.40倍に縮んでしまい、ノッチを避けきれない。 */
+  padding-left:calc(11px * var(--nnhm,1) + env(safe-area-inset-left,0px) * var(--nnsaf,1)) !important;
+  padding-right:calc(11px * var(--nnhm,1) + env(safe-area-inset-right,0px) * var(--nnsaf,1)) !important;
+  gap:calc(10px * var(--nnhm,1)) !important;
+}
+/* ★h1と.hiconの「文字の大きさ」も掛け算すること。
+   これを忘れると、中の画像は小さくなっても文字の行の高さが元のままで、
+   箱だけ大きく残って帯が厚くなる（実際にライブラリで18pt残った）。 */
+/* 画像がまだ無いページ（文字の見出し）が、画像の見出しと同じくらいの
+   大きさに見えるようにする。画像のページは line-height:1 なので影響なし。 */
+header h1{font-size:calc(30px * var(--nnhm,1)) !important; line-height:1 !important;}
+header h1 img{height:calc(36px * var(--nnhm,1)) !important;}
+header .hicon{font-size:calc(19px * var(--nnhm,1)) !important; line-height:1 !important;}
+header .hicon img{height:calc(34px * var(--nnhm,1)) !important;}
+header .hco{font-size:calc(15px * var(--nnhm,1)) !important;}
+header .hco small{font-size:calc(12px * var(--nnhm,1)) !important;}
+header .count{font-size:calc(10.5px * var(--nnhm,1)) !important;}
+/* ★ボタンは `header button.new-btn` と書くこと。
+   `header .new-btn` だと、各ページに元からある同じ書き方の指定に負ける。 */
+header button.new-btn, header .new-btn{
+  font-size:calc(10.5px * var(--nnhm,1)) !important;
+  padding:calc(8px * var(--nnhm,1)) calc(11px * var(--nnhm,1)) !important;
+  line-height:1.25 !important;}
+</style>
+<script id="nn-hdr-std-js">
+/* 倍率 --nnhm を計算して渡す（＝そのページの組み立て幅 ÷ 980） */
+(function(){
+  function set(){
+    try{
+      /* ★パソコンでは倍率1（＝今までどおり）にすること。
+         パソコンのブラウザは viewport の width=980 指定を無視するため、
+         画面を縮めて表示していない。ここで innerWidth/980 を掛けると
+         ヘッダーだけ1.5倍に膨らんでしまう。 */
+      var dev = Math.min(screen.width || 0, screen.height || 0);
+      var phone = dev && dev < 700;
+  /* ★★2026-09-07e 指で拡大しても画面が崩れないように「組み立ての大きさ」で測る（§319）。
+     iPhoneは指で拡大すると innerWidth・innerHeight まで**いま見えている範囲**の大きさに
+     変わる（パソコンのブラウザは変わらない）。それをそのまま画面の高さ・縮小率に使うと、
+     拡大した分だけ中身が短く・小さくなり、下に何も無い帯が出る＝「ズームすると見切れる」。
+     documentElement の clientWidth/clientHeight は**拡大しても変わらない**ので、こちらで測る。 */
+  function LW(){ var d=document.documentElement; return (d&&d.clientWidth)||window.innerWidth; }
+  function LH(){ var d=document.documentElement; return (d&&d.clientHeight)||window.innerHeight; }
+      var m = phone ? ((LW() || 980) / 980) : 1;
+      if(!(m > 0.05 && m < 4)) m = 1;              /* あり得ない値は採らない */
+      document.documentElement.style.setProperty('--nnhm', m.toFixed(4));
+      /* ノッチの逃げの割り増し（＝そのページの縮小率の逆数）。
+         いま向いている方の画面の幅で計算すること。 */
+      var pr = true;
+      try{ pr = matchMedia('(orientation:portrait)').matches; }catch(e){ pr = LH() > LW(); }
+      var scr = pr ? Math.min(screen.width||0, screen.height||0) : Math.max(screen.width||0, screen.height||0);
+      var saf = (phone && scr > 0) ? ((LW() || scr) / scr) : 1;
+      if(!(saf > 0.5 && saf < 5)) saf = 1;
+      document.documentElement.style.setProperty('--nnsaf', saf.toFixed(4));
+    }catch(e){}
+  }
+  set();
+  addEventListener('resize', set);
+  addEventListener('orientationchange', function(){ setTimeout(set, 300); });
+  addEventListener('load', set, {once:true});
+})();
+</script>
+
+
+<style id="nn-safe-x">
+/* ============================================================
+   よこ向きのとき、ノッチ（丸角）に中身が隠れないようにする（2026-07-30）
+   ★2026-08-14j 逃げは4割に（丸ごと逃げると左右あわせて140pxが空白になる。
+     スクロールする中身は4割で丸角にかからない＝§83bで実証済み。下部ナビだけ丸ごと）。
+   ------------------------------------------------------------
+   よこ向きのiPhoneは左右に59ptずつ「使えない帯」ができる。
+   ヘッダーだけでなく、表や一覧の左端・右端も同じだけ内側に寄せないと
+   1列目の文字や右端のボタンが隠れて読めない・押せない。
+   ★逃げの量は --nnsaf で割り増しする（縮小して表示するページでは
+     env() の値もそのまま縮んでしまい、避けきれないため）。
+   ※たて向きでは env() が0なので、見た目は変わらない。
+   ※このブロックは他の余白指定より後に書くこと（後に書いた方が勝つため）。
+   ============================================================ */
+@media (orientation:landscape){
+  html[data-nnphone="1"] main{
+    padding-left:calc(12px * var(--nnhm,1) + env(safe-area-inset-left,0px) * var(--nnsaf,1) * 0.42) !important;
+    padding-right:calc(12px * var(--nnhm,1) + env(safe-area-inset-right,0px) * var(--nnsaf,1) * 0.42) !important;}
+  html[data-nnphone="1"] #viewtabs,
+  html[data-nnphone="1"] .toolbar,
+  html[data-nnphone="1"] #toolbar,
+  html[data-nnphone="1"] .stbar,
+  html[data-nnphone="1"] #makerbar,
+  html[data-nnphone="1"] .searchbar,
+  html[data-nnphone="1"] .filterbar,
+  html[data-nnphone="1"] .schbar,
+  html[data-nnphone="1"] nav,
+  html[data-nnphone="1"] nav#nav{
+    padding-left:calc(10px * var(--nnhm,1) + env(safe-area-inset-left,0px) * var(--nnsaf,1) * 0.42) !important;
+    padding-right:calc(10px * var(--nnhm,1) + env(safe-area-inset-right,0px) * var(--nnsaf,1) * 0.42) !important;}
+  /* ★緑のスクロールバーはノッチの逃げを足さない（右端に寄せる）。
+     細い縦棒なので丸角には当たらず、逃げを足すと中央寄りに見えてしまう。 */
+  /* ★下部ナビだけは丸ごと逃がす（丸角・ホームバーに近いため） */
+  html[data-nnphone="1"] nav,
+  html[data-nnphone="1"] nav#nav{
+    padding-left:calc(10px * var(--nnhm,1) + env(safe-area-inset-left,0px) * var(--nnsaf,1)) !important;
+    padding-right:calc(10px * var(--nnhm,1) + env(safe-area-inset-right,0px) * var(--nnsaf,1)) !important;}
+}
+</style>
+
+<style id="nn-backimg">
+/* ============================================================
+   左上の「戻る」を画像にする（2026-07-30）
+   ------------------------------------------------------------
+   届いた絵は「丸い緑のボタン」そのものなので、
+   今までの四角い緑のボタン（背景・枠・影・余白）は消す。
+   消さないと「ボタンの中にボタン」が入って二重に見えるため。
+
+   ★大きさは倍率 --nnhm を掛ける。掛けないと、画面を0.40倍に縮めるページと
+     等倍のページで2.5倍も差が出る（ヘッダーを統一したときと同じ話）。
+     34px＝ヘッダー左のアイコンと同じ高さ。タイトル画像(36px)より小さいので
+     帯が厚くなることはない。
+
+   ★画像が読めないときは onerror が nn-backimg クラスを外すので、
+     この指定は当たらなくなり、今までの緑のボタン＋「↩」に戻る。
+   ============================================================ */
+header button.nn-back.nn-backimg{
+  position:relative;                      /* 見えない当たり判定を置くため */
+  background:none !important; border:0 !important; box-shadow:none !important;
+  padding:0 !important; margin:0 !important; line-height:0 !important;
+  flex:none; -webkit-tap-highlight-color:transparent;}
+header button.nn-back.nn-backimg img{
+  height:calc(42px * var(--nnhm,1)) !important; width:auto; display:block;
+  /* ★上下にマイナスの余白を付けて「帯の厚みの計算には34px分しか数えさせない」。
+     絵は44pxのまま上下へはみ出す。こうしないと大きくした分だけ帯が厚くなる
+     （版kで実際に約2pt厚くなり、戻すことになった）。 */
+  margin-top:calc(-3px * var(--nnhm,1)); margin-bottom:calc(-5px * var(--nnhm,1));
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
+header button.nn-back.nn-backimg:active img{transform:translateY(2px);}
+/* ★指で押しやすくするための「見えない余白」（2026-07-30k）
+   絵のまわりを外側へ広げて、少しズレて触っても反応するようにする。
+   position:absolute なので場所を取らない＝帯は厚くならないし、
+   ほかのボタンの位置もずれない。 */
+header button.nn-back.nn-backimg::after{
+  content:''; position:absolute;
+  left:calc(-14px * var(--nnhm,1)); right:calc(-8px * var(--nnhm,1));
+  top:calc(-16px * var(--nnhm,1)); bottom:calc(-8px * var(--nnhm,1));}
+  /* 下は6pxまで。下げすぎると帯のすぐ下にあるタブの上に
+     見えない板がかぶさって、タブが押せなくなる。 */
+</style>
+
+<style id="nn-liblist">
+/* ============================================================
+   ライブラリ：カード → 一覧（行）形式（2026-08-06j）
+   ------------------------------------------------------------
+   1画面に入る件数を増やしつつ、写真が主役のページなので
+   行の左に大きめのサムネイル（工法色＋📷／実写真があれば画像）を置く。
+   行をタップすると詳細が全画面で開く（従来どおり openDetail）。
+   ★このブロックは他の指定より後に置くこと（後に書いた方が勝つ）。
+   ============================================================ */
+.llist{display:flex; flex-direction:column; gap:6px;}
+
+
+/* サムネイル（工法ごとの色。実写真が入ったら img が優先） */
+
+
+
+
+
+
+
+/* 本文 */
+
+
+
+
+/* 右端の日付・転用回数と矢印 */
+
+
+.lar{flex:none; color:#9aa89e; font-size:21px; font-weight:800; line-height:1;}
+/* スマホ：サムネイルと文字を少し小さく */
+@media (max-width:640px){
+  
+  
+  
+  
+  .lar{font-size:18px;}
+}
+/* よこ画面は高さが393ptしかないので、行を詰めて1画面に入る件数を増やす */
+@media (orientation:landscape) and (max-height:520px){
+  .llist{gap:5px;}
+  
+  
+  
+  
+  
+  
+}
+/* たて画面の狭い端末では、日付・転用回数は本文の下へ回す（横幅を食わない） */
+@media (max-width:430px){
+  
+  
+  .lar{position:absolute;}
+  
+  .lar{right:8px; top:50%; transform:translateY(-50%);}
+}
+</style>
+
+
+<style id="nn-libbar2">
+/* ★2026-09-24e 検索の帯を現場記録帳と同じ作りに（本人の指示）：角の丸い白い囲み・✨・「AI検索」ボタンをやめ、
+   記録帳と同じ入力欄（枠1px・角8px・高さ31px）と、薄緑の帯＋下の境界線1px。入力すると自動で絞り込む。 */
+html body #nnLibBar:not(#nn-x){background:rgba(46,158,88,.1) !important;border-bottom:1px solid #d7dcd4 !important;padding:5px 13px !important;}
+html body #nnLibBar .box:not(#nn-x){background:none !important;border:0 !important;border-radius:0 !important;padding:0 !important;box-shadow:none !important;flex:0 1 340px;}
+html body #nnLibBar .box .ai,html body #nnLibBar .box button{display:none !important;}
+html body #nnLibBar .box input:not(#nn-x){height:31px;box-sizing:border-box;border:1px solid #b9c4b4 !important;border-radius:8px !important;background:#fff !important;
+  padding:5px 10px !important;font-size:16px;box-shadow:inset 0 2px 4px rgba(0,0,0,.08);width:100%;}
+html body #nnLibBar .box input:focus{border-color:var(--green,#2e9e58) !important;outline:none;}
+/* ★2026-09-24e 納まりの一覧を2列に（PC）。幅980の中央寄せもやめて画面幅を使う */
+html:not([data-nnphone="1"]) #content.wrap{max-width:none !important;}
+html:not([data-nnphone="1"]) .llist:not(#nn-x){display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch;}
+html:not([data-nnphone="1"]) .llist > *{min-width:0;margin:0 !important;}
+/* ★2026-09-24g 枠のフチを現場記録帳ダッシュボードの枠（.dpanel：2px #747e77・角3px・影なし）と同じに（本人の指示） */
+html body .lr2:not(#nn-x){border:2px solid #747e77 !important;border-radius:3px !important;box-shadow:none !important;}
+</style>
+<style id="nn-libfil">
+/* ============================================================
+   ライブラリの絞り込み（2026-08-06r）
+   検索欄・絞り込み・件数を1行に。絞り込みは現場記録帳と同じ
+   「チェックボックス付きメニュー（複数選べる）」にそろえた。
+   ★このブロックは他の指定より後に置くこと（後に書いた方が勝つ）。
+   ============================================================ */
+#nnLibBar{display:flex; align-items:center; gap:8px; flex-wrap:nowrap;
+  padding:7px 14px 7px !important; overflow:visible;}
+#nnLibBar .box{flex:0 1 260px; min-width:150px; margin:0 !important; max-width:none !important;}
+#nnLibBar input{font-size:16px;}          /* 16px未満だとiPhoneがタップ時に拡大する */
+#nnLibBar .box button{padding:6px 12px !important; font-size:12.5px !important;}
+#nnLibBar .lchips{flex:1 1 200px; min-width:0; display:flex; align-items:center; gap:6px;
+  overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch;}
+#nnLibBar .lchips::-webkit-scrollbar{display:none;}
+#nnLibBar .lc{flex:none; white-space:nowrap; font-size:12.5px; font-weight:800;
+  color:var(--green-deep); background:#fff; border:1.5px solid #b4d3bf; border-radius:999px; padding:3px 11px;}
+#nnLibBar .lc b{font-size:15px;}
+/* チップ（現場記録帳と同じ見た目） */
+.lfil{position:relative; flex:none;}
+.lfil>button{border:1px solid #3a4a3f; background:linear-gradient(180deg,#4a5a4e,#33413a); color:#fff;
+  border-radius:8px; padding:5px 11px; font-size:12.5px; font-weight:800; cursor:pointer;
+  font-family:inherit; white-space:nowrap; display:flex; align-items:center; gap:4px;}
+.lfil>button.on{background:linear-gradient(180deg,#2e9e58,#1c6b3c); border-color:#1c6b3c;}
+.lfil>button b{background:#ffd94d; color:#4a3800; border-radius:999px; padding:0 6px; font-size:11px;}
+.lfil>button .car{font-size:9px; opacity:.8;}
+/* メニュー（body直下のポータルに複製して出す＝親の overflow に閉じ込められない） */
+#nnLibPortal{position:fixed; z-index:9990; display:none; background:#fff; border:1.5px solid var(--green-deep);
+  border-radius:10px; box-shadow:0 10px 28px rgba(0,0,0,.3); padding:5px; min-width:190px;
+  max-height:320px; overflow-y:auto; -webkit-overflow-scrolling:touch;}
+#nnLibPortal.open{display:block;}
+#nnLibPortal .dfclear{font-size:12px; font-weight:800; color:var(--warn); padding:6px 10px; cursor:pointer;
+  border-bottom:1px solid var(--line); margin-bottom:3px;}
+#nnLibPortal .dfrow{display:flex; align-items:center; gap:7px; padding:6px 10px; font-size:13px;
+  font-weight:700; cursor:pointer; border-radius:6px;}
+#nnLibPortal .dfrow:hover{background:var(--green-lite);}
+#nnLibPortal .dfrow.sel{background:var(--green-lite);}
+#nnLibPortal .dfrow input{width:16px; height:16px; accent-color:var(--green-deep); flex:none;}
+#nnLibPortal .dfrow .vn{flex:1; min-width:0;}
+#nnLibPortal .dfrow .vc{font-size:11.5px; color:var(--ink-sub); font-weight:800; white-space:nowrap;}
+html[data-nnphone="1"] #nnLibBar{padding:6px 12px !important; gap:6px;}
+html[data-nnphone="1"] #nnLibBar .box{flex:0 1 190px; min-width:120px;}
+html[data-nnphone="1"] #nnLibBar .lc{font-size:11.5px; padding:3px 9px;}
+html[data-nnphone="1"] #nnLibBar .lc b{font-size:13.5px;}
+html[data-nnphone="1"] .lfil>button{font-size:11.5px; padding:4px 9px;}
+/* ★たて画面（幅393pt）は「検索欄＋AI検索の文字＋チップ4つ＋件数」が入りきらず、
+   ボタンとチップが重なっていた。狭いときは AI検索を虫めがねだけにして幅を空ける。 */
+@media (max-width:560px){
+  #nnLibBar{gap:5px;}
+  #nnLibBar .box{flex:0 1 150px !important; min-width:104px !important; padding-right:2px;}
+  #nnLibBar .box .ai{display:none;}
+  #nnLibBar .box button{font-size:0 !important; padding:6px 9px !important;}
+  #nnLibBar .box button::after{content:'🔍'; font-size:14px; line-height:1;}
+  #nnLibBar .lc{font-size:11px; padding:2px 8px;}
+  #nnLibBar .lc b{font-size:13px;}
+  .lfil>button{font-size:11.5px; padding:4px 8px;}
+}
+/* ★スマホ：1行に詰めると検索欄が「現場の言」で切れ、3つ目以降の絞り込みが件数の下に隠れていた。
+   1段目＝検索欄＋件数、2段目＝絞り込み に分ける。 */
+html[data-nnphone="1"] #nnLibBar{flex-wrap:wrap !important; row-gap:6px;}
+html[data-nnphone="1"] #nnLibBar .box{order:1; flex:1 1 auto !important; min-width:0 !important;}
+html[data-nnphone="1"] #nnLibBar .lc{order:2;}
+html[data-nnphone="1"] #nnLibBar .lchips{order:3; flex:1 1 100%;}
+</style>
+<script id="nn-libfil-js">
+/* ライブラリの絞り込みチップ。上の <style id="nn-libfil"> とセット。 */
+(function(){
+"use strict";
+const FIL=[
+  {k:'bui',  label:'部位',  vals:it=>it.bui||[]},
+  {k:'kou',  label:'工法',  vals:it=>[it.kou]},
+  {k:'kbn',  label:'区分',  vals:it=>[it.kbn]},
+];
+const SORTS=[['new','新しい順'],['reuse','転用が多い順'],['warn','注意あり優先']];
+const sel={}; FIL.forEach(f=>sel[f.k]=new Set());
+let sortKey='new', open=null;
+
+window.nnLibPass=function(it){
+  return FIL.every(f=>{
+    if(!sel[f.k].size)return true;
+    const v=f.vals(it)||[];
+    for(const x of sel[f.k]) if(v.includes(x))return true;
+    return false;
+  });
+};
+window.nnLibSort=()=>sortKey;
+window.nnLibCountShow=function(n,all){
+  const el=document.getElementById('nnLibCount');
+  if(el)el.innerHTML='<b>'+n+'</b>件 / 全<b>'+all+'</b>件';
+};
+
+/* --- メニューを body 直下に出す（帯が横スクロールの箱でも閉じ込められない） --- */
+function portal(){
+  let p=document.getElementById('nnLibPortal');
+  if(!p){ p=document.createElement('div'); p.id='nnLibPortal'; document.body.appendChild(p);
+    p.addEventListener('pointerdown',e=>e.stopPropagation()); }
+  return p;
+}
+function closeMenu(){ open=null; const p=document.getElementById('nnLibPortal'); if(p)p.classList.remove('open');
+  document.querySelectorAll('#lchips .lfil>button.open').forEach(b=>b.classList.remove('open')); }
+window.nnLibCloseMenu=closeMenu;
+document.addEventListener('pointerdown',e=>{
+  if(Date.now()-(window.__nnLibTap||0)<60)return;
+  if(e.target.closest&&(e.target.closest('#nnLibPortal')||e.target.closest('#lchips')))return;
+  closeMenu();
+});
+function showMenu(key, btn, html){
+  const p=portal(); p.innerHTML=html; p.classList.add('open');
+  const b=btn.getBoundingClientRect();
+  p.style.maxHeight=Math.max(140,Math.min(320, innerHeight-b.bottom-16))+'px';
+  p.style.top=Math.min(b.bottom+4, innerHeight-160)+'px';
+  p.style.left=Math.max(6, Math.min(b.left, innerWidth-p.offsetWidth-6))+'px';
+  open=key;
+}
+window.nnLibToggle=function(e,key){
+  e.stopPropagation(); if(e.preventDefault)e.preventDefault();
+  window.__nnLibTap=Date.now();
+  const btn=e.target.closest('.lfil').querySelector('button');
+  if(open===key){ closeMenu(); return; }
+  closeMenu(); btn.classList.add('open');
+  showMenu(key, btn, menuHTML(key));
+};
+function counts(f){
+  const m=new Map();
+  (typeof allItems==='function'?allItems():[]).forEach(it=>{
+    (f.vals(it)||[]).forEach(v=>{ if(v==null||v==='')return; m.set(v,(m.get(v)||0)+1); });
+  });
+  return [...m.entries()].sort((a,b)=>b[1]-a[1]);
+}
+function menuHTML(key){
+  if(key==='sort'){
+    return '<div class="dfclear" onclick="nnLibSetSort(\'new\')">✕ 並びを既定（新しい順）に戻す</div>'
+      + SORTS.map(([v,lb])=>'<div class="dfrow'+(sortKey===v?' sel':'')+'" onclick="nnLibSetSort(\''+v+'\')"><span class="vn">'+lb+'</span></div>').join('');
+  }
+  const f=FIL.find(x=>x.k===key); if(!f)return '';
+  const rows=counts(f).map(([v,c],i)=>
+    '<label class="dfrow"><input type="checkbox" '+(sel[key].has(v)?'checked':'')+
+    ' onchange="nnLibChk(\''+key+'\',this.getAttribute(\'data-v\'))" data-v="'+String(v).replace(/"/g,'&quot;')+'">'+
+    '<span class="vn">'+v+'</span><span class="vc">'+c+'件</span></label>').join('');
+  return '<div class="dfclear" onclick="nnLibClear(\''+key+'\')">✕ すべて解除（全件に戻す）</div>'+rows;
+}
+window.nnLibChk=function(key,v){
+  if(sel[key].has(v))sel[key].delete(v); else sel[key].add(v);
+  render();
+  /* 開いたままにする */
+  const btn=document.querySelector('#lchips .lfil[data-k="'+key+'"] button');
+  if(btn){ btn.classList.add('open'); showMenu(key, btn, menuHTML(key)); }
+};
+window.nnLibClear=function(key){ sel[key].clear(); closeMenu(); render(); };
+window.nnLibSetSort=function(v){ sortKey=v; closeMenu(); render(); };
+window.nnLibClearAll=function(){ FIL.forEach(f=>sel[f.k].clear()); sortKey='new'; closeMenu(); render(); };
+
+/* --- チップを作り直す（件数つき） --- */
+window.nnLibChips=function(){
+  const wrap=document.getElementById('lchips'); if(!wrap)return;
+  const any=FIL.some(f=>sel[f.k].size)||sortKey!=='new';
+  wrap.innerHTML=FIL.map(f=>
+    '<span class="lfil" data-k="'+f.k+'"><button type="button" class="'+(sel[f.k].size?'on':'')+'"'+
+    ' onpointerdown="nnLibToggle(event,\''+f.k+'\')" onclick="event.preventDefault();event.stopPropagation();">'+
+    f.label+(sel[f.k].size?'<b>'+sel[f.k].size+'</b>':'')+'<span class="car">▼</span></button></span>').join('')
+    +'<span class="lfil" data-k="sort"><button type="button" class="'+(sortKey!=='new'?'on':'')+'"'+
+    ' onpointerdown="nnLibToggle(event,\'sort\')" onclick="event.preventDefault();event.stopPropagation();">'+
+    '並び<span class="car">▼</span></button></span>'
+    +(any?'<span class="lfil"><button type="button" onclick="nnLibClearAll()">✕ 解除</button></span>':'');
+};
+/* 既存の「クリア」からも解除できるように */
+const oldClear=window.clearFilter;
+window.clearFilter=function(){ FIL.forEach(f=>sel[f.k].clear()); sortKey='new'; closeMenu(); if(oldClear)oldClear(); else render(); };
+addEventListener('resize',closeMenu);
+try{ render(); }catch(_){}
+})();
+</script>
+
+<style id="nn-leftnav">
+/* ★2026-08-08e パソコンのときだけ、ナビを画面の左にたてに並べる（本人の指示）
+   上から ホーム → … → いちばん下が 仕様・材料（NAV の並び順そのまま）。
+   スマホ（html[data-nnphone="1"]）は今までどおり画面下の帯のまま。
+   ★判定は「端末の短いほうが700px未満ならスマホ」（nn-phonemark）。
+     パソコンのブラウザには data-nnphone が付かないので :not() で分けている。 */
+html:not([data-nnphone="1"]){ --nnnavw:78px; }   /* ★2026-10-26r 本人「左帯を赤線の長さに・その分メインを広く」86→78px */
+html:not([data-nnphone="1"]) body{ padding-left:var(--nnnavw) !important; }
+html:not([data-nnphone="1"]) nav,
+html:not([data-nnphone="1"]) nav#nav,
+html:not([data-nnphone="1"]) body>nav{
+  position:fixed !important; left:0 !important; right:auto !important;
+  top:0 !important; bottom:0 !important;
+  width:var(--nnnavw) !important; height:auto !important; max-height:none !important;
+  flex-direction:column !important; flex-wrap:nowrap !important;
+  justify-content:flex-start !important; align-items:center !important;
+  gap:6px !important;
+  padding:10px 4px calc(10px + env(safe-area-inset-bottom,0px)) 4px !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  /* ★自動で隠れる動き（marginBottom と translateY）を打ち消す。
+     インラインの style よりCSSの !important のほうが強い。 */
+  margin:0 !important; transform:none !important;
+  border-top:none !important; border-right:2px solid #0d2a18 !important;
+  z-index:70 !important;
+}
+html:not([data-nnphone="1"]) nav::-webkit-scrollbar,
+html:not([data-nnphone="1"]) nav#nav::-webkit-scrollbar{ width:0; display:none; }
+html:not([data-nnphone="1"]) nav .ni,
+html:not([data-nnphone="1"]) nav#nav .ni{
+  margin:0 !important; padding:2px 0 !important; width:100% !important;
+}
+html:not([data-nnphone="1"]) nav .ni.hasimg,
+html:not([data-nnphone="1"]) nav#nav .ni.hasimg{ margin:0 !important; }
+html:not([data-nnphone="1"]) nav .ni .ic img,
+html:not([data-nnphone="1"]) nav#nav .ni .ic img{
+  height:auto !important; width:calc(var(--nnnavw) - 18px) !important; margin:0 auto !important;
+}
+/* 右下の▲（隠れたナビを出すボタン）はパソコンでは使わない */
+html:not([data-nnphone="1"]) #navShowTab{ display:none !important; }
+/* 画面いっぱいに広げている固定の部品を、左のナビのぶんだけ右へ寄せる */
+html:not([data-nnphone="1"]) #nnver{ left:calc(var(--nnnavw) + 6px) !important; }
+html:not([data-nnphone="1"]) #nnbar{ left:var(--nnnavw) !important; }
+html:not([data-nnphone="1"]) #setup{ left:var(--nnnavw) !important; }
+</style>
+
+<style id="nn-pczoom">
+/* ★2026-08-11a パソコンの「表示の大きさ」をモニターに関わらずそろえる（本人の指示）
+   ------------------------------------------------------------------
+   同じ拡大100%でも、大きいモニター（横に広い）ほど1画面に入るpxが増えるので、
+   文字やボタンが相対的に小さく見える。そこで
+     倍率 ＝ 画面の横幅 ÷ 1600px（1.00〜1.60の範囲）
+   を html に zoom でかけ、どのモニターでも同じ見え方になるようにした。
+   ★スマホ（data-nnphone="1"）は今までどおり。倍率はかけない。
+   ★2026-08-11b：手動の倍率ボタンは削除（パソコンはブラウザの拡大縮小が使えるため）。 */
+</style>
+<script id="nn-pczoom-js">
+(function(){
+  if(document.documentElement.getAttribute('data-nnphone')==='1'){ window.nnPZ=1; return; }
+  var BASE=1600, MINZ=1.00, MAXZ=1.60;
+  function autoZ(){
+    var z=(window.innerWidth||1600)/BASE;
+    z=Math.round(z*20)/20;                       /* 0.05きざみ */
+    return Math.min(MAXZ, Math.max(MINZ, z));
+  }
+  function apply(){
+    var z=autoZ();
+    window.nnPZ=z;
+    document.documentElement.style.zoom = (z===1 ? '' : z);
+    document.documentElement.style.setProperty('--nnpzr', z);
+    document.documentElement.setAttribute('data-nnpz', z===1 ? 'off' : 'on');
+    try{ if(window.nnFillBottom) window.nnFillBottom(); }catch(e){}
+    try{ if(window.nnFitMapApp) window.nnFitMapApp(); }catch(e){}
+    try{ if(window.nnSecRefresh) window.nnSecRefresh(); }catch(e){}
+  }
+  apply();
+  addEventListener('resize', apply);
+})();
+</script>
+
+<style id="nn-httl">
+/* ★2026-08-16r 付箋タグの見出し（現場記録帳と同じ）＋そのすぐ下の境界線。
+   本人の指示「現場一覧のページにある、付箋タグとの境界線。これ他のページにも付与して」。
+   ★形は ::before の斜めの箱で作り、文字は本体に置く（文字はまっすぐのまま読める）。
+   ★大きさは指定しない＝各ページの h4 の文字サイズをそのまま使う（ページごとの統一を壊さない）。 */
+.panel > h4, .wr-box > h4, .dpanel > h4, .proc-card > h4{
+  position:relative; z-index:1; overflow:visible !important;
+  padding-bottom:7px !important; margin-bottom:9px !important;
+  border-bottom:2px solid #bcd3c4;
+}
+.httl{
+  position:relative !important; z-index:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:flex-start !important;
+  background:none !important; border:0 !important; border-radius:0 !important; box-shadow:none !important;
+  color:#000 !important; font-family:inherit !important; font-weight:900 !important;
+  -webkit-text-stroke:.3px #000;
+  letter-spacing:.04em !important; line-height:1 !important;
+  text-shadow:0 1px 0 rgba(255,255,255,.60) !important;
+  white-space:nowrap !important; flex:0 0 auto !important;
+  padding:9px 22px !important; margin:2px 12px 2px 10px !important;
+}
+.httl::before{
+  content:'' !important; display:block !important;
+  position:absolute; left:0; right:0; top:0; bottom:0; z-index:-1;
+  pointer-events:none;                    /* 飾りなので当たり判定に入れない */
+  transform:skewX(-19deg); border-radius:2px;
+  background:linear-gradient(180deg,
+      #a4e3bd 0%, #e6fbee 11%, #e1f9ea 36%,
+      #96e3b6 40%, #8ddfae 90%, #63c48f 100%);
+  border:2px solid #2f9e60;
+  box-shadow:2px 3px 3px rgba(50,72,60,.38);
+}
+html[data-nnphone="1"] .httl{ padding:6px 15px !important; margin:2px 9px 2px 7px !important; }
+html[data-nnphone="1"] .httl::before{ border-width:1.5px; box-shadow:1px 2px 2px rgba(50,72,60,.38); }
+html[data-nnphone="1"] .panel > h4, html[data-nnphone="1"] .wr-box > h4,
+html[data-nnphone="1"] .proc-card > h4{
+  padding-bottom:4px !important; margin-bottom:6px !important; }
+</style>
+<script id="nn-httl-js">
+/* 見出しの文字だけを span.httl で包む。
+   ★右端に置く補助の文字（.r／.cta など）は包まない＝タグの外に残す。
+   ★中身を作り直すページ（国交省仕様・ライブラリ等）があるので、
+     作り直されたら包み直す（MutationObserver・0.2秒のまとめ）。 */
+(function(){
+  var SEL='.panel > h4, .wr-box > h4, .dpanel > h4, .proc-card > h4, .notebox-h > h4';
+  var STOP=/(^|\s)(r|cta|zx|colgear|sub|hcount|tag)(\s|$)/;
+  function wrap(h){
+    if(h.getAttribute('data-nnht')==='1') return;
+    if(h.querySelector('.httl')){ h.setAttribute('data-nnht','1'); return; }
+    var kids=[].slice.call(h.childNodes);
+    var sp=document.createElement('span'); sp.className='httl';
+    for(var i=0;i<kids.length;i++){
+      var n=kids[i];
+      if(n.nodeType===1 && STOP.test(' '+String(n.className||'')+' ')) break;
+      sp.appendChild(n);
+    }
+    if(!String(sp.textContent||'').trim()){        /* 包むものが無いときは何もしない */
+      while(sp.firstChild) h.insertBefore(sp.firstChild, h.firstChild);
+      return;
+    }
+    h.insertBefore(sp, h.firstChild);
+    h.setAttribute('data-nnht','1');
+  }
+  function run(){ try{ [].forEach.call(document.querySelectorAll(SEL), wrap); }catch(e){} }
+  if(document.readyState==='loading') addEventListener('DOMContentLoaded',run); else run();
+  addEventListener('load',function(){ setTimeout(run,200); });
+  try{
+    var t=null;
+    new MutationObserver(function(){ if(t)return; t=setTimeout(function(){ t=null; run(); },200); })
+      .observe(document.body,{childList:true,subtree:true});
+  }catch(e){}
+})();
+</script>
+
+<style id="nn-liblist2">
+/* ⑦ライブラリの行を現場記録帳の作法に（2026-08-18a）：白地・#b9c2b6 1px・角0・
+   区分色の縦棒（改修=橙／新築=緑）・記号バッジ・実寸4:3のサムネイル */
+.llist{display:flex; flex-direction:column; gap:8px;}
+.lr2{display:flex; align-items:center; gap:12px; background:#fff; border:1px solid #b9c2b6;
+  border-radius:0; padding:8px 10px 8px 12px; cursor:pointer; position:relative;}
+.lr2::before{content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:#21a53f;}
+.lr2.k-kai::before{background:#ff8a1e;}
+/* ★2026-09-24f 左の色帯（オレンジ／緑）は意味が分からないので無し。枠は現場記録帳の物件枠と同じ緑の線。工法の絵を札の先頭に */
+html body .lr2:not(#nn-x){border:1.5px solid #21a53f;padding-left:10px;}
+html body .lr2:not(#nn-x)::before{display:none;}
+
+.lr2:active{background:#fffdf0;}
+.l2th{flex:none; width:128px; aspect-ratio:4/3; position:relative; background:#eef1ec;
+  border:1px solid #ccd4c9; overflow:hidden; display:flex; align-items:center; justify-content:center;}
+.l2th img{width:100%; height:100%; object-fit:cover; display:block;}
+.l2th.noimg::after{content:'📷'; font-size:26px; opacity:.5;}
+.l2th .pc{position:absolute; left:0; bottom:0; background:rgba(18,60,34,.85); color:#fff;
+  font-size:10px; font-weight:800; padding:1px 6px;}
+.l2th .cg{position:absolute; right:0; bottom:0; background:#14449c; color:#fff;
+  font-size:10px; font-weight:800; padding:1px 6px;}
+.l2bd{flex:1; min-width:0; display:flex; flex-direction:column; gap:5px;}
+
+
+
+.l2sp{display:inline-flex; align-items:center; height:21px; padding:0 8px; color:#fff;
+  font-size:11px; font-weight:900; letter-spacing:.03em;}
+.l2sp.b-as{background:#8c2f2f;} .l2sp.b-x{background:#1f66c0;}
+.l2sp.b-s{background:#5c6670;} .l2sp.b-etc{background:#5c6670;}
+.l2mt{flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:3px;
+  font-size:11.5px; font-weight:800; color:var(--ink-sub,#5b6b5e); white-space:nowrap;}
+.l2mt .ar{font-size:16px; color:#9aa39c; line-height:1;}
+/* スマホ：サムネイル小さめ・文字も1段詰める */
+html[data-nnphone="1"] .l2th{width:96px;}
+
+html[data-nnphone="1"] .l2mt{font-size:10.5px;}
+/* よこ向きは行を詰めて4件見えるように（§48と同じ狙い） */
+@media (orientation:landscape) and (max-height:520px){
+  .lr2{padding:6px 8px 6px 10px; gap:9px;}
+  .l2th{width:104px;}
+  .l2bd{gap:3px;}
+}
+</style>
+
+<script id="nn-trail-js">
+/* ============================================================
+   指をなぞると光がついてくる（2026-08-19b・本人の指示）
+   線を引く・頂点をつまむ等の細かい操作で「いま指がどこにあるか」が分かるようにする。
+   ・画面いっぱいの透明なキャンバスを1枚だけ用意し、指が触れている間だけ描く
+   ・座標は clientX/Y をそのまま「画面の実px」として使う（表示倍率 zoom の影響を受けない）
+   ・pointer-events:none なので、下のボタンや作図の邪魔は一切しない
+   ============================================================ */
+(function(){
+"use strict";
+var cv=null, ctx=null, pts=[], raf=null, active=false, lastT=0;
+var LIFE=420;                     /* 光が消えるまで(ms) */
+function make(){
+  if(cv)return;
+  cv=document.createElement('canvas');
+  cv.id='nnTrail';
+  cv.style.cssText='position:fixed; left:0; top:0; width:100%; height:100%;'
+    +'pointer-events:none; z-index:9997;';
+  document.body.appendChild(cv);
+  ctx=cv.getContext('2d');
+}
+function fit(){
+  var r=cv.getBoundingClientRect();
+  /* ★2026-08-26b にじむ光なので等倍で十分。2倍だと描く画素が4倍になり、
+     指を置いている間ずっとその分の仕事が挟まっていた（ラグの一因）。 */
+  var d=1;
+  var w=Math.round(r.width*d), h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; }
+  return {r:r, k:cv.width/(r.width||1)};   /* k＝画面px→キャンバスpxの倍率（＝dpr） */
+}
+function draw(){
+  if(!cv){ raf=null; return; }
+  var g=fit(), k=g.k, now=performance.now();
+  ctx.clearRect(0,0,cv.width,cv.height);
+  /* 寿命の切れた点を落とす */
+  while(pts.length && now-pts[0].t>LIFE) pts.shift();
+  if(pts.length>=2){
+    /* しっぽ：新しいほど太く明るい */
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    for(var i=1;i<pts.length;i++){
+      var a=pts[i-1], b=pts[i];
+      var age=(now-b.t)/LIFE; if(age<0)age=0; if(age>1)age=1;
+      var al=(1-age)*0.85;
+      /* ★2026-08-26b shadowBlur（にじみ）は1本ごとにぼかし計算が走って重いのでやめ、
+         「太く薄い線＋細く明るい線」の2度がきで同じ見え方にする */
+      ctx.strokeStyle='rgba(255,180,40,'+(al*0.30).toFixed(3)+')';
+      ctx.lineWidth=(7+12*(1-age))*k;
+      ctx.beginPath(); ctx.moveTo(a.x*k,a.y*k); ctx.lineTo(b.x*k,b.y*k); ctx.stroke();
+      ctx.strokeStyle='rgba(255,217,77,'+al.toFixed(3)+')';
+      ctx.lineWidth=(2.5+6*(1-age))*k;
+      ctx.beginPath(); ctx.moveTo(a.x*k,a.y*k); ctx.lineTo(b.x*k,b.y*k); ctx.stroke();
+    }
+  }
+  /* 指の先の光 */
+  if(active && pts.length){
+    var p=pts[pts.length-1];
+    var gr=ctx.createRadialGradient(p.x*k,p.y*k,0, p.x*k,p.y*k,9*k);
+    gr.addColorStop(0,'rgba(255,255,255,.95)');
+    gr.addColorStop(.45,'rgba(255,217,77,.80)');
+    gr.addColorStop(1,'rgba(255,157,30,0)');
+    ctx.fillStyle=gr;
+    ctx.beginPath(); ctx.arc(p.x*k,p.y*k,9*k,0,7); ctx.fill();
+  }
+  if(active || pts.length){ raf=requestAnimationFrame(draw); }
+  else { raf=null; ctx.clearRect(0,0,cv.width,cv.height); }
+}
+function add(e){
+  var now=performance.now();
+  if(now-lastT<8) return;          /* 詰めすぎない */
+  lastT=now;
+  pts.push({x:e.clientX, y:e.clientY, t:now});
+  if(pts.length>90) pts.shift();
+  if(!raf) raf=requestAnimationFrame(draw);
+}
+var downX=0, downY=0, movedOn=false;
+addEventListener('pointerdown',function(e){
+  if(e.pointerType==='mouse' && e.buttons===0) return;
+  /* ★2026-08-26b タップ（動かさない指）では何も描かない。
+     以前は押した瞬間から画面いっぱいのキャンバスを毎コマ描き直していて、
+     ボタンを押すたびにその仕事が挟まっていた（ラグの一因）。
+     7px以上なぞったときだけ描き始める（なぞりの光は今までどおり）。 */
+  active=true; movedOn=false; downX=e.clientX; downY=e.clientY;
+},true);
+addEventListener('pointermove',function(e){
+  if(!active)return;
+  if(!movedOn){
+    if(Math.abs(e.clientX-downX)+Math.abs(e.clientY-downY)<7) return;
+    movedOn=true; make(); pts.length=0;
+    pts.push({x:downX, y:downY, t:performance.now()});
+  }
+  add(e);
+},true);
+function end(){ active=false; movedOn=false; if(!raf&&cv&&pts.length) raf=requestAnimationFrame(draw); }
+['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+  addEventListener(ev,end,true);
+});
+})();
+</script>
+
+<script id="nn-navfit-js">
+/* 下部ナビ（緑の帯）を、中のアイコンより低くしない（2026-09-13u）
+   帯の高さを決めるCSSが複数あり、端末で勝ち負けが変わって1段ぶんの高さになると
+   2段目が切れる（本人の実機）。中身を実測して足りない分だけ min-height を足す。
+   ★余白や位置には触らない（足りているときは何もしない）。 */
+(function(){
+  function nav(){ return document.getElementById('nav') || document.querySelector('body>nav'); }
+  function fit(){
+    try{
+      var n=nav(); if(!n) return;
+      var cs=getComputedStyle(n); if(cs.display==='none') return;
+      /* スマホのグリッドはCSSで段数と安全領域を確保。旧補正を回転後に残さない。 */
+      if(cs.display==='grid'){ n.style.removeProperty('min-height'); return; }
+      var r=n.getBoundingClientRect(); if(!(r.width>r.height)) return;   /* 横長の帯のときだけ */
+      var top=1e9,bot=-1e9,k=0,list=n.querySelectorAll('.ni');
+      for(var i=0;i<list.length;i++){ var q=list[i].getBoundingClientRect(); if(q.height<2)continue;
+        k++; if(q.top<top)top=q.top; if(q.bottom>bot)bot=q.bottom; }
+      if(!k) return;
+      var need=(bot-top)+(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)
+              +(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.borderBottomWidth)||0);
+      var cur=parseFloat(n.style.minHeight)||0;
+      if(need>r.height+1 && need>8 && need<800 && Math.ceil(need)!==cur)
+        n.style.setProperty('min-height',Math.ceil(need)+'px','important');
+    }catch(e){}
+  }
+  function soon(){ try{ requestAnimationFrame(function(){ setTimeout(fit,0); }); }catch(e){ setTimeout(fit,0); } }
+  soon();
+  addEventListener('load',function(){ soon(); setTimeout(fit,400); },{once:true});
+  addEventListener('resize',soon);
+  addEventListener('orientationchange',function(){ setTimeout(fit,320); });
+  try{ var n0=nav(); if(n0) n0.addEventListener('load',soon,true); }catch(e){}
+  try{ var mo=new MutationObserver(soon), t=nav(); if(t) mo.observe(t,{childList:true,subtree:true}); }catch(e){}
+})();
+</script>
+<script id="nn-persist-js">
+/* ★2026-08-20a データ保全：ブラウザに「この保存は消さないで」と頼む。
+   頼んでおくと、端末の容量が逼迫したときに localStorage が自動削除されにくくなる
+   （iOS/Android とも対応。使えない環境では黙って何もしない）。 */
+try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(function(){}); }catch(e){}
+</script>
+<style id="nn-httl-img">
+/* ============================================================
+   ★2026-08-30g 見出しの平行四辺形を、本人がパワポで作ったフレームの画像に差し替えた（§256）
+   ------------------------------------------------------------
+   ・形 ＝ icons/httl_frame.png を**3分割（border-image）**で使う。
+     左の斜めの端／右の斜めの端 は伸びず、**まん中だけ**が伸びる。
+     ＝どんな長さの見出しでも、端の傾き（26.8度）と濃い緑の三角が1画素も崩れない。
+     ★右の端を 500px と広く取ってあるのは、濃い緑の三角（左端 x=925）を
+       まるごと「伸びない側」に入れるため。ここを狭くすると三角の角度が変わる。
+   ・文字 ＝ Noto Sans JP Black（見出しに出る文字だけに絞った 52KB）。
+     ★本人がパワポで使った HGP創英角ゴシックUB は Office 専用で、iPhone に無く、
+       許諾上ウェブにも載せられない。いちばん近い無料（SIL OFL）の書体に置き換えた。
+     ★font-display:swap ＝ 読み終わるまでは端末の書体で出るので、
+       表示が1msも遅れない（2026-07-28 の速度の決着を守る）。
+   ・色は本人の絵の実測：文字 #502126／フチ 白／枠 #502126（8px＝高さの3.1%）
+   ============================================================ */
+@font-face{
+  font-family:'NNHead';
+  src:url('./fonts/notosansjp-black.woff2') format('woff2');  /* 版名は nn-httl-img-js が付け直す（§66） */
+  font-weight:400 900; font-style:normal; font-display:swap;
+}
+.httl{
+  font-family:'NNHead','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif !important;
+  font-weight:900 !important;
+  color:#502126 !important;
+  /* 白いフチ。paint-order で**外側**に付く（付けないと字の中に食い込んで細く見える） */
+  -webkit-text-stroke:1px #fff !important;
+  paint-order:stroke fill;
+  text-shadow:none !important;
+  letter-spacing:.02em !important;
+}
+/* 平行四辺形の本体＝本人の画像。CSSで描いていた地・枠・影は全部やめる */
+.httl::before{
+  transform:none !important;
+  background:none !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  /* ★em は「その要素の font-size」が基準。現場記録帳には昔の「●」印の指定
+     （.httl::before{font-size:9px}）が残っていて、そのままでは端の幅が半分になる。
+     見出しの文字の大きさを基準にしたいので、必ず inherit を書くこと。 */
+  font-size:inherit !important;
+  border-style:solid !important;
+  border-color:transparent !important;
+  border-width:0 4.4em 0 1.35em !important;
+  border-image:var(--nnhttl, url('./icons/httl_frame.png')) 0 500 0 150 fill / 0 4.4em 0 1.35em / 0 stretch !important;
+}
+html[data-nnphone="1"] .httl{ -webkit-text-stroke-width:.8px !important; }
+/* イラストは平行四辺形の内側に。左端は斜めなので、少し右へ寄せないと枠からはみ出す */
+
+
+</style>
+<script id="nn-httl-img-js">
+/* ★同じ名前で絵を差し替えたときのために、URLに版名を付ける（§66の罠）。
+   JSが動かなくてもCSS側の予備（版名なしのURL）で出る。 */
+(function(){ try{
+  var v=(typeof NN_VER!=='undefined'&&NN_VER)?('?v='+NN_VER):'';
+  document.documentElement.style.setProperty('--nnhttl',"url('./icons/httl_frame.png"+v+"')");
+  /* ★2026-08-31b 書体も同じ名前のまま中身を差し替える（文字を足したとき）。
+     版名を付けた @font-face を後ろから足して、古い書体が使われ続けるのを防ぐ。 */
+  if(v){ var st=document.createElement('style');
+    st.textContent="@font-face{font-family:'NNHead';src:url('./fonts/notosansjp-black.woff2"+v
+      +"') format('woff2');font-weight:400 900;font-style:normal;font-display:swap;}";
+    document.head.appendChild(st); }
+}catch(_){}})();
+</script>
+
+<style id="nn-navedge">
+/* ============================================================
+   選択中のナビが画面の端で切れていた（2026-09-07・§320）
+   ------------------------------------------------------------
+   選ばれているボタンは 1.25倍に大きくなる（§11）。
+   大きくなるぶんは左右へ均等に広がるので、**端のボタンだけ画面の外へ出て切れる**。
+   実測：たて向き 2.2px／パソコン（左のたて帯・幅86px）5.5px。
+   場所は1pxも動かさずに直したいので、**倍率だけ帯に収まる値に下げる**。
+   （1.25→1.18／PCは 1.25→1.10。見た目の「選ばれている感じ」は変わらない）
+   ============================================================ */
+nav .ni.hasimg.on, nav#nav .ni.hasimg.on{transform:scale(1.18) !important;}
+nav .ni.hasimg.on:hover, nav#nav .ni.hasimg.on:hover{transform:scale(1.18) !important;}
+html:not([data-nnphone="1"]) nav .ni.hasimg.on,
+html:not([data-nnphone="1"]) nav#nav .ni.hasimg.on{transform:scale(1.10) !important;}
+html:not([data-nnphone="1"]) nav .ni.hasimg.on:hover,
+html:not([data-nnphone="1"]) nav#nav .ni.hasimg.on:hover{transform:scale(1.10) !important;}
+</style>
+
+<link rel="stylesheet" href="./phone_portrait.css?v=2026-09-25b">
+<style id="nn-lib-1031p">
+/* ★2026-10-31p 本人「ライブラリがおざなり。現場記録帳のようにレイアウトを綺麗に・操作しやすく」
+   1行＝現場記録帳の物件カードと同じ作り：題名は白い四角の枠／項目は「うす緑の項目名＋値」の四角／右に緑の「詳細」ボタン（押せると分かる）。
+   記号の札（AS-T1等）は現場マップと同じ、白地＋色のふち・角を少し丸く（3px）。 */
+html body .llist{gap:10px;}
+html body .lr2.lr3:not(#nn-x){display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:stretch; gap:12px;
+  background:#fff; border:2px solid #21a53f; border-radius:6px; padding:10px 12px; box-shadow:0 3px 0 #b9d8c3;}
+html body .lr2.lr3:active{transform:translateY(2px); box-shadow:0 1px 0 #b9d8c3;}
+html body .lr3 .l2th{width:150px; border:1px solid #b9c2b6; border-radius:4px; align-self:center;}
+html body .lr3 .l2bd{gap:8px; justify-content:center;}
+.lr3 .l3hd{display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;}
+.lr3 .l3tt{display:inline-block; max-width:100%; background:#fff; border:1px solid #b9c2b6; padding:2px 10px; font-size:16px; font-weight:800; color:#222826; line-height:1.4;}
+.lr3 .l3warn{display:inline-flex; align-items:center; height:24px; padding:0 9px; border:1.5px solid #c0392b; border-radius:3px; background:#fdf0ee; color:#b0281a; font-size:12px; font-weight:900; white-space:nowrap;}
+.lr3 .l3lock{font-size:14px;}
+.lr3 .l3kv{display:flex; flex-wrap:wrap; gap:5px;}
+.lr3 .l3b{display:inline-flex; align-items:stretch; border:1px solid #b9c2b6; background:#fff; min-height:26px; font-size:13px; font-weight:700; color:#222826; white-space:nowrap; max-width:100%;}
+.lr3 .l3b>i{display:inline-flex; align-items:center; font-style:normal; background:#eaf8ee; color:#31543d; font-size:11px; font-weight:800; padding:0 7px; border-right:1px solid #d3e6d9;}
+.lr3 .l3b>b{display:inline-flex; align-items:center; padding:0 9px; font-weight:800; overflow:hidden; text-overflow:ellipsis;}
+.lr3 .l3b>b.kai{color:#c25a00;} .lr3 .l3b>b.shin{color:#1d6fc2;}
+.lr3 .l3sp{gap:6px; padding-right:0;}
+.lr3 .l3sp .l2sp{align-self:center; margin-left:7px; height:19px; padding:0 6px; border-radius:3px; background:#fff !important; border:1.5px solid; font-size:11.5px; font-weight:900;}
+.lr3 .l3sp .l2sp.b-as{color:#8c2f2f; border-color:#8c2f2f;} .lr3 .l3sp .l2sp.b-x{color:#1f66c0; border-color:#1f66c0;}
+.lr3 .l3sp .l2sp.b-s, .lr3 .l3sp .l2sp.b-etc{color:#4b5560; border-color:#5c6670;}
+.lr3 .l3sp .l2kou{align-self:center; width:22px; height:22px; object-fit:cover; border:1px solid #9aa79f; border-radius:3px; display:block;}
+.lr3 .l3sp>b{padding-left:0;}
+html body .lr3 .l2mt{display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:5px; min-width:118px;}
+.lr3 .l2mt .l3b{justify-content:space-between;}
+.lr3 .l2mt .l3b>b{justify-content:flex-end;}
+.lr3 .l2mt .l3b>b.re{color:#1c6b3c;}
+.lr3 .l3go{display:flex; align-items:center; justify-content:center; height:30px; margin-top:2px; border:1px solid #124a28; border-radius:8px;
+  background:linear-gradient(#48c274,#2e9e58); color:#fff; font-size:15px; font-weight:800; letter-spacing:.2em; padding-left:.2em;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 2px 0 #124a28; cursor:pointer;}
+/* スマホ：絵｜題名と項目、の2列。右の列（登録・転用・詳細）は下に横並び */
+html[data-nnphone="1"] body .lr2.lr3:not(#nn-x){grid-template-columns:96px minmax(0,1fr); gap:8px 10px; padding:9px;}
+html[data-nnphone="1"] body .lr3 .l2th{width:96px; align-self:start;}
+html[data-nnphone="1"] .lr3 .l3tt{font-size:14px; padding:2px 7px;}
+html[data-nnphone="1"] .lr3 .l3b{font-size:12px; min-height:24px;}
+html[data-nnphone="1"] .lr3 .l3b>i{font-size:10px; padding:0 5px;}
+html[data-nnphone="1"] .lr3 .l3b>b{padding:0 6px;}
+html[data-nnphone="1"] .lr3 .l3sp .l2sp{margin-left:5px;}
+html[data-nnphone="1"] body .lr3 .l2mt{grid-column:1 / -1; flex-direction:row; align-items:center; min-width:0; gap:6px;}
+html[data-nnphone="1"] .lr3 .l3go{flex:1 1 auto; height:28px; margin-top:0; font-size:14px;}
+html[data-nntheme="dark"] .lr3 .l3tt, html[data-nntheme="dark"] .lr3 .l3b{background:#16232c; color:#e7eef3; border-color:#2c4250;}
+</style>
+</body>
+</html>
+
+<script src="./table_resize.js?v=2026-09-25b"></script>
+
+<script src="./table_layout.js?v=2026-10-24ze"></script>
+
+<script src="./compact_buttons.js?v=2026-11-28g"></script>
+<script src="./nn_numpad.js?v=2026-09-30q"></script>
+<script src="./kou_hq.js?v=2026-11-17j"></script>
+<script src="./nn_select.js?v=2026-11-23p"></script>
+<script src="./nn_scrolllock.js?v=2026-11-02zg"></script>
