@@ -25858,3 +25858,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   SE：はみ出し39行→0・単価の右端36通り→1。iPhone 13：4行→0・10通り→1。
 - 検査：`_check/zmrowfit1.js`（直す前は★NG 2件）。zrfold1・zrtight1 ○。
   ※ catalog1 の★NG（GOD-3VA など「適用」が欠け）は直す前から出ている別件（データの欠け）。
+
+### 1717. ホーム（iPhone 13 横）：お知らせの中が6pxだけ上下にめくれていた（2026-12-05zd）
+- §1679 の `newsFit`：高さが足りないとき `.npg` に max-height＋overflow:auto を付けて中だけめくれるようにしていた。
+  iPhone 13 横では足りないのが6px（上下の余白ぶん）だけで、指を動かすと少しだけ中身がずれる「むだなスクロール」になっていた。
+- 直し方：足りないときはまず `.notice.nn-newstight`（`.npg` の上 5→1px・下 6→0px、区切り線の上下 2px）で詰めてから測り直し、
+  それでも足りないとき（SE 横）だけ今までどおり max-height でめくる。
+- 検査：`_check/newstight1.js`（めくれる量が 1〜12px の「少しだけ」を★NG。直す前は★NG 1件）。newsfit1・newsswipe・newsswipe2・noticewrap1 ○。
