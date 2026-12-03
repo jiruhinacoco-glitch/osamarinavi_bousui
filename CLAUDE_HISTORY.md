@@ -25865,3 +25865,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 直し方：足りないときはまず `.notice.nn-newstight`（`.npg` の上 5→1px・下 6→0px、区切り線の上下 2px）で詰めてから測り直し、
   それでも足りないとき（SE 横）だけ今までどおり max-height でめくる。
 - 検査：`_check/newstight1.js`（めくれる量が 1〜12px の「少しだけ」を★NG。直す前は★NG 1件）。newsfit1・newsswipe・newsswipe2・noticewrap1 ○。
+
+### 1718. 材料登録（スマホ表示・幅375px以下）：上の2つのタブがはみ出し、帯が横に動いていた（2026-12-05ze）
+- 幅375px（SE2/3・mini）：2つめのタブの右端が 374px＝画面の端に付き、帯の右の余白10pxのぶん横に9px動いた。
+  幅320px（初代SE）：2つめのタブ「登録済み材料」が64px画面の外。
+- 直し方：スマホ表示のタブの左右の余白 12→6px。幅360px未満はさらに 字12→11.5px・すき間6→4px・帯の左右10→6px、
+  タブの「田島」（`#makerName`。すぐ下の「メーカー」の段に出ている）を省き、残る空白は `#cntCat{margin-left:-.28em}` で詰める。
+- 検査：`_check/zrtabs1.js`（直す前は★NG 2件）。zrfold1・zrtight1・zmrowfit1 ○。
