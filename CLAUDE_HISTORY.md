@@ -25957,3 +25957,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 原因：`.wrap` の下の内余白100px。下のメニュー（#nav）は普通に並んでいて、一覧に重なるのは絵のはみ出し分の最大20pxだけだった。
 - 直し方：スマホだけ `.wrap` の下の内余白を28pxに（`<style id="nn-wrapend">`、2ページとも）。
 - 検査：`_check/wrapend1.js`（最後の項目と下メニューの上端の間が4〜48px）。直す前は全部★NG。
+
+### 1732. 現場記録帳（スマホ）：ダッシュボードの最後の下に約90pxの空白（2026-12-05zw・本人「むだな余白をやめて」）
+- 症状：ダッシュボードをいちばん下までめくっても「個別の現場記録へ」の下に約90pxの空白（昔の下ナビの分。PCは§で既に4pxにしてあった）。
+- 直し方：スマホだけ `#dashboard` の下の内余白を28pxに（`<style id="nn-dashend">`、ID2つ＋!important で11865行の `90px !important` に勝たせる）。
+- 検査：`_check/dashend1.js`（最後の項目と下メニュー上端の間が4〜48px）。直す前は3件★NG。
