@@ -25616,3 +25616,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 直し：`<style id="nn-libdetail-land">`。横向きで `body:has(#content .detail-top)`（＝詳細を開いている間）は `#nnLibBar` を隠す。
   「← ライブラリ一覧へ戻る」で一覧に戻れば出る。あわせて詳細の出典行の「登録日…」「↺ 転用 ◯回」を `nowrap` のかたまりに（「転／用」と折れていた）。
 - 検査：`_check/libdetail1.js`（直す前は★NG 4件）。`lib2` `libshot` も○。
+
+### 1685. ライブラリ（スマホ）：「＋ 納まりを登録」の窓で 入力欄が右へはみ出し、「登録する」がナビに隠れて押せない（2026-12-04zr・巡回）
+- ①入力欄が窓の右へ SE 94px・iPhone 13 24px はみ出して切れていた。`.regform` の右の列が `1fr` で、
+  工法の `<select>` の長い選択肢（X-1 通気緩衝（ウレタン）…）の幅が「列の最小幅」になり広がるため。→ `minmax(0,1fr)` と欄に `min-width:0; width:100%`。
+- ②窓（`.modal-bg` z60）が 下のナビ（z80）の裏。SEたて向きは窓が縦に収まる＝スクロールしないので、「登録する」がナビの絵の下に固定され押せなかった
+  （横向きも窓の中をスクロールしても最後はナビの裏）。→ スマホは窓を z96（ナビ z80・▲ z95 より手前、知らせ z99 より奥）。
+- 検査：`_check/libreg1.js`（直す前は★NG 4件）。`lib2` `libshot` `libdetail1` も○。
