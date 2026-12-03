@@ -25708,3 +25708,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   ★もとの `html[data-nnphone="1"] #nnLibBar .box{flex:1 1 auto !important}`（2077行目あたり）と同じ強さだと、後ろにある方が勝つ → body と .box.box で強くした。
 - たてSE 検索の帯 101→71px。iPhone13・横向きも 71px。
 - 検査：`_check/libcount1.js`（直す前は たてSE が★NG）。libdetail1・libreg1 も通る。
+
+### 1696. 現場マップ（スマホ）：APIキー入力の見出しが「…APIキーを入／力」と言葉の途中で折れていた（2026-12-05f・本人「むだな改行をやめて」）
+- カード（#setup .box）の内側の余白が26pxで、たてのSEでは文字の幅が222pxしかなかった。
+- 見出しを「🔑 Google Maps」「APIキーを入力」の2つの `<span class="nnNw">`（white-space:nowrap）に分け、折れるなら言葉の区切りだけに。
+  スマホはカードの内側の余白を 26→16px（`<style id="nn-setup-tight">`）。たてSEで見出し1行・カード 318→253px。
+- ★#setup の外側の余白（20px）は別の指定が勝って変わらなかった。1行に収まったので深追いしていない。
+- 検査：`_check/gmsetup1.js`（直す前は たてSE が★NG）。keysave1 も通る。
