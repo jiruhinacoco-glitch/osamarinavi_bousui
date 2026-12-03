@@ -45,4 +45,11 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
  await p.click('#nnKana .kcam [data-c="0"]'); await p.waitForTimeout(200);
  ok('④右上に十字キー（5つ）。▶で立体になり、◀で奥行きの向きが変わる', !!cam&&cam.right<=12&&cam.top<=12&&cam.n===5&&solid1&&s1.length>0&&s1!==s2, {cam,solid1,s1:s1.slice(0,40),s2:s2.slice(0,40)});
  ok('ページのエラーなし', errs.length===0, errs.slice(0,3));
+ /* ⑤§1662 スマホ横向き：絵が左・表が右に並び、表の幅は 300px 以下・はみ出さない */
+ { const c2=await b.newContext({...devices['iPhone 13 landscape'],serviceWorkers:'block'}); const q=await c2.newPage();
+   await q.goto('http://localhost:8899/'+ZF); await q.waitForTimeout(2500);
+   await q.evaluate(()=>{ const E=()=>({k:'para',h:300,w:250}); state.polys=[{pts:[{x:0,y:0},{x:20,y:0},{x:20,y:14},{x:0,y:14}],edges:[E(),E(),E(),E()],genkyo:'new'}]; try{recalc()}catch(_){} try{draw()}catch(_){} nnKanaOpen(0,2); });
+   await q.waitForFunction(()=>document.querySelector('#nnKana .kv svg'));
+   const L=await q.evaluate(()=>{ const v=document.querySelector('#nnKana .kv').getBoundingClientRect(), k=document.querySelector('#nnKana .kp'), r=k.getBoundingClientRect(); return {side:r.left>=v.right-1&&Math.abs(r.top-v.top)<2, w:Math.round(r.width), over:k.scrollHeight-k.clientHeight}; });
+   await c2.close(); ok('⑤スマホ横向き：絵が左・表が右（幅300px以下・はみ出しなし）', L.side&&L.w<=300&&L.over<=0, L); }
  await b.close(); console.log(ng?('★NG '+ng+'件'):'すべて○'); process.exit(ng?1:0); })();
