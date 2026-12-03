@@ -25731,3 +25731,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 見出しの「3件」が「3／件」と縦に割れていた → `white-space:nowrap`。長い工法名の見出しは `text-wrap:balance`（「…防水工／法」を防ぐ）。
 - マイ仕様の行は先頭に色札（.badge）があり grid の3段目へ落ちる → 番号の上（1段目）に置き、番号の列の幅に収まる大きさ（9px）に。
 - 検査：`_check/symrow1.js`（工法名の幅・札の切れ・番号の切れ／途中の折り返し・件数の割れ。直す前は★NG 5件）。
+
+### 1699. 仕様登録（スマホ表示）：仕様を開いても一覧用の帯（約260px）が上に残り、工程が下半分しか見えなかった（2026-12-05i）
+- タブ・メーカー・検索・絞り込みは一覧のためのもの。詳細を開いた後も残り、詳細の上端が 335px（SE）だった。
+- 末尾の `<style id="nn-sy-fold">`＋`<script id="nn-sy-fold-js">`：詳細のとき（`body:has(#mainview.show-detail)`）は隠す。
+  一覧も40pxより下へめくったら `body.nn-syfold` で隠し、いちばん上（2px以下）へ戻すと出す（材料登録 §1692 と同じ作り）。
+- 検査：`_check/syfold1.js`（詳細で隠れる・めくると隠れる・上へ戻すと出る・一覧へ戻ると出る。直す前は★NG 4件）。
