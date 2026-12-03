@@ -25781,3 +25781,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - `NN_PICK` の d（本人の文言・中身は変えない）の切れ目に `<wbr>` を入れ、`#nnPick .nnPk small{word-break:keep-all; overflow-wrap:anywhere}`。
 - SE よこは新規発注の説明が4→5行になるが、下のメニューの上端（264px）より上（235px）で止まる。
 - 検査：`_check/hcpkwrap1.js`（切れ目が句読点・<wbr> の所だけ・メニューに重ならない。直す前は★NG 4件）。
+
+### 1707. ホーム「お知らせ」：本文の最後の行が「た。」だけになっていた（「…対応しまし／た。」iPhone13・SEよこ、PCでも「…なりまし／た。」）（2026-12-05s）
+- `.notice .item .tx` に `word-break:keep-all; overflow-wrap:anywhere`、本文（6件）の切れ目に `<wbr>`。お知らせの高さは変わらない。
+- ★`text-wrap:pretty` は効かず（日本語は1字の孤立を防がない）、`text-wrap:balance` は「（令和7／年版）」と**言葉の途中で半分に割る**ので逆効果。
+  `.tx` は inline（span）なので balance を効かせるには block にする必要もあった。→ 切れ目を自分で入れるのが確実。
+- 検査：`_check/noticewrap1.js`（5つの画面で最後の行3字以上・カタカナ語の途中で折れない。直す前は★NG）。
