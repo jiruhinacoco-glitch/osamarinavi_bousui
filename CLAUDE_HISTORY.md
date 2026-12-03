@@ -25916,3 +25916,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - ★今夜の巡回は iPhone（320/375/390px）だけで測っていた。**Android の 360px も必ず測る**（Playwright の `Galaxy S8`）。
   360px で全11ページの上帯・少しだけのはみ出しを測り直し、ほかは問題なし（現場マップ・ライブラリの上帯2段は 320px と同じく別件）。
 - 検査：`_check/hdr320.js` に Galaxy S8・iPhone 8 を足した（直す前は★NG 1件）。kkhdr1 ○。
+
+### 1725. 現場マップ（Android 幅360px）：現場一覧の札4つがまだ2行だった（2026-12-05zp）
+- §1722 は iPhone 8/13 で1行にしたが、幅360px（中の幅314px）では札の合計321pxで2行。
+- 直し方：幅375px未満だけ 札の帯の左右 12→8px・選んだ札の字 14→13px → どれを選んでも1行。初代SE（320px）は2行のまま。
+- 検査：`_check/gmtabs1.js` に Galaxy S8 を足した（直す前は★NG 4件）。

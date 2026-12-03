@@ -3,7 +3,7 @@
 const {chromium,devices}=require('/opt/node22/lib/node_modules/playwright');
 const f=process.argv[2]||'genba_map_v36.html';let ng=0;
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
-for(const dn of ['iPhone 8','iPhone 13','iPhone 13 landscape']){
+for(const dn of ['Galaxy S8','iPhone 8','iPhone 13','iPhone 13 landscape']){
  const c=await b.newContext({...devices[dn],deviceScaleFactor:1});const p=await c.newPage();
  await p.goto('http://localhost:8899/'+f);await p.waitForTimeout(1800);
  await p.evaluate(()=>document.getElementById('panelBtn').click());await p.waitForTimeout(1000);
