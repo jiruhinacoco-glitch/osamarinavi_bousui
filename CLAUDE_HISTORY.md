@@ -25603,3 +25603,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 直し：`class="nn-tall"`（compact_buttons.js の「詰めない印」・§1466 と同じ）。40px に。
 - ★「押す場所が1つしかない大事なボタン」が潰れていたら、まず compact_buttons.js を疑う。
 - 検査：`_check/keysave1.js`（直す前は★NG 3件）。
+
+### 1683. 図面・積算（スマホ横向き）：道具の説明（#hint）の最後の行が 材料の箱の裏に隠れる（2026-12-04zp・巡回）
+- 道具のタブ（描く・選択…）を押すと左下に黒い説明が約3秒出る（`.nnFade` で消える）。たて向き用の `bottom:44px` のままで、
+  横向きは 材料の箱（左下・下から約20〜50px・z13）と 提案書・見積（下から30〜54px）に 10〜13px かぶり、最後の行が読めなかった。
+- 直し：横向きだけ `#hint{bottom:60px}`。
+- 検査：`_check/hintmat1.js`（全タブを押して、見えている説明が 材料の箱・提案書・積算・図形へ・▲ に重ならないか。直す前は★NG 4件）。
