@@ -25508,3 +25508,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - スマホ（たて・よこ）では▲（下のボタン列を出す丸）のすぐ上（bottom:64px）へ、文字12pxの小さなボタンで置く。画面の外に出たときの大きな案内（lost）はそのまま。
 - 罠：`[style*="top"]` は**インラインの `padding-top` にも当たる**（スマホ用の共通処理がボタンに padding-top を書き込む）。top そのものだけ見るには `[style^="top"],[style*=" top:"]`。
 - 検査 `_check/goshape1.js`（直す前の版で★NG）。
+
+### 1670. 巡回：スマホのツールバー「設置」で、役物（🔩）だけ名前が出ず小さな記号になっていた（12-04・2026-12-04za）
+- §1642 の名前付け（`nn-spdraw-js` の label()）が、ボタンの文字を `b.textContent` で読んでいた。1回目に自分で足した名前 `.nnSLt`（役物）も数に入るので、
+  2回目から「🔩役物」＝漢字入り＝文字のボタンと見なして `nnSL` を外し、名前が隠れて 29×20 の小さな記号だけになっていた。
+- 直接の文字（テキストノード）だけを見る。変わったのは tl_yakureg だけ（全 [data-sl] の nnSL を前後で比べて確認）。
+- 検査 `_check/slname1.js`（直す前の版で★NG）。`tb2.js` も通過。
