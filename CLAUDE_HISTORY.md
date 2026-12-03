@@ -25737,3 +25737,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 末尾の `<style id="nn-sy-fold">`＋`<script id="nn-sy-fold-js">`：詳細のとき（`body:has(#mainview.show-detail)`）は隠す。
   一覧も40pxより下へめくったら `body.nn-syfold` で隠し、いちばん上（2px以下）へ戻すと出す（材料登録 §1692 と同じ作り）。
 - 検査：`_check/syfold1.js`（詳細で隠れる・めくると隠れる・上へ戻すと出る・一覧へ戻ると出る。直す前は★NG 4件）。
+
+### 1700. 仕様登録（スマホ・SE）：3D工程イラストの枠が右へ32pxはみ出し、「準備中」の札と矢印が切れていた（2026-12-05j）
+- `.st3d` に「縦横比 16:10」と「高さ220px以上」が重なり、**高さの下限が幅へ移って** 220×1.6＝352px に（SE の幅は320）。
+- `@supports (aspect-ratio:1/1)` のときだけ、スマホの `#detail .dbody.dstd .st3d` の `min-height` を0に（幅いっぱい・高さは幅から＝SEで194px）。
+  縦横比が使えない古い端末は 220px の下限を残す（§642 の「点につぶれる」対策を消さない）。iPhone13・横向きは元から220px以上なので変わらない。
+- 検査：`_check/st3dfit1.js`（枠と札の右端が画面の中。直す前は★NG 2件）。
