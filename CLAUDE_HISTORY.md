@@ -25909,3 +25909,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   ③格子の右の列を auto → 金額の短い札で進行度のバーが10pxに。右の列は最低118px（もとの43%とほぼ同じ）。
 - 切れている項目の合計：iPhone 13 177→138・横 111→73（工法・住所・長い元請は今までどおり「…」）。
 - 検査：`_check/gmcard1.js`（数量・金額の切れ0・3段・バー30px以上。直す前は★NG 4件）。mapcard ○。
+
+### 1724. 国交省仕様（Android に多い幅360px）：上帯の表示切替が画面の右外（373px）に出ていた（2026-12-05zn）
+- §1714 の「題名の左の絵を出さない」を幅360px**未満**にしていたので、ちょうど360px（Galaxy S8 など Android の標準的な幅）が漏れていた。
+- 直し方：`@media (max-width:359px)` → `(max-width:374px)`。iPhone 8/SE2/3（375px）は今までどおり絵あり（右に8px余る）。
+- ★今夜の巡回は iPhone（320/375/390px）だけで測っていた。**Android の 360px も必ず測る**（Playwright の `Galaxy S8`）。
+  360px で全11ページの上帯・少しだけのはみ出しを測り直し、ほかは問題なし（現場マップ・ライブラリの上帯2段は 320px と同じく別件）。
+- 検査：`_check/hdr320.js` に Galaxy S8・iPhone 8 を足した（直す前は★NG 1件）。kkhdr1 ○。

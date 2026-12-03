@@ -3,7 +3,7 @@
 const {chromium,devices}=require('/opt/node22/lib/node_modules/playwright');
 const files=process.argv.slice(2).length?process.argv.slice(2):['kirokucho_demo.html','zumen_sekisan.html','kokkosho.html'];let ng=0;
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
-for(const f of files)for(const dn of ['iPhone SE','iPhone SE landscape','iPhone 13']){
+for(const f of files)for(const dn of ['iPhone SE','Galaxy S8','iPhone SE landscape','iPhone 8','iPhone 13']){
  const c=await b.newContext({...devices[dn],deviceScaleFactor:1});await c.addInitScript(()=>localStorage.setItem('nn_view_mode','mobile'));const p=await c.newPage();
  await p.goto('http://localhost:8899/'+f);await p.waitForTimeout(1500);
  const r=await p.evaluate(()=>{const h=document.querySelector('header');const W=document.documentElement.clientWidth;
