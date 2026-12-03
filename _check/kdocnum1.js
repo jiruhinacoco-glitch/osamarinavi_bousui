@@ -1,5 +1,5 @@
 // §1734 現場記録帳の一覧：資料の欄に絵が無く、保管した数が数字で出るか（スマホ・PC1366・PC1920）
-// §1735 スマホ縦：工事名・住所の欄が240px以上（iPhone 13）か、右の「工事種別・ステータス」「詳細」の字が切れていないか
+// §1735・§1736 スマホ縦（見出し「種別」「状態」）：工事名・住所の欄が240px以上（iPhone 13）か、右の「工事種別・ステータス」「詳細」の字が切れていないか
 // 使い方：node _check/kdocnum1.js [ファイル]
 const {chromium,devices}=require('/opt/node22/lib/node_modules/playwright');
 const f=process.argv[2]||'kirokucho_demo.html';let ng=0;
@@ -21,11 +21,13 @@ for(const dn of ['iPhone 13','PC1366','PC1920']){
   const cut=[...g.querySelectorAll('.st,td button,.ydc > s')].filter(x=>x.scrollHeight>x.clientHeight+1).length;
   const spt=card.querySelector('.spt');let nm=null,cutT=[];
   if(spt&&spt.offsetParent){nm=Math.round(spt.querySelector('.spnm').getBoundingClientRect().width);cutT=[...spt.querySelectorAll('.spst > i,.spst > .c,.spgo')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent.trim());}
-  return {nums,imgs,cut,nm,cutT};});
+  const lbl=spt?[...spt.querySelectorAll('.spst > i')].map(e=>e.textContent.trim()).join(','):'';
+  return {nums,imgs,cut,nm,cutT,lbl};});
  if(!r){ok(false,dn+' 資料の欄が見つからない');await c.close();continue;}
  ok(r.imgs===0,dn+' 資料の欄に絵が無い（'+r.imgs+'）');
  ok(r.nums.includes('3')&&r.nums.includes('1')&&r.nums.includes('12')&&!r.nums.includes('○'),dn+' 保管数が数字で出る '+JSON.stringify(r.nums));
  ok(r.cut===0,dn+' 数字が欄の高さで切れていない');
- if(dn==='iPhone 13'){ok(r.nm>=236,dn+' 工事名・住所の欄 '+r.nm+'px（直す前212px）');ok(!r.cutT.length,dn+' 工事種別・ステータス・詳細の字が切れていない '+JSON.stringify(r.cutT));}
+ if(dn==='iPhone 13'){ok(r.nm>=246,dn+' 工事名・住所の欄 '+r.nm+'px（§1735前212px・§1736前240px）');
+  ok(r.lbl==='種別,状態',dn+' 見出しが「種別」「状態」 '+r.lbl);ok(!r.cutT.length,dn+' 工事種別・ステータス・詳細の字が切れていない '+JSON.stringify(r.cutT));}
  await c.close();}
 await b.close();console.log(ng?'★NG '+ng+'件':'○ 全部OK');})();
