@@ -25470,3 +25470,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - パラペットの詳細（#nnKana）：スマホは縦並び（絵の下に表）だけだったので、横向きでは表が画面の横いっぱいに伸びていた。
   `@media (orientation:landscape)` のときは PC と同じく絵が左・表が右（幅270px）。十字キーも 22px に。（このページは width=device-width なので @media が効く）
   検査 `_check/kanadetail1.js` ⑤。
+
+### 1663. 巡回：スマホ横向きの3Dで左下の3つが重なっていた（12-04・本人「操作しにくいところを巡回して改善して」・2026-12-04t）
+- 黄色い移動ボタン（#nnQuickPad・JSで上からの位置）／工程の帯（#nnMkQty・CSSで top:150px）／材料の箱（#nnMatQty・空きを探す計算）が別々に置かれ、
+  横向き（高さ約300px）では3つが重なって、移動ボタンの上半分が工程の帯の下に隠れていた。
+- `<style id="nn-landfix">`：横向き（@media orientation:landscape）のスマホだけ、移動ボタン＝左下／材料＝その右・下の端（見出しだけにたたむ）／工程の帯＝その上の段。
+  平面図でも材料の箱は見出しだけ（前は3段で図の左下の3分の1をふさいでいた）。たて向きは変えていない。検査 `_check/landfix1.js`。
