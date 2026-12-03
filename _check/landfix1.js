@@ -33,5 +33,14 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
   await p.evaluate(()=>{ const g=[...document.querySelectorAll('#nnRoofBox button, #nnRoofBox .gh')].find(x=>/辺ごとに決める/.test(x.textContent)); if(g) g.click(); }); await p.waitForTimeout(500);
   const eh=await p.evaluate(()=>{ const r=[...document.querySelectorAll('#nnRoofBox .er')].filter(x=>x.offsetParent); return r.length?Math.max(...r.map(x=>Math.round(x.getBoundingClientRect().height))):-1; });
   ok(dev+'：⑤「辺ごとに決める」の1行は36px以下（▲▼が縦に大きく積まれない）', eh>0&&eh<=36, eh);
+  /* ⑥§1667 道具の帯が2段（設置）でも、右の丸ボタン8個が3D画面の中・積算・設定／移動の窓と重ならない。工程の帯の × が移動の窓の裏に隠れない */
+  await p.evaluate(()=>{ const x=document.querySelector('#nnRoofBox .rcl'); if(x) x.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); try{ nnRoofPinTap(0); }catch(_){} });
+  await p.evaluate(()=>{ if(window.nnRoofSel&&nnRoofSel()>=0) nnRoofPinTap(nnRoofSel()); setTab('d3'); }); await p.waitForTimeout(1500);
+  if(!(await p.evaluate(()=>{ const t=document.getElementById('nnTbTabs'); return !!(t&&t.offsetParent); }))){ await p.click('#nnTbFold'); await p.waitForTimeout(500); }
+  await p.evaluate(()=>nnTbCat('secchi')); await p.waitForTimeout(800);
+  const r6=await p.evaluate(()=>{ const g=e=>{ if(!e||!e.offsetParent) return null; const q=e.getBoundingClientRect(); return [q.left,q.top,q.right,q.bottom]; };
+    return {btns:[...document.querySelectorAll('#d3pad button')].filter(x=>x.offsetParent).map(g), side:g(document.getElementById('nnSideBtn')), giz:g(document.getElementById('nnAxisGiz')), w:g(document.getElementById('three-wrap')), mk:g(document.getElementById('nnMkQty'))}; });
+  const bad6=r6.btns.filter(x=>x[3]>r6.w[3]+1||ov(x,r6.side)||ov(x,r6.giz));
+  ok(dev+'：⑥道具の帯が2段でも右の丸ボタンが画面の中・ほかと重ならず、工程の帯が移動の窓に隠れない', r6.btns.length>=6&&bad6.length===0&&!ov(r6.mk,r6.giz), {bad6,mk:r6.mk,giz:r6.giz});
   await ctx.close(); }
  await b.close(); console.log(ng?('★NG '+ng+'件'):'すべて○'); process.exit(ng?1:0); })();
