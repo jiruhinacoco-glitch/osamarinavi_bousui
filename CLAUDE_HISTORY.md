@@ -25795,3 +25795,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - `<style id="nn-hint-keep">`：スマホの `#hint` を `word-break:keep-all; overflow-wrap:anywhere; line-height:1.45`。
   切れ目で折ると行に余りができて行数が増えるので、行の高さを 1.6→1.45 にして相殺（7種の案内の高さの合計：SE 499→約490・13 429→約400）。
 - 検査：`_check/hintwrap1.js`（7つの道具×3画面で、切れ目が「かな／かな」「カナ／カナ」「漢字／漢字」でない・高さの合計の上限。直す前は★NG 3件）。
+
+### 1709. ライブラリ：カードの題名が「トー／チ端末」「ウレ／タン」「設備／回り」と言葉の途中で折れていた（2026-12-05u）
+- `nnWbr()`（esc の直後に定義）：題名（esc 済み）に切れ目の `<wbr>` を入れる。`・、。＋→／：〜）` のあと、`（` の前、
+  ひらがな→漢字・カタカナ、カタカナ→漢字、漢字→カタカナの変わり目。`.lr3 .l3tt{word-break:keep-all; overflow-wrap:anywhere}`。
+- SE では8枚中2枚の題名が1行ふえる（切れ目で折ると行に余りが出る・字間を詰めても変わらなかった）。13・SEよこ・PC は行数そのまま。
+- 検査：`_check/libttwrap1.js`（切れ目が「かな／かな」「カナ／カナ」「漢字／漢字」でない・行数の合計の上限。直す前は★NG 4件）。
