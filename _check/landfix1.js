@@ -19,6 +19,10 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
   const r=await p.evaluate(()=>{ const g=id=>{ const e=document.getElementById(id); if(!e||!e.offsetParent) return null; const q=e.getBoundingClientRect(); return [q.left,q.top,q.right,q.bottom]; };
     return {pad:g('nnQuickPad'), mk:g('nnMkQty'), mat:g('nnMatQty'), w:g('three-wrap')}; });
   const ov=(a,c)=>a&&c&&a[0]<c[2]-1&&c[0]<a[2]-1&&a[1]<c[3]-1&&c[1]<a[3]-1, inW=a=>!a||(a[0]>=r.w[0]-1&&a[2]<=r.w[2]+1&&a[1]>=r.w[1]-1&&a[3]<=r.w[3]+1);
+  await p.click('#nnTbFold'); await p.waitForTimeout(900);
+  const mh=await p.evaluate(()=>{ const e=document.getElementById('nnMkQty'); return e&&e.offsetParent?Math.round(e.getBoundingClientRect().height):-1; });
+  await p.click('#nnTbFold'); await p.waitForTimeout(600);
+  ok(dev+'：④☰を開いても「工程ごとに見る」の帯が縦に伸びない（高さ40px以下）', mh>0&&mh<=40, mh);
   ok(dev+'：①3Dの左下の3つが重ならず画面の中', r.pad&&r.mat&&!ov(r.pad,r.mk)&&!ov(r.pad,r.mat)&&!ov(r.mk,r.mat)&&inW(r.pad)&&inW(r.mk)&&inW(r.mat), r);
   /* ③§1664 屋根の小窓：欄の高さ 26px 以下・横向きは右に寄せる（左半分に図が見える） */
   await p.evaluate(()=>nnRoofPinTap(0)); await p.waitForTimeout(800);
