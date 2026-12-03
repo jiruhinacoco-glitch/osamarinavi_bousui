@@ -25892,3 +25892,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   絵は `background-image:none` で出ていない。もとの `.gselbar .gq` は左右 10px。
 - 直し方：`<style id="nn-gq-pad">`（`</body>` の直前）で `#content .gq:not(#nn-x):not(#nn-y){padding-left:10px !important}`。
 - 検査：`_check/hcgqpad1.js`（絵が無いのに左が12pxより広いと★NG。直す前は★NG 2件）。hcrow1・hcsteps1・hcpkwrap1 ○。
+
+### 1722. 現場マップ（スマホ）：現場一覧の札4つのうち「完成済」だけ2行目に落ちていた（2026-12-05zi）
+- iPhone 13：中の幅 342px に札の合計 343px（1px 足りない）。iPhone 8：328px に 343px。
+- 直し方：スマホだけ 選んだ札（字14px）の左右 14→10px・ほかの札 10→8px・札の間 6→4px。どれを選んでも1行（iPhone 8・13・13横）。高さ約30px減。
+  初代SE（幅320px）は2行のまま（字を小さくしないと入らない）。
+- ★最初、複数行にわたる CSS 規則の1行目の後ろに規則を差し込んで壊しかけた（`{` が閉じていない所）。差し込む所は規則の `}` の後ろ。
+- 検査：`_check/gmtabs1.js`（4つの札を順に選んで行数を数える。直す前は★NG 8件）。mapcard ○。
