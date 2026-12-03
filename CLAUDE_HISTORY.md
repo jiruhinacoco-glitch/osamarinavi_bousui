@@ -25595,3 +25595,11 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   入力中（`:has(input)`）は広げない（入力欄の形を変えない）。
 - 検査：`_check/pehit1.js`（直す前は★NG 6件）。`listpad1` も○。
   ※ `catalog1` の★NG（GOD-3VA などの「適用」欄）は直す前の版でも同じ＝データの欠け。今回とは別。
+
+### 1682. 現場マップ：APIキーの「保存して地図を開く」が高さ22pxに潰れていた（2026-12-04zn・巡回）
+- 小さいボタンの総当たりで見つけた。ボタン自身は `padding:11px 0`（インライン）だが、`compact_buttons.js` が
+  全ページの文字ボタンに `padding-top/bottom:2px !important` をインラインで上書きしていた（CSS規則を探しても出てこない。
+  `e.getAttribute('style')` を見て分かった）。入力欄 44px の下に 22px の細い帯。
+- 直し：`class="nn-tall"`（compact_buttons.js の「詰めない印」・§1466 と同じ）。40px に。
+- ★「押す場所が1つしかない大事なボタン」が潰れていたら、まず compact_buttons.js を疑う。
+- 検査：`_check/keysave1.js`（直す前は★NG 3件）。
