@@ -25886,3 +25886,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   `margin:… -15px`（余白15pxぶん外へ広げる）のまま → 両端が3pxずつ枠の外に出ていた（縦も横も）。
 - 直し方：スマホ表示だけ、帯の左右 margin を -12px・padding を 12px にそろえた（帯は枠の左右いっぱいのまま）。
 - 検査：`_check/kdmodal1.js`（はみ出し0・帯の左右が枠の内側にぴったり。直す前は★NG 3件）。edittitle・cardwrap・draftdel ○。
+
+### 1721. 発注：「現場名・元請・工法で検索」の欄で、文字の左に絵の無い空き（スマホ26px／PC28px）（2026-12-05zh）
+- 虫めがねの絵があったころの空きが、計算済みの値を書き写した大きな指定（`html[...] body #content .gq{…padding-left:26px!important…}`）に残っていた。
+  絵は `background-image:none` で出ていない。もとの `.gselbar .gq` は左右 10px。
+- 直し方：`<style id="nn-gq-pad">`（`</body>` の直前）で `#content .gq:not(#nn-x):not(#nn-y){padding-left:10px !important}`。
+- 検査：`_check/hcgqpad1.js`（絵が無いのに左が12pxより広いと★NG。直す前は★NG 2件）。hcrow1・hcsteps1・hcpkwrap1 ○。
