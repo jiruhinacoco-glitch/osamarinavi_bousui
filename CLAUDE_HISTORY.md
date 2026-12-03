@@ -25555,3 +25555,12 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 避ける相手に #nnDocBtn を足す。いちばん短い言い方（1マス＝0.5m）でも入らない（たての左は約45px）ときは書かない（ツールバーの「▦0.5m」にも出ている）。横向きは今までどおり全文。
 - ★巡回の罠：検査で入口メニューを `#nnZMenu.remove()` だけで消すと、body に `nn-zmenu` が残り、入口用の下の帯（main::after・16px）や下のメニューの塗りがそのまま出る＝**実際には無い帯が写る**。`document.body.classList.remove('nn-zmenu')` も一緒にすること（これで案内文の位置の直しを1つ取り消した）。
 - 検査 `_check/gridtxt1.js`（fillText を横取りして文字の範囲とボタンを比べる・直す前の版で★NG）。
+
+### 1678. 小さいスマホで「📑 提案書・見積」が工程の帯・材料の箱にかぶる／画面の外へ出る（2026-12-04zi・巡回）
+- 実際の状態（下の大きなメニュー `#nnZMenu` を閉じた＝`body.nn-zmenu` なし）で重なりを総当たりしたら、
+  iPhone SE 横向きの3Dで `#nnDocBtn` が 工程の帯（`#nnMkQty`）に 91×8px・材料の箱（`#nnMatQty`）に 22×7px かぶっていた。
+  幅320pxのたて向きではボタンの左が −3px（画面の外）。
+- 直し：`@media (orientation:landscape) and (max-width:700px)` で 工程の帯を `bottom:56px`（ボタンの上の段）、
+  材料の箱を `max-width:calc(100% - 390px)`（ボタンの手前まで・名前は … で切れる）。
+  たて向き幅340px以下はボタンの左右余白 14→9px。iPhone 13 などは変化なし。
+- 検査：`_check/docbtn1.js`（直す前は★NG 3件）。
