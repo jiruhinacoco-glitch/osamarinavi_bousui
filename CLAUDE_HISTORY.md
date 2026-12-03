@@ -25759,3 +25759,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   幅480px未満は状態の札を上の段（現場名の左）へ：areas `"st nm nm nm nm" "sp sp m tk go"`。工法の絵 40→30px・すき間 6→4px・「単価未確定」10px・ボタンの左右の余白 5px
   （2589行の `.gstart:not(#nn-x)` に負けるので `:not(#nn-x):not(#nn-y)` で上書き）。行の高さは 96→86px。
 - 検査：`_check/hcrow1.js`（札の縦割れ・切れ・単価とボタンの重なり・行の高さ。直す前は★NG）。
+
+### 1703. 発注（スマホ）：上の「① 現場選択 ▶ ② 数量入力 ▶ ③ 送信」で ▶ が字に重なり「現場選択」「数量入力」の最後の字が欠けていた（2026-12-05n）
+- ▶ は `div+div::before`（26px・`left:-17px`）。SE の1段は98pxで、字（14px・82px）がほぼいっぱい → 左の段の右端17px・右の段の左端9px が ▶ の下。
+- `<style id="nn-hcsteps-sp">`（スマホだけ）：▶ 20px・`left:-13px`、字 12.5px、▶ の来る側だけ余白（左9px／右13px、両端の段は外側4px）。
+- 検査：`_check/hcsteps1.js`（字の左右端と ▶ の位置を比べる。直す前は★NG 2件）。
