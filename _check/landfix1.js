@@ -20,5 +20,11 @@ let ng=0; const ok=(t,c,d)=>{ console.log((c?'○ ':'★NG ')+t+(c?'':' '+JSON.s
     return {pad:g('nnQuickPad'), mk:g('nnMkQty'), mat:g('nnMatQty'), w:g('three-wrap')}; });
   const ov=(a,c)=>a&&c&&a[0]<c[2]-1&&c[0]<a[2]-1&&a[1]<c[3]-1&&c[1]<a[3]-1, inW=a=>!a||(a[0]>=r.w[0]-1&&a[2]<=r.w[2]+1&&a[1]>=r.w[1]-1&&a[3]<=r.w[3]+1);
   ok(dev+'：①3Dの左下の3つが重ならず画面の中', r.pad&&r.mat&&!ov(r.pad,r.mk)&&!ov(r.pad,r.mat)&&!ov(r.mk,r.mat)&&inW(r.pad)&&inW(r.mk)&&inW(r.mat), r);
+  /* ③§1664 屋根の小窓：欄の高さ 26px 以下・横向きは右に寄せる（左半分に図が見える） */
+  await p.evaluate(()=>nnRoofPinTap(0)); await p.waitForTimeout(800);
+  const rb=await p.evaluate(()=>{ const e=document.getElementById('nnRoofBox'); if(!e||!e.offsetParent) return null; const q=e.getBoundingClientRect();
+    const hs=[...e.querySelectorAll('td.yl select, .u input')].filter(x=>x.offsetParent).map(x=>Math.round(x.getBoundingClientRect().height));
+    return {left:Math.round(q.left), vw:document.documentElement.clientWidth, maxH:Math.max(...hs)}; });
+  ok(dev+'：③屋根の小窓の欄は26px以下・右寄せ（左端が画面の3分の1より右）', rb&&rb.maxH<=26&&rb.left>rb.vw/3, rb);
   await ctx.close(); }
  await b.close(); console.log(ng?('★NG '+ng+'件'):'すべて○'); process.exit(ng?1:0); })();
