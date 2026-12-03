@@ -25770,3 +25770,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 末尾の `<style id="nn-kou-stack">`（幅380px未満・スマホ表示だけ）：`.kou-wrap` を縦並び（絵の下に名前・11px・中央）。1段目は最大70px。
   iPhone13（390px）は横並びのまま（名前に約100pxあり、縦並びにすると逆に行が高くなる）。
 - 検査：`_check/koustack1.js`（1行3.5字以下で折れた名前が無い・1段目72px以下。直す前は★NG 2件）。
+
+### 1705. 図面・積算の入口（スマホよこ）：看板の下の説明文が「3D投／影」「をな／ぞる」「敷／いて」「登録／する」と言葉の途中で折れていた（2026-12-05q）
+- 説明文（`pk()` の d と役物の `<small>`）の折ってよい所に `<wbr>` を入れ、`<style id="nn-zmpk-keep">` で**よこ向きだけ** `word-break:keep-all`（＋`overflow-wrap:anywhere` で入らないときの逃げ）。
+- ★たて向きのスマホは説明が `white-space:nowrap` の1行だが、**nowrap でも `<wbr>` で折れて2行になった**（Chromium）→ たてでは `wbr{display:none}`。
+- 文字（textContent）は変わらない。PC も変わらない（1行のまま）。
+- 検査：`_check/zmpkwrap1.js`（よこ：切れ目が「・ 、をでに」のあとだけ／たて：1行。直す前は★NG 8件）。
