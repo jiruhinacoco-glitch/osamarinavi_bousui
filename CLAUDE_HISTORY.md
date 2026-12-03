@@ -25935,3 +25935,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 直し方：`yougo.html` の圧縮ルールの直後に、スマホだけ「折り返さない・すき間2px・ボタンは等分（flex:1）・最小幅0」。
   320pxでもボタン幅23px（1文字なので十分）。PCは変えていない。
 - 検査：`_check/yougokana1.js`（SE/Galaxy S8/iPhone 8/13で1行・はみ出しなし・幅20px以上）。直す前は4件★NG。
+
+### 1728. 用語集の分類ボタンがSE横向きで切れていた（2026-12-05zs）
+- 症状：iPhone SE 横向き（568px）で、分類ボタンの右端「★覚え中」が16px切れ、そこだけ横スクロールになっていた。
+- 直し方：スマホだけ分類ボタンの左右の内余白 10→7px、すき間 5→4px。縦向きの行数（2行）は変わらない。
+- 検査：`_check/yougocat1.js`（横向きではみ出し0・縦向きは2行以内）。直す前はSE横向きで★NG。
