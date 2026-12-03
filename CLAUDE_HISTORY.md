@@ -25776,3 +25776,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - ★たて向きのスマホは説明が `white-space:nowrap` の1行だが、**nowrap でも `<wbr>` で折れて2行になった**（Chromium）→ たてでは `wbr{display:none}`。
 - 文字（textContent）は変わらない。PC も変わらない（1行のまま）。
 - 検査：`_check/zmpkwrap1.js`（よこ：切れ目が「・ 、をでに」のあとだけ／たて：1行。直す前は★NG 8件）。
+
+### 1706. 発注の入口：「新規発注」「継続発注」の説明文が「仕／様」「メ／ール」「追加／発注」「可能で／す」と言葉の途中で折れていた（2026-12-05r）
+- `NN_PICK` の d（本人の文言・中身は変えない）の切れ目に `<wbr>` を入れ、`#nnPick .nnPk small{word-break:keep-all; overflow-wrap:anywhere}`。
+- SE よこは新規発注の説明が4→5行になるが、下のメニューの上端（264px）より上（235px）で止まる。
+- 検査：`_check/hcpkwrap1.js`（切れ目が句読点・<wbr> の所だけ・メニューに重ならない。直す前は★NG 4件）。
