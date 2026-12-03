@@ -1,0 +1,3550 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<!-- ★2026-10-24q 組み立て中の画面を見せない（本人「メインボタンを押してから重い」）。
+     ページが大きく、読み込みの途中で「見た目の指定が効く前の画面（巨大な戻るボタン等）」が何度も描かれていた。
+     読み終わる（DOMContentLoaded）まで中身を見せず、一度に出す。その間は、前のページで実際に出ていた
+     緑のヘッダーと下のナビの「枠」だけを同じ位置に描く（位置は画面に対する割合で sessionStorage に覚える）。
+     visibility なので中では普通に組み立てる（大きさを測る処理に影響なし）。念のため 3秒で必ず出す。 -->
+<style id="nn-boot">html.nn-boot body{visibility:hidden !important;}
+html.nn-boot.nn-bf::before,html.nn-boot.nn-bf::after{content:'';position:fixed;z-index:2147483000;pointer-events:none;}
+html.nn-boot.nn-bf::before{left:var(--bhx);top:var(--bhy);width:var(--bhw);height:var(--bhh);box-sizing:border-box;border-bottom:2px solid #124a28;
+ background:repeating-linear-gradient(-55deg,rgba(255,255,255,.04) 0 14px,transparent 14px 28px),linear-gradient(#48c274,#2e9e58 55%,#1c6b3c);}
+html.nn-boot.nn-bf::after{left:var(--bnx);top:var(--bny);width:var(--bnw);height:var(--bnh);box-sizing:border-box;border-top:2px solid #0d2a18;
+ background:repeating-linear-gradient(-55deg,rgba(255,255,255,.02) 0 12px,transparent 12px 24px),linear-gradient(#1f5c36,#153f25);}</style>
+<script id="nn-boot-js">(function(){var d=document.documentElement;d.classList.add('nn-boot');
+function key(){var t=window.matchMedia&&matchMedia('(orientation:portrait)').matches?'t':'y';var m=Math.min(screen.width||0,screen.height||0);return 'nn_bootframe_'+t+(m&&m<700?'p':'d');}
+try{var f=JSON.parse(sessionStorage.getItem(key())||'null');if(f&&f.h&&f.n){var P=function(v){return (v*100).toFixed(3)+'%';};
+ [['bhx',f.h[0]],['bhy',f.h[1]],['bhw',f.h[2]],['bhh',f.h[3]],['bnx',f.n[0]],['bny',f.n[1]],['bnw',f.n[2]],['bnh',f.n[3]]].forEach(function(a){d.style.setProperty('--'+a[0],P(a[1]));});
+ d.classList.add('nn-bf');}}catch(e){}
+function remember(){try{var cw=d.clientWidth,ch=d.clientHeight,h=document.querySelector('body > header')||document.querySelector('header'),n=document.getElementById('nav');
+ if(!h||!n||!cw||!ch)return;var a=h.getBoundingClientRect(),b=n.getBoundingClientRect();if(a.height<8||b.height<8||b.top>=ch-2)return;
+ var r=function(x){return [x.left/cw,x.top/ch,x.width/cw,x.height/ch];};sessionStorage.setItem(key(),JSON.stringify({h:r(a),n:r(b)}));}catch(e){}}
+function show(){if(!d.classList.contains('nn-boot'))return;d.classList.remove('nn-boot','nn-bf');setTimeout(remember,300);}
+function ready(){requestAnimationFrame(function(){requestAnimationFrame(show);});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
+setTimeout(show,3000);addEventListener('pageshow',function(e){if(e.persisted)show();});})();</script>
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="viewport" content="width=980, user-scalable=yes, viewport-fit=cover">
+<script id="nn-phonemark">
+/* ============================================================
+   ★このページは「幅980で組み立ててから画面に合わせて縮める」作り。
+     そのため CSS から見た画面の幅は、スマホでも 980px になる。
+     ＝「スマホのときだけ効かせたい指定」が一度も効かなかった。
+     ここでは端末そのものの幅を見て、<html> に data-nnphone="1" を付ける。
+     （パソコンでは付かないので、今までの見た目のまま）
+   ============================================================ */
+(function(){try{
+  var d = Math.min(screen.width||0, screen.height||0);
+  if(d && d < 700) document.documentElement.setAttribute('data-nnphone','1');
+}catch(e){}})();
+</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="納まりナビ">
+<link rel="manifest" href="./manifest.json">
+<link rel="stylesheet" href="common.css">
+<script src="./nn_trans.js?v=2026-11-14p"></script>
+<script src="./nn_navtip.js?v=2026-10-29w"></script>
+<script src="./nn_dragwin.js?v=2026-11-28x"></script>   <!-- ★2026-11-27d うしろが暗くなる窓をつかんで動かす（全ページ共通・§1448） -->
+<style>
+/* ホーム画面起動（スタンドアロン）時：ステータスバー下への潜り込みを回避 */
+header{padding-top:calc(5px + env(safe-area-inset-top)) !important;}
+/* 横画面（スマホ）：上部の帯（ヘッダー）を非表示にして表示領域を広げる
+   ※タップ高速化とノッチ左右の余白は、文末の nn-tap / nn-safearea ブロック参照 */
+@media (orientation:landscape) and (max-height:500px){
+  header{display:none !important;}
+}
+</style>
+<title>納まりナビ – 材料登録</title>
+<!-- ============================================================
+     ★2026-07-28 画面が出るまでが遅い原因は、ここにあった。
+     Zen Kaku Gothic New は日本語フォント。Googleはこれを
+     「約120個に小分けした指定 × 太さ3種 ＝ 約360個の指定（81KB）」
+     という形のCSSで配ってくる。ページを開くたびに、この360個の指定を
+     すべて読み込んで、画面上のすべての文字と照合してから描き始めるため、
+     中身の重さと関係なく、毎回まるまる待たされていた。
+
+     実測（同一条件）：このCSSがあると画面が出るまでの時間が約2倍
+       ホーム        1,152ms → 2,288ms
+       現場記録帳    1,940ms → 3,592ms
+       現場マップ      544ms →   532ms （このCSSを読まないページ＝変化なし）
+     ※「現場マップだけ速い」のは、このページがフォントを読んでいなかったため。
+
+     → 既定では読み込まない。iPhone内蔵の游ゴシック系（ヒラギノ）で表示する。
+       下の NN_WEBFONT を true にすると、画面が出たあとに読み込んで
+       Zen Kaku Gothic New に切り替える（見た目優先・表示は少し遅くなる）。
+     ============================================================ -->
+<script>
+const NN_WEBFONT=false;       /* true にすると Zen Kaku Gothic New を後読みする */
+if(NN_WEBFONT){
+  addEventListener('load',()=>setTimeout(()=>{
+    const l=document.createElement('link'); l.rel='stylesheet';
+    l.href='https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap';
+    document.head.appendChild(l);
+  },300));
+}
+</script>
+<style>
+/* ============================================================
+   納まりナビ 材料登録 — ゲームUIスタイル版
+   参考：パワプロ栄冠ナイン系（丸ゴ極太＋縁取り文字／押し込みボタン／
+   キャンディバッジ／斜めストライプ帯）
+   機能・クラス構成は従来版と完全互換
+   ============================================================ */
+:root{
+  /* 共通8色は common.css に移動（green-deep/green/green-lite/paper/card/ink/ink-sub/line） */
+  --green-hi:#48c274; --green-edge:#124a28;
+  --orange:#ff9d1e; --orange-deep:#e07800; --orange-edge:#b35f00;
+  --yellow:#ffd94d; --yellow-deep:#f0b400;
+  --profit:#0a6bd6; --warn:#e04530; --warn-deep:#b0392f; --gold:#a8862a;
+  /* ★2026-11-23zr 防水の色は現場記録帳の決まり（§1265 の No. の色）にそろえる：熱アス＝黒 #1e1e1e／改質アスファルト＝濃い赤 #a11d1d／ウレタン（塗膜）＝青 #1f5fc0／塩ビ（シート）＝緑 #22914a／その他＝灰 #6b7378 */
+  --c-as:#1e1e1e; --c-kyo:#c08038; --c-kai:#a11d1d; --c-gs:#22914a; --c-tm:#1f5fc0; --c-fs:#6b7378;
+  --radius:9px;
+  /* 縁取り文字（ゲーム風アウトライン） */
+  --stroke-g: 0 1px 1px rgba(18,74,40,.55);
+  font-size:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  background:
+    radial-gradient(circle at 18% -8%, rgba(255,255,255,.75), transparent 42%),
+    repeating-linear-gradient(-45deg, rgba(46,158,88,.02) 0 22px, transparent 22px 44px),
+    var(--paper);
+  color:var(--ink); height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden;
+  font-weight:500;
+}
+.num{font-variant-numeric:tabular-nums;}
+b,strong{font-weight:700;}
+/* ---------- ヘッダー：斜めストライプ帯＋縁取りタイトル ---------- */
+header{
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.04) 0 14px, transparent 14px 28px),
+    linear-gradient(180deg, var(--green-hi), var(--green) 55%, var(--green-deep));
+  color:#fff; display:flex; align-items:center; gap:10px; padding:5px 13px; flex:none;
+  border-bottom:2px solid var(--green-edge);
+  box-shadow:0 2px 0 rgba(0,0,0,.08);
+  position:relative; z-index:20;
+}
+header .hicon{font-size:19px; filter:drop-shadow(0 2px 0 rgba(0,0,0,.25));}
+header h1{
+  font-size:17px; font-weight:900; letter-spacing:.04em;
+  text-shadow:var(--stroke-g);
+}
+header .count{margin-left:auto; font-size:12.5px; font-weight:700; white-space:nowrap; text-shadow:0 1px 0 rgba(0,0,0,.3);}
+header .count .np{
+  background:linear-gradient(180deg,#ff6a55,var(--warn-deep));
+  border:1.5px solid #7d251c; border-radius:999px; padding:1px 8px; margin-left:7px; font-size:11px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 #5e1a13;
+}
+button.new-btn{
+  background:linear-gradient(180deg,#ffffff,#e8f5ec);
+  color:var(--green-deep); border:1.5px solid var(--green-deep); border-radius:8px;
+  font-size:12.5px; font-weight:700; padding:4px 10px; cursor:pointer; letter-spacing:.02em; white-space:nowrap;
+  font-family:inherit;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 2px 0 var(--green-edge);
+  transition:transform .06s, box-shadow .06s;
+}
+button.new-btn:hover{background:linear-gradient(180deg,#ffffff,#d7efdf);}
+button.new-btn:active{transform:translateY(2px); box-shadow:inset 0 2px 0 rgba(255,255,255,.9), 0 0 0 var(--green-edge);}
+/* ---------- ビュータブ：ゲームのモード切替タブ ---------- */
+#viewtabs{display:flex; gap:6px; padding:6px 13px 0; background:transparent; flex:none; flex-wrap:wrap;}
+/* ★2026-11-17g 見切れ巡回⑦ PC：上の帯の絵（缶と紙）が帯の下へ約15pxはみ出し、「メーカーカタログ（田島244品）」のタブの文字に重なっていた → タブの段を絵の下まで下げる（スマホは重ならないので今までどおり） */
+html:not([data-nnphone="1"]) #viewtabs{padding-top:15px;}
+#viewtabs button{
+  border:1.5px solid #a9b5a5; border-bottom:none;
+  background:linear-gradient(180deg,#f2f4ee,#d9ddd2); color:var(--ink-sub);
+  border-radius:9px 9px 0 0;
+  padding:6px 14px 5px; font-size:13px; font-weight:700; cursor:pointer; letter-spacing:.02em;
+  font-family:inherit;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.8);
+}
+#viewtabs button.on{
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.04) 0 12px, transparent 12px 24px),
+    linear-gradient(180deg, var(--green-hi), var(--green));
+  color:#fff; border-color:var(--green-edge);
+  text-shadow:var(--stroke-g);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.35);
+}
+#viewtabs button:not(.on):hover{background:linear-gradient(180deg,#f7f9f3,#cfd4c6);}
+/* ---------- 検索・絞り込みバー ---------- */
+.toolbar{
+  display:flex; align-items:center; gap:7px; padding:5px 13px; background:rgba(46,158,88,.10);
+  border-top:2px solid var(--green-deep);
+  border-bottom:2px solid #c2ccbe; flex:none; flex-wrap:wrap;
+}
+.search{flex:0 1 340px; position:relative;}
+.search input{
+  width:100%; padding:5px 10px 5px 28px; border:1.5px solid #b9c4b4; border-radius:8px;
+  font-size:14px; background:#fff; font-family:inherit; font-weight:600;
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.08);
+}
+.search input:focus{border-color:var(--green); outline:none;}
+.search::before{content:"🔍"; position:absolute; left:9px; top:6px; font-size:12px; opacity:.6; z-index:1;}
+.chips{margin-left:auto; display:flex; gap:7px; flex-wrap:wrap;}
+.chip{position:relative;}
+.chip>button{
+  background:linear-gradient(180deg,#5b675f,#3c4440); color:#fff; border:2px solid #242a27; border-radius:8px; padding:4px 10px;
+  font-size:12px; font-weight:700; cursor:pointer; letter-spacing:.02em; font-family:inherit;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 2px 0 #1b201d;
+  transition:transform .06s, box-shadow .06s;
+}
+.chip>button:active{transform:translateY(2px); box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 #1b201d;}
+.chip>button.active{
+  background:linear-gradient(180deg,var(--orange),var(--orange-deep));
+  border-color:var(--orange-edge);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 2px 0 var(--orange-edge);
+  text-shadow:0 1px 0 rgba(0,0,0,.25);
+}
+.chip .menu{
+  display:none; position:absolute; top:calc(100% + 6px); right:0; z-index:30;
+  background:#fff; border:1.5px solid var(--green-deep); border-radius:10px; min-width:180px;
+  box-shadow:0 2px 0 var(--green-edge), 0 8px 18px rgba(0,0,0,.18); max-height:280px; overflow:auto;
+}
+.chip .menu.open{display:block;}
+.chip .menu div{padding:7px 12px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; border-bottom:1px solid #edf1ea;}
+.chip .menu div:last-child{border-bottom:none;}
+.chip .menu div:hover{background:var(--green-lite);}
+.chip .menu div.sel{background:linear-gradient(180deg,var(--green-hi),var(--green)); color:#fff; text-shadow:0 1px 0 rgba(0,0,0,.25);}
+/* ---------- 本体2ペイン ---------- */
+main{flex:1; display:flex; min-height:0;}
+#list{
+  flex:0 0 46%; max-width:640px; overflow-y:auto; background:#faf9f0; border-right:0;
+}
+#resizer{flex:0 0 6px; cursor:col-resize; background:transparent; border-left:2px solid #c2ccbe; transition:background .12s;}
+#resizer:hover,#resizer.on{background:#ffd94d;}
+#detail{flex:1; min-width:0; overflow-y:auto; background:#faf9f0; border-left:2px solid #c2ccbe;}
+/* 中分類グループ見出し：リボン帯 */
+.ghead{
+  position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:9px;
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.05) 0 10px, transparent 10px 20px),
+    linear-gradient(180deg,#eef6e8,#dcead6);
+  color:var(--green-deep); font-weight:700; font-size:11.5px;
+  padding:3px 12px; border-bottom:1px solid #bfd0b8; border-top:1px solid #fff; letter-spacing:.05em;
+}
+.ghead small{margin-left:auto; color:var(--ink-sub); font-weight:700; white-space:nowrap;}   /* ★§1626 スマホで「2／品」と折れていた */
+/* 材料行（密度重視のまま、カード感を付与） */
+.mrow{
+  display:flex; align-items:center; gap:8px; padding:5px 10px 5px 12px; background:#fff;
+  border-bottom:1px solid #eceee4; cursor:pointer; min-height:36px;
+  transition:background .08s;
+}
+.mrow:hover{background:#f0faf3;}
+.mrow.sel{
+  background:linear-gradient(180deg,#fff6d6,#ffedaf);
+  box-shadow:inset 4px 0 0 var(--orange), inset 0 -1px 0 var(--yellow-deep);
+}
+.mrow .caret{width:14px; color:var(--ink-sub); font-size:10px; flex:none; transition:transform .12s;}
+.mrow.open .caret{transform:rotate(90deg);}
+.mrow .lic{flex:none; width:60px; height:45px; display:inline-flex; align-items:center; justify-content:center;}   /* ★§551 一覧の絵（無ければ空けておく＝名前の頭がそろう） */
+.mrow .lic img{width:100%; height:100%; object-fit:contain; display:block;}
+/* ★2026-09-30d 行の左の空き（本人「左半分くらいが空白で不自然」§559）：
+   ▶の入らない行は▶の場所（14px＋すき間8px）を取らない・左の余白を12→6px。絵は60×45（4:3）に大きく */
+.mrow:not(.child){padding-left:6px;}
+.mrow .caret:empty{display:none;}
+.mrow .nm{font-weight:700; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.mrow .sp{font-size:11.5px; color:var(--ink-sub); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:40px;}
+.mrow .right{margin-left:auto; display:flex; align-items:center; gap:6px; flex:none;}
+/* ★2026-09-25b スマホ：右の札（新築・改修／◯工程）が画面の右へ5pxはみ出した → 縮めてよい・入らなければ折り返す */
+html[data-nnphone="1"] .mrow .right{flex:0 1 auto; min-width:0; flex-wrap:nowrap;}
+html[data-nnphone="1"] .mrow .right>*{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+/* キャンディバッジ（大分類）：光沢＋縁取り */
+.badge{
+  display:inline-block; color:#fff; border-radius:5px; padding:1px 7px; font-size:10.5px; font-weight:700; letter-spacing:.02em; white-space:nowrap;
+  cursor:default;
+}
+.tag{
+  display:inline-block; border-radius:5px; padding:1px 6px; font-size:10.5px; font-weight:700; white-space:nowrap;
+  cursor:default;
+}
+.tag.jc{background:#fbe3c8; color:#8a4a12; border:1px solid #ddb27e;}
+.tag.done{background:#d3f0dd; color:var(--green-deep); border:1px solid #a3d4b4;}
+.tag.cnt{background:#edeee6; color:var(--ink-sub); border:1px solid #ccd3c6; font-weight:700;}
+/* ★2026-11-23zi 一覧の行に「出典カタログ」と「単価」をいつも出す（本人「価格の欄が見出しに出ていない／どのカタログに掲載があるかをタグで」）。
+   札は今ある .tag.cnt（灰）・.tag.jc（だいだい）をそのまま使う。出典の札は長い名前を「…」で切る（title に全文）。スマホは幅が無いので出典の札は詳細だけ */
+.tag.src{max-width:210px; overflow:hidden; text-overflow:ellipsis; vertical-align:middle;}
+.mrow .price.none{color:var(--ink-sub); font-weight:600;}
+/* ★2026-11-23zj 一覧がせまいとき（PCで窓が小さい・詳細を広げた）：右の札に押されて材料名が「G」まで切れた → 名前は最低 8 文字ぶん残し、出典の札のほうを先に縮める */
+.mrow .nm{min-width:8em; flex-shrink:1;}
+.mrow.child .nm{min-width:5em;}
+.mrow .right{flex:0 1 auto; min-width:0;}
+.mrow .right .tag.src{flex:0 1 auto; min-width:0;}
+.mrow .right>*:not(.src){flex:none;}
+/* ★2026-11-23zk 一覧を表の形に（本人「1つあたりの枠が高すぎる。もっとコンパクトに」「左の見出しは表でいいんじゃないか」）。
+   ・行を低く：絵 60×45 → 40×30（§559 で大きくしたのを本人の指示で小さく）、上下のすき間 5 → 2px、単価は「／缶」を横に並べて1行に。
+   ・列をそろえる：右はしを 出典／状態／単価 の3つのマス（.rc）に分けて幅を決める。いちばん上に列の名前の行（.mhead）。
+   ・一覧の幅がせまいとき（560px より下）は、出典のマスと規格を出さず、材料名を優先（@container。幅は #list の実際の幅で決まる） */
+#list{container-type:inline-size;}
+.mrow{padding-top:2px; padding-bottom:2px; min-height:30px;}
+.mrow.child{min-height:26px;}
+.mrow .lic{width:36px; height:27px;}
+.mrow .nm{flex:0 0 34%; min-width:8em;}
+.mrow.child .nm{flex:0 0 calc(34% - 28px);}
+.mrow .right{flex:none; gap:6px;}
+.mrow .right .rc{display:inline-flex; align-items:center; gap:4px; overflow:hidden; white-space:nowrap; flex:none;}
+.mrow .right .rc.src{width:150px;}
+.mrow .right .rc.src .tag.src{max-width:100%;}
+.mrow .right .rc.tg{width:132px;}
+.mrow .right .rc.pr{width:96px; justify-content:flex-end;}
+.mrow .price small{display:inline; margin-left:1px;}
+.mhead{display:flex; align-items:center; gap:8px; padding:3px 10px 3px 6px; background:#fff; border-bottom:2px solid var(--line); font-size:11px; font-weight:700; color:var(--ink-sub); position:sticky; top:0; z-index:3;}
+.mhead .h-ic{flex:none; width:36px;}
+.mhead .h-nm{flex:0 0 34%; min-width:8em;}
+.mhead .h-sp{flex:1; min-width:40px;}
+.mhead .h-r{flex:none; display:flex; gap:6px;}
+.mhead .h-r span{flex:none;}
+.mhead .h-src{width:150px;} .mhead .h-tg{width:132px;} .mhead .h-pr{width:96px; text-align:right;}
+/* ★2026-11-23zm 一覧の幅が 560〜760px（ふつうのノートPC）のとき、3つのマスが入りきらず単価の列が右へはみ出して見えなかった
+   → この幅では規格を出さず、マスを少し細くする。絵も 40×30 → 36×27 にして行を 35 → 32px */
+@container (max-width:760px){
+  /* ★2026-11-23zn 本人の画面も、中身の幅はここ（一覧 約625px。全体を拡大して見せている）＝ふつうの見え方がこの段。規格・荷姿の列も出す（90px）。
+     足し算：左6＋絵36＋名前（残り）＋規格90＋出典100＋状態104＋単価76＋すき間 → 625px で名前に約165px */
+  .mrow .sp, .mhead .h-sp{flex:0 0 90px; min-width:0;}
+  .mrow .nm, .mhead .h-nm{flex:1 1 auto; min-width:8em;}
+  .mrow.child .nm{flex:1 1 auto;}
+  .mrow .right .rc.src, .mhead .h-src{width:100px;}
+  .mrow .right .rc.tg, .mhead .h-tg{width:104px;}
+  .mrow .right .rc.pr, .mhead .h-pr{width:76px;}
+}
+@container (max-width:560px){
+  .mrow .right .rc.src, .mhead .h-src, .mhead .h-sp, .mrow .sp{display:none;}
+  .mrow .nm, .mhead .h-nm{flex:1 1 auto; min-width:6em;}
+  .mrow.child .nm{flex:1 1 auto;}
+  .mrow .right .rc.tg, .mhead .h-tg{width:auto; min-width:0;}
+  .mrow .right .rc.pr, .mhead .h-pr{width:84px;}
+}
+html[data-nnphone="1"] .mrow .right .rc.src, html[data-nnphone="1"] .mhead{display:none;}
+html[data-nnphone="1"] .mrow .right .rc{width:auto;}
+/* ★2026-11-23zp 本人「文字のサイズを調整して。材料名をもう少し小さく。少なくとも価格と単位は見切れなく。そのかわり出典は見出し（一覧）に出さなくてよい。詳細に記載」。
+   ・一覧の出典のマスをやめた（詳細の見出しの札と「掲載」の行に出る）。空いた幅を 材料名 と 単価 へ。
+   ・材料名 13.5 → 12.5px（子の行 12.5 → 12px）。単価のマスは 120px・切らない（「¥128,000／セット」が入る幅）。単位の字は 10 → 10.5px。 */
+.mrow .nm{font-size:12.5px;}
+.mrow.child .nm{font-size:12px;}
+/* ★2026-11-23zq 単価と単位が2段のままだった：前からある .mrow .price small{display:block} がこの指定より後ろにあって勝っていた → 指定を強くして1行に */
+.mrow .right .rc.pr .price{white-space:nowrap;}
+/* ★2026-11-23zt 詳細の「仕入先ごとの単価」。入力欄は今ある .qty-line（内容量の行）の見た目をそのまま使い、幅だけ決める */
+#detail .suprow{margin-top:5px; gap:6px; flex-wrap:nowrap;}
+#detail .suprow .supstd{display:inline-flex; align-items:center; gap:3px; flex:none; cursor:pointer; white-space:nowrap;}
+#detail .suprow .supstd input{width:auto; margin:0; box-shadow:none; padding:0;}
+#detail .suprow .supn{flex:1 1 60px; min-width:56px; width:auto; text-align:left;}
+#detail .suprow .supp{flex:0 0 78px; width:78px;}
+#detail .suprow .supd{flex:0 0 116px; width:116px; text-align:left; font-weight:600; padding-left:4px; padding-right:2px;}
+#detail .suprow .supx{flex:none; padding:3px 8px;}
+#detail .suprow>span{flex:none;}
+/* ★2026-11-23zs 単価のマスは押すと入力欄になる（.pe）。点線の下線＝ここは直せる、の印 */
+.mrow .right .rc.pr.pe{cursor:text;}
+.mrow .right .rc.pr.pe .price{border-bottom:1px dotted #9aa89a;}
+.mrow .right .rc.pr.pe:hover .price{border-bottom-color:var(--orange);}
+.mrow .right .rc.pr .peWrap{display:inline-flex; align-items:center; gap:2px; font-size:12.5px; font-weight:700; white-space:nowrap;}
+.mrow .right .rc.pr .peWrap small{font-size:10.5px; color:var(--ink-sub); font-weight:700;}
+.mrow .right .rc.pr .peIn{width:62px; height:22px; font:inherit; text-align:right; border:1.5px solid var(--orange); border-radius:4px; padding:0 3px; background:#fff; box-sizing:border-box;}
+.mrow .right .rc.pr .price small{display:inline; font-size:10.5px; margin-left:1px;}
+.mrow .right .rc.pr{width:120px; overflow:visible;}
+.mhead .h-pr{width:120px;}
+.mrow .right .rc.tg, .mhead .h-tg{width:112px;}
+@container (max-width:760px){
+  .mrow .right .rc.pr, .mhead .h-pr{width:120px;}
+  .mrow .right .rc.tg, .mhead .h-tg{width:108px;}
+  .mrow .sp, .mhead .h-sp{flex:0 0 96px;}
+}
+@container (max-width:560px){
+  .mrow .right .rc.pr, .mhead .h-pr{width:112px;}
+  .mrow .right .rc.tg, .mhead .h-tg{width:auto; min-width:0;}
+  .mrow .sp, .mhead .h-sp{display:none;}
+}
+html[data-nnphone="1"] .mrow .tag.src{display:none;}
+.mrow .price{font-size:12.5px; font-weight:700; white-space:nowrap; text-align:right;}
+.mrow .price small{display:block; font-size:10px; color:var(--ink-sub); font-weight:700;}
+.mrow .price.unset{color:var(--warn);}
+/* シリーズ子行 */
+.mrow.child{padding-left:34px; background:#fcfcf5; min-height:31px;}
+.mrow.child:hover{background:#f0faf3;}
+.mrow.child .nm{font-size:12.5px; font-weight:700;}
+.empty{padding:40px 20px; text-align:center; color:var(--ink-sub); font-size:14px; font-weight:600;}
+/* ---------- 右：詳細 ---------- */
+.dhead{padding:9px 13px 0;}
+.dhead .path{font-size:11px; font-weight:700; color:var(--gold); letter-spacing:.06em;}
+.dhead .t{display:flex; align-items:baseline; gap:12px; margin-top:2px;}
+.dhead h2{font-size:16.5px; font-weight:700; flex:1; line-height:1.4; letter-spacing:.02em;}
+.dhead .meta{display:flex; gap:7px; flex-wrap:wrap; margin-top:5px; font-size:12px; color:var(--ink-sub); align-items:center; font-weight:600;}
+.dbody{padding:8px 13px 78px;}
+/* ゲームウィンドウ風パネル：太枠＋下エッジ */
+.panel{
+  background:#fff; border:1px solid #c3d0be; border-radius:8px; padding:8px 11px; margin-bottom:8px;
+  box-shadow:0 1px 0 #c9d5c4;
+}
+.panel h4{
+  font-size:11.5px; font-weight:700; color:var(--green-deep); margin:-8px -11px 7px; letter-spacing:.05em; display:flex; align-items:center; gap:8px;
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.10) 0 9px, transparent 9px 18px),
+    linear-gradient(180deg,#e9f6e4,#d5ecd0);
+  padding:4px 11px; border-bottom:1px solid #bcd6b6; border-radius:7px 7px 0 0;
+}
+.kv{display:grid; grid-template-columns:98px 1fr; gap:4px 9px; font-size:13px;}
+.kv dt{color:var(--ink-sub); font-weight:700;}
+.kv dd{font-weight:600; line-height:1.55;}
+/* 単価パネル */
+.price-line{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.price-line .yen{font-size:16px; font-weight:700; color:var(--ink-sub);}
+.price-line input{
+  width:145px; padding:6px 10px; border:1.5px solid #b9c4b4; border-radius:8px;
+  font-size:16.5px; font-weight:700; text-align:right; font-family:inherit;
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.08);
+}
+.price-line input:focus{border-color:var(--orange); outline:none; box-shadow:inset 0 2px 4px rgba(0,0,0,.08), 0 0 0 3px rgba(255,157,30,.25);}
+.price-line .per{font-size:14px; font-weight:700;}
+.conv{font-size:12px; color:var(--ink-sub); margin-top:5px; min-height:1.2em; font-weight:600;}
+.conv b{color:var(--profit); font-size:14px;}
+.conv:empty{display:none;}   /* ★2026-09-23aj 換算単価が無いとき約30pxの空白が残っていた */
+.qty-line{display:flex; align-items:center; gap:7px; margin-top:8px; font-size:12.5px; flex-wrap:wrap; font-weight:600;}
+.qty-line input{width:80px; padding:5px 8px; border:1.5px solid #b9c4b4; border-radius:7px; text-align:right; font-size:13.5px; font-family:inherit; font-weight:700; box-shadow:inset 0 2px 4px rgba(0,0,0,.08);}
+.qty-line select{padding:5px 7px; border:1.5px solid #b9c4b4; border-radius:7px; font-size:13px; background:#fff; font-family:inherit; font-weight:700;}
+.qty-line .why{color:var(--ink-sub); font-size:12px;}
+.memo-line{margin-top:8px;}
+.memo-line input{width:100%; padding:6px 10px; border:1.5px solid #b9c4b4; border-radius:7px; font-size:13px; font-family:inherit; font-weight:600; box-shadow:inset 0 2px 4px rgba(0,0,0,.08);}
+.actrow{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center;}
+/* 決定ボタン：ゲームの「押し込み」立体ボタン */
+.btn-ok{
+  background:
+    linear-gradient(180deg, var(--green-hi), var(--green) 60%, var(--green-deep));
+  color:#fff; border:2px solid var(--green-edge); border-radius:8px; padding:7px 20px; font-size:13.5px; font-weight:700; cursor:pointer; letter-spacing:.03em;
+  font-family:inherit;
+  text-shadow:var(--stroke-g);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 2px 0 var(--green-edge), 0 4px 6px rgba(0,0,0,.12);
+  transition:transform .06s, box-shadow .06s;
+}
+.btn-ok:hover{filter:brightness(1.06);}
+.btn-ok:active{transform:translateY(2px); box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 var(--green-edge);}
+.btn-ghost{
+  background:linear-gradient(180deg,#ffffff,#eef6ef);
+  border:1.5px solid var(--green); color:var(--green-deep); border-radius:8px; padding:5px 13px; font-size:12.5px; font-weight:700; cursor:pointer;
+  font-family:inherit;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 2px 0 #9cc4a8;
+  transition:transform .06s, box-shadow .06s;
+}
+.btn-ghost:hover{background:var(--green-lite);}
+.btn-ghost:active{transform:translateY(2px); box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 0 0 #9cc4a8;}
+.btn-del{margin-left:auto; background:none; border:0; color:var(--warn); font-size:12px; font-weight:700; cursor:pointer; text-decoration:underline; font-family:inherit;}
+.hint{font-size:11.5px; color:var(--ink-sub); margin-top:6px; line-height:1.65; font-weight:600;}
+/* シリーズ詳細のサイズ表 */
+.sz-tbl{width:100%; border-collapse:separate; border-spacing:0; font-size:12.5px; border:1px solid #c3d0be; border-radius:7px; overflow:hidden;}
+.sz-tbl th,.sz-tbl td{border-bottom:1px solid #dfe5da; border-right:1px solid #dfe5da; padding:4px 8px; text-align:left; white-space:nowrap;}
+.sz-tbl th:last-child,.sz-tbl td:last-child{border-right:none;}
+.sz-tbl tr:last-child td{border-bottom:none;}
+.sz-tbl th{background:linear-gradient(180deg,#e9f6e4,#d5ecd0); font-weight:700; color:var(--green-deep);}
+.sz-tbl td.num{text-align:right; font-weight:700;}
+.sz-tbl tr.click{cursor:pointer;}
+.sz-tbl tr.click:hover td{background:#f0faf3;}
+/* ---------- メーカー切替バー：カプセル選択 ---------- */
+#makerbar{display:flex; gap:5px; padding:4px 12px 4px; background:rgba(46,158,88,.07); border-bottom:2px solid #c2ccbe; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; align-items:center;}
+#makerbar::-webkit-scrollbar{display:none;}
+#makerbar .mlabel{flex:none; font-size:10.5px; font-weight:700; color:var(--ink-sub); margin-right:2px; white-space:nowrap; letter-spacing:.05em;}
+#makerbar .mk{
+  flex:none; border:1.5px solid #b0bcaa; background:linear-gradient(180deg,#ffffff,#eef1e8); border-radius:7px; padding:3px 10px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap; color:var(--ink);
+  font-family:inherit;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 1px 0 #9aa694;
+  transition:transform .06s, box-shadow .06s;
+}
+#makerbar .mk:hover{border-color:var(--green);}
+#makerbar .mk:active{transform:translateY(1px); box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 0 0 #9aa694;}
+#makerbar .mk.on{
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.05) 0 10px, transparent 10px 20px),
+    linear-gradient(180deg,var(--green-hi),var(--green));
+  border-color:var(--green-edge); color:#fff;
+  text-shadow:0 1px 0 rgba(0,0,0,.3);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 var(--green-edge);
+}
+#makerbar .mk.soon{
+  background:#eceee6; color:#9aa094; border:1.5px dashed #b5bcae;
+  box-shadow:none; cursor:not-allowed; opacity:.85;
+}
+#makerbar .mk.soon:hover{border-color:#b5bcae;}
+#makerbar .mk.soon:active{transform:none; box-shadow:none;}
+#makerbar .mk .st{font-size:9px; font-weight:700; margin-left:4px; opacity:.85;}
+/* ---------- 下部ナビ：ゲームのボトムメニュー ---------- */
+nav{
+  flex:none;
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.02) 0 12px, transparent 12px 24px),
+    linear-gradient(180deg,#1f5c36,#153f25);
+  display:flex; gap:3px; padding:2px 7px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:calc(2px + env(safe-area-inset-bottom)); /* 端末下端の見切れ防止（rev.04 ③） */
+  border-top:2px solid #0d2a18;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.08);
+}
+nav .ni{
+  display:flex; flex-direction:column; align-items:center; gap:2px; color:#cfe6d6;
+  font-size:10.5px; font-weight:700; padding:3px 10px; border-radius:7px; cursor:pointer; white-space:nowrap;
+  transition:transform .06s;
+}
+nav .ni .ic{font-size:19px; line-height:1; filter:drop-shadow(0 1px 0 rgba(0,0,0,.3));}
+nav .ni:hover{background:rgba(255,255,255,.10);}
+nav .ni:active{transform:translateY(1px);}
+nav .ni.on{
+  background:linear-gradient(180deg,var(--yellow),var(--yellow-deep));
+  color:#4d3a00; border:1.5px solid #a87f00;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 2px 0 #7d5f00;
+  text-shadow:0 1px 0 rgba(255,255,255,.5);
+}
+/* ---------- 画像アイコンボタン（ナビ改修指示書 Step3） ---------- */
+nav .ni .ic img, nav#nav .ni .ic img{height:44px; display:block;}
+nav .ni.hasimg, nav#nav .ni.hasimg{padding:0 3px; margin-top:-13px;}
+nav .ni.hasimg > span:last-child, nav#nav .ni.hasimg > span:last-child{display:none;}
+nav .ni.hasimg .ic, nav#nav .ni.hasimg .ic{filter:none;}
+nav .ni.hasimg.on, nav#nav .ni.hasimg.on{background:none; border:none; box-shadow:none; text-shadow:none;
+  filter:drop-shadow(0 0 5px #ffd23f) drop-shadow(0 0 2px #ffd23f);
+  transform:scale(1.14);
+  transform-origin:center bottom;
+  z-index:2; position:relative;
+}
+nav .ni.hasimg, nav#nav .ni.hasimg{transition:transform .15s ease-out, filter .15s ease-out;}
+nav .ni.hasimg:hover, nav#nav .ni.hasimg:hover{transform:scale(1.06);}
+nav .ni.hasimg.on:hover, nav#nav .ni.hasimg.on:hover{transform:scale(1.14);}
+nav, nav#nav{overflow:visible; padding-top:2px;}
+@media (max-width:760px){
+  nav, nav#nav{overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; justify-content:flex-start;}
+  nav::-webkit-scrollbar, nav#nav::-webkit-scrollbar{display:none;}
+  nav .ni .ic img, nav#nav .ni .ic img{height:38px;}
+  nav .ni.hasimg, nav#nav .ni.hasimg{margin-top:0;}
+  nav .ni:first-child, nav#nav .ni:first-child{margin-left:0;}
+  nav .ni:last-child, nav#nav .ni:last-child{margin-right:0;}
+}
+/* --- モバイル対応：ナビのあふれスクロール・縮小・セーフエリア --- */
+nav .ni:first-child{margin-left:auto;}
+nav .ni:last-child{margin-right:auto;}
+/* ---------- タップ演出（shiyo_toroku基準：タッチ発光） ---------- */
+@keyframes tapfx-glow{
+  0%{opacity:.9; transform:translate(-50%,-50%) scale(.6);}
+  60%{opacity:.7;}
+  100%{opacity:0; transform:translate(-50%,-50%) scale(2.1);}
+}
+@keyframes tapfx-ring{
+  0%{opacity:.7; transform:scale(.5);}
+  100%{opacity:0; transform:scale(1.45);}
+}
+.tapfx{
+  position:fixed; z-index:9998; pointer-events:none;
+  width:9px; height:9px; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(255,217,77,.85) 35%, rgba(255,157,30,.35) 65%, transparent 75%);
+  transform:translate(-50%,-50%) scale(1);
+  animation:tapfx-glow .55s ease-out forwards;
+}
+.tapfx::after{
+  content:""; position:absolute; inset:-4px; border-radius:50%;
+  border:2px solid rgba(255,217,77,.9);
+  animation:tapfx-ring .55s ease-out forwards;
+}
+nav::-webkit-scrollbar{display:none;}
+@media(max-width:700px){
+  nav .ni{padding:4px 8px; font-size:10px; gap:1px;}
+  nav .ni .ic{font-size:19px;}
+}
+
+/* ---------- モーダル：ゲームダイアログ ---------- */
+.modal-bg{position:fixed; inset:0; background:rgba(12,32,20,.55); display:none; align-items:center; justify-content:center; z-index:100;}
+.modal-bg.open{display:flex;}
+.modal{
+  background:#fffdf4; border:2px solid var(--green-deep); border-radius:10px; width:min(520px,92vw); padding:13px 15px; max-height:88vh; overflow:auto;
+  box-shadow:0 3px 0 var(--green-edge), 0 14px 32px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.modal h3{
+  font-size:13.5px; font-weight:700; color:#fff; margin:-13px -15px 11px; letter-spacing:.04em;
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.04) 0 12px, transparent 12px 24px),
+    linear-gradient(180deg,var(--green-hi),var(--green));
+  padding:7px 15px; border-bottom:2px solid var(--green-edge); border-radius:7px 7px 0 0;
+  text-shadow:var(--stroke-g);
+}
+.modal label{display:block; font-size:12.5px; font-weight:700; color:var(--ink-sub); margin:8px 0 2px;}
+.modal label .req{color:var(--warn); font-size:12px; margin-left:4px; font-weight:700;}
+.modal input,.modal select{width:100%; padding:7px 10px; border:1.5px solid #b9c4b4; border-radius:7px; font-size:16px; font-family:inherit; font-weight:600; background:#fff; box-shadow:inset 0 2px 4px rgba(0,0,0,.07);}
+.modal input:focus,.modal select:focus{border-color:var(--green); outline:none;}
+.modal .mrow2{display:flex; gap:10px;}
+.modal .mrow2>div{flex:1;}
+.modal .btns{display:flex; gap:8px; justify-content:flex-end; margin-top:13px;}
+.modal .btns .cancel{
+  background:linear-gradient(180deg,#f2f2ee,#dcdcd4); border:2px solid #a9a99f; border-radius:8px; padding:6px 13px; font-weight:700; cursor:pointer; font-family:inherit;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 2px 0 #8b8b81;
+  transition:transform .06s, box-shadow .06s;
+}
+.modal .btns .cancel:active{transform:translateY(2px); box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 0 0 #8b8b81;}
+.modal .btns .ok{
+  background:linear-gradient(180deg,var(--orange),var(--orange-deep)); color:#fff; border:2px solid var(--orange-edge); border-radius:8px; padding:6px 17px; font-weight:700; cursor:pointer; font-family:inherit; letter-spacing:.02em;
+  text-shadow:0 1px 0 rgba(0,0,0,.3);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 2px 0 var(--orange-edge);
+  transition:transform .06s, box-shadow .06s;
+}
+.modal .btns .ok:active{transform:translateY(2px); box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 0 0 var(--orange-edge);}
+.modal .btns .danger{
+  background:#fff; color:var(--warn); border:1.5px solid var(--warn); border-radius:8px; padding:6px 12px; font-weight:700; cursor:pointer; margin-right:auto; font-family:inherit;
+  box-shadow:0 2px 0 #8c2c1e;
+  transition:transform .06s, box-shadow .06s;
+}
+.modal .btns .danger:active{transform:translateY(2px); box-shadow:0 0 0 #8c2c1e;}
+.modal .sec{border-top:1px dashed #c2ccbc; margin-top:12px; padding-top:10px;}
+.modal .sec p{font-size:11.5px; color:var(--ink-sub); margin:4px 0 8px; font-weight:600;}
+/* ---------- トースト：ゲーム通知 ---------- */
+#toast{position:fixed; left:50%; bottom:82px; transform:translateX(-50%) translateY(20px);
+  background:linear-gradient(180deg,#2c3a31,#1a2620); color:#fff; border:1.5px solid #0d1712;
+  padding:7px 15px; border-radius:8px; font-size:12.5px; font-weight:700; opacity:0; pointer-events:none; transition:all .25s; z-index:200; max-width:86vw;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 2px 0 #0a110d, 0 6px 12px rgba(0,0,0,.25);}
+#toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+#memBanner{display:none; background:linear-gradient(180deg,#a06a35,#8a5a2b); color:#fff; font-size:11px; font-weight:700; text-align:center; padding:5px 12px; flex:none; border-bottom:2px solid #5e3c1a; text-shadow:0 1px 0 rgba(0,0,0,.3);}
+#memBanner.on{display:block;}
+/* ---------- モバイル対応 ---------- */
+.back-list{display:none;}
+@media(max-width:900px){
+  header{padding:10px 12px; gap:10px; flex-wrap:wrap;}
+  header h1{font-size:15px;}
+  header .count{font-size:11px;}
+  button.new-btn{font-size:12px; padding:4px 9px;}
+  #viewtabs{overflow-x:auto; flex-wrap:nowrap; padding:12px 10px 0; scrollbar-width:none;}
+  #viewtabs::-webkit-scrollbar{display:none;}
+  #viewtabs button{white-space:nowrap; padding:6px 12px 5px; font-size:12px;}
+  .toolbar{padding:8px 10px;}
+  .search{flex:1 1 100%;}
+  .search input{font-size:16px; padding:6px 10px 6px 28px;}
+  .chips{margin-left:0; width:100%;}
+  #list{flex:1 1 100%; max-width:none;}
+  #resizer{display:none;}
+  #mainview.show-detail #list{display:none;}
+  #mainview:not(.show-detail) #detail{display:none;}
+  #detail{border-left:0;}
+  .back-list{display:inline-block; background:linear-gradient(180deg,#5b675f,#3c4440); color:#fff; border:2px solid #242a27; border-radius:999px;
+    padding:6px 13px; font-size:13px; font-weight:700; cursor:pointer; margin-bottom:8px; font-family:inherit; border-radius:8px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 2px 0 #1b201d;}
+  .dhead{padding:9px 10px 0;}
+  .dbody{padding:8px 10px 80px;}
+  .mrow .sp{display:none;}
+  nav .ni{padding:3px 8px;}
+}
+</style>
+<script src="./nn_matill.js?v=2026-10-03z"></script>   <!-- ★§551 一覧の最初の描画より先に読む（あとだと一覧に絵が出ない） -->
+</head>
+<body>
+
+<div id="memBanner">この環境ではデータが保存されません。GitHub Pages等に設置すると端末に自動保存されます。</div>
+
+<header>
+  <button class="new-btn nn-back nn-backimg" onclick="nnBack()" title="ひとつ前に戻る"><img src="./icons/btn_back.png?v=2026-09-07e" alt="戻る" onerror="var b=this.parentElement;b.classList.remove('nn-backimg');b.textContent='↩';"></button>
+  <span class="hicon"><img src="./icons/icon_shiyou.png?v=2026-10-29b" alt="" style="height:28px;vertical-align:middle" onerror="this.parentElement.textContent=ICONS.header"></span>
+  <h1><span class="nnTtl">仕様・材料</span></h1>
+  <span class="hco"><small>メーカー品番と単価の材料マスタ</small></span>
+  <span class="count">登録済 <span id="cntMine" class="num">0</span> 品<span class="np" id="cntNoPrice" style="display:none">単価未設定 0</span></span>
+  <!-- ★2026-08-24ag データ管理（CSV書き出し・バックアップ・価格表の一括取り込み・全削除）の入口。
+       これまで画面のどこからも開けず、せっかくの機能が使えなかった。 -->
+  <button class="new-btn" onclick="openDataModal()" title="CSV書き出し・バックアップ・価格表の取り込み・全削除">⚙ データ</button>
+  <button class="new-btn" onclick="nnMatNew()">＋ 新規材料登録</button>
+  <button class="new-btn" onclick="nnCatReadOpen()" title="メーカーのカタログを撮って、材料をまとめて登録">📷 カタログ読込</button>
+</header>
+
+<div id="viewtabs">
+  <button id="vt_cat" class="on" onclick="showView('cat')">メーカーカタログ（<span id="makerName">田島</span> <span id="cntCat">574</span>品）</button>
+  <button id="vt_mine" onclick="showView('mine')">登録済み材料（<span id="cntMine2">0</span>品）</button>
+</div>
+<div id="makerbar"></div>
+
+<div class="toolbar">
+  <div class="search"><input id="q" placeholder="製品名・シリーズ・規格で検索..." oninput="render()"></div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<main id="mainview">
+  <div id="list"></div>
+  <div id="resizer"></div>
+  <div id="detail"></div>
+</main>
+
+<nav id="nav"></nav>
+
+<div id="toast"></div>
+
+<!-- 手入力モーダル -->
+<div class="modal-bg" id="customModal">
+  <div class="modal">
+    <h3>他メーカー材料を手入力で追加</h3>
+    <div class="mrow2">
+      <div><label>メーカー名</label><input id="c_maker" placeholder="例：〇〇化学工業"></div>
+      <div><label>製品名<span class="req">＊必須</span></label><input id="c_name" placeholder="例：△△プライマー"></div>
+    </div>
+    <div class="mrow2">
+      <div><label>大分類</label><select id="c_c1"></select></div>
+      <div><label>中分類（自由入力）</label><input id="c_c2" placeholder="例：プライマー"></div>
+    </div>
+    <label>規格・サイズ</label><input id="c_spec" placeholder="例：16kg/缶、1m×10m巻 など">
+    <div class="mrow2">
+      <div><label>発注単位</label><select id="c_ou"></select></div>
+      <div><label>1単位の内容量</label><input id="c_cv" type="number" placeholder="例：16"></div>
+      <div><label>内容量の単位</label><select id="c_cu"></select></div>
+    </div>
+    <div class="mrow2">
+      <div><label>単価（円／発注単位・税抜）</label><input id="c_price" type="number" placeholder="あとで入力してもOK"></div>
+      <div><label>メモ</label><input id="c_memo" placeholder="仕入先など"></div>
+    </div>
+    <div class="btns">
+      <button class="cancel" onclick="closeModal('customModal')">キャンセル</button>
+      <button class="ok" onclick="addCustom()">登録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- データ管理モーダル -->
+<div class="modal-bg" id="dataModal">
+  <div class="modal">
+    <h3>データ管理</h3>
+    <div class="sec" style="border-top:0; margin-top:0; padding-top:0;">
+      <b>📄 CSVで書き出す</b>
+      <p>登録済み材料をExcelで開けるCSVにします（単価表の共有・印刷に）。</p>
+      <button class="btn-ghost" onclick="exportCsv()">CSVをダウンロード</button>
+    </div>
+    <div class="sec">
+      <b>💾 バックアップ／復元</b>
+      <p>登録データをファイル（JSON）で保存・別端末へ移行できます。</p>
+      <button class="btn-ghost" onclick="backup()">バックアップを保存</button>
+      <button class="btn-ghost" onclick="document.getElementById('fileRestore').click()">バックアップから復元</button>
+      <input type="file" id="fileRestore" accept=".json" style="display:none" onchange="restore(this)">
+    </div>
+    <div class="btns">
+      <button class="danger" onclick="wipe()">🗑 全データを削除</button>
+      <button class="cancel" onclick="closeModal('dataModal')">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script src="./nn_catalog.js?v=2026-11-30k"></script>
+<script>
+"use strict";
+/* ============================================================
+   ICONS — 現場記録帳と共通。本番は自作アイコンに差し替え
+   ============================================================ */
+const ICONS={
+  header:'📕',
+  home:'🏠', kiroku:'📋', map:'🗺️', hacchu:'📝', kokkou:'📗', camera:'📷',
+  library:'📁', zumen:'📐', zairyo:'🧱', shiyou:'📚', yougo:'📖', settei:'⚙️',
+};
+
+/* ================= カタログデータ（田島ルーフィング 材料ガイドブックvol.4 P34-52／244品） ================= */
+/* 材料カタログ（CATALOG）は nn_catalog.js に移した（§1610） */
+
+/* ================= 定数 ================= */
+const C1_LIST=["アスファルト防水","アスファルト防水／改質アスファルトシート防水","改質アスファルトシート防水","合成高分子系ルーフィングシート防水","塗膜防水","各種副資材"];
+const C1_SHORT={"アスファルト防水":"アスファルト防水","アスファルト防水／改質アスファルトシート防水":"アスファルト共通","改質アスファルトシート防水":"改質アスファルト","合成高分子系ルーフィングシート防水":"シート防水","塗膜防水":"塗膜防水","各種副資材":"副資材","床シート・床まわり（ビュージスタ）":"床シート"};
+const C1_COLOR={"アスファルト防水":"var(--c-as)","アスファルト防水／改質アスファルトシート防水":"var(--c-kyo)","改質アスファルトシート防水":"var(--c-kai)","合成高分子系ルーフィングシート防水":"var(--c-gs)","塗膜防水":"var(--c-tm)","各種副資材":"var(--c-fs)","床シート・床まわり（ビュージスタ）":"var(--c-fs)"};
+const OU_LIST=["缶","袋","巻","セット","本","枚","個","箱","梱包","式","㎡","m","kg"];
+const CU_LIST=["kg","㎡","m","本","枚","個","cc","g","セット","式"];
+const STORE_KEY="nn_materials_v1";
+const catById={}; CATALOG.forEach(c=>catById[c.i]=c);
+
+/* ================= ストレージ ================= */
+const storage=(()=>{ let mem=null;
+  try{ const t="__t__"; localStorage.setItem(t,"1"); localStorage.removeItem(t);
+/* ★2026-08-24v 端末の保存がいっぱいだと localStorage.setItem は例外を投げる。
+   受け止めていないと、そこで処理が止まり、利用者には「保存されたつもり」で
+   中身だけが消える（いちばん怖い失敗）。受け止めて、理由を知らせる。 */
+function nnSet(key, value){
+  try{ localStorage.setItem(key, value); return true; }
+  catch(err){
+    try{ alert('端末の保存容量がいっぱいで保存できませんでした。\n'
+      +'古い写真を削除するか、ホームの「設定」からデータを書き出してください。'); }catch(e){}
+    return false;
+  }
+}
+    return {get:()=>localStorage.getItem(STORE_KEY), set:v=>nnSet(STORE_KEY,v), persist:true};
+  }catch(e){ document.getElementById("memBanner").classList.add("on");
+    return {get:()=>mem, set:v=>{mem=v;}, persist:false}; }
+})();
+let items=[];
+/* ★2026-08-24ag 「並びであること」だけでなく「1件ずつが箱であること」まで確かめる。
+   [null,1] のような中身だと、そのあとで price を読んだところで止まる。 */
+function nnRows(v){ return Array.isArray(v)? v.filter(r=>r&&typeof r==='object'&&!Array.isArray(r)) : null; }
+function load(){ try{const raw=storage.get(); if(raw){const d=JSON.parse(raw);
+  if(d&&typeof d==='object'){ const r=nnRows(d.items); if(r)items=r; }}}catch(e){items=[];} nnC2Sync(); }
+/* ★2026-11-23zzn 中分類の名前をそろえた（§1420）。前に登録した材料は古い名前を持っているので、読むたびに今の名前へ合わせる
+   （カタログから登録したもの＝カタログの今の中分類／自分で入れたもの＝名前の対応表）。合わせないと、マイ材料を「プライマー」で絞っても出ない */
+const NN_C2_OLD={'プライマー（ウレタン系）':'プライマー','プライマー（ウレタン防水用）':'プライマー','プライマー（ゴムアスファルト系）':'プライマー','プライマー（加硫ゴムシート用）':'プライマー','アスファルトプライマー':'プライマー','保護塗料':'仕上塗料','仕上塗料（加硫ゴムシート用）':'仕上塗料','接着剤（加硫ゴムシート用）':'接着剤','接着剤（塩化ビニル樹脂系シート用）':'接着剤','断熱材（保護防水用）':'断熱材','断熱材（露出防水用）':'断熱材','シール材':'シーリング材','不定形シール':'シーリング材','排水用ドレン（たて用）':'ドレン・脱気','排水用ドレン（横引用）':'ドレン・脱気','ステンレス製脱気筒':'ドレン・脱気','合成ゴム系脱気材':'ドレン・脱気','添加剤':'骨材・添加剤','アスファルト系下地調整材':'下地処理材'};
+function nnC2Sync(){ try{ const M={}; CATALOG.forEach(c=>{M[c.i]=c;});
+  items.forEach(m=>{ const c=m.catalogId&&M[m.catalogId]; if(c&&c.c2){ if(m.c2!==c.c2)m.c2=c.c2; } else if(m.c2&&NN_C2_OLD[m.c2]) m.c2=NN_C2_OLD[m.c2]; }); }catch(e){} }
+function save(){ storage.set(JSON.stringify({v:1,items})); }
+
+/* ================= ユーティリティ ================= */
+const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const normS=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[ァ-ン]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60));
+const yen=n=>(n||n===0)?("¥"+Number(n).toLocaleString("ja-JP")+"-"):"—";
+const fmtQty=(v,u)=>(Math.round(v*1000)/1000).toLocaleString("ja-JP")+u;
+const uid=()=>"u"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function toast(msg){const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),2600);}
+/* ★スマホかどうか。このページは幅980で組み立てるため、CSSの画面幅では判定できない。
+   端末の幅で決めた <html data-nnphone> を見る（無ければ従来どおりの判定）。 */
+const isMobile=()=>{try{return document.documentElement.getAttribute('data-nnphone')==='1'||window.matchMedia('(max-width:900px)').matches;}catch(e){return false;}};
+const regMap=()=>{const m={}; items.forEach(it=>{if(it.catalogId)m[it.catalogId]=it;}); return m;};
+
+/* ================= 絞り込みチップ（現場記録帳と同方式） ================= */
+const FILTERS=[
+ {key:'c1',label:'大分類別',opts:()=>C1_LIST.map(k=>C1_SHORT[k]),val:v=>C1_LIST.find(k=>C1_SHORT[k]===v)},
+ {key:'c2',label:'中分類別',opts:()=>{
+    const c1=filterState.c1;
+    const src=view==='cat'?CATALOG:items;
+    return [...new Set(src.filter(o=>!c1||o.c1===c1).map(o=>o.c2))];
+  }},
+ {key:'pr',label:'生産区分',opts:()=>['標準品','受注生産品']},
+ {key:'reg',label:'登録状態',opts:()=>view==='cat'?['登録済のみ','未登録のみ']:['単価未設定のみ','単価入力済のみ']},
+ {key:'sort',label:'並び順',opts:()=>view==='cat'?['カタログ順','名前順']:['登録が新しい順','分類順','名前順','単価未設定を先に']},
+];
+const filterState={};
+function buildChips(){
+  const wrap=document.getElementById('chips'); wrap.innerHTML='';
+  FILTERS.forEach(f=>{
+    const c=document.createElement('div'); c.className='chip';
+    const b=document.createElement('button'); b.textContent=f.label;
+    if(filterState[f.key])b.classList.add('active');
+    const m=document.createElement('div'); m.className='menu';
+    b.onclick=e=>{e.stopPropagation(); document.querySelectorAll('.menu').forEach(x=>{if(x!==m)x.classList.remove('open');}); rebuildMenu(f); m.classList.toggle('open');};
+    c.append(b,m); wrap.append(c);
+    f._btn=b; f._menu=m;
+  });
+}
+function rebuildMenu(f){
+  const m=f._menu; m.innerHTML='';
+  const clear=document.createElement('div'); clear.textContent='（解除）';
+  clear.onclick=()=>{delete filterState[f.key]; f._btn.classList.remove('active'); render();};
+  m.append(clear);
+  f.opts().forEach(v=>{
+    const d=document.createElement('div'); d.textContent=v;
+    const real=f.val?f.val(v):v;
+    if(filterState[f.key]===real)d.classList.add('sel');
+    d.onclick=()=>{filterState[f.key]=real; f._btn.classList.add('active'); render();};
+    m.append(d);
+  });
+}
+document.addEventListener('click',()=>document.querySelectorAll('.menu').forEach(x=>x.classList.remove('open')));
+
+/* ================= フィルタ処理 ================= */
+function matchQ(o){
+  const q=document.getElementById('q').value.trim();
+  if(!q)return true;
+  return normS([o.n,o.s,o.sp,o.c2,o.maker||'',o.j||''].join(' ')).includes(normS(q));
+}
+function passCat(c,reg){
+  if(filterState.c1&&c.c1!==filterState.c1)return false;
+  if(filterState.c2&&c.c2!==filterState.c2)return false;
+  if(filterState.pr&&c.pr!==filterState.pr)return false;
+  if(filterState.reg==='登録済のみ'&&!reg[c.i])return false;
+  if(filterState.reg==='未登録のみ'&&reg[c.i])return false;
+  return matchQ(c);
+}
+function passMine(m){
+  if(filterState.c1&&m.c1!==filterState.c1)return false;
+  if(filterState.c2&&m.c2!==filterState.c2)return false;
+  if(filterState.pr&&m.pr!==filterState.pr)return false;
+  if(filterState.reg==='単価未設定のみ'&&m.price>0)return false;
+  if(filterState.reg==='単価入力済のみ'&&!(m.price>0))return false;
+  return matchQ(m);
+}
+
+/* ================= ビュー切替 ================= */
+let view='cat';
+let sel=null;              // {type:'cat'|'series'|'item', id or {name,c2}}
+const openSeries=new Set();
+function showView(v){
+  view=v; sel=null;
+  delete filterState.reg; delete filterState.sort;
+  document.getElementById('vt_cat').classList.toggle('on',v==='cat');
+  document.getElementById('vt_mine').classList.toggle('on',v==='mine');
+  buildChips(); render();
+  document.getElementById('mainview').classList.remove('show-detail');
+}
+function backToList(){document.getElementById('mainview').classList.remove('show-detail');}
+function selectAndShow(s){ sel=s; render();
+  if(isMobile()){
+    document.getElementById('mainview').classList.add('show-detail');
+    /* 全画面で開くので、前に見ていた位置ではなく先頭から見せる（現場記録帳と同じ） */
+    const d=document.getElementById('detail'); if(d)d.scrollTop=0;
+    window.scrollTo(0,0);
+  }
+}
+
+/* ================= ヘッダー統計 ================= */
+function refreshStats(){
+  const np=items.filter(m=>!(m.price>0)).length;
+  document.getElementById('cntMine').textContent=items.length;
+  document.getElementById('cntMine2').textContent=items.length;
+  document.getElementById('cntCat').textContent=(typeof makerReady==='function'&&!makerReady())?0:CATALOG.length;
+  const el=document.getElementById('cntNoPrice');
+  el.style.display=np?'inline-block':'none';
+  el.textContent='単価未設定 '+np;
+}
+
+/* ================= リスト描画 ================= */
+function render(){
+  refreshStats();
+  const list=document.getElementById('list'); list.innerHTML='';
+  if(view==='cat')renderCatList(list); else renderMineList(list);
+  if(window.nnCountBar)nnCountBar();      /* 一覧の上に「表示◯件／全◯品」 */
+  renderDetail();
+}
+
+function renderCatList(list){
+  if(!makerReady()){ list.innerHTML=makerPlaceholder(); return; }
+  const reg=regMap();
+  let arr=CATALOG.filter(c=>passCat(c,reg));
+  if(filterState.sort==='名前順')arr=[...arr].sort((a,b)=>a.n.localeCompare(b.n,'ja'));
+  if(!arr.length){list.innerHTML='<div class="empty">該当する材料がありません。検索条件を変えてみてください。</div>';return;}
+  // 中分類→シリーズでグループ化（カタログ順維持）
+  const groups=[],gmap={};
+  arr.forEach(c=>{
+    const gk=c.c1+'|'+c.c2;
+    if(!gmap[gk]){gmap[gk]={c1:c.c1,c2:c.c2,series:[],smap:{}};groups.push(gmap[gk]);}
+    const g=gmap[gk];
+    if(!g.smap[c.s]){g.smap[c.s]={name:c.s,items:[]};g.series.push(g.smap[c.s]);}
+    g.smap[c.s].items.push(c);
+  });
+  const frag=document.createDocumentFragment(); frag.append(nnListHead());
+  groups.forEach(g=>{
+    const total=g.series.reduce((s,x)=>s+x.items.length,0);
+    const gh=document.createElement('div'); gh.className='ghead';
+    gh.innerHTML=`<span class="badge" style="background:${C1_COLOR[g.c1]}">${esc(C1_SHORT[g.c1])}</span>${esc(g.c2)}<small>${total}品</small>`;
+    frag.append(gh);
+    g.series.forEach(s=>{
+      if(s.items.length===1){frag.append(catRow(s.items[0],reg,false));}
+      else{
+        frag.append(seriesRow(s,reg));
+        if(openSeries.has(s.name))s.items.forEach(it=>frag.append(catRow(it,reg,true,s.name)));
+      }
+    });
+  });
+  list.append(frag);
+}
+/* ★2026-09-29l 一覧の行の頭に材料の絵（選んだ絵＞製品区分の絵）。絵のファイルが無いものは空欄のまま */
+function listIcon(m){
+  if(!window.nnMatIll||!m) return '<span class="lic"></span>';
+  return '<span class="lic"><img src="'+nnMatIll.src(nnMatIll.illOf(m))+'" alt="" loading="lazy" onerror="this.remove()"></span>';
+}
+/* ★2026-11-23zi 出典（どのカタログの何ページか）。元からの244品は pg が「P34」＝材料ガイドブック。足した品は pg が「カタログ名 p.◯」、vo が版、bk に「AI読取・確認前」 */
+function nnSrc(c){ const pg=String((c&&c.pg)||''); if(!pg||pg==='―') return null;
+  if(/^P\d/.test(pg)) return {name:'材料ガイドブック', pg:pg, vo:'', ai:false};
+  const k=pg.lastIndexOf(' p.'); return {name:k>0?pg.slice(0,k):pg, pg:k>0?pg.slice(k+1):'', vo:String(c.vo||''), ai:/AI読取/.test(String(c.bk||''))}; }
+/* ★2026-11-23zk 本人「出典の札のページ数までの開示は悪手だ」→ 札と詳細にページ数は出さない（カタログ名と版まで）。
+   理由（自分の理解）：ページは改訂のたびにずれて「まちがっている」ように見える／どこから写したかの地図を他社にそのまま渡すことになる／札が長くなって読みにくい。データ（pg）は中に残す（原簿と照らすときに使う） */
+function nnSrcTag(c){ const s=nnSrc(c); if(!s) return '';
+  return `<span class="tag cnt src" title="${esc('出典：'+s.name+(s.vo?' '+s.vo:''))}">${esc(s.name)}</span>`; }
+function nnAiTag(c){ const s=nnSrc(c); return (s&&s.ai)?'<span class="tag jc" title="カタログを読み取った値です。使う前にカタログで確かめてください">確認前</span>':''; }
+function nnSrcTags(c){ return nnSrcTag(c)+nnAiTag(c); }
+/* ★11-23zzb 荷姿が「1巻」「1缶」のように単価の単位（／巻）と同じことを言っているだけのときは、規格がある行では出さない（本人「この最後の1巻は必要？」）。「8枚/梱包」などは残す。詳細には今までどおり出る */
+function nnSpList(c){ const a=[c&&c.sp,c&&c.pk].filter(v=>v&&v!=='―'); const nk=s=>String(s||'').normalize('NFKC').replace(/[\s　]/g,''); if(a.length===2&&c.ou&&nk(c.pk)==='1'+nk(c.ou)) a.pop(); return a; }
+function nnSpHtml(c){ return nnSpList(c).map(esc).join(' <br>'); }   /* ★11-23zy 規格と荷姿を両方（改行で分ける） */
+function nnSpTtl(c){ return esc(nnSpList(c).join('／')); }
+function nnListHead(){ const h=document.createElement('div'); h.className='mhead';
+  h.innerHTML='<span class="h-ic"></span><span class="h-nm">材料名</span><span class="h-sp">規格・荷姿</span><span class="h-r"><span class="h-tg">状態</span><span class="h-pr">単価</span></span>';
+  return h; }
+function catRow(c,reg,child,seriesName){
+  const it=reg[c.i];
+  const el=document.createElement('div');
+  el.className='mrow'+(child?' child':'')+(sel&&sel.type==='cat'&&sel.id===c.i?' sel':'');
+  const label=child&&c.n.startsWith(seriesName)?(c.n.slice(seriesName.length).trim()||c.n):c.n;
+  el.innerHTML=`<span class="caret"></span>
+    ${listIcon(it||c)}<span class="nm">${esc(label)}</span>
+    <span class="sp" title="${nnSpTtl(c)}"><span class="spi">${nnSpHtml(c)}</span></span>
+    <span class="right">
+      <span class="rc tg">${nnAiTag(c)}${c.pr==='受注生産品'?'<span class="tag jc">受注生産</span>':''}${it?nnSupTag(it):''}${it?'<span class="tag done">登録済</span>':''}</span>
+      <span class="rc pr pe" onclick="nnPriceEdit(event,'cat','${c.i}')" title="押すと単価を入れられます">${it?(it.price>0?`<span class="price num">${yen(it.price)}<small>／${esc(it.ou)}</small></span>`:`<span class="price unset">未設定<small>／${esc(it.ou||c.ou)}</small></span>`):`<span class="price none">—<small>／${esc(c.ou)}</small></span>`}</span>
+    </span>`;
+  el.onclick=()=>selectAndShow({type:'cat',id:c.i});
+  return el;
+}
+function seriesRow(s,reg){
+  const open=openSeries.has(s.name);
+  const regCnt=s.items.filter(it=>reg[it.i]).length;
+  const el=document.createElement('div');
+  el.className='mrow'+(open?' open':'')+(sel&&sel.type==='series'&&sel.id===s.name?' sel':'');
+  el.innerHTML=`<span class="caret">▶</span>
+    ${listIcon(s.items[0])}<span class="nm">${esc(s.name)}</span>
+    <span class="sp"><span class="spi">${esc(s.items[0].sp!=='―'?s.items[0].sp:s.items[0].pk)} ほか</span></span>
+    <span class="right">
+      <span class="rc tg">${nnAiTag(s.items[0])}<span class="tag cnt">${s.items.length}サイズ</span>${regCnt?`<span class="tag done">${regCnt}/${s.items.length} 登録済</span>`:''}</span>
+      <span class="rc pr"></span>
+    </span>`;
+  el.onclick=()=>{
+    if(open)openSeries.delete(s.name); else openSeries.add(s.name);
+    selectAndShow({type:'series',id:s.name,c2:s.items[0].c2});
+  };
+  return el;
+}
+function renderMineList(list){
+  let arr=items.filter(passMine);
+  const st=filterState.sort;
+  arr=[...arr];
+  if(st==='名前順')arr.sort((a,b)=>a.n.localeCompare(b.n,'ja'));
+  else if(st==='分類順')arr.sort((a,b)=>(a.c1+a.c2+a.n).localeCompare(b.c1+b.c2+b.n,'ja'));
+  else if(st==='単価未設定を先に')arr.sort((a,b)=>((a.price>0)?1:0)-((b.price>0)?1:0));
+  else arr.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  if(!items.length){
+    list.innerHTML=`<div class="empty">まだ材料が登録されていません。<br><br>
+      <button class="btn-ok" onclick="showView('cat')">📕 メーカーカタログから選ぶ</button></div>`;return;
+  }
+  if(!arr.length){list.innerHTML='<div class="empty">該当する材料がありません。検索条件を変えてみてください。</div>';return;}
+  const frag=document.createDocumentFragment();
+  arr.forEach(m=>{
+    const el=document.createElement('div');
+    el.className='mrow'+(sel&&sel.type==='item'&&sel.id===m.id?' sel':'');
+    el.innerHTML=`<span class="badge" style="background:${C1_COLOR[m.c1]||'var(--c-fs)'}">${esc(C1_SHORT[m.c1]||'—')}</span>
+      ${listIcon(m)}<span class="nm">${esc(m.n)}</span>
+      <span class="sp" title="${nnSpTtl(m)}"><span class="spi">${nnSpHtml(m)}</span></span>
+      <span class="right">
+        <span class="rc tg">${nnAiTag(m)}${nnSupTag(m)}${m.maker&&m.maker!=='田島ルーフィング'?`<span class="tag cnt">${esc(m.maker)}</span>`:''}</span>
+        <span class="rc pr pe" onclick="nnPriceEdit(event,'item','${m.id}')" title="押すと単価を直せます">${m.price>0?`<span class="price num">${yen(m.price)}<small>／${esc(m.ou)}</small></span>`:`<span class="price unset">未設定<small>／${esc(m.ou||'')}</small></span>`}</span>
+      </span>`;
+    el.onclick=()=>selectAndShow({type:'item',id:m.id});
+    frag.append(el);
+  });
+  list.append(frag);
+}
+
+/* ================= 詳細描画 ================= */
+function renderDetail(){
+  const d=document.getElementById('detail');
+  if(!sel){
+    d.innerHTML='<div class="empty">左のリストから材料を選択してください。<br><span style="font-size:12.5px">シリーズ品（RBボード・リードレン等）は行をクリックするとサイズが開きます。</span></div>';
+    return;
+  }
+  if(sel.type==='series'){renderSeriesDetail(d);return;}
+  const cat = sel.type==='cat' ? catById[sel.id] : null;
+  const m   = sel.type==='item' ? items.find(x=>x.id===sel.id) : items.find(x=>x.catalogId===sel.id);
+  const src = m||cat;
+  if(!src){sel=null;renderDetail();return;}
+  const isReg=!!m;
+  const info=cat||m;
+  /* ★2026-09-29i 製品区分とイラスト（登録済みは材料の値、未登録は選び中の値 dPend） */
+  if(!dPend||dPend.key!==sel.type+':'+sel.id){
+    /* ★2026-09-29r 保存にある古いキー（合成高分子シート）は今の区分に読み替える（BY に無い値のまま使うと画面が止まる） */
+    const MI=window.nnMatIll, fix=(v,f)=>(!v||!MI||MI.BY[v])?(v||''):f;
+    dPend={key:sel.type+':'+sel.id, kubun:m?fix(m.kubun,MI&&MI.kubunOf(m)):'', ill:m?fix(m.ill,MI&&MI.illOf(m)):''};
+  }
+  const dKb=dPend.kubun, dIll=dPend.ill;
+  const kvRows=[['規格・サイズ',info.sp],['荷姿・入数',info.pk],['JIS規格',info.j],['色',info.cl],['用途',info.us],['備考',info.bk],['掲載',(s=>s?(s.name+(s.vo?' '+s.vo:'')+(s.ai?'（読み取った値・確認前）':'')):'')(nnSrc(info))]]
+    .filter(r=>r[1]&&r[1]!=='―');
+  const price=m?m.price:null, cv=m?m.cv:info.cv, cu=m?m.cu:info.cu, ou=info.ou;
+  d.innerHTML=`
+    <div class="dhead">
+      <button class="back-list" onclick="backToList()">← 材料一覧へ戻る</button>
+      <div class="path">${esc(info.maker||'田島ルーフィング')}｜${esc(info.c1)}｜${esc(info.c2)}</div>
+      <div class="dtop"><div class="dhl"><div class="t" style="display:flex;align-items:center;gap:12px;">${window.nnMatIll?`<span id="d_illview">${nnMatIll.html(dIll||nnMatIll.defIll(Object.assign({},cat||{},m||{}),dKb),80)}</span>`:''}<h2>${esc(info.n)}</h2></div>
+      <div class="meta">
+        <span class="badge" style="background:${C1_COLOR[info.c1]||'var(--c-fs)'}">${esc(C1_SHORT[info.c1]||'—')}</span>
+        ${info.pr==='受注生産品'?'<span class="tag jc">受注生産品</span>':'<span class="tag cnt">標準品</span>'}
+        ${isReg?'<span class="tag done">登録済</span>':''}
+        <span class="tag cnt">材料ID ${esc(info.catalogId||info.i||m.id)}</span>
+        ${nnSrcTags(info)}
+      </div></div>
+      ${kvRows.length?`<div class="panel"><h4>材料情報（カタログ転記）</h4>
+        <dl class="kv">${kvRows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div>`:''}
+    </div></div>
+    <div class="dbody">
+      ${window.nnMatIll?`<div class="panel"><h4>製品種類とイラスト</h4>
+        <div class="kbrow" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:4px 2px;">
+          <label style="font-weight:800;display:flex;align-items:center;gap:8px;">製品種類
+            <select id="d_kubun" onchange="nnMiDetailKubun(this.value)" style="min-height:40px;font:inherit;font-weight:700;">
+              <option value="">自動（${esc(nnMatIll.BY[nnMatIll.auto(m||cat)].label)}）</option>
+              ${nnMatIll.KUBUN.map(k=>`<option value="${k[0]}" ${dKb===k[0]?'selected':''}>${esc(k[1])}</option>`).join('')}
+            </select></label>
+          <button type="button" class="nnmi-btn" id="d_illbtn" onclick="nnMiDetailPick()">${nnMatIll.html(dIll||nnMatIll.defIll(Object.assign({},cat||{},m||{}),dKb),40)}<span>${dIll?'イラスト：'+esc(nnMatIll.BY[dIll].label):'イラスト：製品種類に合わせる'}</span></button>
+          <span class="hint" style="margin:0">${isReg?'変えるとすぐ保存します':'「この材料を登録する」で保存します'}</span>
+        </div></div>`:''}
+      <div class="dcols"><div class="dcol"><div class="panel"><h4>単価と発注単位<span class="sub">※積算時：必要量 ÷ 内容量 ＝ 発注数（切上げ）× 単価</span></h4>
+        <div class="price-line">
+          <span class="yen">¥</span>
+          <input id="d_price" class="num" type="number" inputmode="numeric" min="0" placeholder="0" value="${price??''}">
+          <span class="per">／${esc(ou)}（税抜）</span>
+        </div>
+        <div class="conv" id="d_conv"></div>
+        <div class="qty-line">
+          <span>1${esc(ou)}あたり</span>
+          <input id="d_cv" class="num" type="number" inputmode="decimal" min="0" step="any" value="${cv}">
+          <select id="d_cu">${CU_LIST.map(u=>`<option ${u===cu?'selected':''}>${u}</option>`).join('')}</select>
+          <span class="why">← 積算の割付に使用（荷姿から自動計算済み・修正可）</span>
+        </div>
+        <div class="memo-line"><input id="d_memo" placeholder="メモ（仕入先など・任意）" value="${esc(m?m.memo||'':'')}"></div>
+        <div class="actrow">
+          <button class="btn-ok" onclick="saveDetail()">${isReg?'登録内容を更新する':'この材料を登録する'}</button>
+          <span class="hint" style="margin:0">単価は空欄のままでも登録できます</span>
+          ${isReg?`<button class="btn-del" onclick="delItem('${m.id}')">登録から外す</button>`:''}
+        </div>
+      </div>
+      </div><div class="dcol">${nnSupPanel(m)}
+    </div></div></div>`;
+  const upd=()=>{
+    const p=parseFloat(document.getElementById('d_price').value);
+    const cv2=parseFloat(document.getElementById('d_cv').value);
+    const cu2=document.getElementById('d_cu').value;
+    document.getElementById('d_conv').innerHTML=(p>0&&cv2>0)?`換算単価：<b class="num">${yen(Math.round(p/cv2*10)/10)} ／ ${esc(cu2)}</b>`:'';
+  };
+  ['d_price','d_cv'].forEach(id=>document.getElementById(id).addEventListener('input',upd));
+  document.getElementById('d_cu').addEventListener('change',upd);
+  upd();
+}
+function renderSeriesDetail(d){
+  const reg=regMap();
+  const list=CATALOG.filter(c=>c.s===sel.id);
+  if(!list.length){sel=null;renderDetail();return;}
+  const first=list[0];
+  const regCnt=list.filter(c=>reg[c.i]).length;
+  d.innerHTML=`
+    <div class="dhead">
+      <button class="back-list" onclick="backToList()">← 材料一覧へ戻る</button>
+      <div class="path">田島ルーフィング｜${esc(first.c1)}｜${esc(first.c2)}</div>
+      <div class="t"><h2>${esc(sel.id)}　<span style="font-size:14px;color:var(--ink-sub)">全${list.length}サイズ</span></h2></div>
+      <div class="meta">
+        <span class="badge" style="background:${C1_COLOR[first.c1]}">${esc(C1_SHORT[first.c1])}</span>
+        ${regCnt?`<span class="tag done">${regCnt}/${list.length} 登録済</span>`:''}
+      </div>
+    </div>
+    <div class="dbody">
+      <div class="panel"><h4>製品概要</h4><p style="font-size:14px;line-height:1.8">${esc(first.dt)}</p>
+        ${first.j&&first.j!=='―'?`<p class="hint">JIS：${esc(first.j)}</p>`:''}</div>
+      <div class="panel"><h4>サイズ一覧　<span style="font-weight:700;color:var(--ink-sub);font-size:11.5px">行をクリックで単価入力へ</span></h4>
+        <div style="overflow-x:auto"><table class="sz-tbl">
+          <tr><th>サイズ</th><th>規格</th><th>荷姿</th><th style="text-align:right">1単位＝</th><th>区分</th><th>状態</th><th style="text-align:right">単価</th></tr>
+          ${list.map(c=>{
+            const it=reg[c.i];
+            const label=c.n.startsWith(sel.id)?(c.n.slice(sel.id.length).trim()||c.n):c.n;
+            return `<tr class="click" onclick="selectAndShow({type:'cat',id:'${c.i}'})">
+              <td><b>${esc(label)}</b></td><td>${esc(c.sp!=='―'?c.sp:'—')}</td><td>${esc(c.pk)}</td>
+              <td class="num">${esc(fmtQty(c.cv,c.cu))}</td>
+              <td>${c.pr==='受注生産品'?'<span class="tag jc">受注生産</span>':'標準'}</td>
+              <td>${it?'<span class="tag done">登録済</span>':'—'}</td>
+              <td class="num">${it&&it.price>0?yen(it.price):(it?'<span style="color:var(--warn);font-weight:700">未設定</span>':'—')}</td></tr>`;
+          }).join('')}
+        </table></div>
+        <div class="actrow">
+          <button class="btn-ghost" onclick="bulkRegister('${esc(sel.id)}')">全${list.length}サイズをまとめて登録（単価はあとで）</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ================= 登録・更新・削除 ================= */
+/* ★2026-11-23zs 一覧の単価のマスを押すと、その場で単価を入れられる（本人「単価は見出し欄で変更できるようにして」）。
+   ・登録済みの材料＝単価だけ書きかえて保存。未登録の材料＝金額を入れたら、その金額で登録（詳細の「この材料を登録する」と同じ newItemFromCatalog）。空のままなら何もしない。
+   ・Enter か、欄の外を押すと決定。Esc でやめる。全角の数字も読む（§1378）。日本語入力の変換確定の Enter では決めない。
+   ・保存のあと一覧を描き直すが、スクロールの位置は戻す（下のほうで直すと一番上へ飛ぶため） */
+window.nnPriceEdit=function(ev,kind,id){ ev.stopPropagation(); const cell=ev.currentTarget; if(cell.querySelector('input')) return;
+  const find=()=>kind==='item'?items.find(x=>x.id===id):items.find(x=>x.catalogId===id);
+  const m=find(), c=kind==='cat'?catById[id]:null, ou=(m&&m.ou)||(c&&c.ou)||'';
+  cell.innerHTML='<span class="peWrap">¥<input class="peIn" inputmode="numeric" autocomplete="off" value="'+(m&&m.price>0?m.price:'')+'"><small>／'+esc(ou)+'</small></span>';
+  const inp=cell.querySelector('input'); inp.focus(); inp.select(); let done=false;
+  const redraw=()=>{ const L=document.getElementById('list'), st=L?L.scrollTop:0; render(); if(L) L.scrollTop=st; };
+  const commit=ok=>{ if(done) return; done=true;
+    if(ok){ const p=parseFloat(String(inp.value).normalize('NFKC').replace(/[^\d.]/g,'')), price=p>0?Math.round(p):null, mm=find();
+      if(mm){ if((mm.price||null)!==price){ mm.price=price; mm.updatedAt=Date.now(); if(Array.isArray(mm.prices)){ const a=nnPrices(mm), s=a.find(x=>x.std); if(s&&price) s.at=nnToday(); nnPricesSet(mm,a); } save(); toast(price?('単価を保存しました：'+mm.n+'　'+yen(price)+'／'+mm.ou):('単価を空にしました：'+mm.n)); } }
+      else if(price&&c){ const it=newItemFromCatalog(c); it.price=price; items.push(it); save(); toast('登録しました：'+c.n+'　'+yen(price)+'／'+c.ou); } }
+    redraw(); };
+  inp.addEventListener('click',e=>e.stopPropagation());
+  inp.addEventListener('keydown',e=>{ if(e.isComposing||e.keyCode===229) return; if(e.key==='Enter'){ e.preventDefault(); commit(true); } else if(e.key==='Escape'){ commit(false); } });
+  inp.addEventListener('blur',()=>commit(true)); };
+/* ★2026-11-23zt 仕入先ごとの単価（本人の課題「商社Aと商社Bで仕入れ値が違う」→「仕入れ単価作って」）。
+   ・材料は1行のまま。材料の中に prices＝[{sup:仕入先, price:単価（荷姿あたり）, at:いつの値か(YYYY-MM-DD), std:標準か}] を持つ。標準は1つ。
+   ・m.price はいつも「標準の単価」（＝今までと同じ意味）。仕様登録・図面積算・発注など、ほかの所は m.price だけを見ていて、そのまま動く。
+   ・古い保存（prices が無い）は、m.price を「仕入先の名前なし・標準」の1行として読む。読むときに形を整える（配列でない・金額が数でない・標準が2つ／無い、を直す）。
+   ・m.price をほかの所（詳細の単価の欄・一覧のその場編集・取り込み）が変えたら、m.price のほうを正として標準の行を合わせる。 */
+function nnToday(){ const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+function nnPrices(m){ if(!m) return [];
+  let a=(Array.isArray(m.prices)?m.prices:[]).filter(p=>p&&typeof p==='object'&&!Array.isArray(p))
+    .map(p=>({sup:String(p.sup==null?'':p.sup).trim(), price:(+p.price>0?Math.round(+p.price):null), at:/^\d{4}-\d{2}-\d{2}$/.test(String(p.at||''))?String(p.at):'', std:!!p.std, tmp:!!p.tmp}))
+    .filter(p=>p.price||p.sup||p.tmp);
+  const mp=(+m.price>0)?Math.round(+m.price):null;
+  let seen=false; a.forEach(p=>{ if(p.std){ if(seen) p.std=false; seen=true; } });
+  if(!seen){ if(a.length){ (a.find(p=>p.price===mp)||a[0]).std=true; } else if(mp){ a=[{sup:'',price:mp,at:'',std:true,tmp:false}]; } }
+  let s=a.find(p=>p.std);
+  /* ★zu 標準の行に金額が無いのに、ほかの行に m.price と同じ金額があるなら、そちらが標準（壊れた保存で、金額の無い行に m.price を書きこんでしまわない） */
+  if(s&&!s.price&&mp){ const t=a.find(p=>p.price===mp); if(t){ s.std=false; t.std=true; s=t; } }
+  if(s&&s.price!==mp){ s.price=mp; }   /* m.price が正 */
+  return a; }
+function nnPricesSet(m,a){ a=a.filter(p=>p.price||p.sup||p.tmp);
+  if(a.length&&!a.some(p=>p.std)) (a.find(p=>p.price)||a[0]).std=true;
+  const s=a.find(p=>p.std); m.price=(s&&s.price)?s.price:null;
+  m.prices=a.map(p=>{ const o={sup:p.sup,price:p.price,at:p.at,std:!!p.std}; if(p.tmp) o.tmp=true; return o; }); m.updatedAt=Date.now(); }
+function nnSupNames(){ const out=[], add=n=>{ n=String(n||'').trim(); if(n&&out.indexOf(n)<0) out.push(n); };
+  try{ const T=JSON.parse(localStorage.getItem('nn_tokui_v1')||'null'); (T&&Array.isArray(T.shiire)?T.shiire:[]).forEach(x=>add(x&&x.name)); }catch(e){}
+  items.forEach(it=>(Array.isArray(it.prices)?it.prices:[]).forEach(p=>add(p&&p.sup))); return out; }
+function nnSupPanel(m){
+  if(!m) return `<div class="panel"><h4>仕入先ごとの単価</h4><div class="hint" style="margin:0">材料を登録すると、仕入先（商社）ごとの単価を足せます。</div></div>`;
+  const a=nnPrices(m), ou=esc(m.ou||'');
+  const rows=a.map((p,i)=>`<div class="qty-line suprow">
+      <label class="supstd" title="見積・概算材料費に使う単価"><input type="radio" name="supstd" ${p.std?'checked':''} onchange="nnSup('std',${i})">標準</label>
+      <input class="supn" list="nnSupL" placeholder="仕入先（商社名）" value="${esc(p.sup)}" onchange="nnSup('sup',${i},this.value)">
+      <span>¥</span><input class="num supp" inputmode="numeric" autocomplete="off" value="${p.price||''}" onchange="nnSup('price',${i},this.value)">
+      <span>／${ou}</span>
+      <input class="supd" type="date" value="${esc(p.at)}" onchange="nnSup('at',${i},this.value)" title="いつの値か（見積をもらった日・改定日）">
+      <button type="button" class="btn-del supx" onclick="nnSup('del',${i})" title="この行を消す">✕</button>
+    </div>`).join('');
+  return `<div class="panel" id="d_suppanel"><h4>仕入先ごとの単価<span class="sub">※見積・概算材料費は「標準」の単価を使います</span></h4>
+    ${rows||'<div class="hint" style="margin:0">まだありません。同じ材料を何社から仕入れていても、材料は1つのまま、ここに仕入先ごとの単価を並べます。</div>'}
+    <datalist id="nnSupL">${nnSupNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="actrow"><button type="button" class="btn-ghost" onclick="nnSup('add')">＋ 仕入先を足す</button><span class="hint" style="margin:0">変えるとすぐ保存します。仕入先の候補は客先登録の「仕入業者」から出ます</span></div>
+  </div>`; }
+window.nnSup=function(act,i,val){
+  const m=sel&&(sel.type==='item'?items.find(x=>x.id===sel.id):items.find(x=>x.catalogId===sel.id)); if(!m) return;
+  const a=nnPrices(m), p=a[i];
+  if(act==='add'){ a.push({sup:'',price:null,at:nnToday(),std:a.length===0,tmp:true}); }
+  else if(!p){ return; }
+  else if(act==='std'){ a.forEach((x,k)=>x.std=(k===i)); }
+  else if(act==='sup'){ p.sup=String(val||'').trim().slice(0,40); if(p.sup||p.price) p.tmp=false; }
+  else if(act==='price'){ const n=parseFloat(String(val==null?'':val).normalize('NFKC').replace(/[^\d.]/g,'')); const np=n>0?Math.round(n):null;
+    if(np!==p.price){ p.price=np; p.at=nnToday(); } if(p.sup||p.price) p.tmp=false; else p.tmp=true; }
+  else if(act==='at'){ p.at=/^\d{4}-\d{2}-\d{2}$/.test(String(val||''))?String(val):''; }
+  else if(act==='del'){ const was=p.std; a.splice(i,1); if(was&&a.length){ a.forEach(x=>x.std=false); (a.find(x=>x.price)||a[0]).std=true; } }
+  nnPricesSet(m,a); save();
+  const L=document.getElementById('list'), st=L?L.scrollTop:0, D=document.getElementById('detail'), sd=D?D.scrollTop:0; render(); if(L) L.scrollTop=st; const D2=document.getElementById('detail'); if(D2) D2.scrollTop=sd;
+  if(act==='add'){ const r=document.querySelectorAll('#d_suppanel .suprow'); const last=r[r.length-1]; const f=last&&last.querySelector('.supn'); if(f) f.focus(); }
+  if(act==='std'){ const s=a.find(x=>x.std); toast('標準の単価を変えました：'+m.n+(s&&s.price?'　'+yen(s.price)+'／'+m.ou:'')); } };
+/* 一覧の「◯社」の札（単価の入った仕入先が2社以上のとき） */
+function nnSupTag(m){ const n=nnPrices(m).filter(p=>p.price).length; return n>=2?`<span class="tag cnt" title="仕入先ごとの単価が ${n} 社ぶんあります（詳細で見る）">${n}社</span>`:''; }
+function newItemFromCatalog(c){
+  return {id:uid(),catalogId:c.i,maker:'田島ルーフィング',
+    n:c.n,s:c.s,c1:c.c1,c2:c.c2,sp:c.sp,j:c.j,pk:c.pk,cl:c.cl,pr:c.pr,us:c.us,bk:c.bk,pg:c.pg,
+    ou:c.ou,cv:c.cv,cu:c.cu,price:null,memo:'',createdAt:Date.now(),updatedAt:Date.now()};
+}
+/* ★2026-09-29i 製品区分とイラストの選び中の値。登録済みの材料は変えたらすぐ保存する */
+var dPend=null;   /* var：起動時の描画がこの行より先に走っても使えるように */
+function miApply(){
+  const m = sel&&(sel.type==='item' ? items.find(x=>x.id===sel.id) : items.find(x=>x.catalogId===sel.id));
+  if(m){ m.kubun=dPend.kubun; m.ill=dPend.ill; m.updatedAt=Date.now(); save(); toast('製品種類・イラストを保存しました：'+m.n); render(); return; }   /* 一覧の絵も変える */
+  renderDetail();
+}
+window.nnMiDetailKubun=function(v){ if(!dPend) return; dPend.kubun=v||''; miApply(); };
+window.nnMiDetailPick=function(){ if(!dPend||!window.nnMatIll) return;
+  const m = sel.type==='item' ? items.find(x=>x.id===sel.id) : items.find(x=>x.catalogId===sel.id), c=catById[sel.id];
+  const kb=dPend.kubun||nnMatIll.auto(m||c);
+  nnMatIll.pick(dPend.ill,kb,k=>{ dPend.ill=k; miApply(); },nnMatIll.defIll(Object.assign({},c||{},m||{}),dPend.kubun)); };   /* ★2026-10-03z おまかせの絵（表面の種類） */
+function saveDetail(){
+  /* ★2026-08-28e 詳細の入力欄が画面に無いときは何もしない（巡回で発見）。
+     一覧の表示を切り替えると入力欄が消えるので、そのまま読むとJSエラーで止まり、
+     以後の操作がぜんぶ効かなくなる（利用者には「アプリが固まった」に見える）。 */
+  if(!document.getElementById('d_price') || !sel) return;
+  const p=parseFloat(document.getElementById('d_price').value);
+  const cv=parseFloat(document.getElementById('d_cv').value);
+  const cu=document.getElementById('d_cu').value;
+  const memo=document.getElementById('d_memo').value.trim();
+  let m = sel.type==='item' ? items.find(x=>x.id===sel.id) : items.find(x=>x.catalogId===sel.id);
+  if(m){
+    m.price=p>0?Math.round(p):null; if(cv>0)m.cv=cv; m.cu=cu; m.memo=memo; m.updatedAt=Date.now(); if(Array.isArray(m.prices)) nnPricesSet(m,nnPrices(m));
+    toast('更新しました：'+m.n);
+  }else{
+    const c=catById[sel.id];
+    const it=newItemFromCatalog(c);
+    it.price=p>0?Math.round(p):null; if(cv>0)it.cv=cv; it.cu=cu; it.memo=memo;
+    if(dPend){ it.kubun=dPend.kubun; it.ill=dPend.ill; }
+    items.push(it);
+    toast('登録しました：'+c.n);
+  }
+  save(); render();
+}
+function delItem(id){
+  const m=items.find(x=>x.id===id); if(!m)return;
+  if(!confirm(`「${m.n}」を登録から外しますか？`))return;
+  items=items.filter(x=>x.id!==id);
+  if(sel&&sel.type==='item'&&sel.id===id)sel=null;
+  save(); render(); toast('登録から外しました');
+}
+function bulkRegister(seriesName){
+  const reg=regMap();
+  const list=CATALOG.filter(c=>c.s===seriesName);
+  let added=0;
+  list.forEach(c=>{if(!reg[c.i]){items.push(newItemFromCatalog(c));added++;}});
+  if(added){save();render();toast(`${seriesName} を ${added}品 登録しました（単価は各サイズで入力）`);}
+  else toast('すべて登録済みです');
+}
+
+/* ================= 手入力 ================= */
+function openCustomModal(){
+  document.getElementById('c_c1').innerHTML=C1_LIST.map(k=>`<option value="${esc(k)}">${esc(C1_SHORT[k])}</option>`).join('');
+  document.getElementById('c_ou').innerHTML=OU_LIST.map(u=>`<option>${u}</option>`).join('');
+  document.getElementById('c_cu').innerHTML=CU_LIST.map(u=>`<option>${u}</option>`).join('');
+  document.getElementById('customModal').classList.add('open');
+}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function addCustom(){
+  const name=document.getElementById('c_name').value.trim();
+  if(!name){toast('製品名を入力してください');document.getElementById('c_name').focus();return;}
+  const p=parseFloat(document.getElementById('c_price').value);
+  const it={id:uid(),catalogId:null,maker:document.getElementById('c_maker').value.trim()||'（メーカー未設定）',
+    n:name,s:name,c1:document.getElementById('c_c1').value,c2:document.getElementById('c_c2').value.trim()||'その他',
+    sp:document.getElementById('c_spec').value.trim()||'―',j:'',pk:'',cl:'',pr:'標準品',us:'',bk:'',pg:'',
+    ou:document.getElementById('c_ou').value,cv:parseFloat(document.getElementById('c_cv').value)||1,cu:document.getElementById('c_cu').value,
+    price:p>0?Math.round(p):null,memo:document.getElementById('c_memo').value.trim(),
+    createdAt:Date.now(),updatedAt:Date.now()};
+  items.push(it); save();
+  ['c_maker','c_name','c_c2','c_spec','c_cv','c_price','c_memo'].forEach(id=>document.getElementById(id).value='');
+  closeModal('customModal');
+  sel={type:'item',id:it.id};
+  showViewKeepSel('mine');
+  toast('登録しました：'+name);
+}
+/* ★2026-09-25d 「＋ 新規材料登録」＝共通の登録画面（現場記録帳と同じデザイン・nn_master.js）。
+   保存先は同じ nn_materials_v1。保存されたら読み直して「登録済み材料」でその材料を選んだ状態にする。
+   共通の画面が読めない端末では、今までの手入力の窓を出す。 */
+function nnMatNew(){
+  if(!window.nnMatRegOpen){ openCustomModal(); return; }
+  nnMatRegOpen({onSave:function(it){ load(); sel={type:'item',id:it.id}; showViewKeepSel('mine'); }});
+}
+function showViewKeepSel(v){
+  const s=sel; showView(v); sel=s; render();
+}
+
+/* ================= CSV・バックアップ（データ管理） ================= */
+function openDataModal(){document.getElementById('dataModal').classList.add('open');}
+const csvCell=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);}
+function exportCsv(){
+  if(!items.length){toast('登録済み材料がありません');return;}
+  const head=['材料ID','メーカー','大分類','中分類','製品名','シリーズ','規格・サイズ','荷姿','発注単位','内容量','内容量単位','単価(円/発注単位)','換算単価','JIS規格','生産区分','メモ'];
+  const rows=items.map(m=>[m.catalogId||m.id,m.maker,m.c1,m.c2,m.n,m.s,m.sp,m.pk,m.ou,m.cv,m.cu,
+    m.price??'',(m.price>0&&m.cv>0)?(Math.round(m.price/m.cv*10)/10)+'円/'+m.cu:'',m.j,m.pr,m.memo]);
+  const csv='\uFEFF'+[head,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n');
+  download(`納まりナビ_材料登録_${new Date().toISOString().slice(0,10)}.csv`,new Blob([csv],{type:'text/csv'}));
+  toast('CSVをダウンロードしました（Excelで開けます）');
+}
+function backup(){
+  download(`納まりナビ_材料バックアップ_${new Date().toISOString().slice(0,10)}.json`,
+    new Blob([JSON.stringify({app:'nn-materials',v:1,exportedAt:new Date().toISOString(),items},null,1)],{type:'application/json'}));
+  toast('バックアップを保存しました');
+}
+function restore(input){
+  const f=input.files[0]; if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const d=JSON.parse(rd.result);
+      if(!Array.isArray(d.items))throw 0;
+      if(items.length&&!confirm(`現在の${items.length}品を置き換えて復元しますか？`))return;
+      items=d.items; nnC2Sync(); save(); sel=null; render(); toast(items.length+'品を復元しました');
+      closeModal('dataModal');
+    }catch(e){toast('ファイルを読み込めませんでした');}
+  };
+  rd.readAsText(f); input.value='';
+}
+function wipe(){
+  if(!items.length){toast('データはありません');return;}
+  if(!confirm(`登録済み ${items.length}品 をすべて削除します。よろしいですか？`))return;
+  if(!confirm('本当に削除しますか？この操作は元に戻せません。'))return;
+  items=[]; save(); sel=null; render(); toast('すべて削除しました'); closeModal('dataModal');
+}
+
+/* ================= 下部ナビ（現場記録帳と共通・材料登録を追加） ================= */
+const NAV=[['home','ホーム'],['kiroku','現場記録帳'],['map','現場マップ'],['hacchu','発注'],['kokkou','国交省仕様'],['camera','カメラ'],
+           ['library','ライブラリ'],['zumen','図面/積算'],['shiyou','仕様・材料']];
+/* rev.04 ②：用語集・設定はナビから削除（ホームの右側ボタンと同じ扱い） */
+/* 同じフォルダに置いた各ページへのリンク（ファイル名を合わせれば繋がる） */
+const NAV_LINKS={home:'./index.html', kiroku:'./kirokucho_demo.html', map:'./genba_map_v36.html', hacchu:'./hacchu.html', kokkou:'./kokkosho.html',
+                 camera:'./camera.html', library:'./library.html', yougo:'./yougo.html',
+                 zumen:'./zumen_sekisan.html',
+                 zairyo:'./zairyo_toroku.html', shiyou:'./shiyo_toroku.html'};
+const NAV_ACTIVE='shiyou';
+
+/* ===== 登録メーカー（選択すると該当メーカーの国交省仕様に切替。初期表示は田島） ===== */
+const MAKERS=[
+ {name:'田島ルーフィング', short:'田島', cat:'アス・改質アス', ready:true},
+ {name:'日新工業', short:'日新工業', cat:'アス・改質アス', ready:false},
+ {name:'昭石化工', short:'昭石化工', cat:'アス・改質アス', ready:false},
+ {name:'シーカ・ジャパン', short:'シーカ', cat:'ウレタン塗膜', ready:false},
+ {name:'AGCポリマー', short:'AGC', cat:'ウレタン塗膜', ready:false},
+ {name:'ディックプルーフィング', short:'ディック', cat:'ウレタン塗膜', ready:false},
+ {name:'アーキヤマデ', short:'アーキヤマデ', cat:'塩ビシート', ready:false},
+ {name:'ロンシール工業', short:'ロンシール', cat:'塩ビシート', ready:false},
+ {name:'住ベシート防水', short:'住ベ', cat:'塩ビシート', ready:false},
+];
+let MAKER='田島ルーフィング';
+function makerObj(){ return MAKERS.find(x=>x.name===MAKER); }
+function makerReady(){ const m=makerObj(); return !!(m&&m.ready); }
+function buildMakerBar(){
+  const el=document.getElementById('makerbar'); if(!el)return;
+  el.innerHTML='<span class="mlabel">メーカー</span>'+MAKERS.map(m=>
+    '<button class="mk '+(m.name===MAKER?'on':'')+' '+(m.ready?'':'soon')+'" onclick="setMaker(\''+m.name+'\')">'
+    +m.name+(m.ready?'':'<span class="st">準備中</span>')+'</button>').join('');
+  const mn=document.getElementById('makerName'); if(mn) mn.textContent=makerObj().short;
+}
+function setMaker(n){ MAKER=n; sel=null; buildMakerBar(); render(); }
+function makerPlaceholder(){
+  const m=makerObj();
+  return '<div class="empty" style="padding:44px 20px; text-align:center; line-height:2.1">'
+   +'<div style="font-size:36px">🏭</div>'
+   +'<b style="font-size:16px">'+MAKER+'</b><br>'
+   +(m?m.cat:'')+'系メーカーのメーカーカタログ（製品・規格・単価）は<b>別途追加予定</b>です。<br>'
+   +'<span style="font-size:12px;color:var(--ink-sub)">追加され次第、このメーカーを選ぶと該当データが表示されます。</span><br>'
+   +'<button class="btn-ghost" style="margin-top:12px" onclick="setMaker(\'田島ルーフィング\')">田島ルーフィングを表示</button></div>';
+}
+
+function navGo(k,label){
+  if(k===NAV_ACTIVE)return;
+  if(NAV_LINKS[k]){ nnGoPage(encodeURI(NAV_LINKS[k])); }
+  else alert('「'+label+'」は準備中です');
+}
+/* ページ移動：押した瞬間に画面がフェードし始めるので「固まった」感じがなくなる */
+window.nnGoPage=function(url){
+  /* ★指を離した瞬間（＝タップした瞬間）に、画面いちばん上へ細い進行バーを出す。
+     次のページが出来上がるまでの数百ミリ秒、「反応した」ことが必ず目に見える。
+     画面は隠さないので、前の画面はそのまま見えたまま。 */
+  try{
+    if(!document.getElementById('nnbar')){
+      const bar=document.createElement('div'); bar.id='nnbar'; bar.innerHTML='<i></i>';
+      document.body.appendChild(bar);
+      setTimeout(()=>{try{bar.remove();}catch(_){}} ,4000);   /* 念のための自動消去 */
+    }
+  }catch(_){}
+  document.body.classList.add('nn-leaving');
+  /* ★2026-10-27i ゲームのような切り替え：幕を閉じてから移動（nn_trans.js） */
+  if(window.nnTransGo){ nnTransGo(url); return; }
+  location.href=url;
+};
+/* ★先読みの fetch は削除（2026-07-28）。
+   ページは端末に保存済みなので先読みの意味がなく、指が触れた瞬間に
+   別の取得処理を走らせることで、肝心の画面移動と処理を取り合っていた。 */
+function buildNav(){
+  const n=document.getElementById('nav');
+  n.innerHTML=NAV.map(([k,l])=>{
+    const suf=(k===NAV_ACTIVE)?'_on':'';
+    return `<div class="ni ${k===NAV_ACTIVE?'on':''}" onclick="navGo('${k}','${l}')">
+      <span class="ic"><img src="./icons/nav_${k}${suf}.png?v=2026-10-29c" alt="${l}"
+        onload="this.closest('.ni').classList.add('hasimg')"
+        onerror="if(!this.dataset.f){this.dataset.f=1;this.src='./icons/nav_${k}.png';}
+                 else{this.outerHTML=ICONS['${k}']||'▫️';}"></span><span>${l}</span></div>`;
+  }).join('');
+  /* あふれ時：アクティブなボタンを中央に
+     ★位置の計測（scrollWidth や getBoundingClientRect）は「画面をいったん組み上げる」
+       処理なので、ここで行うと画面が出るまでの待ち時間が伸びる。
+       画面を出したあと（次の描画のタイミング）にまわす。 */
+  addEventListener('load',()=>{
+    const on=n.querySelector('.ni.on');
+    if(on && n.scrollWidth>n.clientWidth){
+      const d=on.getBoundingClientRect().left-n.getBoundingClientRect().left;
+      n.scrollLeft+=d-(n.clientWidth-on.offsetWidth)/2;
+    }
+  },{once:true});
+}
+
+/* ---------- タップ演出（shiyo_toroku基準：発光＋タップ音） ---------- */
+(function(){
+  /* ---------- ゲーム風タップ音（Web Audio合成・音源ファイル不要） ---------- */
+  let AC=null;
+  function ctx(){
+    if(window.nnAC){ const s=window.nnAC(); if(s) return s; }   /* ★2026-10-27f 対策入りの共通の装置を使う */
+    if(!AC){ AC=new (window.AudioContext||window.webkitAudioContext)(); }
+    if(AC.state==='suspended'){ AC.resume(); }   // iOSは初回タップで解放
+    return AC;
+  }
+  function tapSound(){
+    if(window.nnTapBeep){ window.nnTapBeep(); return; }   /* ★2026-10-27f 共通の短い1音（下は予備） */
+    try{
+      const c=ctx(), t=c.currentTime;
+      // やわらかい水滴風の「ぽん」：低めのサイン波2音（耳に優しい音量）
+      const o=c.createOscillator(), g=c.createGain();
+      o.type='sine';
+      o.frequency.setValueAtTime(523,t);
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.06,t+0.010);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.14);
+      o.connect(g).connect(c.destination);
+      o.start(t); o.stop(t+0.15);
+      // 軽く上に抜ける倍音
+      const o2=c.createOscillator(), g2=c.createGain();
+      o2.type='sine';
+      o2.frequency.setValueAtTime(784,t);
+      g2.gain.setValueAtTime(0.0001,t);
+      g2.gain.exponentialRampToValueAtTime(0.03,t+0.02);
+      g2.gain.exponentialRampToValueAtTime(0.0001,t+0.11);
+      o2.connect(g2).connect(c.destination);
+      o2.start(t+0.005); o2.stop(t+0.12);
+    }catch(e){}
+  }
+
+  /* ---------- タッチ発光 ---------- */
+  function glow(x,y){
+    const el=document.createElement('div');
+    el.className='tapfx';
+    /* ★2026-08-13j パソコンの表示倍率（zoom）で割ること。
+       clientX/Y は倍率を**かけた後**のpx、style.left/top は倍率を**かける前**のpx。
+       割らないと、大きいモニターほど発光が右下の見当違いな場所に出る（§61の落とし穴）。 */
+    const _z=window.nnPZ||1;
+    el.style.left=(x/_z)+'px'; el.style.top=(y/_z)+'px';
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(), 600);
+  }
+
+  /* ---------- イベント委譲 ----------
+     発光＝画面のどこを触っても出す（触った場所のフィードバック）
+     音　＝押せる要素（ボタン・ナビ・チップ・行）に当たったときだけ鳴らす */
+  const PRESSABLE='button, .chip>button, .mk, .mrow, .tabs button, #viewtabs button, .btn-ok, .btn-ghost, .sortbtn, a, [onclick]';
+  let last=0;
+  document.addEventListener('pointerdown', function(e){
+    if(e.pointerType==='mouse' && e.button!==0) return;
+    glow(e.clientX, e.clientY);
+    /* ★下部ナビは専用の音（nav_move.wav）を鳴らすので、ここでは鳴らさない。
+       [onclick] にナビも含まれてしまい、1回のタップで2種類の音が重なって
+       「ココンコン」と聞こえていた原因。 */
+    const tc=(e.target&&e.target.closest)?e.target:null;
+    const hit=(!tc||tc.closest('nav .ni'))?null:tc.closest(PRESSABLE);
+    if(hit && !hit.disabled && !hit.classList.contains('soon')){
+      const now=Date.now();
+      if(now-last>70){ last=now; tapSound(); }   // 連打の二重発音を抑制
+    }
+  }, {passive:true});
+})();
+
+/* ================= 左枠リサイザー ================= */
+(function(){
+  const rz=document.getElementById('resizer'), list=document.getElementById('list');
+  /* ★2026-09-30p ドラッグを始めた瞬間に幅が飛ぶ不具合（本人の指摘・§569）。
+     以前は「マウスの画面上の位置（clientX）」をそのまま幅にしていた。一覧は左のナビ（約86px）の右から
+     始まるので、つかんだ瞬間にナビの幅だけ太く／細くなった。さらに表示倍率（nnPZ）と innerWidth を混ぜていた（§61・§319の罠）。
+     → つかんだときの幅（倍率をかける前の offsetWidth）を覚えて、そこからマウスが動いた量÷倍率だけ変える。上限は親の幅の68%。 */
+  let drag=null;
+  rz.addEventListener('mousedown',e=>{ drag={x:e.clientX, w:list.offsetWidth, z:(window.nnPZ||1)}; rz.classList.add('on'); e.preventDefault(); });
+  addEventListener('mousemove',e=>{ if(!drag)return;
+    const par=list.parentElement, max=(par?par.clientWidth:document.documentElement.clientWidth)*0.68;
+    const w=Math.round(Math.min(Math.max(drag.w+(e.clientX-drag.x)/drag.z,300),Math.max(300,max)));
+    list.style.flex='0 0 '+w+'px'; list.style.maxWidth=w+'px';});
+  addEventListener('mouseup',()=>{ drag=null; rz.classList.remove('on');});
+})();
+
+/* ================= 起動 ================= */
+load();
+/* 外部連携API（仕様登録・積算画面から window.NN 経由で参照） */
+window.NN={version:1,catalog:CATALOG,getMaterials:()=>JSON.parse(JSON.stringify(items)),storageKey:STORE_KEY};
+buildNav(); buildMakerBar();
+buildChips();
+/* ★2026-07-28 表示を速くする：一覧の組み立ては「画面の枠を出したあと」に回す。
+   同時にやると、全部の配置計算が終わるまで画面が出ず、
+   タップしてから何も起きない時間になっていた。 */
+requestAnimationFrame(()=>setTimeout(render,0));
+</script>
+
+<script>
+/* ============================================================
+   スマホ表示モード切替
+   ・一覧モード（既定）：デスクトップレイアウトを縮小して全体表示。
+     ピンチ（指を広げる）でいつでも拡大可能。
+   ・モバイル表示：従来のレスポンシブ表示。
+   右下の丸ボタンで切替。設定は端末に記憶され全ページ共通。
+   ============================================================ */
+(function(){
+  const KEY='nn_view_mode', VW=980;
+  const vp=document.querySelector('meta[name="viewport"]');
+  const phone=Math.min(screen.width,screen.height)<700;
+  function getMode(){ try{return localStorage.getItem(KEY)||'ichiran';}catch(e){return 'ichiran';} }
+  function apply(m){
+    /* ★2026-09-25e いまの表示モードを <html> に出す（1.8倍の拡大は「一覧表示＝幅980を縮める」ときだけにするため） */
+    document.documentElement.setAttribute('data-nnvm', m==='ichiran'?'ichiran':'mobile');
+    if(m==='ichiran'){ vp.setAttribute('content','width='+VW+', user-scalable=yes, viewport-fit=cover'); }
+    else{ vp.setAttribute('content','width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover'); }
+    try{localStorage.setItem(KEY,m);}catch(e){}
+    const b=document.getElementById('vmToggle');
+    if(b){
+      b.textContent=(m==='ichiran'?'📱 モバイル表示':'🗂 一覧表示');
+      /* 一覧モードは全体が縮小されるためボタンは大きめに作る */
+      b.style.fontSize=(m==='ichiran'?'26px':'13px');
+      b.style.padding=(m==='ichiran'?'14px 22px':'8px 14px');
+      b.style.bottom=(m==='ichiran'?'120px':'72px');
+    }
+  }
+  window.nnToggleView=function(){ apply(getMode()==='ichiran'?'mobile':'ichiran'); };
+  if(!phone){ vp.setAttribute('content','width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover'); return; }
+  apply(getMode());
+  /* 「モバイル表示」切替ボタンは廃止（画面上の残像文字を解消） */
+})();
+</script>
+
+<style id="nn-safearea">
+/* ============================================================
+   iPhone横画面フルスクリーン対応（ノッチ左右の帯をなくす）
+   viewport-fit=cover とセットで機能する。
+   バー類の中身はセーフエリア分だけ内側に寄せる。
+   縦画面・PCでは env() が 0 になるため影響しない。
+   ============================================================ */
+@media (orientation:landscape) and (max-height:500px){
+  header,#viewtabs,#makerbar,.toolbar,#gbbar,nav,footer,#memBanner{
+    padding-left:calc(10px + env(safe-area-inset-left,0px)) !important;
+    padding-right:calc(10px + env(safe-area-inset-right,0px)) !important;
+  }
+  main{padding-left:env(safe-area-inset-left,0px); padding-right:env(safe-area-inset-right,0px);}
+}
+</style>
+
+<style id="nn-tap">
+/* ============================================================
+   タップ反応の高速化
+   ・touch-action:manipulation で「ダブルタップ拡大の判定待ち
+     （約300ms）」を無効化し、タップ即反応にする。
+     ピンチ（2本指）での拡大縮小は今までどおり使える。
+     ※一覧モード（縮小表示）はビューポート幅が固定980pxのため
+       この待ち時間が特に長く、体感遅延の主原因だった。
+   ・タップ時のグレーの点滅（iOS標準ハイライト）も消して、
+     ページ側の押し込みアニメーションだけを見せる。
+   ============================================================ */
+html{touch-action:manipulation;
+  /* ★2026-07-28 iPhoneの「文字の自動拡大」を止める。
+     iOS Safari は、幅の広い枠に入った文章の文字を勝手に大きくする。
+     そのため表の「工程」列や、見出し行の文字だけが不自然に大きくなっていた。 */
+  -webkit-text-size-adjust:100%; text-size-adjust:100%;}
+/* ★2026-07-28 入力欄をタップすると画面が勝手に寄る（自動ズーム）のを止める。
+   iOSは「文字が16px未満の入力欄」を触ると自動で拡大する仕様。
+   16px以上にすれば拡大しない。見た目を詰めたいときは余white（padding）で調整する。
+   ※ピンチ（2本指）での拡大は今までどおり使えます。 */
+input:not([type=checkbox]):not([type=radio]):not([type=range]),
+textarea{font-size:16px !important;}
+/* ★2026-08-06m <select>（プルダウン）はこの指定から外した。
+   iPhoneで画面が勝手に拡大するのは「キーボードが出る入力欄」だけで、
+   プルダウンはピッカーが出るだけなので拡大しない。
+   16pxを強制していたせいで、ページ側の指定（12.5px等）が全部打ち消され、
+   絞り込みのプルダウンだけが一覧の見出しより大きく表示されていた。 */
+/* 移動中の進行バー（画面いちばん上・細い線）。タップした瞬間に必ず出る */
+#nnbar{position:fixed; left:0; right:0; top:0; height:4px; z-index:100000; pointer-events:none;
+  background:rgba(0,0,0,.18);}
+#nnbar i{display:block; height:100%; width:38%; border-radius:0 3px 3px 0;
+  background:linear-gradient(90deg,#ffd23f,#ffb020); box-shadow:0 0 8px rgba(255,210,63,.8);
+  animation:nnbarMove .65s cubic-bezier(.4,0,.2,1) infinite;}
+@keyframes nnbarMove{from{transform:translateX(-100%)} to{transform:translateX(300%)}}
+*{-webkit-tap-highlight-color:transparent;}
+</style>
+<style id="nn-navhome">
+/* ============================================================
+   下部ナビ：ホーム画面の下部ナビ準拠
+   ・タテ画面はアイコンを2段構成（横スクロールをやめて折り返し）
+   ・オートハイド用のトランジションと再表示ボタン（右下の▲）
+   ============================================================ */
+@media (orientation:portrait){
+  nav#nav, body>nav{
+    flex-wrap:wrap; overflow-x:visible; justify-content:center; row-gap:2px;
+    padding-bottom:calc(2px + env(safe-area-inset-bottom));
+  }
+  nav .ni.hasimg, nav#nav .ni.hasimg{margin-top:0;}
+}
+nav#nav, body>nav{transition:margin-bottom .3s ease, transform .3s ease; position:relative; z-index:80;}
+#navShowTab{
+  position:fixed; right:10px; bottom:calc(10px + env(safe-area-inset-bottom,0px)); z-index:95;
+  width:40px; height:40px; border-radius:50%; border:2px solid #ffd94d; display:none;
+  background:linear-gradient(180deg,#2e8b4f,#1c6b3c); color:#ffd94d; font-size:16px; font-weight:900;
+  box-shadow:0 2px 6px rgba(0,0,0,.45); cursor:pointer; font-family:inherit; line-height:1;
+}
+#navShowTab:active{transform:translateY(1px);}
+
+/* ============ 全ページ共通：ページ移動を速く・滑らかに（2026-07-26） ============ */
+/* ★body に transform を付けると position:fixed の基準が画面ではなく本文全体になり、
+   下部ナビや固定ボタンが画面下に留まらなくなる。透明度だけで演出すること */
+@keyframes nnPageIn{from{opacity:0} to{opacity:1}}
+body{animation:nnPageIn .10s ease-out both;}
+/* ★以前は移動前に画面を消していた（opacity:0）が、
+   次のページが出るまでの「真っ白な時間」が長く見える原因だったのでやめた。
+   前の画面は、次の画面が出るまでそのまま表示しておく。 */
+body.nn-leaving{opacity:1;}
+@media (prefers-reduced-motion:reduce){ body{animation:none;} body.nn-leaving{transition:none;} }
+
+/* 下部ナビのアイコンを全ページ実寸で統一（一覧モードの縮小率を打ち消す） */
+nav .ni .ic img, nav#nav .ni .ic img{height:var(--navicon,44px) !important;}
+nav .ni.hasimg, nav#nav .ni.hasimg{padding:var(--navpad,3px) calc(var(--navpad,3px) + 1px) !important;}
+
+/* ============ タップ反応の高速化（全ページ共通・2026-07-26） ============
+   ・touch-action:manipulation ＝ 「ダブルタップ拡大かどうか」を見極めるための
+     約300msの待ち時間をなくす。指を離した瞬間に反応するようになる。
+     ピンチ（2本指）での拡大縮小は今までどおり使える。
+   ・押した瞬間に見た目を変える（処理の完了を待たずに手応えを返す） */
+html,body{touch-action:manipulation;}
+*{-webkit-tap-highlight-color:transparent;}
+button,a,label,select,input,summary,.ni,.chip>button,.mk,.mrow,.card,.click,.row,.item,.tab,
+.stchip,.dfrow,.dfclear,.kcell,.kbtn,.pcard,.alert-row,.drow2,.ftag,.freset,.calnav,
+.zx,.colgear,.sortbtn,.back-list,.spec-card,.seg,[onclick],[role=button]{touch-action:manipulation;}
+button:active,.ni:active,.chip>button:active,.mk:active,.stchip:active,.kcell:active,.kbtn:active,
+.pcard:active,.alert-row:active,.drow2:active,.ftag:active,.freset:active,.back-list:active,
+.spec-card:active,[onclick]:active{filter:brightness(.94);}
+@media (prefers-reduced-motion:reduce){
+  button:active,.ni:active,.pcard:active,[onclick]:active{filter:none;}
+}
+
+/* ============ 下部ナビ：アイコンを帯の中央に・選択中をさらに大きく（2026-07-26） ============
+   これまで margin-top:-13px でアイコンを上にずらしていたため、帯からはみ出して
+   本文に重なっていた。ずらしをやめ、帯の中で上下中央に置く。 */
+/* ★帯の厚みには「画面下端のホームバー用の余白」も含まれる。丸ごと足すと実機で
+   帯が1.5倍ほど厚くなるため、半分弱だけ確保する。
+   ★アイコンは帯より大きくして上にはみ出させる（押しやすさを確保しつつ帯は薄く保つ）。
+     帯の高さ＝アイコンの82％＋ホームバー余白。下端で揃えるので、はみ出しは上だけ。 */
+nav, nav#nav{align-items:flex-end !important; overflow:visible !important; flex-wrap:nowrap !important;
+  height:calc(var(--navicon,46px) * 0.80 + max(env(safe-area-inset-bottom,0px) * var(--nnsaf,1), var(--nnsabmin,0px))) !important;
+  min-height:0 !important; box-sizing:border-box !important;
+  padding-top:0 !important;
+  padding-bottom:max(env(safe-area-inset-bottom,0px) * var(--nnsaf,1), var(--nnsabmin,0px)) !important;
+  justify-content:center !important;
+  --navgap:8px; touch-action:none;}
+nav .ni, nav#nav .ni{align-self:flex-end !important;}
+/* ② タテ画面はアイコンを2段に分ける（横に詰め込まず、1つずつ大きく押しやすく）
+   ※縮小表示のページは画面幅が980px扱いになるため、向きはJSが data-nnland で伝える */
+@media (max-width:760px){
+  nav, nav#nav{flex-wrap:wrap !important; --navgap:10px;
+    height:auto !important; padding-top:3px !important;
+    align-content:flex-end !important; row-gap:3px !important;}
+}
+/* 縦向きは1つあたりの幅を確保して、必ず2段に分かれるようにする（押しやすさも上がる） */
+/* 縦向きは1段ちょうど5個に固定（上5・下4できれいに揃う） */
+@media (max-width:760px){ nav .ni, nav#nav .ni{
+  flex:0 0 calc(20% - var(--navgap,8px)) !important; max-width:calc(20% - var(--navgap,8px)) !important; min-width:0 !important;} }
+:root[data-nnland="0"] nav .ni, :root[data-nnland="0"] nav#nav .ni{
+  flex:0 0 calc(20% - var(--navgap,8px)) !important; max-width:calc(20% - var(--navgap,8px)) !important; min-width:0 !important;}
+:root[data-nnland="0"] nav, :root[data-nnland="0"] nav#nav{
+  flex-wrap:wrap !important; --navgap:calc(var(--navicon,40px) * 0.26);
+  height:auto !important; padding-top:calc(var(--navicon,40px) * 0.07) !important;
+  align-content:flex-end !important; row-gap:calc(var(--navicon,40px) * 0.07) !important;}
+/* 帯の厚みを上のヘッダーとそろえる（アイコンを一回り小さくして帯を薄くする） */
+nav .ni .ic img, nav#nav .ni .ic img{height:var(--navicon,46px) !important;}
+/* 縦向き（狭い幅）は9個が1段に収まるサイズにして、帯を薄く保つ */
+@media (max-width:760px){
+  nav .ni .ic img, nav#nav .ni .ic img{height:var(--navicon,40px) !important;}
+  nav, nav#nav{overflow-x:visible !important;}
+  nav, nav#nav{--navgap:2px; padding-left:2px !important; padding-right:2px !important;}
+  nav .ni.hasimg, nav#nav .ni.hasimg{padding:1px 1px !important;}
+}
+nav .ni.hasimg, nav#nav .ni.hasimg{padding:0 3px !important;}
+nav, nav#nav{gap:var(--navgap,3px) !important;}
+nav .ni.hasimg, nav#nav .ni.hasimg{margin-top:0 !important; align-self:center;}
+nav .ni, nav#nav .ni{align-self:center;}
+/* 選択中はさらに一回り大きく（1.14 → 1.25倍）。中心を基準に膨らませる */
+nav .ni.hasimg.on, nav#nav .ni.hasimg.on{transform:scale(1.25) !important; transform-origin:center center !important;}
+nav .ni.hasimg.on:hover, nav#nav .ni.hasimg.on:hover{transform:scale(1.25) !important;}
+nav .ni.hasimg:active, nav#nav .ni.hasimg:active{transform:scale(1.02);}
+nav .ni.hasimg.on:active, nav#nav .ni.hasimg.on:active{transform:scale(1.19) !important;}
+
+/* なぞっている最中のアイコン（指の下にあるもの）を光らせる */
+nav .ni.press, nav#nav .ni.press{filter:drop-shadow(0 0 8px #ffd23f) drop-shadow(0 0 4px #ffd23f) brightness(1.08);
+  transform:scale(1.28); transform-origin:center bottom; z-index:3; position:relative;}
+nav .ni.press.on, nav#nav .ni.press.on{transform:scale(1.42) !important;}
+
+/* ============ ③⑤ 画面到着時の登場演出（2026-07-26 改訂） ============
+   ★演出の対象は「操作画面の中身」。ボタンやカードが所定の位置へ素早く収まる動き。
+     下部アイコンは操作の起点なので動かさない（動くと押しにくいため）。 */
+@keyframes nnSnapIn{
+  0%{opacity:0; transform:translateY(14px);}
+  100%{opacity:1; transform:none;}
+}
+@keyframes nnSnapL{0%{opacity:0; transform:translateX(-34px);} 100%{opacity:1; transform:none;}}
+@keyframes nnSnapR{0%{opacity:0; transform:translateX(34px);} 100%{opacity:1; transform:none;}}
+@keyframes nnDropIn{from{opacity:0; transform:translateY(-100%);} to{opacity:1; transform:none;}}
+header{animation:nnDropIn .16s cubic-bezier(.2,.9,.3,1) both;}
+#viewtabs button{animation:nnSnapL .15s cubic-bezier(.2,.9,.3,1) both;}
+#viewtabs button:nth-child(2){animation-delay:.02s} #viewtabs button:nth-child(3){animation-delay:.04s}
+#viewtabs button:nth-child(4){animation-delay:.06s}
+.stbar,.toolbar{animation:nnSnapR .16s .02s cubic-bezier(.2,.9,.3,1) both;}
+/* ★2026-09-29l 「大分類別・中分類別…」を押すと出る一覧が見えなかった（本人の指摘・§551）。
+   登場アニメーション（transform）で .toolbar が独立した重なりの層になり、あとに描く一覧・詳細（#mainview も
+   アニメーションで層になる）の下に隠れていた。→ .toolbar の層を下の画面より上にする。 */
+body > .toolbar{position:relative; z-index:40;}
+
+ 
+
+
+main#mainview,#schedview{animation:nnSnapIn .15s .03s cubic-bezier(.2,.9,.3,1) both;}
+/* ④ 下部アイコンの配置を整える（2段のとき、上下とも中央でそろえる） */
+nav .ni:first-child, nav#nav .ni:first-child{margin-left:0 !important;}
+nav .ni:last-child, nav#nav .ni:last-child{margin-right:0 !important;}
+nav, nav#nav{justify-content:center !important; padding-left:6px !important; padding-right:6px !important;}
+@media (prefers-reduced-motion:reduce){
+  header,#viewtabs button,.stbar,.toolbar,.kgrps .kgrp,.dash-top2,.dash-bot2,
+  #dashboard > .dpanel,main#mainview,#schedview{animation:none !important;}
+}
+
+/* ★2026-08-19b タップの光は「小さく・少し長く」（本人の指摘）。
+   以前は 32px＋輪14px を1.8倍に広げていたので実測108pxもあり、押した場所が分からなかった。
+   いまは 16px＋輪6px を1.45倍＝約42px（4割の大きさ）。消えるまでは .3秒→.55秒。 */
+.tapfx{width:16px !important; height:16px !important;}
+.tapfx::after{inset:-6px !important; border-width:2px !important;}
+</style>
+<script>
+/* 下部ナビ オートハイド：5秒さわらないと自動で隠れて画面が広がり、右下の▲で再表示 */
+(function(){
+  const nav=document.getElementById('nav'); if(!nav) return;
+  const tab=document.createElement('button'); tab.id='navShowTab'; tab.textContent='▲';
+  tab.setAttribute('aria-label','メニューを表示'); document.body.appendChild(tab);
+  let t=null;
+  function hide(){
+    nav.style.marginBottom=(-nav.offsetHeight-6)+'px';   /* 詰めた分メイン画面が広がる */
+    nav.style.transform='translateY(120%)';              /* 画面外へスライド */
+    tab.style.display='block';
+  }
+  function show(){
+    nav.style.marginBottom='0px'; nav.style.transform='none';
+    tab.style.display='none'; arm();
+  }
+  function arm(){ clearTimeout(t); t=setTimeout(hide,5000); }
+  tab.addEventListener('click',show);
+  nav.addEventListener('pointerdown',arm,{passive:true});
+  arm();
+})();
+</script>
+<script>
+/* 一覧モードは画面を980px幅に縮小表示するため、そのままだと下部ナビのアイコンだけが
+   他ページ（等倍表示）より小さく見える。いま向いている方の画面幅で縮小率を求めて打ち消す */
+(function(){
+  const VW=980;
+  function navScale(){
+    const st=(function(){try{return localStorage.getItem('nn_view_mode')||'ichiran';}catch(e){return 'ichiran';}})();
+    const phone=Math.min(screen.width,screen.height)<700;
+    if(!phone||st!=='ichiran'){
+      document.documentElement.style.removeProperty('--navicon');
+      document.documentElement.style.removeProperty('--navpad'); return;
+    }
+    const sw=screen.width||393, sh=screen.height||852;
+    const land=innerWidth>innerHeight;
+    const dev=land?Math.max(sw,sh):Math.min(sw,sh);
+    document.documentElement.setAttribute('data-nnland',land?'1':'0');
+    const base=dev>760?46:40;
+    const k=Math.max(1,VW/dev);
+    document.documentElement.style.setProperty('--navicon',(base*k).toFixed(1)+'px');
+    document.documentElement.style.setProperty('--navpad',(2*k).toFixed(1)+'px');
+    document.documentElement.style.setProperty('--navgap',((land?8:7)*k).toFixed(1)+'px');
+  }
+  navScale();
+  addEventListener('resize',navScale);
+  addEventListener('orientationchange',()=>setTimeout(navScale,300));
+  addEventListener('DOMContentLoaded',navScale);
+})();
+</script>
+<script>
+/* ページ移動を通信ゼロで一瞬にする（サービスワーカーで全ページを端末に常駐させる） */
+/* ============ 版チェック（2026-07-28） ============
+   端末には速さのためページを保存しているので、こちらで直しても
+   古いものが出続けることがある。そこで ver.txt（数バイト）だけを
+   毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
+   ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
+const NN_VER='2026-12-04zk';
+/* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
+   スマホの実機でどこに時間がかかっているかを数字で出す。
+   ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
+   ・recv ＝中身を受け取り終わるまで
+   ・build＝受け取ってから組み立て終わるまで（解析・JS実行）
+   ・paint＝画面に中身が出たとき
+   結果はホーム画面の左上に出る。原因が分かったらこの仕組みごと外す。 */
+addEventListener('load',()=>{setTimeout(()=>{
+  try{
+    const n=performance.getEntriesByType('navigation')[0]; if(!n)return;
+    const fcp=performance.getEntriesByType('paint').filter(p=>p.name==='first-contentful-paint')[0];
+    const rs=performance.getEntriesByType('resource');
+    let slow=null, rkb=0, fontMs=0, fontN=0;
+    rs.forEach(r=>{ rkb+=(r.transferSize||0);
+      if(!slow||r.duration>slow.duration)slow=r;
+      if(/fonts\.(googleapis|gstatic)/.test(r.name)){fontN++; fontMs=Math.max(fontMs, Math.round(r.responseEnd));}});
+    const rec={p:(location.pathname.split('/').pop()||'index').replace('.html','').slice(0,8),
+      net:Math.round(n.responseStart), recv:Math.round(n.responseEnd),
+      build:Math.round(n.domContentLoadedEventEnd), paint:fcp?Math.round(fcp.startTime):-1,
+      load:Math.round(n.loadEventEnd), kb:Math.round((n.transferSize||0)/1024),
+      res:rs.length, rkb:Math.round(rkb/1024), fn:fontN, fms:fontMs,
+      sl:slow?((slow.name.split('/').pop()||'').slice(0,14)+':'+Math.round(slow.duration)):''};
+    const a=JSON.parse(sessionStorage.getItem('nnPerf')||'[]'); a.push(rec);
+    sessionStorage.setItem('nnPerf',JSON.stringify(a.slice(-7)));
+  }catch(_){}
+},400);});
+const NN_PAGES=['./index.html','./kirokucho_demo.html','./zumen_sekisan.html','./genba_map_v36.html','./hacchu.html',
+  './kokkosho.html','./camera.html','./library.html','./shiyo_toroku.html','./zairyo_toroku.html','./yougo.html','./common.css'];
+window.nnVerNow=NN_VER;
+(async function(){
+  try{
+    const r=await fetch('./ver.txt?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)return;
+    const v=(await r.text()).trim();
+    window.nnVerNew=v;
+    if(!v || v===NN_VER)return;
+    /* ★2026-07-28 修正：以前は保存分を消して読み直すだけだったが、
+       Safari自身が持っている一時保存（HTTPキャッシュ）は消えないため、
+       読み直しても古いページが出続けて更新が止まることがあった。
+       全ページを cache:'reload' で取り直してから読み直す。 */
+    const n=parseInt(sessionStorage.getItem('nnUpdN_'+v)||'0',10);
+    if(n>=2)return;                                   /* 失敗が続いたら止める安全弁 */
+    sessionStorage.setItem('nnUpdN_'+v,String(n+1));
+    if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }
+    /* ★2026-10-26zk 本人「最初に立ち上げたとき、メインボタンを押してから開くまでかなり重い」→ 前は 11ページ全部（約6MB）を取り直してから読み直していた。
+       今開いているページと common.css だけ取り直す（ほかのページは、開いたときに同じ仕組みでそれぞれ新しくなる） */
+    await Promise.all([location.pathname.split('/').pop()||'index.html','common.css'].map(u=>fetch('./'+u,{cache:'reload'}).catch(()=>{})));
+    location.reload();
+  }catch(_){}
+})();
+</script>
+<script>
+/* ★2026-07-28：更新が端末に届かない問題への対策
+   ・毎回「新しい版が出ていないか」を確認する（r.update()）
+   ・新しい版に切り替わったら、その場で1回だけ自動で読み込み直す
+     （＝「再読み込み2回」が不要になり、直したことが必ず反映される） */
+/* ★2026-07-28 検証：サービスワーカーを一時的に止める
+   ホーム(37KB)も現場記録帳(300KB)も、どちらもタップから約0.9秒。
+   中身の重さが10倍近く違うのに時間が同じ＝ページの組み立てではなく、
+   移動のたびにかかる「決まった待ち時間」がある、ということ。
+   iPhoneのSafariでは、この保存の仕組み（サービスワーカー）が
+   眠っていると、移動のたびに起こす時間が数百ミリ秒かかることが知られている。
+   → いったん止めて、これが原因かを確かめる。
+   NN_USE_SW を true に戻せば、オフライン対応ごと元に戻せる。 */
+const NN_USE_SW=false;
+if('serviceWorker' in navigator){
+  if(NN_USE_SW){
+    let nnReloaded=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(nnReloaded)return; nnReloaded=true; location.reload();
+    });
+    addEventListener('load',()=>{
+      navigator.serviceWorker.register('./sw.js').then(r=>{
+        try{r.update();}catch(_){}
+        if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage('nn-precache');
+      }).catch(()=>{});
+    });
+  }else{
+    /* すでに入っている分を取り除き、保存分も消す（1回だけ読み直す） */
+    addEventListener('load',async()=>{
+      try{
+        const rs=await navigator.serviceWorker.getRegistrations();
+        if(rs.length){
+          await Promise.all(rs.map(r=>r.unregister()));
+          if(window.caches){const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k)));}
+          if(!sessionStorage.getItem('nnSwOff')){ sessionStorage.setItem('nnSwOff','1'); location.reload(); }
+        }
+      }catch(_){}
+    });
+  }
+}
+</script>
+<script>
+/* ============ ナビの操作音（2026-07-28 作り直し） ============
+   ★以前は <audio> を2個ずつ用意して音源ファイル(nav_move.wav)を
+     読ませていたが、iPhoneでは音声部品の準備が重く、しかも
+     いつ終わるか読めないため、画面が出るまでの待ち時間に影響していた。
+     → 音源ファイルをやめ、その場で音を合成する方式（Web Audio）に変更。
+       ファイル読み込みゼロ・部品ゼロ・音は今までと同じ「やわらかい1音」。
+   ============================================================ */
+(function(){
+  /* ★2026-07-28 音が出たり出なかったりした原因
+     ①音の装置(AudioContext)を「ナビを最初に押したとき」に作っていた。
+       iPhoneでは作った直後は停止状態で、動き出すまでに少し時間がかかるため、
+       その1回目の音が鳴らないことがあった。
+     ②画面移動が0.09秒後に始まるので、音が長いと途中で切れていた。
+     → 装置は「画面のどこかを最初に触った時点」で作って動かしておく。
+       音は0.07秒に短くして、移動が始まる前に鳴り終わるようにする。 */
+  let AC=null, last=0;
+  function make(){
+    if(AC)return AC;
+    const C=window.AudioContext||window.webkitAudioContext; if(!C)return null;
+    try{ AC=new C(); }catch(_){ return null; }
+    /* 無音を1粒だけ鳴らして、iPhoneの音の仕組みを起こしておく */
+    try{ const b=AC.createBuffer(1,1,22050), s=AC.createBufferSource();
+         s.buffer=b; s.connect(AC.destination); s.start(0); }catch(_){}
+    return AC;
+  }
+  /* ★2026-08-26b 起こしても動かないままの装置がある（電話・他アプリへの切り替えで
+     iPhoneが音の仕組みごと止めることがあり、resume が効かない）。
+     1秒たっても動かなければ、利用者の操作の中で装置を作り直す
+     （作り直しは操作の中なら必ず動く＝§89「操作そのものの中で呼ぶ」と同じ決まり）。 */
+  let deadSince=0;
+  /* ★2026-11-29zzzw（§1581）resume()・close() は「あとで返事をする」作り。起こしてと頼んで待っている間に、1秒動かないので装置を閉じると、
+     待っていた返事が「AudioContext is closed」の失敗で返り、受け止めていないのでページのエラーになっていた（faces3・4回）。返事の失敗は静かに受け止める */
+  function ensureRunning(){
+    let c=make(); if(!c)return null;
+    if(c.state!=='running'){
+      try{ const pr=c.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){}
+      if(!deadSince) deadSince=Date.now();
+      else if(Date.now()-deadSince>1000){
+        try{ const pq=c.close(); if(pq&&pq.catch) pq.catch(function(){}); }catch(_){}
+        AC=null; deadSince=0; c=make();
+        if(c && c.state!=='running'){ try{ const pr=c.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){} }
+      }
+    } else deadSince=0;
+    return c;
+  }
+  function unlock(){ ensureRunning(); }
+  addEventListener('pointerdown',unlock,{passive:true,capture:true});
+  addEventListener('touchstart',unlock,{passive:true,capture:true});
+  /* 画面が戻ってきたときは、止まっている音の装置を起こし直す
+     （iPhoneは他のアプリに切り替えると止めることがある） */
+  function wake(){ const c=AC; if(c && c.state!=='running'){ try{ const pr=c.resume(); if(pr&&pr.catch) pr.catch(function(){}); }catch(_){} } }
+  addEventListener('pageshow', wake);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) wake(); });
+
+  /* 実際に音を出す部分。ここは「装置が動いている」ときだけ呼ぶ */
+  /* ★2026-10-27f 本人「もっとシンプルな音」→ ナビもボタンも同じ短い1音「ピッ」にそろえた */
+  function beep(c){
+    const t=c.currentTime;
+    const o=c.createOscillator(), g=c.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(1047,t);       /* ドの音（高め）を1つだけ */
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.3,t+0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.045);
+    o.connect(g).connect(c.destination);
+    o.start(t); o.stop(t+0.055);
+  }
+  /* ★2026-10-27f ボタンの音も、この「起こす・作り直す」対策入りの装置で鳴らす。
+     以前はボタンだけ対策なしの別の装置で、最初の1回やアプリ切り替えの後に鳴らなかった。
+     止まった装置への予約は動き出した瞬間に鳴る（§220）ので、状態を問わず予約する。 */
+  window.nnAC=function(){ return ensureRunning(); };
+  window.nnTapBeep=function(){ try{ const c=ensureRunning(); if(c) beep(c); }catch(_){} };
+
+  /* ★2026-07-31 「鳴ったり鳴らなかったり」の直し方
+     iPhoneは、ページを開いた直後の音の装置が「止まった状態」で始まる。
+     動き出す（resume）のは少し後なので、押してすぐ画面が変わると
+     音が鳴る前に前のページが消えてしまう＝無音になっていた。
+     そこで
+       ・鳴らせたかどうかを返す（true＝すぐ鳴った）
+       ・すぐ鳴らせなかったときは、動き出したら鳴らす（nnSoundReady で待てる）
+     ようにして、ナビ側が「音が出るのを待ってから画面を移る」ようにした。 */
+  window.nnSoundReady=null;
+  window.nnMoveSound=function(){
+    const now=Date.now(); if(now-last<160)return true; last=now;   /* 連続再生を抑える */
+    try{
+      const c=ensureRunning(); if(!c)return true;
+      if(c.state==='running'){ beep(c); return true; }
+      /* まだ動いていない：起こしてから鳴らす。ナビ側はこれを待てる */
+      window.nnSoundReady=new Promise(function(res){
+        let done=false;
+        const fin=function(){ if(done)return; done=true; res(); };
+        /* ★2026-08-26b 「起きてから鳴らす」だと、起きるのが遅い回は画面が変わって
+           鳴らずじまいだった。止まった装置への予約は動き出した瞬間に鳴るので、
+           先に鳴る予約だけ入れておく（＝鳴ったり鳴らなかったりの残りを解消）。 */
+        try{ beep(c); }catch(_){}
+        try{ const p=c.resume(); if(p&&p.then) p.then(fin, fin); else fin(); }catch(_){ fin(); }
+        setTimeout(fin, 120);      /* 起きなくても待たせすぎない */
+      });
+      return false;
+    }catch(_){ return true; }
+  };
+})();
+</script>
+<script>
+/* ============ ナビ：指を触れたまま移動できる操作（2026-07-28 改） ============
+   ・指を置いた瞬間にアイコンが光って音が鳴る
+   ・そのまま 0.09秒 指が止まっていれば、離すのを待たずに移動する（＝速い）
+   ・押したまま横へなぞると指の下のアイコンが反応し、離した先へ移動する
+   ・アイコンの外で離せば移動しない（やめられる）
+   ============================================================ */
+(function(){
+  const nav=document.getElementById('nav')||document.querySelector('nav');
+  if(!nav)return;
+  let dragging=false, cur=null;
+  const itemAt=(x,y)=>{ const el=document.elementFromPoint(x,y); return el&&el.closest?el.closest('nav .ni'):null; };
+  let lastSnd=0;
+  function focus(ni){
+    if(ni===cur)return;
+    if(!ni)return;                     /* アイコンの隙間に指がかかっても、直前の選択を保つ
+                                          （指のわずかな揺れで音が連発するのを防ぐ） */
+    if(cur)cur.classList.remove('press');
+    cur=ni; cur.classList.add('press');
+    /* 音を鳴らす。すぐ鳴らせなかったときは、移動を少しだけ待つ（下の go を参照） */
+    sndNow=true;
+    if(window.nnMoveSound)try{ sndNow=(nnMoveSound()!==false); }catch(_){}
+    /* ★先読みの fetch は削除（2026-07-28）。移動処理と取り合って遅くなっていた。 */
+  }
+  /* ★ここが「遅い」の正体だった（2026-07-28 画面録画の実測で判明）
+     以前は「指を離したとき」に初めて移動していた。画面録画を1コマずつ調べると、
+     アイコンが光ってから画面が変わるまで約0.9秒、その間まったく何も起きていない。
+     ＝ページの読み込みが遅いのではなく、指を離すまで移動を始めていなかった。
+     そこで「指を置いて 0.09秒たっても動かさなければ、離すのを待たずに移動する」
+     方式にした。なぞって選び直したい場合（指を動かした場合）は今までどおり、
+     指を離した先のアイコンへ移動する。 */
+  /* ★2026-10-28c 長押しで説明のテロップ（nn_navtip.js）を出すため、移動は「指を離したとき」に戻した。
+     光と音は今までどおり指が触れた瞬間（focus）＝押した反応はすぐ見える。0.45秒押し続けたら移動せずテロップ */
+  const TIP_MS=450;          /* この時間だけ押し続けたら「長押し」＝移動せず説明を流す */
+  const MOVE_PX=10;          /* この距離より動いたら「なぞり操作」とみなす */
+  let goTm=0, downPt=null, gone=false, tipOn=false;
+  let sndNow=true;
+  function go(t){
+    if(gone)return;
+    if(!t||t.classList.contains('on'))return;
+    const m=(t.getAttribute('onclick')||'').match(/navGo\('([^']*)'\s*,\s*'([^']*)'\)/);
+    if(!(m&&typeof navGo==='function'))return;
+    gone=true;
+    /* ★音がすぐ鳴ったときは今までどおり即移動（速さは変えない）。
+       鳴らなかったときだけ、音が出るのを最大0.16秒待ってから移動する。 */
+    if(sndNow || !window.nnSoundReady){ navGo(m[1],m[2]); return; }
+    let moved=false;
+    const jump=function(){ if(moved)return; moved=true; navGo(m[1],m[2]); };
+    try{ window.nnSoundReady.then(function(){ setTimeout(jump, 30); }); }catch(_){}
+    setTimeout(jump, 160);
+  }
+  function cancelHold(){ if(goTm){clearTimeout(goTm); goTm=0;} }
+  nav.addEventListener('pointerdown',e=>{
+    const ni=e.target.closest&&e.target.closest('.ni'); if(!ni)return;
+    dragging=true; cur=null; gone=false; downPt=[e.clientX,e.clientY]; focus(ni);
+    try{nav.setPointerCapture(e.pointerId);}catch(_){}
+    cancelHold(); tipOn=false;
+    goTm=setTimeout(()=>{ goTm=0; tipOn=true; if(window.nnNavTip&&cur) nnNavTip.show(cur); }, TIP_MS);
+  });
+  nav.addEventListener('pointermove',e=>{
+    if(!dragging)return;
+    if(downPt && Math.abs(e.clientX-downPt[0])+Math.abs(e.clientY-downPt[1])>MOVE_PX) cancelHold();
+    focus(itemAt(e.clientX,e.clientY));
+    if(tipOn&&window.nnNavTip&&cur) nnNavTip.show(cur);   /* 押したままなぞると、指の下のアイコンの説明に替わる */
+  });
+  function finish(e){
+    if(!dragging)return;
+    dragging=false; cancelHold();
+    const t=cur; if(cur){cur.classList.remove('press'); cur=null;}
+    if(tipOn){ tipOn=false; if(window.nnNavTip) nnNavTip.release(); return; }   /* 長押しのあとは移動しない */
+    go(t);
+  }
+  nav.addEventListener('pointerup',finish);
+  nav.addEventListener('pointercancel',()=>{dragging=false; cancelHold(); if(tipOn){ tipOn=false; if(window.nnNavTip) nnNavTip.release(); } if(cur){cur.classList.remove('press'); cur=null;}});
+  /* 上の処理で移動するので、通常のクリックは止める（二重に移動しないように） */
+  nav.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); },true);
+})();
+</script>
+
+<style id="nn-band">
+/* ============================================================
+   共通ヘッダー帯（2026-07-28）
+   現場記録帳と同じ帯を、ホーム以外の全ページに適用する。
+   ・斜めストライプ入りの緑グラデーション＋下辺の濃緑ライン
+   ・左端に「↩（ひとつ前に戻る）」
+   ・タイトルの右に 会社名＋そのページの一言説明
+   ※現場記録帳だけはタイトルが画像。他ページは画像が無いので文字。
+   ============================================================ */
+:root{--green-hi:#48c274; --green-edge:#124a28;}
+header{
+  /* ★色は「変数が無いページでも必ず出る」よう、すべて予備の値つきで書く。
+     var(--green-deep) が未定義だと指定ごと無効になり、帯が真っ白になるため。 */
+  background:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,.04) 0 14px, transparent 14px 28px),
+    linear-gradient(180deg, var(--green-hi,#48c274), var(--green,#2e9e58) 55%, var(--green-deep,#1c6b3c)) !important;
+  border-bottom:2px solid var(--green-edge,#124a28);
+  box-shadow:0 2px 0 rgba(0,0,0,.08);
+  display:flex !important; align-items:center; gap:10px !important;
+  padding:5px 13px !important; padding-top:calc(5px + env(safe-area-inset-top)) !important;
+  flex:none; color:#fff;
+}
+header h1{font-size:17px !important; font-weight:900 !important; letter-spacing:.04em !important;
+  text-shadow:0 1px 1px rgba(18,74,40,.55); white-space:nowrap;}
+header .hicon{font-size:19px;}
+header .hicon img{height:34px !important; vertical-align:middle;}
+header .count{margin-left:auto; font-size:12.5px !important; font-weight:700 !important;}
+/* 会社名＋一言説明（現場記録帳と同じ位置・同じ大きさ） */
+header .hco{font-size:15px; font-weight:800; line-height:1.4;
+  text-shadow:0 1px 0 rgba(0,0,0,.3); white-space:nowrap;}
+header .hco small{display:block; font-size:12px; font-weight:700; opacity:.85; letter-spacing:.01em;}
+/* 戻るボタン（現場記録帳と同じ見た目） */
+header .nn-back{padding:8px 11px !important; flex:none;}
+/* ★2026-07-28 ④ スマホの丸い四隅で帯の左右の文字が切れないよう内側へ寄せる */
+header{padding-left:calc(13px + env(safe-area-inset-left,0px)) !important;
+       padding-right:calc(13px + env(safe-area-inset-right,0px)) !important;}
+/* 帯の中のボタンは折り返さない（縦画面で帯が3段になっていた） */
+header button{white-space:nowrap;}
+@media (max-width:640px){
+  header button.new-btn{font-size:10.5px !important; padding:5px 8px !important;}
+  header .nn-back{padding:6px 9px !important;}
+}
+@media (max-width:900px){
+  header .hco{font-size:12.5px;} header .hco small{font-size:10px;}
+  header h1{font-size:15px !important;} header .hicon img{height:28px !important;}
+}
+@media (max-width:640px){
+  header .hco small{display:none;}
+  header .hco{font-size:11px;}
+}
+</style>
+
+<script>
+/* ひとつ前に戻る（現場記録帳の ↩ と同じ動き）。
+   同じサイト内から来た場合は前のページへ、直接開かれた場合はホームへ。 */
+window.nnBack=window.nnBack||function(){
+  /* 詳細を全画面で開いているときは、まず一覧へ戻る（現場記録帳と同じ順番） */
+  try{
+    const mv=document.getElementById('mainview');
+    if(mv && mv.classList.contains('show-detail')){ backToList(); return; }
+  }catch(_){}
+  try{
+    const r=document.referrer||'';
+    if(r && new URL(r).origin===location.origin && history.length>1){ history.back(); return; }
+  }catch(_){}
+  if(window.nnGoPage)nnGoPage('./index.html'); else location.href='./index.html';
+};
+</script>
+<script id="nn-btmsafe">
+/* ============================================================
+   たて画面で、下部ナビの下側が画面の外に切れるのを防ぐ（2026-07-29）
+   ------------------------------------------------------------
+   このページは「一覧モード」のとき、画面を幅980で組み立ててから
+   端末の幅に合わせて縮めて表示している。
+   iPhoneを「たて」に持つと 393px 幅なので、縮小率は約0.40。
+   このとき、画面下端のホームバー用に確保している余白も同じだけ
+   縮んでしまい、実際には5〜6px程度しか空かない。
+   その結果、ナビの下の段（カメラ・ライブラリなど）の文字が
+   ホームバーに重なって「下が見切れている」状態になっていた。
+   ここでは、縮小率のぶんだけ余白を大きくして渡し直す。
+   ・縮めずに表示している画面（倍率1）では 0 なので、見た目は今まで通り。
+   ・レイアウト（並び方・大きさ）は一切変えない。下端の余白だけを直す。
+   ============================================================ */
+(function(){
+  var MIN_REAL = 16;   /* 実際の画面で確保したい下余白（px） */
+  /* ★★2026-09-07e 指で拡大しても画面が崩れないように「組み立ての大きさ」で測る（§319）。
+     iPhoneは指で拡大すると innerWidth・innerHeight まで**いま見えている範囲**の大きさに
+     変わる（パソコンのブラウザは変わらない）。それをそのまま画面の高さ・縮小率に使うと、
+     拡大した分だけ中身が短く・小さくなり、下に何も無い帯が出る＝「ズームすると見切れる」。
+     documentElement の clientWidth/clientHeight は**拡大しても変わらない**ので、こちらで測る。 */
+  function LW(){ var d=document.documentElement; return (d&&d.clientWidth)||window.innerWidth; }
+  function LH(){ var d=document.documentElement; return (d&&d.clientHeight)||window.innerHeight; }
+  function fit(){
+    var pr = true;
+    try{ pr = matchMedia('(orientation:portrait)').matches; }catch(e){ pr = LH() > LW(); }
+    var dev = pr ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    var k = (dev > 0) ? (LW() / dev) : 1;
+    /* 縮めて表示しているときだけ効かせる（等倍のときは 0＝今まで通り） */
+    var v = (k >= 1.5) ? Math.round(MIN_REAL * k) : 0;
+    document.documentElement.style.setProperty('--nnsabmin', v + 'px');
+  }
+  fit();
+  addEventListener('resize', fit);
+  addEventListener('orientationchange', function(){ setTimeout(fit, 300); });
+  addEventListener('load', fit, {once:true});
+})();
+</script>
+<style id="nn-fillh">
+/* ============================================================
+   画面のいちばん下まで使い切る（2026-07-29）
+   ------------------------------------------------------------
+   これまでアプリの高さは 100dvh（＝画面の高さ）で指定していたが、
+   iPhoneをたてに持つと、この値が実際に見えている高さより小さくなり、
+   画面の下のほうに、何も置かれない帯（すき間）ができていた。
+   下の script で「実際に見えている高さ」を測って --nnvh に入れ、
+   それをアプリの高さに使う。
+   ※ズレが無いときは今までと同じ値になるので、見た目は変わらない。
+   ============================================================ */
+body{ height:var(--nnvh,100dvh) !important; }
+</style>
+<script id="nn-fillh-js">
+/* ============================================================
+   画面のいちばん下まで使い切る（2026-07-29）
+   ・--nnvh ＝ 実際に見えている画面の高さ
+   ・表示中の画面（一覧・ダッシュボード等）の下に余りがあれば、そのぶん伸ばす
+   　（すき間があるときだけ動くので、余りが無ければ何もしない）
+   ============================================================ */
+(function(){
+  var VIEWS = null;
+  /* ホーム画面のアイコンから起動しているか（＝全画面のアプリとして開いているか） */
+  function isStandalone(){
+    try{
+      if(navigator.standalone === true) return true;
+      return matchMedia('(display-mode: standalone)').matches
+          || matchMedia('(display-mode: fullscreen)').matches;
+    }catch(e){ return false; }
+  }
+  /* 画面のいちばん下に貼っておく、見えない1pxの目印。
+     ★iPhoneをたてに持つと、端末が申告してくる「画面の高さ」が
+       実際に見えている高さより小さいことがある（このページのように
+       画面を縮めて表示していると起きる）。その申告値をそのまま使うと、
+       画面の下のほうに何も置かれない帯（すき間）が残ってしまう。
+       目印は画面の下端に貼り付いているので、その位置を測れば
+       「本当の下端」が分かる。 */
+  var probe = null;
+  function probeBottom(){
+    if(!probe || !probe.parentNode){
+      probe = document.createElement('div');
+      probe.id = 'nnBtmProbe';
+      probe.setAttribute('style','position:fixed;left:0;bottom:0;width:1px;height:1px;'
+        + 'pointer-events:none;opacity:0;z-index:-1;');
+      (document.body || document.documentElement).appendChild(probe);
+    }
+    return probe.getBoundingClientRect().bottom;
+  }
+  /* ★★2026-09-07e 指で拡大しても画面が崩れないように「組み立ての大きさ」で測る（§319）。
+     iPhoneは指で拡大すると innerWidth・innerHeight まで**いま見えている範囲**の大きさに
+     変わる（パソコンのブラウザは変わらない）。それをそのまま画面の高さ・縮小率に使うと、
+     拡大した分だけ中身が短く・小さくなり、下に何も無い帯が出る＝「ズームすると見切れる」。
+     documentElement の clientWidth/clientHeight は**拡大しても変わらない**ので、こちらで測る。 */
+  function LW(){ var d=document.documentElement; return (d&&d.clientWidth)||window.innerWidth; }
+  function LH(){ var d=document.documentElement; return (d&&d.clientHeight)||window.innerHeight; }
+  function isZoomed(){ var vv=window.visualViewport; return !!(vv && vv.width < LW()*0.96); }
+  function pageH(){
+    var vv = window.visualViewport;
+    var h = LH();
+    /* 文字入力でキーボードが出ると visualViewport は小さくなるので、大きいほうを採る
+       （★指で拡大している間は小さくなって当たり前なので、そのときは見ない） */
+    if(vv && !isZoomed() && vv.height > h) h = vv.height;
+    /* 目印のほうが下にあれば、そちらが本当の下端。
+       ブラウザで開いているときは下のバーの分だけ縮むのが正しいので、この直しは
+       ホーム画面から起動したときだけ効かせる。あり得ない大きさは念のため採らない。 */
+    if(isStandalone()){
+      var t = probeBottom();
+      if(t > h + 1 && t < h * 3) h = t;
+      /* ★2026-08-27a ホーム画面起動＝全画面なので、画面そのもの（screen）の高さが本当の高さ。
+         申告(innerHeight)・visualViewport・目印のすべてが小さいまま嘘をつく端末があり
+         （実機スクショの実測：中身が60pt短く、その下にページの背景色が塗られていた）、
+         その場合は screen だけが正しい。
+         ・iPhoneの screen は向きに関係なく「たて向きの値」なので、よこ向きは短い方を使う
+         ・縮小して表示するページ（width=980）ではCSSのpxと合わないが、
+           そのときは h が screen よりずっと大きいので下の条件に入らない（保護） */
+      var scH = (LW() > LH()) ? Math.min(screen.width, screen.height)
+                              : Math.max(screen.width, screen.height);
+      var scW = (LW() > LH()) ? Math.max(screen.width, screen.height)
+                              : Math.min(screen.width, screen.height);
+      /* ★2026-08-27h 縮小して表示するページ（width=980）は、CSSのpxと画面のptが合わない。
+         「画面の1pt＝CSSの何px」（innerWidth÷画面の幅）を掛けて、CSSのpxに直してから比べる。
+         等倍のページでは innerWidth＝画面の幅なので倍率1＝今までと同じ。
+         （直す前は pt のまま比べていたため、縮小ページだけこの直しが一度も効かず、
+         　下に約60ptの帯が残っていた＝実機で発生） */
+      var sc = (scW > 0) ? scH * (LW() / scW) : scH;
+      if(sc > h + 1 && sc < h * 1.6) h = sc;
+    }
+    return Math.round(h);
+  }
+  /* ★2026-08-24aa 0.8秒ごとの見直しは「変わったときだけ」にする。
+     この処理は画面の高さを測り直すので、そのたびに**画面ぜんぶの置き場所の計算**が走る。
+     ・窓の大きさ ・下部ナビの出入り ・表示中の画面 ・表示倍率
+     のどれも変わっていなければ、測らずにそのまま戻る（見え方は今までどおり）。
+     中身の高さが変わったときは、呼ぶ側が fill(true) で「必ず測る」と伝える。 */
+  var _fsig='';
+  function fillSig(){
+    var vv=window.visualViewport, nav=document.getElementById('nav');
+    var s=[LW(), LH(),
+           /* ★指で拡大している間は vv の大きさが刻々と変わるので、合図には「拡大中」とだけ入れる */
+           isZoomed()?'zoom':(vv?Math.round(vv.width)+'x'+Math.round(vv.height):'-'),
+           nav?(nav.style.marginBottom+'|'+nav.style.transform+'|'+nav.className):'-',
+           window.nnPZ||1];
+    /* ★2026-08-26b ホーム画面から起動したiPhoneは、innerHeight が実際より小さい値の
+       まま変わらないことがある（§5-2）。本当の下端（目印）は起動の少し後に伸びるが、
+       申告値だけを見る合図では「変わっていない」ことになり、
+       「変わったときだけ測る」（2026-08-24ab）が一度も測り直さない
+       ＝画面の下に黒い帯が残っていた（実機で発生）。目印も合図に入れる。 */
+    if(isStandalone()) s.push(Math.round(probeBottom()));
+    if(VIEWS) for(var i=0;i<VIEWS.length;i++){
+      var e=document.getElementById(VIEWS[i]);
+      s.push(e?(e.className+'/'+(e.style.display||'')):'-');
+    }
+    return s.join(',');
+  }
+  function fill(force){
+    if(!force){ var sg=fillSig(); if(sg===_fsig) return; _fsig=sg; }
+    else _fsig=fillSig();
+    /* ★2026-08-11a パソコンで表示倍率（zoom）をかけているときは、
+       innerHeight（実画面のpx）をそのまま使うと body の高さが倍率ぶん大きくなる。
+       倍率で割って「CSSのpx」に直す。 */
+    var _z = window.nnPZ || 1;
+    var pb = pageH() / _z;
+    document.documentElement.style.setProperty('--nnvh', pb + 'px');
+    /* ★2026-08-27h 下部ナビが position:fixed のページ（国交省仕様・現場マップ）では、
+       ナビは「申告された画面の下端」に貼り付く。ホーム画面起動のiPhoneが高さを
+       実際より小さく申告したままだと（§221）、ナビの下に帯が残る＝CSSでは直せない。
+       本当の高さ（pb）との差のぶんだけ下へずらして、本当の下端に貼り直す。
+       ふつうの端末・ふつうのページでは差が0なので何も変わらない。 */
+    try{
+      var _nv=document.getElementById('nav');
+      if(_nv && getComputedStyle(_nv).position==='fixed'){
+        /* ★2026-09-13u 差は「本当の下端 − fixed の下端が実際に来る場所（目印）」で取る。
+           以前は申告された高さ（LH）との差だったため、①申告は正しいのに fixed だけ上に
+           止まる端末では押し下げが 0 で帯の下に空きが残り、②申告が小さい端末では
+           逆に押し下げ過ぎて2段目が画面の外へ出た（本人の実機）。 */
+        var _d=Math.round(pb - probeBottom()/_z);
+        _nv.style.bottom=(_d>2)? (-_d+'px') : '';
+      }
+      /* ▲（ナビを出すボタン）も fixed なので、同じ差のぶん下げる（負の margin で押し下げる） */
+      var _vt=document.getElementById('navShowTab');
+      if(_vt){ var _d2=Math.round(pb - probeBottom()/_z);
+        _vt.style.marginBottom=(_d2>2)? (-_d2+'px') : ''; }
+    }catch(_){}
+    if(_z !== 1){                      /* 倍率をかけているときは下の余白うめをしない（パソコン用） */
+      if(VIEWS) VIEWS.forEach(function(id){ var e=document.getElementById(id); if(e) e.style.minHeight=''; });
+      return;
+    }
+    if(!VIEWS) return;
+    var v = null;
+    for(var i=0;i<VIEWS.length;i++){
+      var e = document.getElementById(VIEWS[i]);
+      if(e && e.offsetParent !== null){ v = e; break; }
+    }
+    if(!v) return;
+    /* 下部ナビが場所を取っている高さ（自動で隠れているときは 0） */
+    var navOcc = 0;
+    var nav = document.getElementById('nav');
+    if(nav){
+      var ns = getComputedStyle(nav);
+      if(ns.display !== 'none' && ns.position !== 'fixed' && ns.position !== 'absolute'){
+        var mb = parseFloat(nav.style.marginBottom || '0') || 0;   /* 隠れているときは負の値 */
+        navOcc = Math.max(0, nav.offsetHeight + mb);
+      }
+    }
+    if(v.style.minHeight) v.style.minHeight = '';      /* いったん元に戻して測る */
+    var r = v.getBoundingClientRect();
+    var gap = (pb - navOcc) - r.bottom;                 /* 下に余っている高さ */
+    if(gap > 2) v.style.minHeight = Math.round(r.height + gap) + 'px';
+  }
+  fill(true);
+  addEventListener('load', function(){ fill(true); });
+  /* ★2026-08-26b 起動直後は画面の高さが何度か変わる（起動アニメ・申告の遅れ）。
+     合図が同じでも、最初だけは念のため測り直す（3回だけ・そのあとは今までどおり） */
+  [300,1200,3000].forEach(function(t){ setTimeout(function(){ fill(true); }, t); });
+  addEventListener('resize', function(){ fill(true); });
+  addEventListener('orientationchange', function(){ setTimeout(function(){ fill(true); }, 300); });
+  setInterval(fill, 800);        /* ナビの自動開閉・画面の切替に追従する */
+  window.nnFillBottom = fill;
+})();
+</script>
+
+<style id="nn-1col">
+/* ============================================================
+   スマホは「一覧が全画面 → 選ぶと詳細が全画面」（2026-07-29）
+   ------------------------------------------------------------
+   これまではスマホでも「左＝一覧／右＝詳細」の2列のままで、
+   まだ何も選んでいない右半分（画面の5割以上）が
+   「左のリストから選択してください」の空白になっていた。
+   現場記録帳と同じ「1画面ずつ切り替える」動きにそろえる。
+   ・一覧が全幅になるので、途中で切れていた工法名・規格が最後まで読める
+   ・パソコンでは今までどおり左右2列（見た目は変わらない）
+   ============================================================ */
+html[data-nnphone="1"] #resizer{display:none !important;}
+html[data-nnphone="1"] #list{flex:1 1 100% !important; max-width:none !important;}
+html[data-nnphone="1"] #detail{flex:1 1 100% !important; border-left:0 !important;}
+html[data-nnphone="1"] #mainview.show-detail #list{display:none !important;}
+html[data-nnphone="1"] #mainview:not(.show-detail) #detail{display:none !important;}
+/* 詳細のいちばん上に出る「← 一覧へ戻る」。押しやすい大きさにそろえる */
+html[data-nnphone="1"] .back-list{
+  display:inline-block !important;
+  background:linear-gradient(180deg,#5b675f,#3c4440); color:#fff;
+  border:2px solid #242a27; border-radius:9px; padding:9px 18px;
+  font-size:15px; font-weight:800; cursor:pointer; margin-bottom:10px;
+  font-family:inherit; letter-spacing:.02em;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 2px 0 #1b201d;}
+html[data-nnphone="1"] .back-list:active{transform:translateY(1px); box-shadow:inset 0 1px 0 rgba(255,255,255,.22);}
+/* 「表示◯件／全◯件」は検索欄と同じ行に置く。
+   一覧の上に帯を作ると、その帯のぶん一覧が下に押し下げられて件数が減るため。 */
+.toolbar .nncount{
+  display:inline-flex; align-items:center; margin-left:10px; white-space:nowrap;
+  font-size:12.5px; font-weight:800; color:#5b675f;}
+.toolbar .nncount b{font-size:15px; color:var(--green-deep,#1c6b3c); margin:0 2px;}
+.toolbar .nncount .all{font-weight:700; opacity:.72; margin-left:4px;}
+</style>
+<script id="nn-countbar">
+/* ============================================================
+   一覧の上に「表示◯件／全◯件」を出す（現場記録帳と同じ親切）
+   ・絞り込みチップを押したとき、何件残ったかがすぐ分かる
+   ・件数は、すでに画面に出ているグループ見出しの数を足すだけなので、
+     絞り込みの中身を知らなくても正しい数になる
+   ============================================================ */
+window.nnCountBar=function(){
+  var list=document.getElementById('list'); if(!list) return;
+  var old=list.querySelector('.nncount'); if(old) old.remove();
+  var shown=0, unit='品';
+  var heads=list.querySelectorAll('.ghead small');
+  if(heads.length){
+    Array.prototype.forEach.call(heads,function(s){
+      var m=String(s.textContent||'').match(/([\d,]+)\s*(\S*)/);
+      if(m){ shown+=parseInt(m[1].replace(/,/g,''),10)||0; if(m[2])unit=m[2]; }
+    });
+  }else{
+    shown=list.querySelectorAll('.mrow:not(.child)').length;
+  }
+  /* ★件数は検索欄と同じ行（ツールバー）の中に置く。
+     一覧の上に独立した帯を作ると、その帯のぶんだけ一覧全体が下に押し下げられ、
+     ただでさえ狭いスマホのよこ画面で見える件数が減ってしまうため。 */
+  var bar=document.getElementById('nnCountSlot');
+  if(!bar){
+    var tb=document.querySelector('.toolbar'); if(!tb) return;
+    bar=document.createElement('span'); bar.id='nnCountSlot'; bar.className='nncount';
+    var sc=tb.querySelector('.search');
+    if(sc && sc.nextSibling) tb.insertBefore(bar, sc.nextSibling); else tb.appendChild(bar);
+  }
+  if(!shown){ bar.innerHTML=''; return; }  /* 0件のときは案内文だけ出す */
+  var total=0;
+  try{ total=(view==='cat'?CATALOG.length:items.length); }catch(e){ total=0; }
+  bar.innerHTML='表示 <b>'+shown+'</b>'+unit
+    + ((total && total!==shown) ? ' <span class="all">／ 全 '+total+unit+'</span>' : '');
+};
+/* この script は一覧を組み立てる処理より後に読み込まれるため、
+   最初の1回はここから呼ぶ（2回目以降は render() の中から呼ばれる）。 */
+try{ nnCountBar(); }catch(e){}
+addEventListener('load', function(){ setTimeout(function(){ try{ nnCountBar(); }catch(e){} }, 80); });
+</script>
+
+<style id="nn-hdr-std">
+/* ============================================================
+   上ヘッダーの大きさを全ページでそろえる（2026-07-30／基準＝現場記録帳）
+   ------------------------------------------------------------
+   ★ページごとに「画面の縮み方」が違うのが原因だった。
+     現場記録帳・国交省仕様・仕様登録・材料登録は、幅980で組み立てて
+     端末の幅に合わせて約0.40倍に縮めて表示している。
+     ライブラリ・カメラ・発注・用語集・現場マップは縮めず等倍で表示している。
+     だから同じ「64px」と書いても、前者では画面上25pt・後者では64ptになり、
+     ページを移動するたびにヘッダーの厚みが2.5倍も上下していた。
+     （実測：現場記録帳45pt ／ ライブラリ・カメラ・発注・用語集・現場マップ99pt）
+
+   直し方：現場記録帳の数値に「そのページの倍率」を掛けて指定する。
+     倍率 --nnhm ＝ そのページの組み立て幅 ÷ 980（現場記録帳の組み立て幅）
+     ・幅980のページ  → 1.00（今までどおり）
+     ・等倍のページ    → 約0.40（縮めていない分だけ小さく指定する）
+   これで、どのページでも画面上は同じ大きさで表示される。
+   たて・よこを回しても自動で計算し直すので、向きが変わってもそろう。
+   ============================================================ */
+/* ★`header` だけだと、現場マップの `header#topbar`（ID付き＝より強い指定）に負ける。
+   ID付きの書き方も並べて書くこと。 */
+header, header#topbar{
+  /* ★2026-09-13u env() は実際の画面のpx。縮める倍率 --nnhm ではなく、左右と同じ --nnsaf で割り増す */
+  padding-top:calc(5px * var(--nnhm,1) + env(safe-area-inset-top,0px) * var(--nnsaf,1)) !important;
+  padding-bottom:calc(5px * var(--nnhm,1)) !important;
+  /* ★左右は「ノッチ（丸角）の逃げ」を足す。
+     よこ向きのiPhoneは左右に59ptの使えない帯ができるため、
+     これを入れないと両端のボタンが隠れて押せなくなる。
+     ★逃げの量は --nnsaf で割り増しする。env() が返す値は
+       「組み立てたときの px」なので、画面を0.40倍に縮めるページでは
+       そのまま使うと0.40倍に縮んでしまい、ノッチを避けきれない。 */
+  padding-left:calc(11px * var(--nnhm,1) + env(safe-area-inset-left,0px) * var(--nnsaf,1)) !important;
+  padding-right:calc(11px * var(--nnhm,1) + env(safe-area-inset-right,0px) * var(--nnsaf,1)) !important;
+  gap:calc(10px * var(--nnhm,1)) !important;
+}
+/* ★h1と.hiconの「文字の大きさ」も掛け算すること。
+   これを忘れると、中の画像は小さくなっても文字の行の高さが元のままで、
+   箱だけ大きく残って帯が厚くなる（実際にライブラリで18pt残った）。 */
+/* 画像がまだ無いページ（文字の見出し）が、画像の見出しと同じくらいの
+   大きさに見えるようにする。画像のページは line-height:1 なので影響なし。 */
+header h1{font-size:calc(30px * var(--nnhm,1)) !important; line-height:1 !important;}
+header h1 img{height:calc(36px * var(--nnhm,1)) !important;}
+header .hicon{font-size:calc(19px * var(--nnhm,1)) !important; line-height:1 !important;}
+header .hicon img{height:calc(34px * var(--nnhm,1)) !important;}
+header .hco{font-size:calc(15px * var(--nnhm,1)) !important;}
+header .hco small{font-size:calc(12px * var(--nnhm,1)) !important;}
+header .count{font-size:calc(10.5px * var(--nnhm,1)) !important;}
+/* ★ボタンは `header button.new-btn` と書くこと。
+   `header .new-btn` だと、各ページに元からある同じ書き方の指定に負ける。 */
+header button.new-btn, header .new-btn{
+  font-size:calc(10.5px * var(--nnhm,1)) !important;
+  padding:calc(8px * var(--nnhm,1)) calc(11px * var(--nnhm,1)) !important;
+  line-height:1.25 !important;}
+</style>
+<script id="nn-hdr-std-js">
+/* 倍率 --nnhm を計算して渡す（＝そのページの組み立て幅 ÷ 980） */
+(function(){
+  function set(){
+    try{
+      /* ★パソコンでは倍率1（＝今までどおり）にすること。
+         パソコンのブラウザは viewport の width=980 指定を無視するため、
+         画面を縮めて表示していない。ここで innerWidth/980 を掛けると
+         ヘッダーだけ1.5倍に膨らんでしまう。 */
+      var dev = Math.min(screen.width || 0, screen.height || 0);
+      var phone = dev && dev < 700;
+  /* ★★2026-09-07e 指で拡大しても画面が崩れないように「組み立ての大きさ」で測る（§319）。
+     iPhoneは指で拡大すると innerWidth・innerHeight まで**いま見えている範囲**の大きさに
+     変わる（パソコンのブラウザは変わらない）。それをそのまま画面の高さ・縮小率に使うと、
+     拡大した分だけ中身が短く・小さくなり、下に何も無い帯が出る＝「ズームすると見切れる」。
+     documentElement の clientWidth/clientHeight は**拡大しても変わらない**ので、こちらで測る。 */
+  function LW(){ var d=document.documentElement; return (d&&d.clientWidth)||window.innerWidth; }
+  function LH(){ var d=document.documentElement; return (d&&d.clientHeight)||window.innerHeight; }
+      var m = phone ? ((LW() || 980) / 980) : 1;
+      if(!(m > 0.05 && m < 4)) m = 1;              /* あり得ない値は採らない */
+      document.documentElement.style.setProperty('--nnhm', m.toFixed(4));
+      /* ノッチの逃げの割り増し（＝そのページの縮小率の逆数）。
+         いま向いている方の画面の幅で計算すること。 */
+      var pr = true;
+      try{ pr = matchMedia('(orientation:portrait)').matches; }catch(e){ pr = LH() > LW(); }
+      var scr = pr ? Math.min(screen.width||0, screen.height||0) : Math.max(screen.width||0, screen.height||0);
+      var saf = (phone && scr > 0) ? ((LW() || scr) / scr) : 1;
+      if(!(saf > 0.5 && saf < 5)) saf = 1;
+      document.documentElement.style.setProperty('--nnsaf', saf.toFixed(4));
+    }catch(e){}
+  }
+  set();
+  addEventListener('resize', set);
+  addEventListener('orientationchange', function(){ setTimeout(set, 300); });
+  addEventListener('load', set, {once:true});
+})();
+</script>
+
+
+<style id="nn-safe-x">
+/* ============================================================
+   よこ向きのとき、ノッチ（丸角）に中身が隠れないようにする（2026-07-30）
+   ★2026-08-14j 逃げは4割に（丸ごと逃げると左右あわせて140pxが空白になる。
+     スクロールする中身は4割で丸角にかからない＝§83bで実証済み。下部ナビだけ丸ごと）。
+   ------------------------------------------------------------
+   よこ向きのiPhoneは左右に59ptずつ「使えない帯」ができる。
+   ヘッダーだけでなく、表や一覧の左端・右端も同じだけ内側に寄せないと
+   1列目の文字や右端のボタンが隠れて読めない・押せない。
+   ★逃げの量は --nnsaf で割り増しする（縮小して表示するページでは
+     env() の値もそのまま縮んでしまい、避けきれないため）。
+   ※たて向きでは env() が0なので、見た目は変わらない。
+   ※このブロックは他の余白指定より後に書くこと（後に書いた方が勝つため）。
+   ============================================================ */
+@media (orientation:landscape){
+  html[data-nnphone="1"] main{
+    padding-left:calc(12px * var(--nnhm,1) + env(safe-area-inset-left,0px) * var(--nnsaf,1) * 0.42) !important;
+    padding-right:calc(12px * var(--nnhm,1) + env(safe-area-inset-right,0px) * var(--nnsaf,1) * 0.42) !important;}
+  html[data-nnphone="1"] #viewtabs,
+  html[data-nnphone="1"] .toolbar,
+  html[data-nnphone="1"] #toolbar,
+  html[data-nnphone="1"] .stbar,
+  html[data-nnphone="1"] #makerbar,
+  html[data-nnphone="1"] .searchbar,
+  html[data-nnphone="1"] .filterbar,
+  html[data-nnphone="1"] .schbar,
+  html[data-nnphone="1"] nav,
+  html[data-nnphone="1"] nav#nav{
+    padding-left:calc(10px * var(--nnhm,1) + env(safe-area-inset-left,0px) * var(--nnsaf,1) * 0.42) !important;
+    padding-right:calc(10px * var(--nnhm,1) + env(safe-area-inset-right,0px) * var(--nnsaf,1) * 0.42) !important;}
+  /* ★緑のスクロールバーはノッチの逃げを足さない（右端に寄せる）。
+     細い縦棒なので丸角には当たらず、逃げを足すと中央寄りに見えてしまう。 */
+  /* ★下部ナビだけは丸ごと逃がす（丸角・ホームバーに近いため） */
+  html[data-nnphone="1"] nav,
+  html[data-nnphone="1"] nav#nav{
+    padding-left:calc(10px * var(--nnhm,1) + env(safe-area-inset-left,0px) * var(--nnsaf,1)) !important;
+    padding-right:calc(10px * var(--nnhm,1) + env(safe-area-inset-right,0px) * var(--nnsaf,1)) !important;}
+}
+</style>
+
+<style id="nn-backimg">
+/* ============================================================
+   左上の「戻る」を画像にする（2026-07-30）
+   ------------------------------------------------------------
+   届いた絵は「丸い緑のボタン」そのものなので、
+   今までの四角い緑のボタン（背景・枠・影・余白）は消す。
+   消さないと「ボタンの中にボタン」が入って二重に見えるため。
+
+   ★大きさは倍率 --nnhm を掛ける。掛けないと、画面を0.40倍に縮めるページと
+     等倍のページで2.5倍も差が出る（ヘッダーを統一したときと同じ話）。
+     34px＝ヘッダー左のアイコンと同じ高さ。タイトル画像(36px)より小さいので
+     帯が厚くなることはない。
+
+   ★画像が読めないときは onerror が nn-backimg クラスを外すので、
+     この指定は当たらなくなり、今までの緑のボタン＋「↩」に戻る。
+   ============================================================ */
+header button.nn-back.nn-backimg{
+  position:relative;                      /* 見えない当たり判定を置くため */
+  background:none !important; border:0 !important; box-shadow:none !important;
+  padding:0 !important; margin:0 !important; line-height:0 !important;
+  flex:none; -webkit-tap-highlight-color:transparent;}
+header button.nn-back.nn-backimg img{
+  height:calc(42px * var(--nnhm,1)) !important; width:auto; display:block;
+  /* ★上下にマイナスの余白を付けて「帯の厚みの計算には34px分しか数えさせない」。
+     絵は44pxのまま上下へはみ出す。こうしないと大きくした分だけ帯が厚くなる
+     （版kで実際に約2pt厚くなり、戻すことになった）。 */
+  margin-top:calc(-3px * var(--nnhm,1)); margin-bottom:calc(-5px * var(--nnhm,1));
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
+header button.nn-back.nn-backimg:active img{transform:translateY(2px);}
+/* ★指で押しやすくするための「見えない余白」（2026-07-30k）
+   絵のまわりを外側へ広げて、少しズレて触っても反応するようにする。
+   position:absolute なので場所を取らない＝帯は厚くならないし、
+   ほかのボタンの位置もずれない。 */
+header button.nn-back.nn-backimg::after{
+  content:''; position:absolute;
+  left:calc(-14px * var(--nnhm,1)); right:calc(-8px * var(--nnhm,1));
+  top:calc(-16px * var(--nnhm,1)); bottom:calc(-8px * var(--nnhm,1));}
+  /* 下は6pxまで。下げすぎると帯のすぐ下にあるタブの上に
+     見えない板がかぶさって、タブが押せなくなる。 */
+</style>
+<style id="nn-leftnav">
+/* ★2026-08-08e パソコンのときだけ、ナビを画面の左にたてに並べる（本人の指示）
+   上から ホーム → … → いちばん下が 仕様・材料（NAV の並び順そのまま）。
+   スマホ（html[data-nnphone="1"]）は今までどおり画面下の帯のまま。
+   ★判定は「端末の短いほうが700px未満ならスマホ」（nn-phonemark）。
+     パソコンのブラウザには data-nnphone が付かないので :not() で分けている。 */
+html:not([data-nnphone="1"]){ --nnnavw:78px; }   /* ★2026-10-26r 本人「左帯を赤線の長さに・その分メインを広く」86→78px */
+html:not([data-nnphone="1"]) body{ padding-left:var(--nnnavw) !important; }
+html:not([data-nnphone="1"]) nav,
+html:not([data-nnphone="1"]) nav#nav,
+html:not([data-nnphone="1"]) body>nav{
+  position:fixed !important; left:0 !important; right:auto !important;
+  top:0 !important; bottom:0 !important;
+  width:var(--nnnavw) !important; height:auto !important; max-height:none !important;
+  flex-direction:column !important; flex-wrap:nowrap !important;
+  justify-content:flex-start !important; align-items:center !important;
+  gap:6px !important;
+  padding:10px 4px calc(10px + env(safe-area-inset-bottom,0px)) 4px !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  /* ★自動で隠れる動き（marginBottom と translateY）を打ち消す。
+     インラインの style よりCSSの !important のほうが強い。 */
+  margin:0 !important; transform:none !important;
+  border-top:none !important; border-right:2px solid #0d2a18 !important;
+  z-index:70 !important;
+}
+html:not([data-nnphone="1"]) nav::-webkit-scrollbar,
+html:not([data-nnphone="1"]) nav#nav::-webkit-scrollbar{ width:0; display:none; }
+html:not([data-nnphone="1"]) nav .ni,
+html:not([data-nnphone="1"]) nav#nav .ni{
+  margin:0 !important; padding:2px 0 !important; width:100% !important;
+}
+html:not([data-nnphone="1"]) nav .ni.hasimg,
+html:not([data-nnphone="1"]) nav#nav .ni.hasimg{ margin:0 !important; }
+html:not([data-nnphone="1"]) nav .ni .ic img,
+html:not([data-nnphone="1"]) nav#nav .ni .ic img{
+  height:auto !important; width:calc(var(--nnnavw) - 18px) !important; margin:0 auto !important;
+}
+/* 右下の▲（隠れたナビを出すボタン）はパソコンでは使わない */
+html:not([data-nnphone="1"]) #navShowTab{ display:none !important; }
+/* 画面いっぱいに広げている固定の部品を、左のナビのぶんだけ右へ寄せる */
+
+html:not([data-nnphone="1"]) #nnbar{ left:var(--nnnavw) !important; }
+
+</style>
+
+<style id="nn-pczoom">
+/* ★2026-08-11a パソコンの「表示の大きさ」をモニターに関わらずそろえる（本人の指示）
+   ------------------------------------------------------------------
+   同じ拡大100%でも、大きいモニター（横に広い）ほど1画面に入るpxが増えるので、
+   文字やボタンが相対的に小さく見える。そこで
+     倍率 ＝ 画面の横幅 ÷ 1600px（1.00〜1.60の範囲）
+   を html に zoom でかけ、どのモニターでも同じ見え方になるようにした。
+   ★スマホ（data-nnphone="1"）は今までどおり。倍率はかけない。
+   ★2026-08-11b：手動の倍率ボタンは削除（パソコンはブラウザの拡大縮小が使えるため）。 */
+</style>
+<script id="nn-pczoom-js">
+(function(){
+  if(document.documentElement.getAttribute('data-nnphone')==='1'){ window.nnPZ=1; return; }
+  var BASE=1600, MINZ=1.00, MAXZ=1.60;
+  function autoZ(){
+    var z=(window.innerWidth||1600)/BASE;
+    z=Math.round(z*20)/20;                       /* 0.05きざみ */
+    return Math.min(MAXZ, Math.max(MINZ, z));
+  }
+  function apply(){
+    var z=autoZ();
+    window.nnPZ=z;
+    document.documentElement.style.zoom = (z===1 ? '' : z);
+    document.documentElement.style.setProperty('--nnpzr', z);
+    document.documentElement.setAttribute('data-nnpz', z===1 ? 'off' : 'on');
+    try{ if(window.nnFillBottom) window.nnFillBottom(); }catch(e){}
+    try{ if(window.nnFitMapApp) window.nnFitMapApp(); }catch(e){}
+    try{ if(window.nnSecRefresh) window.nnSecRefresh(); }catch(e){}
+  }
+  apply();
+  addEventListener('resize', apply);
+})();
+</script>
+
+<style id="nn-httl">
+/* ★2026-08-16r 付箋タグの見出し（現場記録帳と同じ）＋そのすぐ下の境界線。
+   本人の指示「現場一覧のページにある、付箋タグとの境界線。これ他のページにも付与して」。
+   ★形は ::before の斜めの箱で作り、文字は本体に置く（文字はまっすぐのまま読める）。
+   ★大きさは指定しない＝各ページの h4 の文字サイズをそのまま使う（ページごとの統一を壊さない）。 */
+.panel > h4, .wr-box > h4, .dpanel > h4, .proc-card > h4{
+  position:relative; z-index:1; overflow:visible !important;
+  padding-bottom:7px !important; margin-bottom:9px !important;
+  border-bottom:2px solid #bcd3c4;
+}
+.httl{
+  position:relative !important; z-index:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:flex-start !important;
+  background:none !important; border:0 !important; border-radius:0 !important; box-shadow:none !important;
+  color:#000 !important; font-family:inherit !important; font-weight:900 !important;
+  -webkit-text-stroke:.3px #000;
+  letter-spacing:.04em !important; line-height:1 !important;
+  text-shadow:0 1px 0 rgba(255,255,255,.60) !important;
+  white-space:nowrap !important; flex:0 0 auto !important;
+  padding:9px 22px !important; margin:2px 12px 2px 10px !important;
+}
+.httl::before{
+  content:'' !important; display:block !important;
+  position:absolute; left:0; right:0; top:0; bottom:0; z-index:-1;
+  pointer-events:none;                    /* 飾りなので当たり判定に入れない */
+  transform:skewX(-19deg); border-radius:2px;
+  background:linear-gradient(180deg,
+      #a4e3bd 0%, #e6fbee 11%, #e1f9ea 36%,
+      #96e3b6 40%, #8ddfae 90%, #63c48f 100%);
+  border:2px solid #2f9e60;
+  box-shadow:2px 3px 3px rgba(50,72,60,.38);
+}
+html[data-nnphone="1"] .httl{ padding:6px 15px !important; margin:2px 9px 2px 7px !important; }
+html[data-nnphone="1"] .httl::before{ border-width:1.5px; box-shadow:1px 2px 2px rgba(50,72,60,.38); }
+html[data-nnphone="1"] .panel > h4, html[data-nnphone="1"] .wr-box > h4,
+html[data-nnphone="1"] .proc-card > h4{
+  padding-bottom:4px !important; margin-bottom:6px !important; }
+</style>
+<script id="nn-httl-js">
+/* 見出しの文字だけを span.httl で包む。
+   ★右端に置く補助の文字（.r／.cta など）は包まない＝タグの外に残す。
+   ★中身を作り直すページ（国交省仕様・ライブラリ等）があるので、
+     作り直されたら包み直す（MutationObserver・0.2秒のまとめ）。 */
+(function(){
+  var SEL='.panel > h4, .wr-box > h4, .dpanel > h4, .proc-card > h4, .notebox-h > h4';
+  var STOP=/(^|\s)(r|cta|zx|colgear|sub|hcount|tag)(\s|$)/;
+  function wrap(h){
+    if(h.getAttribute('data-nnht')==='1') return;
+    if(h.querySelector('.httl')){ h.setAttribute('data-nnht','1'); return; }
+    var kids=[].slice.call(h.childNodes);
+    var sp=document.createElement('span'); sp.className='httl';
+    for(var i=0;i<kids.length;i++){
+      var n=kids[i];
+      if(n.nodeType===1 && STOP.test(' '+String(n.className||'')+' ')) break;
+      sp.appendChild(n);
+    }
+    if(!String(sp.textContent||'').trim()){        /* 包むものが無いときは何もしない */
+      while(sp.firstChild) h.insertBefore(sp.firstChild, h.firstChild);
+      return;
+    }
+    h.insertBefore(sp, h.firstChild);
+    h.setAttribute('data-nnht','1');
+  }
+  function run(){ try{ [].forEach.call(document.querySelectorAll(SEL), wrap); }catch(e){} }
+  if(document.readyState==='loading') addEventListener('DOMContentLoaded',run); else run();
+  addEventListener('load',function(){ setTimeout(run,200); });
+  try{
+    var t=null;
+    new MutationObserver(function(){ if(t)return; t=setTimeout(function(){ t=null; run(); },200); })
+      .observe(document.body,{childList:true,subtree:true});
+  }catch(e){}
+})();
+</script>
+
+<script id="nn-trail-js">
+/* ============================================================
+   指をなぞると光がついてくる（2026-08-19b・本人の指示）
+   線を引く・頂点をつまむ等の細かい操作で「いま指がどこにあるか」が分かるようにする。
+   ・画面いっぱいの透明なキャンバスを1枚だけ用意し、指が触れている間だけ描く
+   ・座標は clientX/Y をそのまま「画面の実px」として使う（表示倍率 zoom の影響を受けない）
+   ・pointer-events:none なので、下のボタンや作図の邪魔は一切しない
+   ============================================================ */
+(function(){
+"use strict";
+var cv=null, ctx=null, pts=[], raf=null, active=false, lastT=0;
+var LIFE=420;                     /* 光が消えるまで(ms) */
+function make(){
+  if(cv)return;
+  cv=document.createElement('canvas');
+  cv.id='nnTrail';
+  cv.style.cssText='position:fixed; left:0; top:0; width:100%; height:100%;'
+    +'pointer-events:none; z-index:9997;';
+  document.body.appendChild(cv);
+  ctx=cv.getContext('2d');
+}
+function fit(){
+  var r=cv.getBoundingClientRect();
+  /* ★2026-08-26b にじむ光なので等倍で十分。2倍だと描く画素が4倍になり、
+     指を置いている間ずっとその分の仕事が挟まっていた（ラグの一因）。 */
+  var d=1;
+  var w=Math.round(r.width*d), h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; }
+  return {r:r, k:cv.width/(r.width||1)};   /* k＝画面px→キャンバスpxの倍率（＝dpr） */
+}
+function draw(){
+  if(!cv){ raf=null; return; }
+  var g=fit(), k=g.k, now=performance.now();
+  ctx.clearRect(0,0,cv.width,cv.height);
+  /* 寿命の切れた点を落とす */
+  while(pts.length && now-pts[0].t>LIFE) pts.shift();
+  if(pts.length>=2){
+    /* しっぽ：新しいほど太く明るい */
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    for(var i=1;i<pts.length;i++){
+      var a=pts[i-1], b=pts[i];
+      var age=(now-b.t)/LIFE; if(age<0)age=0; if(age>1)age=1;
+      var al=(1-age)*0.85;
+      /* ★2026-08-26b shadowBlur（にじみ）は1本ごとにぼかし計算が走って重いのでやめ、
+         「太く薄い線＋細く明るい線」の2度がきで同じ見え方にする */
+      ctx.strokeStyle='rgba(255,180,40,'+(al*0.30).toFixed(3)+')';
+      ctx.lineWidth=(7+12*(1-age))*k;
+      ctx.beginPath(); ctx.moveTo(a.x*k,a.y*k); ctx.lineTo(b.x*k,b.y*k); ctx.stroke();
+      ctx.strokeStyle='rgba(255,217,77,'+al.toFixed(3)+')';
+      ctx.lineWidth=(2.5+6*(1-age))*k;
+      ctx.beginPath(); ctx.moveTo(a.x*k,a.y*k); ctx.lineTo(b.x*k,b.y*k); ctx.stroke();
+    }
+  }
+  /* 指の先の光 */
+  if(active && pts.length){
+    var p=pts[pts.length-1];
+    var gr=ctx.createRadialGradient(p.x*k,p.y*k,0, p.x*k,p.y*k,9*k);
+    gr.addColorStop(0,'rgba(255,255,255,.95)');
+    gr.addColorStop(.45,'rgba(255,217,77,.80)');
+    gr.addColorStop(1,'rgba(255,157,30,0)');
+    ctx.fillStyle=gr;
+    ctx.beginPath(); ctx.arc(p.x*k,p.y*k,9*k,0,7); ctx.fill();
+  }
+  if(active || pts.length){ raf=requestAnimationFrame(draw); }
+  else { raf=null; ctx.clearRect(0,0,cv.width,cv.height); }
+}
+function add(e){
+  var now=performance.now();
+  if(now-lastT<8) return;          /* 詰めすぎない */
+  lastT=now;
+  pts.push({x:e.clientX, y:e.clientY, t:now});
+  if(pts.length>90) pts.shift();
+  if(!raf) raf=requestAnimationFrame(draw);
+}
+var downX=0, downY=0, movedOn=false;
+addEventListener('pointerdown',function(e){
+  if(e.pointerType==='mouse' && e.buttons===0) return;
+  /* ★2026-08-26b タップ（動かさない指）では何も描かない。
+     以前は押した瞬間から画面いっぱいのキャンバスを毎コマ描き直していて、
+     ボタンを押すたびにその仕事が挟まっていた（ラグの一因）。
+     7px以上なぞったときだけ描き始める（なぞりの光は今までどおり）。 */
+  active=true; movedOn=false; downX=e.clientX; downY=e.clientY;
+},true);
+addEventListener('pointermove',function(e){
+  if(!active)return;
+  if(!movedOn){
+    if(Math.abs(e.clientX-downX)+Math.abs(e.clientY-downY)<7) return;
+    movedOn=true; make(); pts.length=0;
+    pts.push({x:downX, y:downY, t:performance.now()});
+  }
+  add(e);
+},true);
+function end(){ active=false; movedOn=false; if(!raf&&cv&&pts.length) raf=requestAnimationFrame(draw); }
+['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+  addEventListener(ev,end,true);
+});
+})();
+</script>
+
+<script id="nn-navfit-js">
+/* 下部ナビ（緑の帯）を、中のアイコンより低くしない（2026-09-13u）
+   帯の高さを決めるCSSが複数あり、端末で勝ち負けが変わって1段ぶんの高さになると
+   2段目が切れる（本人の実機）。中身を実測して足りない分だけ min-height を足す。
+   ★余白や位置には触らない（足りているときは何もしない）。 */
+(function(){
+  function nav(){ return document.getElementById('nav') || document.querySelector('body>nav'); }
+  function fit(){
+    try{
+      var n=nav(); if(!n) return;
+      var cs=getComputedStyle(n); if(cs.display==='none') return;
+      /* スマホのグリッドはCSSで段数と安全領域を確保。旧補正を回転後に残さない。 */
+      if(cs.display==='grid'){ n.style.removeProperty('min-height'); return; }
+      var r=n.getBoundingClientRect(); if(!(r.width>r.height)) return;   /* 横長の帯のときだけ */
+      var top=1e9,bot=-1e9,k=0,list=n.querySelectorAll('.ni');
+      for(var i=0;i<list.length;i++){ var q=list[i].getBoundingClientRect(); if(q.height<2)continue;
+        k++; if(q.top<top)top=q.top; if(q.bottom>bot)bot=q.bottom; }
+      if(!k) return;
+      var need=(bot-top)+(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)
+              +(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.borderBottomWidth)||0);
+      var cur=parseFloat(n.style.minHeight)||0;
+      if(need>r.height+1 && need>8 && need<800 && Math.ceil(need)!==cur)
+        n.style.setProperty('min-height',Math.ceil(need)+'px','important');
+    }catch(e){}
+  }
+  function soon(){ try{ requestAnimationFrame(function(){ setTimeout(fit,0); }); }catch(e){ setTimeout(fit,0); } }
+  soon();
+  addEventListener('load',function(){ soon(); setTimeout(fit,400); },{once:true});
+  addEventListener('resize',soon);
+  addEventListener('orientationchange',function(){ setTimeout(fit,320); });
+  try{ var n0=nav(); if(n0) n0.addEventListener('load',soon,true); }catch(e){}
+  try{ var mo=new MutationObserver(soon), t=nav(); if(t) mo.observe(t,{childList:true,subtree:true}); }catch(e){}
+})();
+</script>
+<script id="nn-persist-js">
+/* ★2026-08-20a データ保全：ブラウザに「この保存は消さないで」と頼む。
+   頼んでおくと、端末の容量が逼迫したときに localStorage が自動削除されにくくなる
+   （iOS/Android とも対応。使えない環境では黙って何もしない）。 */
+try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(function(){}); }catch(e){}
+</script>
+<script id="nn-kaitei-js">
+/* ============================================================
+   価格改定の履歴＋価格表の一括取り込み（2026-08-20b）
+   ★メーカーの仕入価格表（実物）を見て分かったこと2つを実装した。
+     ①価格改定が激しく、1枚の表に改定列が4本ある＝「いつの単価か」が命。
+       → 単価を変えたら、前の単価を日付つきで自動で残す（m.hist）。
+     ②ああいう表はメーカーから届く＝1品ずつ手で転記するのが実態。
+       → Excelからコピーして貼るだけの一括取り込み（製品名で照合→まとめて更新）。
+   ★作りは相乗り（§73）：saveDetail を包む。本体のデータ形はそのまま
+     （m.hist を足すだけ。保存は items 丸ごとJSONなので自動で残る）。
+   ============================================================ */
+(function(){
+"use strict";
+const today=()=>{ const d=new Date(),p=n=>('0'+n).slice(-2); return d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate()); };
+const yen=v=>'¥'+Math.round(v).toLocaleString('ja-JP');
+
+/* ---------- ① 単価を変えたら履歴に残す ---------- */
+function pushHist(m, oldPrice){
+  if(!(oldPrice>0)) return;
+  m.hist=Array.isArray(m.hist)?m.hist:[];
+  const last=m.hist[m.hist.length-1];
+  if(last && last.p===oldPrice) return;          /* 同じ値を二重に積まない */
+  m.hist.push({d:today(), p:oldPrice});
+  if(m.hist.length>12) m.hist=m.hist.slice(-12); /* 直近12回まで */
+}
+const _sd=window.saveDetail;
+window.saveDetail=function(){
+  try{
+    const m = sel && (sel.type==='item' ? items.find(x=>x.id===sel.id) : items.find(x=>x.catalogId===sel.id));
+    if(m){
+      const p=parseFloat(document.getElementById('d_price').value);
+      const np=p>0?Math.round(p):null;
+      if(m.price>0 && np && np!==m.price) pushHist(m, m.price);
+    }
+  }catch(_){}
+  return _sd.apply(this,arguments);
+};
+
+/* ---------- 詳細に「価格改定」の行を出す ---------- */
+const _rd=window.renderDetail;
+window.renderDetail=function(){
+  const r=_rd.apply(this,arguments);
+  try{
+    const m = sel && sel.type==='item' ? items.find(x=>x.id===sel.id)
+            : sel ? items.find(x=>x.catalogId===sel.id) : null;
+    if(m && Array.isArray(m.hist) && m.hist.length && m.price>0){
+      const host=document.getElementById('d_conv');
+      if(host && !document.getElementById('nnHistRow')){
+        const first=m.hist[0], up=Math.round((m.price-first.p)/first.p*1000)/10;
+        const seq=m.hist.map(h=>yen(h.p)+'<small>('+h.d+')</small>').join(' → ')
+          +' → <b>'+yen(m.price)+'<small>(現在)</small></b>';
+        const d=document.createElement('div'); d.id='nnHistRow';
+        d.innerHTML='<b>価格改定</b> '+seq
+          +(isFinite(up)&&up!==0?('　<span class="'+(up>0?'up':'dn')+'">'+(up>0?'+':'')+up+'%</span>'):'');
+        host.parentNode.insertBefore(d, host.nextSibling);
+      }
+    }
+  }catch(_){}
+  return r;
+};
+
+/* ---------- ② 価格表の一括取り込み（Excelコピペ／CSV） ---------- */
+function norm(s){
+  /* 製品名の照合用：空白・全半角・大文字小文字のゆれを吸収する */
+  return String(s||'').replace(/[\s　]/g,'').replace(/[Ａ-Ｚａ-ｚ０-９]/g,
+    c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).toLowerCase();
+}
+function parsePaste(text){
+  /* 1行＝1品。「名前 (タブかカンマ) …数字…」の形。最後に出てくる数値を単価とみなす
+     （実物の価格表は改定列が並ぶ＝一番右（＝最新）の数字が現在の単価）。 */
+  const out=[];
+  String(text||'').split(/\r?\n/).forEach(line=>{
+    /* ★区切りはタブ優先。カンマ区切りのときは、先に「桁区切りのカンマ」（8,200 の類）を
+       数字にくっつけてから割る。やらないと 8,200 が 8 と 200 に割れて 200円 になる
+       （検証で実際になった）。 */
+    let cells;
+    if(line.indexOf('\t')>=0) cells=line.split('\t');
+    else cells=line.replace(/(\d),(?=\d{3}(\D|$))/g,'$1').split(',');
+    cells=cells.map(c=>c.trim()).filter(c=>c!=='');
+    if(cells.length<2) return;
+    const name=cells[0];
+    if(!name || /^製品名|^品名|^名称/.test(name)) return;   /* 見出し行は飛ばす */
+    let price=null;
+    for(let i=cells.length-1;i>=1;i--){
+      const v=parseFloat(cells[i].replace(/[¥,円\s]/g,''));
+      if(isFinite(v) && v>0){ price=Math.round(v); break; }
+    }
+    if(price!=null) out.push({name:name, price:price});
+  });
+  return out;
+}
+window.nnPriceImportOpen=function(){
+  let bg=document.getElementById('nnPimp');
+  if(bg){ bg.classList.add('open'); return; }
+  bg=document.createElement('div'); bg.className='modal-bg open'; bg.id='nnPimp';
+  bg.innerHTML='<div class="modal"><h3>価格表の一括取り込み</h3>'
+    +'<p style="font-size:12px;line-height:1.7;color:var(--ink-sub);margin-bottom:8px;">'
+    +'メーカーの価格表（Excel）から <b>製品名と単価の列をコピーして、下に貼り付け</b>てください。'
+    +'1行＝1品。数字が複数あるときは<b>一番右（最新）</b>を単価として読みます。</p>'
+    +'<textarea id="nnPimpTx" rows="8" style="width:100%;font-size:16px;font-family:inherit;'
+    +'border:1px solid var(--line);border-radius:8px;padding:8px;" '
+    +'placeholder="ポリマリットキャップ\t7,200\nガムクールFX\t14,200\n（Excelで2列を選んでコピー→ここに貼り付け）"></textarea>'
+    +'<div id="nnPimpPrev" style="margin:8px 0; max-height:38vh; overflow-y:auto;"></div>'
+    +'<div class="btns"><button class="btn-main" id="nnPimpGo" style="display:none">まとめて更新する</button>'
+    +'<button class="btn-ghost" id="nnPimpChk">照合する</button>'
+    +'<button class="cancel" onclick="document.getElementById(\'nnPimp\').classList.remove(\'open\')">閉じる</button></div></div>';
+  document.body.appendChild(bg);
+  let plan=[];
+  document.getElementById('nnPimpChk').onclick=function(){
+    const rows=parsePaste(document.getElementById('nnPimpTx').value);
+    const prev=document.getElementById('nnPimpPrev');
+    if(!rows.length){ prev.innerHTML='<div style="color:var(--warn);font-size:12.5px;">読める行がありません。「製品名（タブかカンマ）単価」の形で貼ってください。</div>'; return; }
+    /* 照合：登録済み → カタログ の順。名前のゆれは norm で吸収 */
+    const regByName={}; items.forEach(m=>{ regByName[norm(m.n)]=m; });
+    /* ★CATALOG は top-level の const。window には載らない（§47） */
+    const catByName={}; ((typeof CATALOG!=='undefined')?CATALOG:[]).forEach(c=>{ if(!catByName[norm(c.n)]) catByName[norm(c.n)]=c; });
+    plan=rows.map(r=>{
+      const k=norm(r.name);
+      const m=regByName[k];
+      if(m) return {st:(m.price===r.price?'same':'update'), name:r.name, price:r.price, old:m.price, id:m.id};
+      const c=catByName[k];
+      if(c) return {st:'new', name:r.name, price:r.price, cat:c};
+      return {st:'miss', name:r.name, price:r.price};
+    });
+    const n={update:0,same:0,new:0,miss:0}; plan.forEach(p=>n[p.st]++);
+    prev.innerHTML='<table style="width:100%;border-collapse:collapse;font-size:12px;">'
+      +'<tr><th style="text-align:left;padding:3px 6px;border-bottom:1px solid var(--line);">製品名</th>'
+      +'<th style="text-align:right;padding:3px 6px;border-bottom:1px solid var(--line);">単価</th>'
+      +'<th style="text-align:left;padding:3px 6px;border-bottom:1px solid var(--line);">判定</th></tr>'
+      +plan.map(p=>{
+        const lab=p.st==='update'?('<span style="color:#1c6b3c;font-weight:800;">更新 '+yen(p.old||0)+'→'+yen(p.price)+'</span>')
+          :p.st==='same'?'<span style="color:var(--ink-sub);">同じ（変更なし）</span>'
+          :p.st==='new'?'<span style="color:#14449c;font-weight:800;">新規登録（カタログ照合）</span>'
+          :'<span style="color:var(--warn);font-weight:800;">見つからない（名前を確認）</span>';
+        return '<tr><td style="padding:3px 6px;">'+esc(p.name)+'</td>'
+          +'<td style="padding:3px 6px;text-align:right;">'+yen(p.price)+'</td>'
+          +'<td style="padding:3px 6px;">'+lab+'</td></tr>';
+      }).join('')+'</table>'
+      +'<div style="font-size:12px;margin-top:6px;font-weight:700;">更新 '+n.update+'件／新規 '+n.new+'件／変更なし '+n.same+'件／見つからない '+n.miss+'件</div>';
+    document.getElementById('nnPimpGo').style.display=(n.update+n.new)?'inline-block':'none';
+  };
+  document.getElementById('nnPimpGo').onclick=function(){
+    let up=0, add=0;
+    plan.forEach(p=>{
+      if(p.st==='update'){
+        const m=items.find(x=>x.id===p.id); if(!m) return;
+        pushHist(m, m.price);
+        m.price=p.price; m.updatedAt=Date.now(); up++;
+      }else if(p.st==='new'){
+        const it=newItemFromCatalog(p.cat);
+        it.price=p.price; items.push(it); add++;
+      }
+    });
+    if(up+add){ save(); render(); }
+    bg.classList.remove('open');
+    toast('価格表を取り込みました：更新 '+up+'件／新規 '+add+'件（前の単価は履歴に残しています）');
+  };
+};
+
+/* ---------- データ管理モーダルに入口を足す ---------- */
+function addEntry(){
+  const modal=document.querySelector('#dataModal .modal');
+  if(!modal || document.getElementById('nnPimpEntry')) return;
+  const sec=document.createElement('div'); sec.className='sec'; sec.id='nnPimpEntry';
+  sec.innerHTML='<b>📥 価格表の一括取り込み</b>'
+    +'<p>メーカーの価格表（Excel）を貼り付けるだけで、単価をまとめて更新。前の単価は改定履歴に残ります。</p>'
+    +'<button class="btn-ghost" onclick="nnPriceImportOpen()">価格表を貼り付けて取り込む</button>';
+  const first=modal.querySelector('.sec');
+  modal.insertBefore(sec, first);
+}
+addEventListener('load',()=>{ addEntry(); setTimeout(addEntry,700); });
+})();
+</script>
+<script id="nn-catread">
+/* ============================================================
+   ★2026-09-26g カタログから読み込む（§524）
+   メーカーのカタログ（材料一覧・材料紹介・表紙）を撮る → AIが一覧にする → 人が確かめて登録。
+   ・価格／有効面積／アイコンは人が入れる（カタログに無い・写真は著作物なので取り込まない）。
+   ・写真はこの端末の中だけで使い、保存しない。
+   ・いまは AI の中継サーバーが無いので、「読み取る」は見本（アスレイヤ・ネオ vol.5 を
+     実際にAIで読んだ結果）を出す。window.NN_CATREAD_API（中継サーバーのURL）を入れると本番。
+     中継サーバーは写真を受け取り {maker, rows:[{c1,c2,n,sp,dt,ko,warn}]} を返す約束。
+   ============================================================ */
+(function(){
+"use strict";
+/* 見本：品名・規格・短い説明＝事実だけ（紹介文の丸写しはしない）。warn＝人に確かめてほしい理由 */
+const SAMPLE={maker:'東西アスファルト事業協同組合', from:'アスレイヤ・ネオ vol.5（材料一覧 P43-44）', rows:[
+ {c1:'塗膜防水',c2:'塗膜材',n:'オールコート',sp:'20kg/セット（A剤5kg/缶・B剤15kg/缶）',dt:'常温反応型改質アスファルト塗膜材（平面部用）',ko:'レイヤオール'},
+ {c1:'塗膜防水',c2:'塗膜材',n:'オールコート立上り用',sp:'20kg/セット（A剤5kg/缶・B剤15kg/缶）',dt:'常温反応型改質アスファルト塗膜材（立上り部用）',ko:'レイヤオール'},
+ {c1:'塗膜防水',c2:'塗膜材',n:'アスレイヤ減粘剤',sp:'6kg/缶',dt:'オールコート用減粘剤',ko:'レイヤオール'},
+ {c1:'塗膜防水',c2:'塗膜材',n:'アスレイヤ硬化促進剤',sp:'6kg/缶',dt:'オールコート用硬化促進剤',ko:'レイヤオール'},
+ {c1:'塗膜防水',c2:'塗膜材',n:'レイヤコート水性',sp:'17kg/缶',dt:'水性改質アスファルト塗膜材',ko:'アスレイヤ水性'},
+ {c1:'改質アスファルトシート防水',c2:'シート・テープ',n:'強力アンダーFS',sp:'1m×16m 厚さ1.0mm',dt:'粘着層付通気絶縁用改質アスファルトルーフィング',ko:'レイヤオール'},
+ {c1:'改質アスファルトシート防水',c2:'シート・テープ',n:'強力アンダーF',sp:'1m×16m 厚さ1.5mm',dt:'粘着層付改質アスファルトルーフィング',ko:'レイヤオール'},
+ {c1:'改質アスファルトシート防水',c2:'シート・テープ',n:'強力フラットA',sp:'1m×8m 厚さ1.8mm',dt:'金属箔積層繊維面材仕上げ改質アスファルトルーフィング',ko:'レイヤオール'},
+ {c1:'改質アスファルトシート防水',c2:'シート・テープ',n:'レイヤベスト',sp:'1m×20m 厚さ1.0mm',dt:'改質アスファルトシート',ko:'レイヤオール'},
+ {c1:'改質アスファルトシート防水',c2:'シート・テープ',n:'レイヤソフト',sp:'1m×20m 厚さ1.0mm',dt:'改質アスファルトシート',ko:'アスレイヤ水性',warn:'説明の文字が光で白く飛んでいた（紹介ページで補った）'},
+ {c1:'改質アスファルトシート防水',c2:'シート・テープ',n:'レイヤキャップ',sp:'1m×8m 厚さ3.0mm',dt:'砂付改質アスファルトシート',ko:'レイヤオール',warn:'説明の文字が光で白く飛んでいた（紹介ページで補った）'},
+ {c1:'改質アスファルトシート防水',c2:'シート・テープ',n:'マットFCⅡ',sp:'1,050mm×50m',dt:'立上り用補強布',ko:'レイヤオール・アスレイヤ水性'},
+ {c1:'改質アスファルトシート防水',c2:'シート・テープ',n:'ASパッチ',sp:'200mm×16m',dt:'改質アスファルト系増貼り用片面粘着テープ',ko:'レイヤオール'},
+ {c1:'各種副資材',c2:'プライマー',n:'OTプライマーA',sp:'16kg/缶',dt:'ウレタン系プライマー',ko:'レイヤオール'},
+ {c1:'各種副資材',c2:'プライマー',n:'水性プライマーAS',sp:'17kg/缶',dt:'アスファルト系水性プライマー',ko:'レイヤオール'},
+ {c1:'各種副資材',c2:'プライマー',n:'水性プライマーC',sp:'18kg/缶',dt:'アクリル系プライマー',ko:'アスレイヤ水性',warn:'工法のマークが一覧表（■）と紹介ページ（●）で違って見えた'},
+ {c1:'各種副資材',c2:'プライマー',n:'速硬化OTプライマーMブルー',sp:'8kg/缶',dt:'速乾性仲介プライマー',ko:'レイヤオール',warn:'工法のマークが一覧表（●）と紹介ページ（■）で違って見えた'},
+ {c1:'各種副資材',c2:'仕上塗料',n:'SPスーパーサーモコート',sp:'18kg/缶',dt:'高反射・高耐久 水性アクリル系厚膜保護塗料（1色）',ko:'レイヤオール'},
+ {c1:'各種副資材',c2:'仕上塗料',n:'SPファインカラー',sp:'18kg/缶',dt:'高反射 水性アクリル系保護塗料（4色）',ko:'レイヤオール'},
+ {c1:'各種副資材',c2:'仕上塗料',n:'SPトナー',sp:'1kg(600ml)/缶',dt:'保護塗料の工程管理用着色剤',ko:'レイヤオール',warn:'「1kg(600ml)」重さと量の両方が書かれている。発注単位を確かめて'},
+ {c1:'各種副資材',c2:'通気材',n:'ステンレスベーパスNⅡ',sp:'250mm×250mm×H196mm 1個/箱',dt:'平面部用 ステンレス製通気材',ko:''},
+ {c1:'各種副資材',c2:'シーリング材',n:'GCライン',sp:'330ccカート 10本/箱',dt:'変成シリコーン系シーリング材',ko:'レイヤオール・アスレイヤ水性',warn:'330cc と 850cc の2種類がある。別の材料として分けるか確かめて'}
+]};
+
+/* 規格の文字 → 発注単位・1単位の内容量・その単位（計算に使う形）。読めないときは null＝人が入れる */
+function parseSpec(sp){
+  const s=String(sp||'').normalize('NFKC').replace(/,/g,'');
+  let m=s.match(/(\d+(?:\.\d+)?)\s*kg\s*\/\s*(缶|袋|セット)/);
+  if(m) return {ou:m[2],cv:+m[1],cu:'kg'};
+  m=s.match(/(\d+(?:\.\d+)?)\s*(mm|m)\s*[×x]\s*(\d+(?:\.\d+)?)\s*m(?![m\d])/);
+  if(m){ const w=m[2]==='mm'?(+m[1])/1000:+m[1]; return {ou:'巻',cv:Math.round(w*(+m[3])*1000)/1000,cu:'㎡'}; }
+  m=s.match(/(\d+)\s*本\s*\/\s*箱/); if(m) return {ou:'箱',cv:+m[1],cu:'本'};
+  m=s.match(/(\d+)\s*個\s*\/\s*箱/); if(m) return {ou:'箱',cv:+m[1],cu:'個'};
+  return null;
+}
+window.nnCatParseSpec=parseSpec;
+
+let rows=[], maker='', from='';
+const $=id=>document.getElementById(id);
+function nrm(s){ return String(s||'').normalize('NFKC').replace(/[\s　]/g,'').toLowerCase(); }
+
+window.nnCatReadOpen=function(){
+  let bg=$('nnCatRead');
+  if(!bg){
+    bg=document.createElement('div'); bg.className='modal-bg'; bg.id='nnCatRead';
+    bg.innerHTML='<div class="modal" style="width:min(760px,96vw)"><h3>📷 カタログから読み込む</h3><div id="nnCrBody"></div></div>';
+    document.body.appendChild(bg);
+    bg.addEventListener('click',e=>{ if(e.target===bg) bg.classList.remove('open'); });
+  }
+  step1(); bg.classList.add('open');
+};
+function close(){ const b=$('nnCatRead'); if(b) b.classList.remove('open'); }
+window.nnCatReadClose=close;
+
+function step1(){
+  $('nnCrBody').innerHTML=
+    '<p class="nncr-p">メーカーのカタログの<b>表紙・材料一覧（表）・材料紹介</b>のページを撮ってください（何枚でも）。'
+    +'品名・規格・分類は自動で入ります。<b>単価・有効面積・アイコンはあとで入力</b>します。</p>'
+    +'<label class="nncr-pick"><input type="file" id="nnCrFile" accept="image/*" multiple>📷 写真を撮る／選ぶ</label>'
+    +'<div id="nnCrThumbs" class="nncr-thumbs"></div>'
+    +'<p class="nncr-note">※写真はこの端末の中だけで使い、保存しません。カタログの商品写真は材料アイコンには使いません（写真は著作物のため）。</p>'
+    +(window.NN_CATREAD_API?'':'<p class="nncr-demo">いまは<b>見本（デモ）</b>です。AIの読み取りは準備中のため、「読み取る」を押すと実際のカタログ（アスレイヤ・ネオ）をAIで読んだ結果を表示します。</p>')
+    +'<div class="btns"><button class="cancel" onclick="nnCatReadClose()">キャンセル</button>'
+    +'<button class="ok" id="nnCrGo">読み取る</button></div>';
+  const files=[];
+  $('nnCrFile').onchange=function(){
+    [].forEach.call(this.files||[],f=>{ files.push(f); const u=URL.createObjectURL(f);
+      const im=document.createElement('img'); im.src=u; im.onload=()=>URL.revokeObjectURL(u); $('nnCrThumbs').appendChild(im); });
+  };
+  $('nnCrGo').onclick=function(){ read(files); };
+}
+
+async function read(files){
+  const api=window.NN_CATREAD_API;
+  if(api){
+    if(!files.length){ toast('写真を1枚以上えらんでください'); return; }
+    $('nnCrGo').disabled=true; $('nnCrGo').textContent='読み取り中…';
+    try{
+      const fd=new FormData(); files.forEach((f,i)=>fd.append('p'+i,f));
+      const r=await fetch(api,{method:'POST',body:fd}); const d=await r.json();
+      maker=String(d.maker||''); from=String(d.from||''); rows=(Array.isArray(d.rows)?d.rows:[]).filter(x=>x&&x.n);
+    }catch(e){ toast('読み取りに失敗しました。通信を確かめてください'); $('nnCrGo').disabled=false; $('nnCrGo').textContent='読み取る'; return; }
+  }else{
+    maker=SAMPLE.maker; from=SAMPLE.from; rows=JSON.parse(JSON.stringify(SAMPLE.rows));
+  }
+  const have={}; (typeof items!=='undefined'?items:[]).forEach(m=>{ have[nrm(m.n)+'|'+nrm(m.sp)]=1; });
+  rows.forEach(r=>{ r.dup=!!have[nrm(r.n)+'|'+nrm(r.sp)]; r.on=!r.dup; r.u=parseSpec(r.sp); });
+  step2();
+}
+
+function step2(){
+  const nW=rows.filter(r=>r.warn||!r.u).length;
+  $('nnCrBody').innerHTML=
+    '<div class="nncr-head"><label>メーカー名</label><input id="nnCrMaker" value="'+esc(maker)+'">'
+    +'<small>読み取り元：'+esc(from||'撮った写真')+'</small></div>'
+    +'<p class="nncr-p"><b>'+rows.length+'品</b>を読み取りました。'
+    +(nW?'<span class="nncr-wtag">黄色の'+nW+'品</span>は読み取りがあいまいです。写真と見比べて直してください。':'')
+    +'チェックを外した行は登録しません。</p>'
+    +'<div class="nncr-tbl"><table><thead><tr><th><input type="checkbox" id="nnCrAll" checked></th><th>品名</th><th>規格</th><th>分類</th><th>発注単位・内容量</th><th>工法</th></tr></thead><tbody>'
+    +rows.map((r,i)=>{
+      const u=r.u, why=r.dup?'登録済み（同じ品名・規格）':(r.warn||(!u?'規格から内容量が読めない。発注単位と内容量を入れて':''));
+      return '<tr class="'+(r.dup?'dup':((r.warn||!u)?'warn':''))+'">'
+        +'<td><input type="checkbox" data-i="'+i+'" class="nncr-on"'+(r.on?' checked':'')+'></td>'
+        +'<td><input data-i="'+i+'" data-k="n" value="'+esc(r.n)+'"><div class="nncr-dt">'+esc(r.dt||'')+'</div>'
+        +(why?'<div class="nncr-why">⚠ '+esc(why)+'</div>':'')+'</td>'
+        +'<td><input data-i="'+i+'" data-k="sp" value="'+esc(r.sp)+'"></td>'
+        +'<td class="nncr-c">'+esc(r.c2||'')+'</td>'
+        +'<td class="nncr-u">'+(u?esc(u.cv+u.cu+'／'+u.ou):'<span class="nncr-q">？</span>')+'</td>'
+        +'<td class="nncr-c">'+esc(r.ko||'')+'</td></tr>';
+    }).join('')+'</tbody></table></div>'
+    +'<div class="btns"><button class="cancel" onclick="nnCatReadOpen()">撮り直す</button>'
+    +'<button class="ok" id="nnCrReg">チェックした材料を登録</button></div>';
+  $('nnCrAll').onchange=function(){ const v=this.checked; rows.forEach(r=>{ if(!r.dup) r.on=v; }); step2(); };
+  [].forEach.call(document.querySelectorAll('#nnCrBody .nncr-on'),c=>c.onchange=function(){ rows[+this.dataset.i].on=this.checked; });
+  [].forEach.call(document.querySelectorAll('#nnCrBody input[data-k]'),c=>c.onchange=function(){
+    const r=rows[+this.dataset.i]; r[this.dataset.k]=this.value.trim(); if(this.dataset.k==='sp'){ r.u=parseSpec(r.sp); step2(); } });
+  $('nnCrMaker').onchange=function(){ maker=this.value.trim(); };
+  $('nnCrReg').onclick=register;
+}
+
+function register(){
+  const mk=($('nnCrMaker').value||'').trim()||'（メーカー未設定）';
+  const C1=(typeof C1_LIST!=='undefined')?C1_LIST:[];
+  let n=0;
+  rows.forEach(r=>{ if(!r.on||!r.n) return; const u=r.u||{ou:'個',cv:1,cu:'個'};
+    items.push({id:uid(),catalogId:null,maker:mk,n:r.n,s:r.n,
+      c1:C1.indexOf(r.c1)>=0?r.c1:'各種副資材',c2:r.c2||'その他',sp:r.sp||'―',dt:r.dt||'',j:'',pk:r.sp||'',cl:'',pr:'標準品',
+      us:'',bk:r.ko?('適用工法：'+r.ko):'',pg:'',ou:u.ou,cv:u.cv,cu:u.cu,price:null,
+      memo:'カタログから読み込み',src:'catalog',createdAt:Date.now(),updatedAt:Date.now()});
+    n++; });
+  if(!n){ toast('登録する材料にチェックを入れてください'); return; }
+  save(); close();
+  try{ showViewKeepSel('mine'); }catch(_){ render(); }
+  toast(n+'品を登録しました。単価はあとで入力（⚙データ→価格表の貼り付けでまとめて入れられます）');
+}
+})();
+</script>
+<style id="nn-catread-css">
+#nnCatRead .nncr-p{font-size:12.5px; line-height:1.7; color:var(--ink); margin:2px 0 8px;}
+#nnCatRead .nncr-note{font-size:11px; color:var(--ink-sub); margin:8px 0 0;}
+#nnCatRead .nncr-demo{font-size:12px; background:#fff3c4; border:1.5px solid #d9a400; border-radius:6px; padding:6px 9px; margin:8px 0 0;}
+#nnCatRead .nncr-pick{display:inline-block; cursor:pointer; font-size:14px; font-weight:700; color:#fff; padding:9px 16px;
+  background:linear-gradient(180deg,var(--green-hi),var(--green)); border:2px solid var(--green-edge); border-radius:8px; box-shadow:0 3px 0 var(--green-edge);}
+#nnCatRead .nncr-pick input{display:none;}
+#nnCatRead .nncr-thumbs{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}
+#nnCatRead .nncr-thumbs img{width:72px; height:72px; object-fit:cover; border:1.5px solid var(--line); border-radius:5px;}
+#nnCatRead .nncr-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;}
+#nnCatRead .nncr-head label{margin:0; white-space:nowrap;}
+#nnCatRead .nncr-head input{flex:1; min-width:180px;}
+#nnCatRead .nncr-head small{font-size:11px; color:var(--ink-sub); width:100%;}
+#nnCatRead .nncr-wtag{background:#fff3c4; border:1px solid #d9a400; border-radius:4px; padding:0 5px; font-weight:700; margin:0 3px;}
+#nnCatRead .nncr-tbl{max-height:52vh; overflow:auto; border:1.5px solid var(--line); border-radius:6px;}
+#nnCatRead table{width:100%; border-collapse:collapse; font-size:12px;}
+#nnCatRead th{position:sticky; top:0; background:#eef2ec; text-align:left; padding:4px 5px; border-bottom:1.5px solid var(--line); white-space:nowrap; z-index:1;}
+#nnCatRead td{padding:4px 5px; border-bottom:1px solid var(--line); vertical-align:top;}
+#nnCatRead td input[data-k]{padding:3px 6px; font-size:13px; min-width:120px;}
+#nnCatRead td input[type=checkbox],#nnCatRead th input[type=checkbox]{width:18px; height:18px; box-shadow:none;}
+#nnCatRead tr.warn td{background:#fff3c4;}
+#nnCatRead tr.dup td{background:#eee; color:#888;}
+#nnCatRead .nncr-dt{font-size:10.5px; color:var(--ink-sub); margin-top:2px;}
+#nnCatRead .nncr-why{font-size:11px; color:#8a5a00; font-weight:700; margin-top:2px;}
+#nnCatRead .nncr-u,#nnCatRead .nncr-c{white-space:nowrap; font-size:11.5px;}
+#nnCatRead .nncr-q{color:var(--warn); font-weight:800;}
+</style>
+<style id="nn-kaitei">
+#nnHistRow{margin-top:7px; font-size:12px; line-height:1.9; color:var(--ink,#22301f);}
+#nnHistRow b{display:inline-block; background:#eef2ec; border:1px solid var(--line,#d7ded3);
+  border-radius:5px; padding:1px 7px; font-size:11px; margin-right:6px; color:var(--green-deep,#1c6b3c);}
+#nnHistRow small{font-size:10px; color:var(--ink-sub,#5b6b5e); margin-left:1px;}
+#nnHistRow .up{color:#c22014; font-weight:800;}
+#nnHistRow .dn{color:#14449c; font-weight:800;}
+</style>
+
+<style id="nn-httl-img">
+/* ============================================================
+   ★2026-08-30g 見出しの平行四辺形を、本人がパワポで作ったフレームの画像に差し替えた（§256）
+   ------------------------------------------------------------
+   ・形 ＝ icons/httl_frame.png を**3分割（border-image）**で使う。
+     左の斜めの端／右の斜めの端 は伸びず、**まん中だけ**が伸びる。
+     ＝どんな長さの見出しでも、端の傾き（26.8度）と濃い緑の三角が1画素も崩れない。
+     ★右の端を 500px と広く取ってあるのは、濃い緑の三角（左端 x=925）を
+       まるごと「伸びない側」に入れるため。ここを狭くすると三角の角度が変わる。
+   ・文字 ＝ Noto Sans JP Black（見出しに出る文字だけに絞った 52KB）。
+     ★本人がパワポで使った HGP創英角ゴシックUB は Office 専用で、iPhone に無く、
+       許諾上ウェブにも載せられない。いちばん近い無料（SIL OFL）の書体に置き換えた。
+     ★font-display:swap ＝ 読み終わるまでは端末の書体で出るので、
+       表示が1msも遅れない（2026-07-28 の速度の決着を守る）。
+   ・色は本人の絵の実測：文字 #502126／フチ 白／枠 #502126（8px＝高さの3.1%）
+   ============================================================ */
+@font-face{
+  font-family:'NNHead';
+  src:url('./fonts/notosansjp-black.woff2') format('woff2');  /* 版名は nn-httl-img-js が付け直す（§66） */
+  font-weight:400 900; font-style:normal; font-display:swap;
+}
+.httl{
+  font-family:'NNHead','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif !important;
+  font-weight:900 !important;
+  color:#502126 !important;
+  /* 白いフチ。paint-order で**外側**に付く（付けないと字の中に食い込んで細く見える） */
+  -webkit-text-stroke:1px #fff !important;
+  paint-order:stroke fill;
+  text-shadow:none !important;
+  letter-spacing:.02em !important;
+}
+/* 平行四辺形の本体＝本人の画像。CSSで描いていた地・枠・影は全部やめる */
+.httl::before{
+  transform:none !important;
+  background:none !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  /* ★em は「その要素の font-size」が基準。現場記録帳には昔の「●」印の指定
+     （.httl::before{font-size:9px}）が残っていて、そのままでは端の幅が半分になる。
+     見出しの文字の大きさを基準にしたいので、必ず inherit を書くこと。 */
+  font-size:inherit !important;
+  border-style:solid !important;
+  border-color:transparent !important;
+  border-width:0 4.4em 0 1.35em !important;
+  border-image:var(--nnhttl, url('./icons/httl_frame.png')) 0 500 0 150 fill / 0 4.4em 0 1.35em / 0 stretch !important;
+}
+html[data-nnphone="1"] .httl{ -webkit-text-stroke-width:.8px !important; }
+/* イラストは平行四辺形の内側に。左端は斜めなので、少し右へ寄せないと枠からはみ出す */
+
+
+</style>
+<script id="nn-httl-img-js">
+/* ★同じ名前で絵を差し替えたときのために、URLに版名を付ける（§66の罠）。
+   JSが動かなくてもCSS側の予備（版名なしのURL）で出る。 */
+(function(){ try{
+  var v=(typeof NN_VER!=='undefined'&&NN_VER)?('?v='+NN_VER):'';
+  document.documentElement.style.setProperty('--nnhttl',"url('./icons/httl_frame.png"+v+"')");
+  /* ★2026-08-31b 書体も同じ名前のまま中身を差し替える（文字を足したとき）。
+     版名を付けた @font-face を後ろから足して、古い書体が使われ続けるのを防ぐ。 */
+  if(v){ var st=document.createElement('style');
+    st.textContent="@font-face{font-family:'NNHead';src:url('./fonts/notosansjp-black.woff2"+v
+      +"') format('woff2');font-weight:400 900;font-style:normal;font-display:swap;}";
+    document.head.appendChild(st); }
+}catch(_){}})();
+</script>
+
+<script src="./nn_ask.js?v=2026-10-31za"></script>
+<style id="nn-phone-zoom">
+/* ★2026-09-25e スマホ表示（端末の幅のまま組む）でも1.8倍がかかり、全部が大きすぎた（本人「なんか、でかくね？」）。一覧表示のときだけにする */
+/* ★2026-09-23aj スマホたて画面：このページは幅980の画面を縮めて出すので、一覧・詳細の文字が画面上で約5pxしかなかった
+   （上の見出しボタンだけ大きい）。たて画面のときだけ、一覧・詳細・絞り込みの帯・入力窓をまとめて1.8倍にする。
+   横向き・パソコンは今までどおり。 */
+@media (orientation:portrait){
+  html[data-nnphone="1"]:not([data-nnvm="mobile"]) #list,
+  html[data-nnphone="1"]:not([data-nnvm="mobile"]) #detail{zoom:1.8;}
+  html[data-nnphone="1"]:not([data-nnvm="mobile"]) #viewtabs,
+  html[data-nnphone="1"]:not([data-nnvm="mobile"]) #makerbar,
+  html[data-nnphone="1"]:not([data-nnvm="mobile"]) body > .toolbar{zoom:1.6;}
+  html[data-nnphone="1"]:not([data-nnvm="mobile"]) .modal-bg .modal{zoom:1.7; max-width:calc(100vw / 1.7 - 12px);}
+}
+</style>
+<style id="nn-navedge">
+/* ============================================================
+   選択中のナビが画面の端で切れていた（2026-09-07・§320）
+   ------------------------------------------------------------
+   選ばれているボタンは 1.25倍に大きくなる（§11）。
+   大きくなるぶんは左右へ均等に広がるので、**端のボタンだけ画面の外へ出て切れる**。
+   実測：たて向き 2.2px／パソコン（左のたて帯・幅86px）5.5px。
+   場所は1pxも動かさずに直したいので、**倍率だけ帯に収まる値に下げる**。
+   （1.25→1.18／PCは 1.25→1.10。見た目の「選ばれている感じ」は変わらない）
+   ============================================================ */
+nav .ni.hasimg.on, nav#nav .ni.hasimg.on{transform:scale(1.18) !important;}
+nav .ni.hasimg.on:hover, nav#nav .ni.hasimg.on:hover{transform:scale(1.18) !important;}
+html:not([data-nnphone="1"]) nav .ni.hasimg.on,
+html:not([data-nnphone="1"]) nav#nav .ni.hasimg.on{transform:scale(1.10) !important;}
+html:not([data-nnphone="1"]) nav .ni.hasimg.on:hover,
+html:not([data-nnphone="1"]) nav#nav .ni.hasimg.on:hover{transform:scale(1.10) !important;}
+</style>
+
+<link rel="stylesheet" href="./phone_portrait.css?v=2026-09-25b">
+<script id="nn-listpad-js">
+/* ★§1672 スマホ（たて・よこ）で、材料一覧をいちばん下までめくっても、最後の材料が下のナビ（ホーム〜仕様・材料）に隠れて押せなかった。
+   一覧の下端がナビにかぶるぶんだけ、一覧の中に下の余白を足す。このページは画面を縮めて出す（zoom もある）ので、
+   画面上の px（getBoundingClientRect）を一覧の中の px（offsetHeight 基準）に直してから使う（§61）。 */
+(function(){
+  if(document.documentElement.getAttribute('data-nnphone')!=='1') return;
+  function fit(){
+    try{
+      var L=document.getElementById('list'), N=document.getElementById('nav'); if(!L||!N||!L.offsetHeight) return;
+      var a=L.getBoundingClientRect(), n=N.getBoundingClientRect();
+      /* ナビの絵は帯の上へはみ出して描かれる（家の屋根など）ので、いちばん上に出ている絵の上端で測る */
+      var top=n.top; Array.prototype.forEach.call(N.querySelectorAll('img'),function(e){ var r=e.getBoundingClientRect(); if(r.height&&r.top<top) top=r.top; }); n={height:n.height,top:top};
+      if(!n.height||n.top>=a.bottom){ if(L.style.paddingBottom) L.style.paddingBottom=''; return; }
+      var k=a.height/L.offsetHeight||1, pb=Math.ceil((a.bottom-n.top+8)/k)+'px';
+      if(L.style.paddingBottom!==pb) L.style.paddingBottom=pb;
+    }catch(_){}
+  }
+  addEventListener('resize',function(){ setTimeout(fit,300); }); addEventListener('orientationchange',function(){ setTimeout(fit,500); });
+  addEventListener('load',function(){ fit(); setTimeout(fit,800); setTimeout(fit,2000); });
+  setInterval(fit,1500);
+})();
+</script>
+</body>
+</html>
+
+<script src="./table_resize.js?v=2026-09-25b"></script>
+
+<script src="./table_layout.js?v=2026-10-24ze"></script>
+
+<script src="./compact_buttons.js?v=2026-11-28g"></script>
+<script src="./nn_numpad.js?v=2026-09-30q"></script>
+<script src="./kou_hq.js?v=2026-11-17j"></script>
+<script src="./nn_select.js?v=2026-11-23p"></script>
+<script src="./nn_scrolllock.js?v=2026-11-02zg"></script>
+<script src="./nn_master.js?v=2026-09-29i"></script>
+<style id="nn-zrhead-1116d">/* ★2026-11-16d 巡回：iPad縦（幅810px）で見出しが2段に折れ、2段目の「＋新規材料登録」「カタログ読込」に見出しの絵（下へはみ出す作り）が重なっていた
+   → 1000px未満は、2段目のボタンを絵の右（左から約190px）から始める */
+@media (max-width:999px){ html:not([data-nnphone="1"]) body > header > .hco{display:none !important;}
+  html:not([data-nnphone="1"]) body#zz, html:not([data-nnphone="1"]):not(#x) body > header:not(#x) > button.new-btn.new-btn[onclick^="nnCatReadOpen"]{margin-left:190px !important;} }
+/* スマホ：見出しの絵（下へはみ出す作り）の下の端が2段目の「データ」「新規材料登録」にかかっていた → 2段目のボタンを少し下げる */
+html:root[data-nnphone="1"]:not(#x) body header:is(header,#topbar):not(#x) > button.new-btn.nn-compact:not(.nn-back){margin-top:8px !important;}
+</style>
+<style id="nn-zy-table">
+/* ★2026-11-23zy 一覧を枠線つきの表に・右の詳細を1画面に（本人「左の枠、表にしたほうがいい。枠線を設けて」「荷姿の欄が見切れている。2〜3行にしてでも表内に」「右側はスクロールする必要はない。右画面で材料詳細が全部完結できるように」）。PCだけ（スマホは今までどおり）。
+   ・一覧：マスごとに たての線・行ごとに よこの線。行のすき間（gap）をやめて、マスの内側の余白にする（線がつながる）。
+     列＝［絵 52px］［材料名（残り）］［規格・荷姿 180px（★zz 150→180。実測：3行で切れる行 55 → 30／475行）］［状態 92px］［単価 112px］。材料名と規格・荷姿は「…」で切らずに折り返す（規格・荷姿は3行まで。全部は title）。
+     規格と荷姿は両方出す（今までは規格があると荷姿が出なかった）。▶は絵の左に重ねて置く（列がずれない）。子の行は名前を1段下げる。
+   ・詳細：幅が 640px 以上あれば2列（左＝仕様情報・製品区分とイラスト／右＝単価と発注単位・仕入先ごとの単価）。下の空き 78px をやめる。
+     見出しの注記（※…）は平行四辺形の外へ出して、せまい列では折り返す。仕入先の行の日付は字を 12px にして切れないように。 */
+html:not([data-nnphone="1"]) .mrow, html:not([data-nnphone="1"]) .mhead{gap:0; padding:0; align-items:stretch; border-bottom:1px solid #b3beae; position:relative;}
+html:not([data-nnphone="1"]) .mhead{position:sticky; border-bottom:2px solid #8fa08a; background:#f1f5ea;}
+/* ★2026-11-23zzb 見出しの行（材料名／規格・荷姿／状態／単価）がスクロールすると消えた（本人「下にスクロールしても表示されるように」）。
+   原因：見出しの行も分類の帯（.ghead）も「上にはり付く・top:0」で、帯のほうが手前（z-index 5 > 3）＝帯が見出しを隠していた。
+   → 見出しの行の高さを 22px に決めて手前（z-index 6）へ。分類の帯は、そのすぐ下（top:22px）にはり付く */
+html:not([data-nnphone="1"]) .mhead{z-index:6; height:22px; box-sizing:border-box;}
+html:not([data-nnphone="1"]) #list .mhead ~ .ghead{top:22px;}
+html:not([data-nnphone="1"]) .mrow.child{padding-left:0;}
+html:not([data-nnphone="1"]) .mrow .caret{position:absolute; left:1px; top:calc(50% - 7px); width:11px; text-align:center;}
+html:not([data-nnphone="1"]) .mrow .lic{margin:0 4px 0 12px; align-self:center;}
+html:not([data-nnphone="1"]) .mhead .h-ic{width:52px;}
+html:not([data-nnphone="1"]) .mrow > .badge{flex:0 0 100px; align-self:center; margin:0 0 0 4px; box-sizing:border-box; text-align:center; overflow:hidden; text-overflow:ellipsis;}
+html:not([data-nnphone="1"]) .mrow > .badge + .lic{margin-left:4px;}
+html:not([data-nnphone="1"]) .mrow .nm, html:not([data-nnphone="1"]) .mhead .h-nm{flex:1 1 0; min-width:6em; display:flex; align-items:center; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.25; padding:2px 6px; border-left:1px solid #c6cfc0; box-sizing:border-box;}
+html:not([data-nnphone="1"]) .mrow.child .nm{flex:1 1 0; padding-left:18px;}
+html:not([data-nnphone="1"]) .mrow .sp, html:not([data-nnphone="1"]) .mhead .h-sp{flex:0 0 180px; min-width:0; display:flex; align-items:center; white-space:normal; overflow:hidden; text-overflow:clip; line-height:1.25; padding:2px 6px; border-left:1px solid #c6cfc0; box-sizing:border-box;}
+html:not([data-nnphone="1"]) .mrow .sp .spi{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; min-width:0;}
+html:not([data-nnphone="1"]) .mrow .right, html:not([data-nnphone="1"]) .mhead .h-r{gap:0; margin-left:0; flex:none; align-items:stretch;}
+html:not([data-nnphone="1"]) .mrow .right .rc, html:not([data-nnphone="1"]) .mhead .h-r span{border-left:1px solid #c6cfc0; padding:2px 5px; box-sizing:border-box; display:inline-flex; align-items:center;}
+html:not([data-nnphone="1"]) .mrow .right .rc.tg, html:not([data-nnphone="1"]) .mhead .h-tg{width:92px; min-width:0;}
+html:not([data-nnphone="1"]) .mrow .right .rc.tg{white-space:normal; flex-wrap:wrap; gap:2px 3px; overflow:hidden;}
+html:not([data-nnphone="1"]) .mrow .right .rc.pr, html:not([data-nnphone="1"]) .mhead .h-pr{width:112px;}
+/* ★2026-11-23zzj 見出しの行：「単価」の字も、ほかの列と同じ左寄せに（本人「単価の文字の配置がおかしい。他と同じように左側に」）。金額そのものは右寄せのまま（桁がそろう）。
+   色：うすい緑（分類の帯と同じで見分けにくい）→ 現場記録帳の表の見出しと同じ 濃い緑＋白い字（本人「うすい緑色を別の色に」）。マスの線は白の半透明 */
+html:not([data-nnphone="1"]) .mhead .h-pr{justify-content:flex-start; text-align:left;}
+html:not([data-nnphone="1"]) .mhead{background:var(--green-deep); color:#fff; border-bottom:2px solid #124a29;}
+html:not([data-nnphone="1"]) .mhead .h-nm, html:not([data-nnphone="1"]) .mhead .h-sp, html:not([data-nnphone="1"]) .mhead .h-r span{border-left-color:rgba(255,255,255,.4);}
+@container (max-width:520px){
+  html:not([data-nnphone="1"]) .mrow .sp, html:not([data-nnphone="1"]) .mhead .h-sp{display:none;}
+}
+html[data-nnphone="1"] .mrow .sp br{display:none;}
+/* 詳細 */
+html:not([data-nnphone="1"]) #detail{container-type:inline-size;}
+html:not([data-nnphone="1"]) #detail .dbody{padding-bottom:8px !important;}
+@container (min-width:640px){
+  html:not([data-nnphone="1"]) #detail .dcols{display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:0 8px; align-items:start;}
+}
+#detail .panel > h4 .sub{font-weight:700; color:var(--ink-sub); font-size:11px; letter-spacing:0; min-width:0; white-space:normal; line-height:1.25;}
+/* ★2026-11-23zza 日付が「2026/11/」で切れる：字を12pxにしても効かなかった（入力欄の字は別の決まりで16px）。本当の原因はカレンダーの印の幅。
+   印を欄の全面に透明で重ねる（欄のどこを押してもカレンダーが開く）＋幅 116 → 124px。実測：日付の字 109px */
+/* ★2026-11-23zzc 詳細の並びを組みかえ（本人「材料画像、材料名、材料情報が右側上段、中段に製品区分とイラスト、その下に単価と発注単位」「仕様情報という文言がおかしい→材料情報」）。
+   上段（.dtop・見出しの中）＝左：絵と材料名と札／右：材料情報。中段＝製品区分とイラスト（横いっぱい）。下段（.dcols）＝左：単価と発注単位／右：仕入先ごとの単価（横に並べて1画面に収める）。
+   幅が 640px より下とスマホは、今までどおり上から順に1列 */
+@container (min-width:640px){
+  /* ★2026-11-23zzd 材料情報を材料名のすぐ右へ（本人「材料名称のすぐ右にちゃんと材料情報が来るように」）：左の列を 5:7 の決まった幅でなく、絵＋材料名の幅ぴったりに（長い名前は45%まで・そこで折り返す）。
+     札の行（.meta）は列の幅を決める計算に入れない（width:0＋min-width:100%＝決まった幅の中で折り返す）。入れると札が1行に並ぶ幅まで列が広がって、名前と材料情報の間があく */
+  html:not([data-nnphone="1"]) #detail .dtop{display:grid; grid-template-columns:fit-content(45%) minmax(0,1fr); gap:0 14px; align-items:start;}
+  /* ★zze 本人の画面では札が1行に並んで列が広がっていた（width:0＋min-width:100% は環境で効き方がちがう）→ contain:inline-size（中身の幅を列の計算に入れない、という正式な指定）に */
+  html:not([data-nnphone="1"]) #detail .dtop .dhl .meta{contain:inline-size;}
+}
+#detail .dtop > .panel{margin-top:4px;}
+/* ★2026-11-23zzi 詳細の見出し（平行四辺形の中の字）を 11.5 → 13.5px（本人「項目の文字だから、もう少し大きく」）。平行四辺形の形・色は変えない（字に合わせて伸びるだけ）。PCだけ */
+html:not([data-nnphone="1"]) #detail .panel > h4 .httl{font-size:13.5px;}
+/* ★2026-11-23zzh 絞り込み（大分類別〜並び順）の開くメニューを、現場記録帳の選択肢（工事種別など）と同じ見た目に（本人「丸みを帯びてる感じにはしないで」）。
+   記録帳のは端末の標準の選択肢＝白い四角・角は立てる・うすい線の枠・行の間の線なし・選んでいる行は黄色＋左に「✓」。それに合わせる。
+   配置（PC）：検索の枠のすぐ右にボタン、右はしに「表示◯品」（本人「選択ボタンを検索枠の右に。表示〇〇品を今の中分類〜登録状態あたりの位置に」）。
+   ボタンが左へ来たので、メニューはボタンの左はしにそろえて開く（右はしそろえだと左へはみ出す） */
+.chip .menu{border:1px solid #8f9891; border-radius:0; padding:2px 0; box-shadow:0 3px 10px rgba(0,0,0,.28);}
+.chip .menu div{position:relative; padding:5px 18px 5px 30px; font-weight:500; border-bottom:0;}
+.chip .menu div:hover{background:#eef1ec;}
+.chip .menu div.sel, .chip .menu div.sel:hover{background:#ffe566; color:var(--ink); text-shadow:none;}
+.chip .menu div.sel::before{content:"✓"; position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:12px; font-weight:700;}
+html:not([data-nnphone="1"]) .toolbar .search{order:1;}
+html:not([data-nnphone="1"]) .toolbar .chips{order:2; margin-left:4px;}
+html:not([data-nnphone="1"]) .toolbar #nnCountSlot{order:3; margin-left:auto;}
+html:not([data-nnphone="1"]) .chip .menu{left:0; right:auto;}
+/* ★2026-11-23zzd 詳細の枠の角の丸みを小さく（本人「丸みを帯びすぎている。もう少し緩和して」）：8px → 3px。見出しの帯の上の角も合わせる */
+#detail .panel{border-radius:3px !important;}
+#detail .panel > h4{border-radius:2px 2px 0 0 !important;}
+/* ★2026-11-23zze 詳細（PC）の字を小さく・並びを整える（本人「右画面、文字が無駄にでかい。もう少し抑えて」「レイアウトもっと見やすいように自由に変更して。平行四辺形のフレームとデザインは変更しないで」）。
+   実測（直す前）：入力欄 16px（iPhone が勝手に拡大しないための全体の決まり。PC では要らない）・製品区分の行 14px・材料情報 13px・材料名 16.5px。
+   → PC だけ：入力欄 13〜14px・高さ 30 → 27px、製品区分の行 12.5px、材料情報 12px、材料名 15px。スマホは 16px のまま（拡大防止を守る）。
+   下段は 5:7 → 半分ずつ（字が小さくなって仕入先の行が入る）。平行四辺形（.httl）には手を入れていない */
+html:not([data-nnphone="1"]) #detail .dhead h2{font-size:15px;}
+html:not([data-nnphone="1"]) #detail .kv{font-size:12px; grid-template-columns:84px 1fr; gap:2px 8px;}
+html:not([data-nnphone="1"]) #detail .kv dd{line-height:1.45;}
+html:not([data-nnphone="1"]) #detail .kbrow label{font-size:12.5px !important;}
+html:not([data-nnphone="1"]) #detail .kbrow select{font-size:12.5px !important; height:28px !important;}
+html:not([data-nnphone="1"]) #detail .kbrow .nnmi-btn{font-size:12.5px !important;}
+html:not([data-nnphone="1"]) #detail .price-line .yen{font-size:13px;}
+html:not([data-nnphone="1"]) #detail .price-line input{font-size:14px !important; width:104px !important; height:27px !important;}
+html:not([data-nnphone="1"]) #detail .price-line .per{font-size:12.5px;}
+html:not([data-nnphone="1"]) #detail .conv{font-size:11.5px;}
+html:not([data-nnphone="1"]) #detail .conv b{font-size:13px;}
+html:not([data-nnphone="1"]) #detail .qty-line{font-size:12px;}
+html:not([data-nnphone="1"]) #detail .qty-line input, html:not([data-nnphone="1"]) #detail .qty-line select{font-size:13px !important; height:27px !important;}
+html:not([data-nnphone="1"]) #detail .qty-line .why{font-size:11px;}
+html:not([data-nnphone="1"]) #detail .memo-line input{font-size:12.5px !important; height:27px !important;}
+html:not([data-nnphone="1"]) #detail .actrow .btn-ok, html:not([data-nnphone="1"]) #detail .actrow .btn-ghost, html:not([data-nnphone="1"]) #detail .actrow .btn-del{font-size:12.5px;}
+html:not([data-nnphone="1"]) #detail .suprow .supp{flex:0 0 70px; width:70px;}
+/* 日付の欄の幅は、うしろにある同じ強さの指定（zza）が勝つので、そちらで決める（★zzf ここに書いた 104px は効かず、仕入先の名前の欄が 67px まで細くなっていた） */
+html:not([data-nnphone="1"]) #detail .suprow .supd{position:relative; flex:0 0 106px; width:106px; padding-right:4px;}   /* ★zzf 字が 16 → 13px になったので 124 → 106px（日付の字 実測89px） */
+html:not([data-nnphone="1"]) #detail .suprow .supd::-webkit-calendar-picker-indicator{position:absolute; left:0; top:0; right:0; bottom:0; width:auto; height:auto; margin:0; padding:0; opacity:0; cursor:pointer;}
+</style>
+<style id="nn-detail-tight">
+/* ★2026-09-30e 材料の詳細：見出しの平行四辺形の上下と枠の高さの余白を詰める（§560・本人「高さはギチギチに。無駄な余白いらない」）。
+   実測（直す前）：見出しの帯53px のうち平行四辺形34px（文字11.5px）・見出し→中身10px・中身→枠の下10px。
+   平行四辺形の形（画像の斜め・三角）は border-image のまま（高さに合わせて伸び縮みするだけ）。詳細（#detail）だけ。 */
+#detail .panel{padding:5px 11px 6px !important; margin-bottom:6px !important;}
+#detail .panel > h4{margin:-5px -11px 5px !important; padding:1px 11px 1px !important;}
+#detail .panel .httl{padding:5px 20px !important; margin:1px 12px 1px 10px !important;}
+html[data-nnphone="1"] #detail .panel .httl{padding:4px 14px !important; margin:1px 9px 1px 7px !important;}
+#detail .dhead{padding-top:6px !important;}
+#detail .dbody{padding-top:6px !important;}
+#detail .kbrow{padding:0 2px !important;}
+/* ★2026-09-30q 単価の欄が大きすぎる・高さの余白（本人「金額の枠がデカすぎる」「余白は悪」§570）。
+   金額 145×33 → 118×30。テンキーの緑の枠（.nnpad-on）と自前のオレンジの輪が二重になっていたので、輪は出さない。行の上の空き 8→5px */
+#detail .price-line{gap:6px !important;}
+#detail .price-line input{width:118px !important; height:30px !important; padding:0 8px !important; border-radius:4px !important;}
+#detail .price-line input.nnpad-on{box-shadow:none !important;}
+#detail .qty-line{margin-top:5px !important;}
+#detail .qty-line input,#detail .qty-line select{height:30px !important; padding-top:0 !important; padding-bottom:0 !important; border-radius:4px !important;}
+#detail .memo-line{margin-top:5px !important;}
+#detail .memo-line input{height:30px !important; padding-top:0 !important; padding-bottom:0 !important; border-radius:4px !important;}
+#detail .actrow{margin-top:6px !important;}
+#detail .conv{margin-top:3px !important;}
+#detail .kbrow{gap:6px 12px !important;}
+#detail .kbrow select{height:32px !important; min-height:0 !important; padding-top:0 !important; padding-bottom:0 !important;}
+#detail .kbrow .nnmi-btn{min-height:0 !important; padding:2px 10px 2px 2px !important;}
+#detail .kbrow .hint,#detail .actrow .hint{font-size:11px !important; line-height:1.3 !important; margin:0 !important;}
+</style>
