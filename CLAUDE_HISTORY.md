@@ -25701,3 +25701,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   ★文字のボタンを `flex:1 1 0`（同じ幅に分ける）のままにすると、「📑 提案書」だけ 54px に収まらず文字が切れた → `flex:1 1 auto`（中身の幅から伸び縮み）。
 - 2段にはしない（本人「2行にしなくてよいのに2行にしない」）。iPhone13・横向きは変えない。
 - 検査：`_check/kropsfit1.js`（6つが画面内・押せる・文字切れなし・1段。直す前は たてSE が★NG）。
+
+### 1695. ライブラリ（スマホ）：「◯件 / 全◯件」だけで1行使っていた → 検索欄の右へ（2026-12-05e・本人「高さの余白を詰める」）
+- `#nnLibBar` は折り返しの横並び（検索欄・件数・絞り込み）。検索欄の箱が `flex:1 1 auto`（中身＝入力欄100%の幅が基準）なので行いっぱいに広がり、件数が次の行へ落ちていた。
+- `html[data-nnphone="1"] body #nnLibBar > .box.box{flex:1 1 0; min-width:0}` ＋ 件数は `flex:none; white-space:nowrap`。
+  ★もとの `html[data-nnphone="1"] #nnLibBar .box{flex:1 1 auto !important}`（2077行目あたり）と同じ強さだと、後ろにある方が勝つ → body と .box.box で強くした。
+- たてSE 検索の帯 101→71px。iPhone13・横向きも 71px。
+- 検査：`_check/libcount1.js`（直す前は たてSE が★NG）。libdetail1・libreg1 も通る。
