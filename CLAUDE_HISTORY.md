@@ -26163,3 +26163,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - `nnEntryPick('dim')` の頭で分ける（押した指の操作の中で `click()` するので iPhone でも開く）。
 - 検査：`sunpo1.js` ②をスマホ＝「選ぶ画面なし・osPick が1回押される・capture なし」に（直す前★NG）。
   ほかの検査の `document.getElementById('osChoose').style...` は、スマホでは選ぶ画面が作られないので `if(w0)` 付きに。
+
+### 1757. 寸法の線：両端の直角の線を短く（2026-12-06w）
+- 本人「直線の両端にある直角の線、もうちょっと短くできる？」。`drawDims` の `tk=lw*5` → `lw*3`（片側。画面 8→約5px・書き出しも同じ割合）。
+- 検査 `_check/sunpo_tick.js`（書き出しを画素で測る。JPEG のにじみで短めに出るので、測った値で前＝4・後＝2.2前後。直す前★NG）。
+- 本人の質問「指と打点をずらしたが、最初の打点がどこになるかわかりにくい」→ 案を返した（触った瞬間は照準だけ出して始点を決めない、など）。返事待ち。
