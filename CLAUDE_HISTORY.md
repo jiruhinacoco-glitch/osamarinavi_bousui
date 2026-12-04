@@ -26224,3 +26224,4 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 下の欄の切り替えは「🎤 声で数字入力：ON/OFF」に短く（スマホ横の幅164pxで言葉の途中で折れていた）。
 - 検査 `_check/sunpo_mic.js` に ⑥小数点・単位 ⑦単位ボタン＋1.5 ⑧縦で窓がはみ出さない ⑨横で窓が写真の枠に収まる、を追加。
   `sunpo2` ③は inputmode=decimal に、`sunpo_col` ②⑥は細い線に合わせて判定を直した（製品が正しくテストが古い）。
+- ※2026-12-04 本人が iPhone 実機で確認：声で小数点も入った（§1761 で「実機で確認が要る」と書いた音声認識は iPhone でも動く）。
