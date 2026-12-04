@@ -1,4 +1,4 @@
-/* ★§1748 寸法写真作成（スマホ）：本人「写真がレイアウトの半分しかないのは操作性悪い」「納まりナビ専用の数字入れを削除、デフォルトの数字入れに」
+/* ★§1748・§1749 寸法写真作成（スマホ）：本人「写真がレイアウトの半分しかないのは操作性悪い」「納まりナビ専用の数字入れを削除、デフォルトの数字入れに」
    ①スマホたて：写真の欄が画面の高さの 70% 以上（直す前は約50%） ②線を引いたあと数字の欄を押しても専用の数字パッド（#nnNumpad）が出ない
    ③数字の欄は端末の標準キーボード（inputmode=numeric のまま・none にされない） ④入れた数字で確定できる
    使い方: node _check/sunpo2.js [camera.html の代わり]  SHOT=/path/x.png で画面写し */
@@ -16,6 +16,13 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   const e1=await p.evaluate(()=>{ const r=document.getElementById('osPh').getBoundingClientRect(), H=document.documentElement.clientHeight, q=document.getElementById('osPn').getBoundingClientRect(); return {ph:Math.round(r.height), H, ratio:+(r.height/H).toFixed(2), pnBottom:Math.round(q.bottom)}; });
   ok('①スマホたて：写真の欄が画面の高さの70%以上・下の欄が画面内', e1.ratio>=0.70&&e1.pnBottom<=e1.H+1, e1);
   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_1写真.png')});
+  /* ★§1749 案内の帯（上の文字と枠）は出さない・道具ボタンは小さく（幅40px以下・縦に重ならない・写真の欄の中） */
+  const e5=await p.evaluate(()=>{ const n=document.getElementById('osNow'); const ph=document.getElementById('osPh').getBoundingClientRect();
+    const bs=[...document.querySelectorAll('#osTl button')].filter(x=>x.offsetParent).map(x=>x.getBoundingClientRect());
+    let over=0; for(let i=1;i<bs.length;i++) if(bs[i].top<bs[i-1].bottom-0.5) over++;
+    return {now:getComputedStyle(n).display, n:bs.length, w:Math.max(...bs.map(r=>Math.round(r.width))), h:Math.max(...bs.map(r=>Math.round(r.height))), over, inPh:bs.every(r=>r.top>=ph.top&&r.bottom<=ph.bottom)}; });
+  ok('⑤案内の帯（寸法：指でなぞる…）が出ない', e5.now==='none', e5);
+  ok('⑥道具ボタンが小さい（幅・高さ44px未満）・重ならない・写真の欄の中', e5.n===5&&e5.w<44&&e5.h<44&&!e5.over&&e5.inPh, e5);
   const scr=async(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H); return {x:r.left+(r.width-S.W*s)/2+x*s, y:r.top+(r.height-S.H*s)/2+y*s}; },[x,y]);
   const a=await scr(180,380), c=await scr(300,380); await p.mouse.move(a.x,a.y); await p.mouse.down(); await p.mouse.move(c.x,c.y,{steps:8}); await p.mouse.up(); await p.waitForTimeout(200);
   await p.tap('#osDimV').catch(()=>{}); await p.waitForTimeout(400);

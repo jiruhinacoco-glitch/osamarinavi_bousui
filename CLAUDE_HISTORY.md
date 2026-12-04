@@ -26103,3 +26103,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 数字の欄 `#osDimV` に `data-nopad`（`nn_numpad.js` が対象外にする印）＝`inputmode=numeric` のまま端末の数字キーボード。
   §1747 の change→`dimOk()`（キーボードを閉じたら確定）・`DELT`（線を消す優先）はそのまま残す（標準キーボードを閉じたときも同じ動きになる）。
 - 検査 `_check/sunpo2.js`（直す前は①②③★NG）。`sunpo1`・`osdim1` も通る。
+
+### 1749. 寸法写真作成（スマホ）：上の案内の帯を消す・道具ボタンを小さく（2026-12-06n）
+- 本人「アイフォンの仕様？で上が曇っているので上の文字と文字枠不要」「戻るとか拡大とかのボタンデカすぎ」。
+- スマホ＋`#osv.dimonly` だけ：`#osNow`（「寸法：指でなぞる→数字を入れる（いま◯本）」）を出さない。数字を入れる窓（`#osDimSh`）は別物なので出る。
+- 道具ボタン `#osv .tl button` を 52→40px（絵 30→22px・字 10→9px・すき間 8→5px）。スマホよこの §1746 の 44px 指定より強い（`.dimonly` の分だけ詳しい）ので縦横とも 40px。
+- 納まり資料作成・PC は今までどおり。検査 `_check/sunpo2.js` に⑤⑥を追加（直す前は★NG）。
