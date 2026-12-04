@@ -18,9 +18,11 @@ const geo=(sh,okId,delId)=>{ const R=id=>document.getElementById(id).getBounding
    const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(); for(let i=0;i<12;i++){ const z=document.getElementById('osZo'); if(!z||z.disabled) break; z.click(); } const F=nnOsFit(); return {x:r.left+F.x+x*F.s, y:r.top+F.y+y*F.s}; },[x,y]);
    await scr(0,0); const A=await scr(400,300), B=await scr(1200,300); await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(400);
    const G=await p.evaluate(`(${geo})('osDimSh','osDimOk','osDimDel')`);
-   ok(nm+' ①確定が窓の右はし・左どなりと30px以上あく', G.on&&G.right<=12&&G.left>=(nm==='PC'?16:30), G);
-   const PCm=nm==='PC', mh=PCm?26:44, mf=PCm?12:16, mr=PCm?5:6;   /* ★§1784 PCは本人の指示で窓ごと約6割に（確定も小さくなる。となりのボタンよりは大きい） */
+   ok(nm+' ①確定が窓の右はし・左どなりと30px以上あく', G.on&&G.right<=12&&G.left>=(nm==='PC'?16:20), G);
+   const PCm=nm==='PC', mh=PCm?26:32, mf=PCm?12:14, mr=PCm?5:6;   /* ★§1787 スマホの窓も約7割に（確定 46→34px） */   /* ★§1784 PCは本人の指示で窓ごと約6割に（確定も小さくなる。となりのボタンよりは大きい） */
    ok(nm+' ②確定が大きい（スマホ：高さ44px以上・文字16px以上／PC：26px・12px以上）・角が丸い', G.h>=mh&&G.fs>=mf&&G.rad>=mr, {h:G.h,fs:G.fs,rad:G.rad});
+   if(nm==='スマホ縦'){ const zp=await p.evaluate(()=>{ const r=document.getElementById('osDimSh').getBoundingClientRect(), u=document.querySelector('#osDimSh [data-un]').getBoundingClientRect(), v=document.getElementById('osDimV'); return {w:Math.round(r.width),h:Math.round(r.height),bh:Math.round(u.height),fs:parseFloat(getComputedStyle(v).fontSize)}; });
+     ok('スマホ縦 ⑦寸法の窓が小さい（高さ140px以下。前は173）・ボタンは22px以上・入力欄の文字は16px以上（iPhoneが拡大しない）', zp.h<=140&&zp.bh>=22&&zp.fs>=16&&G.h>zp.bh, zp); }
    if(PCm){ const z=await p.evaluate(()=>{ const r=document.getElementById('osDimSh').getBoundingClientRect(), u=document.querySelector('#osDimSh [data-un]').getBoundingClientRect(); return {w:Math.round(r.width),h:Math.round(r.height),bh:Math.round(u.height)}; });
      ok('PC ⑥寸法の窓が小さい（幅300px・高さ115px以下。前は423×173）・確定は単位のボタンより大きい', z.w<=300&&z.h<=115&&G.h>z.bh, z); }
    ok(nm+' ③「線を消す」が確定の真下に重ならない', G.ovl<=0, G.ovl);
@@ -29,7 +31,7 @@ const geo=(sh,okId,delId)=>{ const R=id=>document.getElementById(id).getBounding
    await p.fill('#osDimV','86'); await p.press('#osDimV','Enter'); await p.waitForTimeout(600);
    await p.evaluate(()=>document.getElementById('osTxt').click()); const T=await scr(800,900); await p.mouse.click(T.x,T.y); await p.waitForTimeout(400);
    const H=await p.evaluate(`(${geo})('osTxtSh','osTxtOk','osTxtDel')`);
-   ok(nm+' ⑤文字の窓も同じ（右はし・大きい・丸い・消すと重ならない・はみ出さない）', H.on&&H.right<=12&&H.left>=(PCm?16:30)&&H.h>=mh&&H.rad>=mr&&H.ovl<=0&&H.out<=0, H);
+   ok(nm+' ⑤文字の窓も同じ（右はし・大きい・丸い・消すと重ならない・はみ出さない）', H.on&&H.right<=12&&H.left>=(PCm?16:20)&&H.h>=mh&&H.rad>=mr&&H.ovl<=0&&H.out<=0, H);
    if(SHOT) await p.screenshot({path:SHOT.replace('.png','_'+nm+'_t.png')});
    await p.close(); }
  }catch(e){ ok('例外なし',false,e.message); }
