@@ -1,0 +1,33 @@
+/* ★§1748 寸法写真作成（スマホ）：本人「写真がレイアウトの半分しかないのは操作性悪い」「納まりナビ専用の数字入れを削除、デフォルトの数字入れに」
+   ①スマホたて：写真の欄が画面の高さの 70% 以上（直す前は約50%） ②線を引いたあと数字の欄を押しても専用の数字パッド（#nnNumpad）が出ない
+   ③数字の欄は端末の標準キーボード（inputmode=numeric のまま・none にされない） ④入れた数字で確定できる
+   使い方: node _check/sunpo2.js [camera.html の代わり]  SHOT=/path/x.png で画面写し */
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+const FILE=process.argv[2]||'camera.html', SHOT=process.env.SHOT||'';
+let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?'  '+JSON.stringify(x).slice(0,220):'')); if(!c)NG++;};
+(async()=>{
+ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+ try{
+  const p=await b.newPage({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+  await p.goto('http://localhost:8899/'+FILE); await p.waitForTimeout(1500);
+  await p.evaluate(()=>{ nnEntryPick('dim'); document.getElementById('osChoose').style.display='none'; });
+  const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=480; c.height=640; const g=c.getContext('2d'); g.fillStyle='#55607a'; g.fillRect(0,0,480,640); g.fillStyle='#eee'; g.fillRect(180,200,120,160); return c.toDataURL('image/jpeg',0.9); });
+  await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img&&document.getElementById('osv').classList.contains('on'),null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(400);
+  const e1=await p.evaluate(()=>{ const r=document.getElementById('osPh').getBoundingClientRect(), H=document.documentElement.clientHeight, q=document.getElementById('osPn').getBoundingClientRect(); return {ph:Math.round(r.height), H, ratio:+(r.height/H).toFixed(2), pnBottom:Math.round(q.bottom)}; });
+  ok('①スマホたて：写真の欄が画面の高さの70%以上・下の欄が画面内', e1.ratio>=0.70&&e1.pnBottom<=e1.H+1, e1);
+  if(SHOT) await p.screenshot({path:SHOT.replace('.png','_1写真.png')});
+  const scr=async(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H); return {x:r.left+(r.width-S.W*s)/2+x*s, y:r.top+(r.height-S.H*s)/2+y*s}; },[x,y]);
+  const a=await scr(180,380), c=await scr(300,380); await p.mouse.move(a.x,a.y); await p.mouse.down(); await p.mouse.move(c.x,c.y,{steps:8}); await p.mouse.up(); await p.waitForTimeout(200);
+  await p.tap('#osDimV').catch(()=>{}); await p.waitForTimeout(400);
+  const e2=await p.evaluate(()=>{ const n=document.getElementById('nnNumpad'); const v=document.getElementById('osDimV'); return {sh:document.getElementById('osDimSh').classList.contains('on'), pad:!!n&&n.classList.contains('open'), im:v.getAttribute('inputmode'), focus:document.activeElement===v}; });
+  ok('②数字の欄を押しても専用の数字パッドが出ない', e2.sh&&!e2.pad, e2);
+  ok('③端末の標準キーボード（inputmode=numeric・欄にカーソル）', e2.im==='numeric'&&e2.focus, e2);
+  if(SHOT) await p.screenshot({path:SHOT.replace('.png','_2数字.png')});
+  await p.keyboard.type('1500'); await p.evaluate(()=>document.getElementById('osDimOk').click()); await p.waitForTimeout(200);
+  const e4=await p.evaluate(()=>({v:nnOsState().dims.map(d=>d.v), sh:document.getElementById('osDimSh').classList.contains('on')}));
+  ok('④入れた数字（1500）で確定・窓が閉じる', e4.v.length===1&&e4.v[0]===1500&&!e4.sh, e4);
+  if(SHOT) await p.screenshot({path:SHOT.replace('.png','_3確定.png')});
+  await p.close();
+ }catch(e){ ok('例外なし',false,e.message); }
+ await b.close(); console.log(NG?'★NG '+NG+' 件':'全部 ○'); process.exit(NG?1:0);
+})();

@@ -26095,3 +26095,11 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - スマホは数字を全ページ共通の数字パッド（`nn_numpad.js`）で入れる。パッドの「✓確定」は change を出して blur するだけで、寸法の窓が開いたままだった
   → スマホだけ change の 350ms 後に `dimOk()`。パッドが出たまま「線を消す」を押すと先に change が来るので、pointerdown の印 `DELT` で消す方を優先。
 - 検査 `_check/sunpo1.js`（直す前は★NG）・`_check/osdim1.js` も通る。
+
+### 1748. 寸法写真作成（スマホ）：写真を大きく・数字は端末の標準キーボード（2026-12-06m）
+- 本人「この画面で写真画面がレイアウトの半分しかないのは操作性悪い」「下の標準じゃない納まりナビ専用の数字入れも削除。デフォルトの数字入れにして」。
+- 原因：スマホたての下の欄（`#osv .pn`）が `flex:0 0 46%` 固定。寸法写真作成（`#osv.dimonly`）は材料の一覧を隠すので、ボタンの下が空白のまま。
+  → スマホたて＋`dimonly` だけ `.pn{flex:0 0 auto}`（ボタンの高さだけ）。写真の欄 54%→87%。納まり資料作成・スマホよこ・PC は今までどおり。
+- 数字の欄 `#osDimV` に `data-nopad`（`nn_numpad.js` が対象外にする印）＝`inputmode=numeric` のまま端末の数字キーボード。
+  §1747 の change→`dimOk()`（キーボードを閉じたら確定）・`DELT`（線を消す優先）はそのまま残す（標準キーボードを閉じたときも同じ動きになる）。
+- 検査 `_check/sunpo2.js`（直す前は①②③★NG）。`sunpo1`・`osdim1` も通る。
