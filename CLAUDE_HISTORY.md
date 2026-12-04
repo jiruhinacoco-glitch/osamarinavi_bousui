@@ -26085,3 +26085,13 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 道具が7個になりスマホ横で上下にはみ出した → `@media (orientation:landscape)` でスマホだけボタン 52→44px・すき間 8→4px。
 - 検査 `_check/osdim1.js`（直す前は★NG）。⑦の赤判定は JPEG のにじみで (181,77,78) になるので「r>150 かつ r−g,r−b>60」。
 - `_check/osamari.js` は直す前から5件★NG（ペンが最初から入っていた頃の検査・今回と無関係）。
+
+### 1747. カメラの入口に「寸法写真作成」（スマホ・PC）（2026-12-06k）
+- 本人「このカメラ機能に寸法写真作成を作って。スマホ版にも」。§1746 の寸法を、材料なしで使う入口。
+- 入口の2枚目に看板「寸法写真作成」（文字はオレンジ `c-orange`）。絵 `icons/doc_sunpo_s.png`（PIL で作成：写真に赤い寸法 400／1500＋定規）→ `sw.js` ASSETS に追加。
+- 押す＝`nnEntryPick('dim')`（`MODE='dim'`）→ 選ぶ窓の題名「寸法の写真」→ 撮る／選ぶ → 同じ納まり写真の画面を `#osv.dimonly` で開き、すぐ `dimMode(true)`。
+  描画・寸法の入り切り・材料の一覧・実行・高さ・既存写真は隠す。帯の「寸法を終わる」も出さない。送るファイル名は `寸法写真_日時.jpg`。
+- 「納まり資料作成」（`nnEntryPick()`）は `MODE='os'` で今までどおり（`dimonly` を外す・寸法は空）。
+- スマホは数字を全ページ共通の数字パッド（`nn_numpad.js`）で入れる。パッドの「✓確定」は change を出して blur するだけで、寸法の窓が開いたままだった
+  → スマホだけ change の 350ms 後に `dimOk()`。パッドが出たまま「線を消す」を押すと先に change が来るので、pointerdown の印 `DELT` で消す方を優先。
+- 検査 `_check/sunpo1.js`（直す前は★NG）・`_check/osdim1.js` も通る。
