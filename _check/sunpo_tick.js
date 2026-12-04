@@ -14,9 +14,9 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.evaluate(()=>{ const S=nnOsState(); S.dims.push({a:{x:300,y:700},b:{x:1100,y:700},v:500}); });
   /* 書き出し：x=300 の縦の線の赤い画素の上下の長さ（片側＝(全体−線の太さ)/2 ではなく、全体/2 を線の太さで割る） */
   const ex=await p.evaluate(()=>new Promise(res=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const g=c.getContext('2d'); g.drawImage(im,0,0);
-    const lw=Math.max(2,Math.round(1400/700)); let top=9e9,bot=-1; for(let y=600;y<800;y++){ const d=g.getImageData(299,y,3,1).data; let red=false; for(let i=0;i<12;i+=4) if(d[i]>180&&d[i+1]<110&&d[i+2]<110) red=true; if(red){ top=Math.min(top,y); bot=Math.max(bot,y); } }
+    const lw=Math.max(2,Math.round(1400/700)); let top=9e9,bot=-1; for(let y=600;y<800;y++){ const d=g.getImageData(297,y,7,1).data; let t=0; for(let i=0;i<28;i+=4) t+=Math.max(0,Math.min(1,(d[i]-d[i+1])/210)); const red=t>0.5;   /* §1758 線が細くなったので赤の濃さの合計で見る */ if(red){ top=Math.min(top,y); bot=Math.max(bot,y); } }
     res({half:(bot-top+1)/2, lw, k:+(((bot-top+1)/2)/lw).toFixed(2)}); }; im.src=nnOsExport(); }));
-  ok('書き出しの直角の線：片側が線の太さの約3倍（測ると2.2前後・前は5倍＝測ると4）', ex.k>=1.8&&ex.k<=3.2, ex);
+  ok('書き出しの直角の線：片側が線の太さの約3倍（赤の濃さで測ると3.3前後・前の5倍は5以上）', ex.k>=2.5&&ex.k<=4.2, ex);
   if(SHOT){ await p.evaluate(()=>{ window.dispatchEvent(new Event('resize')); }); await p.waitForTimeout(300); await p.screenshot({path:SHOT}); }
   await p.close();
  }catch(e){ ok('例外なし',false,e.message); }
