@@ -1,0 +1,64 @@
+/* ★§1781 寸法写真作成：役物の名札と個数
+   ①左の道具に「役物」がある・押してから写真をタップ＝役物の窓が開く ②名前・幅・奥行・高さ・個数を入れて確定＝名札が1つ（窓は閉じる）
+   ③3種入れたときの合計が、別に手計算した値と合う（立上り 17.46m²・天端 10.98m²・入隅 48.6m・出隅 64か所・16個）＝画面の欄の表示
+   ④名札をつまんで動かせる ⑤名札をタップ＝また窓が開き、個数を変えると合計が変わる ⑥送る画像の右下に表が出る（緑の見出し・黄色の合計の段）
+   ⑦「役物を消す」で1つへる・戻る（元に戻す）で戻る ⑧窓と欄が画面からはみ出さない   PC・スマホ縦・横
+   使い方: node _check/sunpo_yk.js [camera.html の代わり]  SHOT=/path/x.png */
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+const FILE=process.argv[2]||'camera.html', SHOT=process.env.SHOT||'';
+let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?'  '+JSON.stringify(x).slice(0,300):'')); if(!c)NG++;};
+const ITEMS=[['基礎A',600,600,300,12,400,300],['基礎B',1200,600,400,3,900,450],['大基礎',3000,1500,500,1,500,620]];
+/* 手計算（検査したい関数は使わない） */
+const EXP={q:0,up:0,top:0,ir:0,de:0}; ITEMS.forEach(([n,w,d,h,q])=>{ EXP.q+=q; EXP.up+=(w+d)*2*h*q/1e6; EXP.top+=w*d*q/1e6; EXP.ir+=(w+d)*2*q/1e3; EXP.de+=4*q; });
+(async()=>{
+ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+ try{
+  for(const [nm,o] of [['PC',{viewport:{width:1440,height:830}}],['スマホ縦',{viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true}],['スマホ横',{viewport:{width:852,height:393},deviceScaleFactor:2,isMobile:true,hasTouch:true}]]){
+   const p=await b.newPage(o); await p.goto('http://localhost:8899/'+FILE); await p.waitForTimeout(1500);
+   await p.evaluate(()=>{ nnEntryPick('dim'); const w0=document.getElementById('osChoose'); if(w0) w0.style.display='none'; });
+   const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=1600; c.height=1200; const g=c.getContext('2d'); g.fillStyle='#46586e'; g.fillRect(0,0,1600,1200); return c.toDataURL('image/jpeg',0.95); });
+   await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img,null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(400);
+   const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(); for(let i=0;i<12;i++){ const z=document.getElementById('osZo'); if(!z||z.disabled) break; z.click(); } const F=nnOsFit(); return {x:r.left+F.x+x*F.s, y:r.top+F.y+y*F.s}; },[x,y]);
+   const YS=()=>p.evaluate(()=>JSON.parse(JSON.stringify(nnOsState().dims.filter(l=>l.k==='y'))));
+   const shOn=()=>p.evaluate(()=>{ const e=document.getElementById('osYkSh'); return !!e&&e.classList.contains('on'); });
+   await scr(0,0);
+   const has=await p.evaluate(()=>{ const e=document.getElementById('osYk'); return !!e&&!!e.offsetParent; });
+   if(!has){ ok(nm+' ①左の道具に「役物」がある',false); await p.close(); continue; }
+   await p.evaluate(()=>document.getElementById('osYk').click());
+   let first=true, on1=false, closed=true;
+   for(const [n,w,d,h,q,ix,iy] of ITEMS){ const P=await scr(ix,iy); await p.mouse.click(P.x,P.y); await p.waitForTimeout(400); if(first){ on1=await shOn(); first=false; }
+     await p.fill('#osYkN',n); await p.fill('#osYkW',String(w)); await p.fill('#osYkD',String(d)); await p.fill('#osYkH',String(h)); await p.fill('#osYkQ',String(q));
+     if(SHOT&&n==='基礎B') await p.screenshot({path:SHOT.replace('.png','_'+nm+'_sh.png')});
+     const fit=await p.evaluate(()=>{ const s=document.getElementById('osYkSh').getBoundingClientRect(), W=document.documentElement.clientWidth, H=document.documentElement.clientHeight; return s.left>=-1&&s.right<=W+1&&s.top>=-1&&s.bottom<=H+1&&[...document.querySelectorAll('#osYkSh input,#osYkSh button')].every(e=>{ const r=e.getBoundingClientRect(); return r.right<=s.right+1&&r.left>=s.left-1; }); });
+     if(!fit) closed=false;
+     await p.evaluate(()=>document.getElementById('osYkOk').click()); await p.waitForTimeout(500); if(await shOn()) closed=false; }
+   let ys=await YS();
+   ok(nm+' ①「役物」を押して写真をタップ＝役物の窓が開く', on1);
+   ok(nm+' ②3種入れて確定＝名札が3つ・窓は閉じる・⑧窓がはみ出さない', ys.length===3&&closed&&ys[0].s==='基礎A'&&+ys[0].q===12, {n:ys.length,closed});
+   const txt=await p.evaluate(()=>{ const e=document.getElementById('osYkT'); const r=e.getBoundingClientRect(), pn=document.getElementById('osPn').getBoundingClientRect(); return {t:e.innerText.replace(/\s+/g,' '),in:r.left>=pn.left-1&&r.right<=pn.right+1&&r.bottom<=document.documentElement.clientHeight+1&&e.scrollWidth<=e.clientWidth+1,vis:!!e.offsetParent}; });
+   const want=[EXP.up.toFixed(2)+' m²',EXP.top.toFixed(2)+' m²',EXP.ir.toFixed(1)+' m',EXP.de+' か所',EXP.q+'個'];
+   ok(nm+' ③合計が手計算と合う（17.46m²・10.98m²・48.6m・64か所・16個）・欄からはみ出さない', txt.vis&&txt.in&&want.every(w=>txt.t.includes(w)), {t:txt.t,in:txt.in,want});
+   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_'+nm+'.png')});
+   await p.evaluate(()=>document.getElementById('osYk').click());   // 役物の道具を切る
+   const a0=ys[0].a, c0=await scr(a0.x,a0.y), c1={x:c0.x+50,y:c0.y-30};
+   await p.mouse.move(c0.x,c0.y); await p.mouse.down(); await p.mouse.move(c0.x+20,c0.y-10,{steps:3}); await p.mouse.move(c1.x,c1.y,{steps:3}); await p.mouse.up(); await p.waitForTimeout(300);
+   ys=await YS(); const g1=await scr(ys[0].a.x,ys[0].a.y);
+   ok(nm+' ④名札をつまんで動かせる', Math.hypot(g1.x-c1.x,g1.y-c1.y)<3&&!(await shOn()), Math.round(Math.hypot(g1.x-c1.x,g1.y-c1.y)));
+   await p.mouse.click(g1.x,g1.y); await p.waitForTimeout(400); const re=await shOn(), nv=await p.evaluate(()=>document.getElementById('osYkN').value);
+   await p.fill('#osYkQ','10'); await p.waitForTimeout(150);
+   const t2=await p.evaluate(()=>document.getElementById('osYkT').innerText.replace(/\s+/g,' '));
+   const up2=(EXP.up-(600+600)*2*300*2/1e6).toFixed(2)+' m²';
+   ok(nm+' ⑤名札をタップ＝また開く（名前が入っている）・個数12→10で合計が変わる', re&&nv==='基礎A'&&t2.includes(up2)&&t2.includes('14個'), {re,nv,up2,t2});
+   await p.fill('#osYkQ','12'); await p.evaluate(()=>document.getElementById('osYkOk').click()); await p.waitForTimeout(400);
+   const ex=await p.evaluate(async()=>{ const u=nnOsExport(), im=new Image(); await new Promise(r=>{ im.onload=r; im.src=u; }); const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const g=c.getContext('2d'); g.drawImage(im,0,0);
+     const D=g.getImageData(im.width/2,im.height/2,im.width/2,im.height/2).data; let gr=0, ye=0; for(let i=0;i<D.length;i+=4){ if(D[i]<70&&D[i+1]>85&&D[i+1]<135&&D[i+2]<90) gr++; if(D[i]>235&&D[i+1]>205&&D[i+2]<130&&D[i+2]>50) ye++; } return {gr,ye}; });
+   ok(nm+' ⑥送る画像の右下に表（緑の見出し・黄色の合計の段）', ex.gr>800&&ex.ye>800, ex);
+   if(SHOT&&nm==='PC'){ const u=await p.evaluate(()=>nnOsExport()); require('fs').writeFileSync(SHOT.replace('.png','_exp.jpg'),Buffer.from(u.split(',')[1],'base64')); }
+   ys=await YS(); const g2=await scr(ys[1].a.x,ys[1].a.y); await p.mouse.click(g2.x,g2.y); await p.waitForTimeout(400);
+   await p.evaluate(()=>document.getElementById('osYkDel').click()); await p.waitForTimeout(400); const n1=(await YS()).length;
+   await p.evaluate(()=>document.getElementById('osUndo').click()); await p.waitForTimeout(400); const n2=(await YS()).length;
+   ok(nm+' ⑦「役物を消す」で1つへる・戻るで戻る', n1===2&&n2===3, {n1,n2});
+   await p.close(); }
+ }catch(e){ ok('例外なし',false,e.message); }
+ await b.close(); console.log(NG?'★NG '+NG+' 件':'全部 ○'); process.exit(NG?1:0);
+})();

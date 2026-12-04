@@ -22,7 +22,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
     let over=0; for(let i=1;i<bs.length;i++) if(bs[i].top<bs[i-1].bottom-0.5) over++;
     return {now:getComputedStyle(n).display, n:bs.length, w:Math.max(...bs.map(r=>Math.round(r.width))), h:Math.max(...bs.map(r=>Math.round(r.height))), over, inPh:bs.every(r=>r.top>=ph.top&&r.bottom<=ph.bottom)}; });
   ok('⑤案内の帯（寸法：指でなぞる…）が出ない', e5.now==='none', e5);
-  ok('⑥道具ボタン（§1769で拡大・縮小をなくし4つ）が小さい（幅・高さ44px未満）・重ならない・写真の欄の中', e5.n===4&&e5.w<44&&e5.h<44&&!e5.over&&e5.inPh, e5);
+  ok('⑥道具ボタン（§1769で拡大・縮小をなくし4つ→§1781で役物を足して5つ）が小さい（幅・高さ44px未満）・重ならない・写真の欄の中', e5.n===5&&e5.w<44&&e5.h<44&&!e5.over&&e5.inPh, e5);
   const scr=async(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=nnOsFit(), s=F.s; return {x:r.left+F.x+x*s, y:r.top+F.y+y*s}; },[x,y]);
   const a=await scr(180,380), c=await scr(300,380); await p.mouse.move(a.x,a.y); await p.mouse.down(); await p.mouse.move(c.x,c.y,{steps:8}); await p.mouse.up(); await p.waitForTimeout(200);
   await p.tap('#osDimV').catch(()=>{}); await p.waitForTimeout(400);
