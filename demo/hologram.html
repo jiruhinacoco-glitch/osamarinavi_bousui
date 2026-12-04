@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>納まりナビ ホログラム表示（見本）</title>
+<!-- ★見本（本体とは別のページ）。§1745。屋根は見本の形。本体の図面データとはまだつないでいない -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#020b18;color:#bfefff;font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;filter:drop-shadow(0 0 3px rgba(80,220,255,.9)) drop-shadow(0 0 10px rgba(40,160,255,.55));touch-action:none}
+#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lb{position:absolute;pointer-events:none;padding:3px 8px 4px;border:1.5px solid #5fe3ff;background:rgba(3,30,58,.78);box-shadow:0 0 8px rgba(80,220,255,.6),inset 0 0 8px rgba(80,220,255,.25);border-radius:4px;white-space:nowrap;transform:translate(-50%,-100%);transition:opacity .3s}
+.lb b{display:block;font-size:13px;color:#eaffff;font-weight:900;letter-spacing:.5px}
+.lb small{display:block;font-size:10.5px;color:#9fe6ff}
+.lb.s{border-color:#7dffcf}.lb.s b{color:#c9ffe9}
+#top{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;flex-wrap:wrap;right:10px}
+#top h1{font-size:15px;color:#eaffff;font-weight:900;padding:4px 10px;border:1.5px solid #5fe3ff;background:rgba(3,30,58,.7);box-shadow:0 0 8px rgba(80,220,255,.5);border-radius:4px}
+#top h1 span{font-size:11px;color:#9fe6ff;margin-left:6px}
+.bt{pointer-events:auto;font:inherit;font-size:12.5px;font-weight:800;color:#dffaff;background:rgba(3,40,70,.75);border:1.5px solid #4cc9ff;border-radius:4px;padding:5px 10px;box-shadow:0 0 6px rgba(80,220,255,.45);cursor:pointer}
+.bt.on{background:#0f6fa8;color:#fff}
+#bot{position:absolute;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;align-items:stretch;pointer-events:none}
+.pn{pointer-events:auto;border:1.5px solid #4cc9ff;background:rgba(2,24,46,.72);box-shadow:0 0 10px rgba(80,220,255,.4),inset 0 0 14px rgba(60,180,255,.15);border-radius:6px;padding:7px 10px}
+.pn h3{font-size:12.5px;color:#eaffff;margin-bottom:5px;font-weight:900}
+#layers{width:340px;flex:none}
+#stack{position:relative;height:96px;width:130px;float:left;margin-right:8px;perspective:400px}
+.ly{position:absolute;left:10px;width:110px;height:34px;transform:rotateX(58deg) rotateZ(-38deg);transition:top .6s;border:1px solid #7fe8ff;box-shadow:0 0 6px rgba(80,220,255,.6)}
+#lylist{font-size:11px;line-height:1.75;list-style:none;white-space:nowrap;overflow:hidden}
+#lylist li::before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;border:1px solid #9ff;vertical-align:0}
+#details{flex:1;min-width:0;display:flex;flex-direction:column}
+#dets{display:flex;gap:6px;flex:1}
+.dc{flex:1;min-width:0;border:1px solid #3aaee0;background:rgba(0,40,70,.5);display:flex;flex-direction:column;align-items:center;padding:3px;cursor:pointer}
+.dc.on{border-color:#aaf7ff;box-shadow:0 0 8px rgba(120,240,255,.8)}
+.dc{justify-content:center;max-height:110px}
+.dc svg{width:100%;height:58px}
+.dc span{font-size:10.5px;color:#dffaff;font-weight:700}
+#note{position:absolute;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 40px);font-size:10.5px;color:#7fcbe6;text-align:right;pointer-events:none}
+/* スマホたて：下の2枚は縦に並べて小さく */
+@media (max-aspect-ratio:1/1){
+  #bot{flex-direction:column;gap:6px}
+  #layers{width:auto}
+  #stack{height:80px;width:118px}
+  .dc svg{height:44px}
+  .lb b{font-size:11px}.lb small{font-size:9px}
+  .dc span{font-size:9.5px;white-space:nowrap}
+  #lylist{font-size:10.5px;line-height:1.6}
+}
+@media (max-height:520px){ #note{display:none} }
+</style></head>
+<body>
+<div id="stage">
+ <canvas id="cv"></canvas>
+ <svg id="ov"></svg>
+ <div id="lbs"></div>
+ <div id="top">
+  <h1>屋上防水 ホログラム<span>見本</span></h1>
+  <button class="bt on" id="bRot">自動回転</button>
+  <button class="bt on" id="bLbl">札</button>
+  <button class="bt" id="bExp">層を分解</button>
+  <button class="bt" id="bPan">解説</button>
+ </div>
+ <div id="note">指でドラッグ＝回す ／ 2本指・ホイール＝拡大</div>
+ <div id="bot">
+  <div class="pn" id="layers"><h3>防水層の構成（標準）</h3>
+   <div id="stack"></div>
+   <ul id="lylist"></ul>
+  </div>
+  <div class="pn" id="details"><h3>主な納まり（押すと3Dの場所が光る）</h3><div id="dets"></div></div>
+ </div>
+</div>
+<script src="../vendor/three.min.js"></script>
+<script>
+(function(){
+const C=0x5fe3ff, C2=0x9ffcff, CM=0x7dffcf;
+const cv=document.getElementById('cv');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(2,devicePixelRatio||1));
+const S=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(38,1,0.1,500);
+const G=new THREE.Group(); S.add(G);           // 回る全体
+const M=new THREE.Group(); G.add(M);           // 屋上の模型
+M.position.set(-12,1.2,-8);
+
+/* ---- 材質（使い回す） ---- */
+const lineM=new THREE.LineBasicMaterial({color:C,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false});
+const lineB=new THREE.LineBasicMaterial({color:C2,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false});
+const faceM=new THREE.MeshBasicMaterial({color:0x2a9fe0,transparent:true,opacity:.13,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+const faceS=new THREE.MeshBasicMaterial({color:0x1a6fc0,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+const gridM=new THREE.LineBasicMaterial({color:0x2f8fd0,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false});
+const hiM=new THREE.MeshBasicMaterial({color:0xaaffff,transparent:true,opacity:.0,blending:THREE.AdditiveBlending,depthWrite:false});
+const groups={};   // 納まりごとの光る部分
+function grp(k){ if(!groups[k]){ groups[k]=new THREE.Group(); M.add(groups[k]); } return groups[k]; }
+function box(w,h,d,x,y,z,mat,lm,parent){ const g=new THREE.BoxGeometry(w,h,d); const m=new THREE.Mesh(g,mat||faceM); m.position.set(x+w/2,y+h/2,z+d/2);
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g),lm||lineM); m.add(e); (parent||M).add(m); return m; }
+function seg(pts,mat,parent){ const g=new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(p[0],p[1],p[2]))); const l=new THREE.LineSegments(g,mat||lineM); (parent||M).add(l); return l; }
+
+/* ---- 屋根（L字・24m×16m）。右の翼（x16〜24, z0〜10）は0.4m高い＝段差 ---- */
+const T=0.2, PH=0.6, PT=0.15, STEP=0.4;
+function inside(x,z){ return x>=0&&z>=0&&(x<=16?z<=16:(x<=24&&z<=10)); }
+box(16,T,16,0,0,0,faceS);                 // 左の大きい床
+box(8,T+STEP,10,16,0,0,faceS);            // 右の高い床
+// 床の目地（2mごと）
+const gp=[];
+for(let x=2;x<24;x+=2){ const zmax=x<16?16:10, y=(x>16?T+STEP:T)+0.005; gp.push([x,y,0],[x,y,zmax]); }
+for(let z=2;z<16;z+=2){ const xm=z<10?24:16; if(z<10){ gp.push([0,T+.005,z],[16,T+.005,z],[16,T+STEP+.005,z],[24,T+STEP+.005,z]); } else gp.push([0,T+.005,z],[xm,T+.005,z]); }
+seg(gp,gridM);
+// パラペット（外周）
+const P=grp('para');
+box(24,PH+STEP,PT,0,T,0,faceM,lineM,P);                 // 奥
+box(PT,PH,16,0,T,0,faceM,lineM,P);                      // 左
+box(16,PH,PT,0,T,16-PT,faceM,lineM,P);                  // 手前
+box(PT,PH+STEP,10,24-PT,T,0,faceM,lineM,P);             // 右
+box(8,PH+STEP,PT,16,T,10-PT,faceM,lineM,P);             // 右翼の手前
+box(PT,PH,6,16-PT,T,10,faceM,lineM,P);                  // L字の内側
+// 立上りの防水（パラペット内側の帯）
+const W=grp('para');
+seg([[PT,T+0.3,PT],[16,T+0.3,PT],[PT,T+0.3,PT],[PT,T+0.3,16-PT],[PT,T+0.3,16-PT],[16-PT,T+0.3,16-PT]],new THREE.LineDashedMaterial({color:CM,dashSize:.4,gapSize:.25,transparent:true,blending:THREE.AdditiveBlending}),W).computeLineDistances();
+// 段差の壁（x=16, z0〜10）
+const St=grp('step'); box(PT,STEP+0.25,10-PT,16-PT,T,PT,faceM,lineB,St);
+// 塔屋（x3〜9, z3〜8, 高さ3m）＋ドア・はしご・ガラリ
+const Th=grp('tower');
+box(6,3,5,3,T,3,faceM,lineM,Th);
+box(1,2.1,.05,5.5,T,8,faceS,lineB,Th);                   // ドア
+const lad=[]; for(let y=.5;y<3.6;y+=.35) lad.push([9.02,T+y,4.2],[9.02,T+y,4.8]); lad.push([9.02,T,4.2],[9.02,T+3.7,4.2],[9.02,T,4.8],[9.02,T+3.7,4.8]); seg(lad,lineB,Th);
+const lv=[]; for(let y=1;y<2.6;y+=.18) lv.push([6.5,T+y,8.01],[8.5,T+y,8.01]); seg(lv,lineM,Th);
+box(6,.12,5,3,T+3,3,faceS,lineM,Th);                     // 屋根の笠
+// 設備基礎（右翼 x18〜21, z2〜5）＋機械
+const Eq=grp('equip');
+box(3,.4,3,18,T+STEP,2,faceS,lineB,Eq);
+box(1.2,1.1,2.4,18.3,T+STEP+.4,2.3,faceM,lineM,Eq); box(1.2,1.1,2.4,19.6,T+STEP+.4,2.3,faceM,lineM,Eq);
+// ルーフドレン（2か所）
+const Dr=grp('drain');
+[[6,12,T],[21.5,8.3,T+STEP]].forEach(([x,z,y])=>{ for(let i=0;i<3;i++){ const t=new THREE.Mesh(new THREE.TorusGeometry(.25+i*.15,.02,6,32),faceM); t.rotation.x=Math.PI/2; t.position.set(x,y+.02+i*.03,z); Dr.add(t);
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(.25+i*.15,.25+i*.15,.01,24)),lineB); e.position.set(x,y+.02+i*.03,z); Dr.add(e);} });
+// 伸縮目地（x=12 の線）
+const Ej=grp('joint'); seg([[12,T+.03,PT],[12,T+.03,16-PT],[12.15,T+.03,PT],[12.15,T+.03,16-PT]],lineB,Ej);
+// 勾配の矢印（ドレンへ向かう）
+function arrow(x1,z1,x2,z2,y){ const a=Math.atan2(z2-z1,x2-x1), h=.6; const p=[[x1,y,z1],[x2,y,z2],[x2,y,z2],[x2-h*Math.cos(a-0.5),y,z2-h*Math.sin(a-0.5)],[x2,y,z2],[x2-h*Math.cos(a+0.5),y,z2-h*Math.sin(a+0.5)]]; seg(p,new THREE.LineBasicMaterial({color:0xffe28a,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})); }
+arrow(1.5,6,4.8,10.8,T+.05); arrow(11,14.5,7.2,12.4,T+.05); arrow(23,1.5,22,7,T+STEP+.05);
+
+/* ---- 光る台（投影している所） ---- */
+const base=new THREE.Group(); S.add(base);
+const ringM=[];
+for(let i=0;i<4;i++){ const m=new THREE.MeshBasicMaterial({color:0x3fd8ff,transparent:true,opacity:.5-i*.1,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  const r=new THREE.Mesh(new THREE.RingGeometry(3+i*2.2,3.15+i*2.2,64),m); r.rotation.x=-Math.PI/2; r.position.y=-2.4; base.add(r); ringM.push(m); }
+const beamM=new THREE.MeshBasicMaterial({color:0x2aa8ff,transparent:true,opacity:.07,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(13,2.5,3.6,48,1,true),beamM); beam.position.y=-0.6; base.add(beam);
+const fg=new THREE.GridHelper(80,40,0x1d5f8f,0x0c3554); fg.position.y=-2.45; fg.material.transparent=true; fg.material.opacity=.35; S.add(fg);
+// 下から上へ走る光の線（スキャン）
+const scanM=new THREE.MeshBasicMaterial({color:0x7ff4ff,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+const scan=new THREE.Mesh(new THREE.PlaneGeometry(27,19),scanM); scan.rotation.x=-Math.PI/2; G.add(scan);
+
+/* ---- 札（画面の上に重ねる文字） ---- */
+const L=[
+ {k:'para',p:[0.1,T+PH,5],t:'パラペット立上り',s:'防水の立上り 300mm以上'},
+ {k:'step',p:[16,T+STEP+.3,4],t:'屋根の段差',s:'防水を切らさず連続'},
+ {k:'tower',p:[6,T+3.2,3],t:'塔屋',s:'出入口・はしご・ガラリ'},
+ {k:'equip',p:[19.5,T+STEP+1.5,3.5],t:'設備基礎',s:'基礎まわりの防水・立上り'},
+ {k:'drain',p:[6,T+.1,12],t:'ルーフドレン',s:'防水層を差し込むつば付き'},
+ {k:'joint',p:[12,T,14],t:'伸縮目地',s:'動きを逃がす目地の防水処理'},
+ {k:'slope',p:[3.2,T,8.4],t:'勾配 1/50',s:'ドレンへ水を流す',c:'s'},
+];
+const lbs=document.getElementById('lbs'), ov=document.getElementById('ov');
+L.forEach(o=>{ o.el=document.createElement('div'); o.el.className='lb'+(o.c?' '+o.c:''); o.el.innerHTML='<b>'+o.t+'</b><small>'+o.s+'</small>'; lbs.appendChild(o.el);
+  o.ln=document.createElementNS('http://www.w3.org/2000/svg','path'); o.ln.setAttribute('stroke','#5fe3ff'); o.ln.setAttribute('stroke-width','1.2'); o.ln.setAttribute('fill','none'); ov.appendChild(o.ln);
+  o.dot=document.createElementNS('http://www.w3.org/2000/svg','circle'); o.dot.setAttribute('r','3'); o.dot.setAttribute('fill','#bff'); ov.appendChild(o.dot); });
+
+/* ---- 防水層の構成（下の板） ---- */
+const LY=[['保護コンクリート／押え','#3b6f8f'],['絶縁シート','#2a5a8a'],['防水層（改質アスファルトシート）','#1f8fc0'],['プライマー','#4fd0ff'],['下地（勾配コンクリート）','#245070']];
+const stack=document.getElementById('stack'), ul=document.getElementById('lylist'); let exp=false;
+LY.forEach((l,i)=>{ const d=document.createElement('div'); d.className='ly'; d.style.background=l[1]+'cc'; stack.appendChild(d); l.el=d;
+  const li=document.createElement('li'); li.textContent=l[0]; ul.appendChild(li); li.style.color='#cdf6ff'; });
+const st=document.createElement('style'); st.textContent=LY.map((l,i)=>'#lylist li:nth-child('+(i+1)+')::before{background:'+l[1]+'}').join(''); document.head.appendChild(st);
+function layout(){ const h=stack.clientHeight; LY.forEach((l,i)=>{ l.el.style.top=(exp? 4+i*(h-30)/4 : (h/2-14)+i*3)+'px'; l.el.style.zIndex=10-i; }); }
+layout();
+
+/* ---- 納まり詳細のカード（断面の線画） ---- */
+const DT=[
+ {k:'para',t:'パラペット立上り',d:'M8 52 H60 V10 H70 V52 M8 46 H56 V14 M56 14 H66'},
+ {k:'drain',t:'ルーフドレン',d:'M4 40 H30 L34 52 H46 L50 40 H76 M4 35 H32 M48 35 H76 M30 35 V44 M50 35 V44'},
+ {k:'step',t:'段差',d:'M4 46 H38 V24 H76 M4 41 H34 V19 H76 M34 41 V19'},
+ {k:'joint',t:'伸縮目地',d:'M4 40 H36 V52 M44 52 V40 H76 M4 35 H34 Q40 26 46 35 H76'},
+];
+const dets=document.getElementById('dets'); let hi=null, hiT=0;
+DT.forEach(o=>{ const d=document.createElement('div'); d.className='dc'; d.innerHTML='<svg viewBox="0 0 80 60"><path d="'+o.d+'" stroke="#7fefff" stroke-width="2" fill="none"/></svg><span>'+o.t+'</span>'; dets.appendChild(d); o.el=d;
+  d.onclick=()=>{ hi=(hi===o.k)?null:o.k; hiT=performance.now(); DT.forEach(x=>x.el.classList.toggle('on',x.k===hi)); }; });
+
+/* ---- 操作 ---- */
+let rotY=-0.7, rotX=0.62, zoom=1, auto=true, lbl=true;
+const bot=document.getElementById('bot'), bP=document.getElementById('bPan'); let panUser=null;
+function panAuto(){ const low=document.documentElement.clientHeight<520; const on=panUser===null?!low:panUser; bot.style.display=on?'':'none'; bP.classList.toggle('on',on); bP.style.display=low?'':'none'; }
+bP.onclick=()=>{ panUser=bot.style.display==='none'; panAuto(); layout(); };
+const bR=document.getElementById('bRot'), bL=document.getElementById('bLbl'), bE=document.getElementById('bExp');
+bR.onclick=()=>{ auto=!auto; bR.classList.toggle('on',auto); };
+bL.onclick=()=>{ lbl=!lbl; bL.classList.toggle('on',lbl); };
+bE.onclick=()=>{ exp=!exp; bE.classList.toggle('on',exp); layout(); };
+const pts=new Map(); let pd=0;
+cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); pts.set(e.pointerId,[e.clientX,e.clientY]); auto=false; bR.classList.remove('on'); });
+cv.addEventListener('pointermove',e=>{ if(!pts.has(e.pointerId)) return; const p=pts.get(e.pointerId);
+  if(pts.size===1){ rotY+=(e.clientX-p[0])*0.008; rotX=Math.max(0.12,Math.min(1.35,rotX+(e.clientY-p[1])*0.006)); }
+  pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){ const [a,b]=[...pts.values()]; const d=Math.hypot(a[0]-b[0],a[1]-b[1]); if(pd) zoom=Math.max(.45,Math.min(2.2,zoom*pd/d)); pd=d; } });
+const up2=e=>{ pts.delete(e.pointerId); pd=0; }; cv.addEventListener('pointerup',up2); cv.addEventListener('pointercancel',up2);
+cv.addEventListener('wheel',e=>{ e.preventDefault(); zoom=Math.max(.45,Math.min(2.2,zoom*(1+e.deltaY*0.001))); },{passive:false});
+
+/* ---- 大きさ ---- */
+let Wd=1,Ht=1,por=false;
+function size(){ Wd=document.documentElement.clientWidth; Ht=document.documentElement.clientHeight; R.setSize(Wd,Ht,false); cam.aspect=Wd/Ht; por=Wd<Ht; cam.fov=por?52:38; cam.updateProjectionMatrix(); ov.setAttribute('viewBox','0 0 '+Wd+' '+Ht); }
+addEventListener('resize',()=>{ size(); panAuto(); }); size(); panAuto();
+
+/* ---- 毎コマ ---- */
+const v=new THREE.Vector3(); let t0=performance.now(), lastK=null;
+const hiL=new THREE.LineBasicMaterial({color:0xd8ffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+const dimL=new THREE.LineBasicMaterial({color:C,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false});
+function frame(now){
+  const t=(now-t0)/1000;
+  if(auto) rotY+=0.0025;
+  // 上のボタンと下の板のあいだ（空いている所）に模型がちょうど収まる距離と位置
+  const tb=document.getElementById('top').getBoundingClientRect().bottom+8;
+  const bb=bot.style.display==='none'?Ht-6:bot.getBoundingClientRect().top-6;
+  const fh=Math.max(80,bb-tb), yc=(tb+bb)/2;
+  const vf=cam.fov*Math.PI/180, hf=2*Math.atan(Math.tan(vf/2)*Wd/Ht), r=15.5;
+  const fit=Math.max(r/Math.tan(vf/2*fh/Ht), r/Math.tan(hf/2*0.96));
+  const d=fit*zoom;
+  cam.position.set(Math.sin(rotY)*Math.cos(rotX)*d, Math.sin(rotX)*d, Math.cos(rotY)*Math.cos(rotX)*d);
+  cam.lookAt(0,0,0); cam.setViewOffset(Wd,Ht,0,Ht/2-yc,Wd,Ht);
+  // 光の脈
+  ringM.forEach((m,i)=>m.opacity=(.45-i*.09)*(.75+.25*Math.sin(t*2-i*.8)));
+  beamM.opacity=.06+.02*Math.sin(t*1.5);
+  const sy=((t*0.35)%1); scan.position.y=-1.2+sy*5.5; scanM.opacity=.16*(1-sy);
+  // 選んだ納まりを光らせる（ほかは少し暗く）
+  const k=hi; const pulse=.6+.4*Math.sin((now-hiT)/180);
+  if(k!==lastK){ lastK=k; Object.entries(groups).forEach(([g,o])=>o.traverse(x=>{ if(x.isLineSegments||x.isLine){ if(!x.userData.m0) x.userData.m0=x.material; x.material=k?(g===k?hiL:dimL):x.userData.m0; } })); }
+  hiL.opacity=pulse;
+  R.render(S,cam);
+  // 札の位置
+  L.forEach(o=>{ const show=lbl&&(!k||o.k===k||(k==='para'&&o.k==='slope'&&false));
+    v.set(o.p[0],o.p[1],o.p[2]); M.localToWorld(v); v.project(cam);
+    const x=(v.x*.5+.5)*Wd, y=(-v.y*.5+.5)*Ht, ok=v.z<1&&show;
+    const ty=y-(por?34:48);
+    o.el.style.opacity=ok?1:0; o.el.style.left=x+'px'; o.el.style.top=ty+'px';
+    o.ln.setAttribute('d','M'+x+' '+y+' V'+(ty)); o.ln.style.opacity=ok?1:0; o.dot.setAttribute('cx',x); o.dot.setAttribute('cy',y); o.dot.style.opacity=ok?1:0; });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body></html>
