@@ -26187,3 +26187,12 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 始点の取り消し：戻る/進む（`load`）・寸法の入り切り（`dimMode`）・新しい写真・「文字」を押す。回転は `S.dPend` も一緒に回す（map に追加）。
 - 始点が決まっている間の2回目は、線の端・数字・文字をつまむより優先（必ず終点になる）。
 - 検査 `_check/sunpo_aim.js` ①を2回に（①a 1回目で始点だけ・線なし／①b 2回目で線。直す前★NG）。
+
+### 1760. 寸法写真作成（スマホ横）：キーボードが出ても入力中の線が見えるように（2026-12-06za）
+- 本人「スマホ横で寸法入力の際、数字の欄（キーボード）で半分ぐらい覆われる」。iPhone のキーボードと上の帯（︿﹀✓）はページから消せない（仕様）。
+  案1「入力中の線が見える所へ写真を自動でずらす」を本人が了承。
+- `dimShift`（`dimLift` の最後で呼ぶ）：キーボードが出ている（visualViewport の高さ < 画面−80）間だけ、入力中の線（文字は a）の上下（数字の分 −34px）が
+  「見える上はし〜窓の上」に入るよう `cv.style.transform=translateY(...)`。線が収まらないほど長いときは真ん中に。`dimClose`・`dimLift` の頭で戻す。
+  押した場所の計算は getBoundingClientRect（transform 込み）なので、ずらしている間もずれない。
+- 検査 `_check/sunpo_kb.js`（visualViewport を差し替えてキーボードをまねる。①は直す前★NG）。
+- ※版名は y の次＝ za（§667）。
