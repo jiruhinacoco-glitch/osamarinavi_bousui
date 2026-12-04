@@ -26196,3 +26196,17 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   押した場所の計算は getBoundingClientRect（transform 込み）なので、ずらしている間もずれない。
 - 検査 `_check/sunpo_kb.js`（visualViewport を差し替えてキーボードをまねる。①は直す前★NG）。
 - ※版名は y の次＝ za（§667）。
+
+### 1761 寸法写真作成：文字の大きさ・文字をそのまま動かす・マイクで数字（2026-12-04／版名 2026-12-06zb）
+- 本人「文字のサイズを変えれるように」「位置を自由に変えれるように」「寸法を引いてマイクで 500 と喋ると、その線に 500 が入る機能がめっちゃ欲しい」。
+- 文字の大きさ：文字の窓（`#osTxtSh`）の2段目に「大きさ 小/中/大/特大」（`data-tz` 0.7/1/1.5/2.2）。文字のデータに `z`（無い＝1）。
+  `drawDims` の文字の大きさ×z（画面・書き出しとも）。新しい文字は最後に選んだ大きさ（`TSZ`）。
+  ★ボタンは `touchstart`/`mousedown` で preventDefault して処理（click だと入力欄から目が離れ、スマホはキーボードが閉じて change→確定が走る）。
+  ★`left:50%` の窓は幅が画面の半分で折り返すので、文字の窓は `width:max-content`。
+- 位置：もともと文字はつまんで動かせた（§1753）。窓が出ている文字をつまむと「確定だけして終わり」だったので、確定してそのまま動かせるようにした（`dimDown` の頭）。
+- マイク：寸法の窓に 🎤（`#osMic`）。下の欄に「🎤 線を引いたら声で数字を入れる：ON/OFF」（`#osMicAuto`・`MICA`）。ON＝線を引いた直後にキーボードを出さずに聞く。
+  Web Speech API（`SpeechRecognition`／`webkitSpeechRecognition`・ja-JP）。使えない端末は「キーボードのマイクで」と案内。
+  言葉→数字は `jaNum`（500／五百／千二百／三百五十／にせんごひゃく／２５００ミリ／1.5メートル→1500／30センチ→300）。
+  ★数字以外の言葉が混ざったら読まない（「こんにちは」の「に」を 2 と読んでいた）。
+  ★Chromium には本物の `SpeechRecognition` があり、検査で `window.webkitSpeechRecognition=` と置いても本物が使われる→両方を defineProperty で差し替える。
+- 検査 `_check/sunpo_mic.js`（①〜⑤。直す前は★NG 5件）。iPhone のホーム画面アプリで音声認識が動くかは実機で確認が要る。
