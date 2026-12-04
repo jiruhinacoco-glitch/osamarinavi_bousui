@@ -1,5 +1,5 @@
 /* ★§1768 寸法写真作成の欄：色の正方形を小さく・ボタンを現場記録帳（作成図面・人工情報）の作りに
-   ①色の正方形は 24px 以下（PC・スマホ縦は1行に10色） ②ボタン＝角9px・ふち2px・白→灰のグラデーション・白い字に灰色のふち取り
+   ①色の正方形は 24px 以下（PC・スマホ縦は1行に10色） ②ボタン＝角9px・ふち1〜1.5px（§1770で2pxから細く）・白→灰のグラデーション・白い字に灰色のふち取り
    ③選んでいるボタン（実線・矢印）は黄色のグラデーション ④ボタンが欄からはみ出さない・字が欄の中で切れない（PC・スマホ縦・横）
    使い方: node _check/sunpo_btn.js [camera.html の代わり] */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
@@ -20,7 +20,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
      return {sq:Math.round(Math.max(...sq.map(q=>q.width))), rows, st}; });
    ok(nm+' ①色の正方形は24px以下'+(nm==='スマホ横'?'':'・1行'), r.sq<=24&&(nm==='スマホ横'||r.rows===1), {sq:r.sq,rows:r.rows});
    const off=r.st.filter(x=>!x.on&&!x.mic), on=r.st.filter(x=>x.on&&!x.mic);   /* ★§1769 声で入力は特別なボタン（sunpo_mic2.js で見る） */
-   ok(nm+' ②ボタンが記録帳の作り（角9px・ふち2px・白→灰・字にふち取り）', off.length>=4&&off.every(x=>x.br==='9px'&&x.bw==='2px'&&/255, 255, 255/.test(x.bg)&&/191, 202, 183/.test(x.bg)&&parseFloat(x.sk)>=2), off.slice(0,2));
+   ok(nm+' ②ボタンが記録帳の作り（角9px・ふち1〜1.5px（§1770で2pxから細く）・白→灰・字にふち取り）', off.length>=4&&off.every(x=>x.br==='9px'&&parseFloat(x.bw)>=1&&parseFloat(x.bw)<=1.5&&/255, 255, 255/.test(x.bg)&&/191, 202, 183/.test(x.bg)&&parseFloat(x.sk)>=2), off.slice(0,2));
    ok(nm+' ③選んでいるボタン（実線・矢印）は黄色', on.length===2&&on.every(x=>/255, 228, 90/.test(x.bg)), on.map(x=>x.t));
    const bad=r.st.filter(x=>x.out||x.cut); ok(nm+' ④ボタンが欄からはみ出さない・字が切れない', !bad.length, bad.map(x=>x.t));
    await p.close(); }
