@@ -29,7 +29,7 @@ const EXP={q:0,up:0,top:0,ir:0,de:0}; ITEMS.forEach(([n,w,d,h,q])=>{ EXP.q+=q; E
    for(const [n,w,d,h,q,ix,iy] of ITEMS){ const P=await scr(ix,iy); await p.mouse.click(P.x,P.y); await p.waitForTimeout(400); if(first){ on1=await shOn(); first=false; }
      await p.fill('#osYkN',n); await p.fill('#osYkW',String(w)); await p.fill('#osYkD',String(d)); await p.fill('#osYkH',String(h)); await p.fill('#osYkQ',String(q));
      if(SHOT&&n==='基礎B') await p.screenshot({path:SHOT.replace('.png','_'+nm+'_sh.png')});
-     const fit=await p.evaluate(()=>{ const s=document.getElementById('osYkSh').getBoundingClientRect(), W=document.documentElement.clientWidth, H=document.documentElement.clientHeight; return s.left>=-1&&s.right<=W+1&&s.top>=-1&&s.bottom<=H+1&&[...document.querySelectorAll('#osYkSh input,#osYkSh button')].every(e=>{ const r=e.getBoundingClientRect(); return r.right<=s.right+1&&r.left>=s.left-1; }); });
+     const fit=await p.evaluate(()=>{ const s=document.getElementById('osYkSh').getBoundingClientRect(), W=document.documentElement.clientWidth, H=document.documentElement.clientHeight; return s.left>=-1&&s.right<=W+1&&s.top>=-1&&s.bottom<=H+1&&[...document.querySelectorAll('#osYkSh input,#osYkSh button')].filter(e=>e.offsetParent).every(e=>{ const r=e.getBoundingClientRect(); return r.right<=s.right+1&&r.left>=s.left-1; }); });
      if(!fit) closed=false;
      await p.evaluate(()=>document.getElementById('osYkOk').click()); await p.waitForTimeout(500); if(await shOn()) closed=false; }
    let ys=await YS();
@@ -75,6 +75,32 @@ const EXP={q:0,up:0,top:0,ir:0,de:0}; ITEMS.forEach(([n,w,d,h,q])=>{ EXP.q+=q; E
      const g3=await scr(R.a.x,R.a.y); await p.evaluate(()=>{ const b=document.getElementById('osYk'); if(b.classList.contains('on')) b.click(); }); await p.mouse.click(g3.x,g3.y); await p.waitForTimeout(400);
      const st=await p.evaluate(()=>({rnd:document.getElementById('osYkSh').classList.contains('rnd'),w:document.getElementById('osYkW').value}));
      ok(nm+' ⑩丸の名札を開き直すと丸のまま（直径200）', st.rnd&&st.w==='200', st); }
+   /* ★§1788 自由な形（周長で入れる）：L字で段つきの役物 1個。1段目 周長9200×高さ150／2段目 周長8400×高さ600／3段目 周長9000×高さ400、天端 4.6m²、出隅 5。
+      手計算＝立上り (9.2×0.15+8.4×0.6+9.0×0.4)＝10.02m²／天端 4.6／入隅（根元）9.2m／出隅 5 */
+   const hasF=await p.evaluate(()=>!!document.querySelector('#osYkSh [data-ys="f"]'));
+   if(!hasF) ok(nm+' ⑪自由な形（周長）が入れられる',false);
+   else{ await p.evaluate(()=>{ if(document.getElementById('osYkSh').classList.contains('on')) document.getElementById('osYkOk').click(); }); await p.waitForTimeout(400);   /* ⑩で開いたままの窓を閉じる */
+     const before=await p.evaluate(()=>document.getElementById('osYkT').innerText.replace(/\s+/g,' ')); const num=re=>parseFloat((before.match(re)||[])[1]);
+     const B={up:num(/立上り ([\d.]+)/),top:num(/天端 ([\d.]+)/),ir:num(/入隅 ([\d.]+)/),de:num(/出隅 (\d+)/),q:num(/・(\d+)個/)};
+     await p.evaluate(()=>{ const b=document.getElementById('osYk'); if(!b.classList.contains('on')) b.click(); }); const PF=await scr(1280,330); await p.mouse.click(PF.x,PF.y); await p.waitForTimeout(400);
+     const md=sel=>p.evaluate(sel=>document.querySelector(sel).dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})),sel);
+     await md('#osYkSh [data-ys="f"]'); await p.waitForTimeout(150);
+     const hid=await p.evaluate(()=>!document.getElementById('osYkW').offsetParent&&!!document.querySelector('#osYkF [data-fp="0"]').offsetParent);
+     await p.fill('#osYkN','L字基礎'); await p.fill('#osYkF [data-fp="0"]','9200'); await p.fill('#osYkF [data-fh="0"]','150');
+     await md('#osYkF [data-fadd]'); await p.waitForTimeout(150); await p.fill('#osYkF [data-fp="1"]','8400'); await p.fill('#osYkF [data-fh="1"]','600'); await p.waitForTimeout(450);   /* 二重押し防止（0.35秒）より長く待つ */
+     await md('#osYkF [data-fadd]'); await p.waitForTimeout(150); await p.fill('#osYkF [data-fp="2"]','9000'); await p.fill('#osYkF [data-fh="2"]','400');
+     const kept=await p.evaluate(()=>document.querySelector('#osYkF [data-fp="0"]').value+'/'+document.querySelector('#osYkF [data-fh="1"]').value);
+     await p.fill('#osYkA','4.6'); await p.fill('#osYkC','5'); await p.waitForTimeout(150);
+     if(SHOT) await p.screenshot({path:SHOT.replace('.png','_'+nm+'_f.png')});
+     const fitF=await p.evaluate(()=>{ const s=document.getElementById('osYkSh').getBoundingClientRect(), W=document.documentElement.clientWidth, H=document.documentElement.clientHeight; return s.left>=-1&&s.right<=W+1&&s.top>=-1&&s.bottom<=H+1&&[...document.querySelectorAll('#osYkSh input,#osYkSh button')].filter(e=>e.offsetParent).every(e=>{ const r=e.getBoundingClientRect(); return r.right<=s.right+1; }); });
+     await p.evaluate(()=>document.getElementById('osYkOk').click()); await p.waitForTimeout(400);
+     const tf=await p.evaluate(()=>document.getElementById('osYkT').innerText.replace(/\s+/g,' ')), Fd=(await YS()).pop();
+     const wf=[(B.up+9.2*0.15+8.4*0.6+9.0*0.4).toFixed(2)+' m²',(B.top+4.6).toFixed(2)+' m²',(B.ir+9.2).toFixed(1)+' m',(B.de+5)+' か所',(B.q+1)+'個'];
+     ok(nm+' ⑪自由な形：幅・奥行の段が消えて「周長・高さ」の段になる・段を足しても前の段の数字が残る・合計が手計算と合う・窓がはみ出さない', hid&&kept==='9200/600'&&fitF&&Fd&&Fd.ys==='f'&&wf.every(w=>tf.includes(w)), {hid,kept,fitF,tf,wf});
+     const gF=await scr(Fd.a.x,Fd.a.y); await p.evaluate(()=>{ const b=document.getElementById('osYk'); if(b.classList.contains('on')) b.click(); }); await p.mouse.click(gF.x,gF.y); await p.waitForTimeout(400);
+     const st=await p.evaluate(()=>({fre:document.getElementById('osYkSh').classList.contains('fre'),n:document.querySelectorAll('#osYkF [data-fp]').length,p2:(document.querySelector('#osYkF [data-fp="2"]')||{}).value,a:document.getElementById('osYkA').value}));
+     await md('#osYkF [data-fx="1"]'); await p.waitForTimeout(200); const n2=await p.evaluate(()=>({n:document.querySelectorAll('#osYkF [data-fp]').length,p1:document.querySelector('#osYkF [data-fp="1"]').value,t:document.getElementById('osYkT').innerText.replace(/\s+/g,' ')}));
+     ok(nm+' ⑫開き直すと3段・天端4.6が入っている／2段目を×で消すと2段になり合計がへる', st.fre&&st.n===3&&st.p2==='9000'&&st.a==='4.6'&&n2.n===2&&n2.p1==='9000'&&n2.t.includes((B.up+9.2*0.15+9.0*0.4).toFixed(2)+' m²'), {st,n2}); }
    await p.close(); }
  }catch(e){ ok('例外なし',false,e.message); }
  await b.close(); console.log(NG?'★NG '+NG+' 件':'全部 ○'); process.exit(NG?1:0);
