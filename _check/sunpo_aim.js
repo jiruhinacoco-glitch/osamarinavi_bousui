@@ -34,7 +34,11 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   /* ② 端 b の真上（指の位置）でつまんで右へ30px */
   const bs=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=nnOsFit(), s=F.s, d=S.dims[0].b; return {x:r.left+F.x+d.x*s, y:r.top+F.y+d.y*s}; });
   const b0=await p.evaluate(()=>({...nnOsState().dims[0].b}));
+  /* ★§1776 案1：端を動かせるのは「数字の窓が開いている線」だけ。先に数字を指でタップして窓を開く */
+  const lb=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=nnOsFit(), d=S.dims[0]; return {x:r.left+F.x+(d.a.x+d.b.x)/2*F.s, y:r.top+F.y+(d.a.y+d.b.y)/2*F.s-8}; });
+  await p.waitForTimeout(450); await touch([[lb.x,lb.y],[lb.x,lb.y]]); await p.waitForTimeout(300);
   await touch([[bs.x,bs.y],[bs.x+10,bs.y],[bs.x+30,bs.y]]); await p.waitForTimeout(150);
+  await p.evaluate(()=>document.getElementById('osDimOk').click()); await p.waitForTimeout(150);
   const b1=await p.evaluate(()=>({...nnOsState().dims[0].b, n:nnOsState().dims.length}));
   const want=await toI(bs.x+30,bs.y), d2=Math.hypot(b1.x-want.x,b1.y-want.y);
   ok('②線の端を指でつまんで動かすと、動かした分だけ動く（跳ばない）', b1.n===1&&d2<2.5, {b0,b1,want,d2});

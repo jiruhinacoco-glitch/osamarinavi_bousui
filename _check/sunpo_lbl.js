@@ -39,7 +39,8 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok('④戻る1回で元の場所へ', !u4&&r4>r0/2, {u4,r4});
   await p.click('#osRedo'); await p.waitForTimeout(150);
   const lp5=await p.evaluate(()=>JSON.parse(JSON.stringify(nnOsState().dims[0].lp||null)));
-  const E=await scr(400,200), E2=await scr(400,280); await p.mouse.move(E.x,E.y); await p.mouse.down(); await p.mouse.move(E2.x,E2.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
+  const E=await scr(400,200), E2=await scr(400,280); await p.waitForTimeout(450); await p.mouse.click(E.x,E.y); await p.waitForTimeout(300);   /* ★§1776 案1：端をタップ＝窓を開く→その線の端だけ動かせる */
+  await p.mouse.move(E.x,E.y); await p.mouse.down(); await p.mouse.move(E2.x,E2.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
   const lp6=await p.evaluate(()=>nnOsState().dims[0].lp);
   ok('⑤線の端を80下げる＝数字も40下がる', lp5&&lp6&&Math.abs(lp6.y-lp5.y-40)<2&&Math.abs(lp6.x-lp5.x)<2, {lp5,lp6});
   const ex=await p.evaluate(()=>new Promise(res=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const g=c.getContext('2d'); g.drawImage(im,0,0); const L=nnOsState().dims[0].lp, d=g.getImageData(Math.round(L.x-20),Math.round(L.y-10),40,20).data; let s=0; for(let i=0;i<d.length;i+=4) if(d[i]>d[i+1]+80) s++; res(s); }; im.src=nnOsExport(); }));

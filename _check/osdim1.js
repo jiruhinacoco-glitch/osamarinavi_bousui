@@ -34,7 +34,8 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.fill('#osDimV','900'); await p.click('#osDimOk'); await p.waitForTimeout(100);
   ok(nm+' ③書き直せる（900）', await p.evaluate(()=>nnOsState().dims[0].v===900));
   /* ④ 端をつまんで動かす */
-  await drag(480,200,480,320);
+  await p.waitForTimeout(500); await drag(480,200,480,200); await p.waitForTimeout(250);   /* ★§1776 案1：端を動かせるのは窓が開いている線だけ。端をタップ＝その線の窓 */
+  await drag(480,200,480,320); await p.evaluate(()=>document.getElementById('osDimOk').click()); await p.waitForTimeout(150);
   const s4=await p.evaluate(()=>{ const l=nnOsState().dims[0]; return {n:nnOsState().dims.length, b:[Math.round(l.b.x),Math.round(l.b.y)], v:l.v}; });
   ok(nm+' ④線の端をつまんで動かせる（線は1本のまま・数字はそのまま）', s4.n===1&&Math.abs(s4.b[0]-480)<=3&&Math.abs(s4.b[1]-320)<=3&&s4.v===900, s4);
   /* ⑤ 戻る */
