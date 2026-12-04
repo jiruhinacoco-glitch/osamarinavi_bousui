@@ -1410,7 +1410,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-06x';
+const NN_VER='2026-12-06y';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -2935,7 +2935,7 @@ var RD=[];
    点を動かす・消す・外す を足すたびに書き足しが要った。snap()＝いまの姿を覚える（変える直前に呼ぶ） */
 var UN=[], RE=[];
 function ser(){ return JSON.stringify({e:S.edge,o:S.objs,c:S.cur,eo:S.edgeOn,d:S.done,dm:S.dims}); }
-function load(t){ var a=JSON.parse(t); S.edge=a.e||[]; S.objs=a.o||[]; S.cur=a.c||null; S.edgeOn=!!a.eo; S.done=a.d||{}; S.dims=a.dm||[]; dimClose(); S.sel=-1; relink(); $('osPen').classList.toggle('on',S.edgeOn); }
+function load(t){ var a=JSON.parse(t); S.edge=a.e||[]; S.objs=a.o||[]; S.cur=a.c||null; S.edgeOn=!!a.eo; S.done=a.d||{}; S.dims=a.dm||[]; S.dPend=null; S.dAim=null; dimClose(); S.sel=-1; relink(); $('osPen').classList.toggle('on',S.edgeOn); }
 function snap(){ UN.push(ser()); if(UN.length>80) UN.shift(); RE.length=0; }
 function undo(){ if(!UN.length){ msg('戻すものがありません'); return; } RE.push(ser()); load(UN.pop()); panel(); draw(); }
 function redo(){ if(!RE.length){ msg('進めるものがありません'); return; } UN.push(ser()); load(RE.pop()); panel(); draw(); }
@@ -2979,10 +2979,10 @@ var DM=null, DCUR=-1, DNEW=false, DHIT=[], DRED='#ff2d2d', MODE='os';
 /* ★§1753 線と文字の色（代表的な10色）。いま選んでいる色＝DCOL。線・文字はそれぞれ c に色を持つ（無い＝赤） */
 var DST='solid', DEN='tick';   /* ★§1758 これから引く線の種類（solid 実線／dash 点線）・端（tick 直角／arrow 矢印）。線は st・en に持つ（無い＝実線・直角） */
 var DCOLS=[['#ff2d2d','赤'],['#f07a00','オレンジ'],['#f5c400','黄'],['#7cc520','黄緑'],['#1c9e3c','緑'],['#20a8e0','水色'],['#1a4fd0','青'],['#8a2be2','紫'],['#111111','黒'],['#ffffff','白']], DCOL=DCOLS[0][0], TXT=false;   /* MODE：os＝納まり資料作成／dim＝寸法写真作成（§1747） */
-function dimMode(on){ S.dimOn=!!on; $('osDim').classList.toggle('on',S.dimOn);
+function dimMode(on){ S.dimOn=!!on; S.dPend=null; S.dAim=null; $('osDim').classList.toggle('on',S.dimOn);
   if(S.dimOn){ S.edgeOn=false; $('osPen').classList.remove('on'); S.cur=null; S.hl=-1; S.sel=-1; panel(); } else dimClose(); draw(); }
 function drawDims(c,k,ox,oy,mode){   /* mode：scr＝画面（押せる場所を覚える）／exp＝書き出し（写真の大きさに合わせた太さ）／lp＝虫めがね */
-  var exp=mode==='exp', all=S.dims.slice(); if(DM&&DM.mode==='new') all.push(DM.line); if(mode==='scr') DHIT=[];
+  var exp=mode==='exp', all=S.dims.slice(); if(DM&&(DM.mode==='new'||DM.mode==='aim2')) all.push(DM.line); if(mode==='scr') DHIT=[];
   var big=Math.max(S.W,S.H), lw=exp?Math.max(2,Math.round(big/700)):1.6, lt=exp?Math.max(1.5,big/1100):1.0, fs=exp?Math.max(16,Math.round(big/55)):(mode==='lp'?15:14);
   all.forEach(function(l,i){
     var COL=l.c||DRED, HALO=COL==='#ffffff'?'rgba(0,0,0,.85)':'rgba(255,255,255,.9)';
@@ -3007,6 +3007,11 @@ function drawDims(c,k,ox,oy,mode){   /* mode：scr＝画面（押せる場所を
     if(mode==='scr'){ DHIT[i]={x:mx+off*Math.sin(a), y:my-off*Math.cos(a), r:Math.max(tw/2,fs)+12};
       if(i===DCUR||(DM&&DM.i===i)) [A,B].forEach(function(P){ c.strokeStyle=COL==='#ffffff'?'#111':COL; c.lineWidth=1.5; c.beginPath(); c.arc(P.x,P.y,9,0,7); c.stroke(); }); }
   });
+  /* ★§1759 指は2回で引く：決めた始点（S.dPend）の印と、いま狙っている所（S.dAim）の照準。書き出しには出さない */
+  if(mode!=='exp'){ var Q=S.dPend, M=S.dAim, CL=DCOL==='#ffffff'?'#111':DCOL;
+    if(Q){ var qx=ox+Q.x*k, qy=oy+Q.y*k; c.save(); c.fillStyle=CL; c.strokeStyle='#fff'; c.lineWidth=2; c.beginPath(); c.arc(qx,qy,5,0,7); c.fill(); c.stroke(); c.restore(); }
+    if(M&&!(DM&&DM.mode==='aim2')){ var mx2=ox+M.x*k, my2=oy+M.y*k; c.save(); c.lineWidth=1.5; c.strokeStyle='#fff'; c.beginPath(); c.arc(mx2,my2,11,0,7); c.stroke();
+      c.strokeStyle=CL; c.beginPath(); c.moveTo(mx2-16,my2); c.lineTo(mx2-4,my2); c.moveTo(mx2+4,my2); c.lineTo(mx2+16,my2); c.moveTo(mx2,my2-16); c.lineTo(mx2,my2-4); c.moveTo(mx2,my2+4); c.lineTo(mx2,my2+16); c.stroke(); c.restore(); } }
 }
 function loupe(cx,cy){ var L=$('osLoupe'); if(!L||!S.img) return; var r=cv.getBoundingClientRect(), SZ=132, zz=3;
   L.style.display='block'; var sw=(cx-r.left)<SZ+90&&(cy-r.top)<SZ+40; L.style.left=sw?'auto':'72px'; L.style.right=sw?'10px':'auto';
@@ -3023,26 +3028,34 @@ function dimDown(e){
   if($('osDimSh').classList.contains('on')){ dimOk(); return; }   /* 数字の窓が出ている間に写真を押した＝その数字で確定 */
   if($('osTxtSh').classList.contains('on')){ txtOk(); return; }   /* ★§1753 文字の窓も同じ */
   var r=cv.getBoundingClientRect(), p={x:e.clientX-r.left, y:e.clientY-r.top}, fg=e.pointerType!=='mouse', ax=fg?DAIM_DX:0, ay=fg?DAIM_DY:0, pa={x:p.x+ax, y:p.y+ay}; DM=null;
+  /* ★§1759 本人了承「始点も終点も見て決める形に」：指（マウス以外）は 1回目＝照準を合わせて離す＝始点／2回目＝照準を合わせて離す＝終点（図面作成と同じ）。マウスは今までどおりなぞる */
+  if(fg&&S.dPend){ var q2=clampI(toImg(e.clientX+ax,e.clientY+ay)); S.dAim=q2; DM={mode:'aim2',ox:ax,oy:ay,line:{a:{x:S.dPend.x,y:S.dPend.y},b:q2,v:null,c:DCOL,st:DST,en:DEN}}; loupe(e.clientX+ax,e.clientY+ay); draw(); return; }
   S.dims.forEach(function(l,i){ var h=DHIT[i]; if(!DM&&l.t&&h&&Math.hypot(h.x-p.x,h.y-p.y)<h.r){ var q=toScr(l.a); DM={mode:'tmove',i:i,before:ser(),moved:false,sx:e.clientX,sy:e.clientY,ox:q.x-p.x,oy:q.y-p.y}; } });   /* ★§1753 文字をつまむ＝動かす／タップ＝書き直す */
   if(!DM&&TXT){ var qt=toImg(e.clientX,e.clientY); if(qt.x<0||qt.y<0||qt.x>S.W||qt.y>S.H) return; snap(); S.dims.push({t:1,a:{x:qt.x,y:qt.y},b:{x:qt.x,y:qt.y},s:'',c:DCOL}); txtOpen(S.dims.length-1,true); return; }
   if(!DM) [pa,p].forEach(function(pp){ if(DM) return; S.dims.forEach(function(l,i){ if(l.t) return; ['a','b'].forEach(function(kk){ if(DM) return; var q=toScr(l[kk]); if(Math.hypot(q.x-pp.x,q.y-pp.y)<24) DM={mode:'end',i:i,k:kk,before:ser(),moved:false,ox:q.x-p.x,oy:q.y-p.y}; }); }); });
   if(!DM) S.dims.forEach(function(l,i){ var h=DHIT[i]; if(!DM&&!l.t&&h&&Math.hypot(h.x-p.x,h.y-p.y)<h.r) DM={mode:'tap',i:i}; });
+  if(!DM&&fg){ var q1=toImg(e.clientX+ax,e.clientY+ay); if(q1.x<0||q1.y<0||q1.x>S.W||q1.y>S.H) return; S.dAim=clampI(q1); DM={mode:'aim',ox:ax,oy:ay}; }
   if(!DM){ var q=toImg(e.clientX+ax,e.clientY+ay); if(q.x<0||q.y<0||q.x>S.W||q.y>S.H) return; DM={mode:'new',line:{a:{x:q.x,y:q.y},b:{x:q.x,y:q.y},v:null,c:DCOL,st:DST,en:DEN},ox:ax,oy:ay}; }
   if(DM.mode!=='tap'&&DM.mode!=='tmove') loupe(e.clientX+DM.ox,e.clientY+DM.oy); draw();
 }
 function dimMove(e){ if(DM.mode==='tap') return;
+  if(DM.mode==='aim'||DM.mode==='aim2'){ var qa=clampI(toImg(e.clientX+DM.ox,e.clientY+DM.oy)); S.dAim=qa; if(DM.line) DM.line.b=qa; loupe(e.clientX+DM.ox,e.clientY+DM.oy); draw(); return; }
   if(DM.mode==='tmove'){ if(!DM.moved&&Math.hypot(e.clientX-DM.sx,e.clientY-DM.sy)<6) return; var qm=clampI(toImg(e.clientX+DM.ox,e.clientY+DM.oy)), it=S.dims[DM.i]; it.a={x:qm.x,y:qm.y}; it.b={x:qm.x,y:qm.y}; DM.moved=true; draw(); return; } var q=clampI(toImg(e.clientX+DM.ox,e.clientY+DM.oy));
   if(DM.mode==='new') DM.line.b=q; else if(DM.mode==='end'){ var pt=S.dims[DM.i][DM.k]; pt.x=q.x; pt.y=q.y; DM.moved=true; } else return;
   loupe(e.clientX+DM.ox,e.clientY+DM.oy); draw(); }
 function dimKeep(d){ UN.push(d.before); if(UN.length>80) UN.shift(); RE.length=0; }
 function dimEnd(e){ var d=DM; DM=null; loupeOff();
+  if(d.mode==='aim'||d.mode==='aim2'){ var aimP=S.dAim; S.dAim=null; if(e.type!=='pointerup'||!aimP){ draw(); return; }
+    if(d.mode==='aim'){ S.dPend={x:aimP.x,y:aimP.y}; draw(); return; }                          /* 1回目を離した＝始点 */
+    var A2=toScr(d.line.a), B2=toScr(d.line.b); if(Math.hypot(A2.x-B2.x,A2.y-B2.y)<20){ draw(); return; }   /* 始点のすぐそば＝まだ終点にしない */
+    S.dPend=null; snap(); S.dims.push(d.line); dimOpen(S.dims.length-1,true); return; }
   if(e.type!=='pointerup'){ if((d.mode==='end'||d.mode==='tmove')&&d.moved) dimKeep(d); draw(); return; }
   if(d.mode==='tmove'){ if(d.moved){ dimKeep(d); draw(); } else txtOpen(d.i,false); return; }
   if(d.mode==='new'){ var A=toScr(d.line.a), B=toScr(d.line.b); if(Math.hypot(A.x-B.x,A.y-B.y)<20){ draw(); return; }   /* 短すぎる＝ただのタップ */
     snap(); S.dims.push(d.line); dimOpen(S.dims.length-1,true); }
   else if(d.mode==='end'){ if(d.moved){ dimKeep(d); DCUR=d.i; draw(); } else dimOpen(d.i,false); }
   else dimOpen(d.i,false); }
-function dimCancel(){ if(!DM) return; if((DM.mode==='end'||DM.mode==='tmove')&&DM.moved) dimKeep(DM); DM=null; loupeOff(); draw(); }
+function dimCancel(){ if(!DM) return; if(DM.mode==='aim'||DM.mode==='aim2'){ DM=null; S.dAim=null; loupeOff(); draw(); return; } if((DM.mode==='end'||DM.mode==='tmove')&&DM.moved) dimKeep(DM); DM=null; loupeOff(); draw(); }
 function dimOpen(i,isNew){ DCUR=i; DNEW=isNew; var v=$('osDimV'); v.value=S.dims[i].v||''; $('osDimSh').classList.add('on'); draw();
   setTimeout(function(){ try{ v.focus(); v.select(); }catch(_){} dimLift(); setTimeout(dimLift,350); },60); }
 /* ★§1751 窓が下なので、スマホの標準キーボードが出たら、見えている範囲（visualViewport）の下はしの上まで持ち上げる */
@@ -3070,7 +3083,7 @@ $('osTxtDel').addEventListener('pointerdown',function(){ DELT=true; });
 $('osTxtV').addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){ e.preventDefault(); txtOk(); } else if(e.key==='Escape'){ e.preventDefault(); txtOk(); } });
 $('osTxtV').addEventListener('change',function(){ if(document.documentElement.getAttribute('data-nnphone')!=='1') return;
   setTimeout(function(){ if(DELT){ DELT=false; return; } if($('osTxtSh').classList.contains('on')) txtOk(); },350); });
-$('osTxt').addEventListener('click',function(){ TXT=!TXT; this.classList.toggle('on',TXT); });
+$('osTxt').addEventListener('click',function(){ S.dPend=null; S.dAim=null; draw(); TXT=!TXT; this.classList.toggle('on',TXT); });
 /* 色を押す＝これから引く線・文字の色。いま選んでいる線・文字（窓が出ている／つまんだもの）があれば、その色も変える */
 /* ★§1758 線の種類・端：押す＝これから引く線。選んでいる線があればその線も変える（色と同じ） */
 $('osPn').addEventListener('click',function(e){ var b=e.target.closest('[data-st],[data-en]'); if(!b) return; var isSt=b.hasAttribute('data-st'), v=b.getAttribute(isSt?'data-st':'data-en');
@@ -3139,7 +3152,7 @@ $('osUndo').addEventListener('click',undo);
 $('osRedo').addEventListener('click',redo);
 /* ★§697 写真を右へ90度まわす（本人「写真の回転ができない」）。引いたエッジ・材料の点も同じだけ回す（x,y を持つものを全部）：(x,y)→(元の高さ−y, x) */
 function rotate(){ if(!S.img) return; RD.length=0; UN.length=0; RE.length=0; S.sel=-1; Z=1; PX=0; PY=0; zBtn();   /* 回した後に「戻る」で回す前の点へ戻ると、写真とずれる → 覚えを空にする */ var W=S.W, H=S.H, c=document.createElement('canvas'); c.width=H; c.height=W; var g=c.getContext('2d'); g.translate(H,0); g.rotate(Math.PI/2); g.drawImage(S.img,0,0,W,H);
-  var seen=[]; (function map(o){ if(!o||typeof o!=='object'||seen.indexOf(o)>=0) return; seen.push(o); if(typeof o.x==='number'&&typeof o.y==='number'){ var x=o.x; o.x=H-o.y; o.y=x; } for(var k in o){ if(Object.prototype.hasOwnProperty.call(o,k)&&o[k]&&typeof o[k]==='object') map(o[k]); } })([S.edge,S.objs,S.cur,S.dims]);
+  var seen=[]; (function map(o){ if(!o||typeof o!=='object'||seen.indexOf(o)>=0) return; seen.push(o); if(typeof o.x==='number'&&typeof o.y==='number'){ var x=o.x; o.x=H-o.y; o.y=x; } for(var k in o){ if(Object.prototype.hasOwnProperty.call(o,k)&&o[k]&&typeof o[k]==='object') map(o[k]); } })([S.edge,S.objs,S.cur,S.dims,S.dPend]);
   var im=new Image(); im.onload=function(){ S.img=im; S.W=H; S.H=W; S.src=im.src; $('osInsImg').src=im.src; fit(); draw(); }; im.src=c.toDataURL('image/jpeg',0.92); }
 window.nnOsRotate=rotate;
 $('osRot').addEventListener('click',rotate);
@@ -3191,7 +3204,7 @@ function open(src){
     var k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement('canvas');
     c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
     var im2=new Image(); im2.onload=function(){
-      RD.length=0; UN.length=0; RE.length=0; S.sel=-1; Z=1; PX=0; PY=0; zBtn(); osTop(); S.img=im2; S.W=c.width; S.H=c.height; S.src=im2.src; S.edge=[]; S.objs=[]; S.cur=null; S.done={}; S.ins=false; S.edgeOn=false; S.dims=[]; S.dimOn=false; dimClose(); $('osDim').classList.remove('on');
+      RD.length=0; UN.length=0; RE.length=0; S.sel=-1; Z=1; PX=0; PY=0; zBtn(); osTop(); S.img=im2; S.W=c.width; S.H=c.height; S.src=im2.src; S.edge=[]; S.objs=[]; S.cur=null; S.done={}; S.ins=false; S.edgeOn=false; S.dims=[]; S.dPend=null; S.dAim=null; S.dimOn=false; dimClose(); $('osDim').classList.remove('on');
       $('osInsImg').src=im2.src; $('osIns').style.display='none';
       $('osv').classList.add('on'); document.documentElement.classList.add('nn-os-open');
       S.sp=null; S.mats=GEN; S.hl=-1; phase('edit');   /* ★§697 仕様の一覧は出さない */
