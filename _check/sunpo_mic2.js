@@ -1,7 +1,7 @@
 /* ★§1769 寸法写真作成：「声で入力」は目立つ特別なボタン／拡大・縮小ボタンは出さない（つまんで拡大縮小）
    ①拡大・縮小ボタンが見えない（PC・スマホ縦・横）。寸法写真作成でない画面では今までどおり出る
    ②指2本でつまむと拡大する（ボタンが無くても拡大縮小できる）
-   ③声で入力はだいだい色・ほかのボタンより背が高い ④押すと赤になり、フチが点滅（アニメーション）
+   ③声で入力はだいだい色・ほかのボタンより背が高い ④押してON＝緑（点滅しない。§1777：赤い点滅は「実際に聞いている間」だけ＝sunpo_micst.js）
    ⑤声で入力のボタンが欄からはみ出さない・字が切れない
    使い方: node _check/sunpo_mic2.js [camera.html の代わり] */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
@@ -36,7 +36,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
    if(nm==='PC'){
      await p.evaluate(()=>document.getElementById('osMicAuto').click()); await p.waitForTimeout(100);
      const on=await p.evaluate(()=>{ const x=document.getElementById('osMicAuto'), c=getComputedStyle(x); return {on:x.classList.contains('on'),bg:c.backgroundImage,an:c.animationName}; });
-     ok(nm+' ④押すと赤・フチが点滅', on.on&&/224, 30, 16/.test(on.bg)&&on.an==='nnMicOn', on);
+     ok(nm+' ④押してON＝緑・点滅しない（§1777）', on.on&&/34, 160, 56/.test(on.bg)&&on.an==='none', on);
      await p.evaluate(()=>document.getElementById('osMicAuto').click());
    }
    await p.close(); }
