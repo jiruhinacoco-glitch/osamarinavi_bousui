@@ -10,7 +10,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
  try{
   const p=await b.newPage({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true});
   await p.goto('http://localhost:8899/'+FILE); await p.waitForTimeout(1500);
-  await p.evaluate(()=>{ nnEntryPick('dim'); document.getElementById('osChoose').style.display='none'; });
+  await p.evaluate(()=>{ nnEntryPick('dim'); const w0=document.getElementById('osChoose'); if(w0) w0.style.display='none'; });
   const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=480; c.height=640; const g=c.getContext('2d'); g.fillStyle='#55607a'; g.fillRect(0,0,480,640); g.fillStyle='#eee'; g.fillRect(180,200,120,160); return c.toDataURL('image/jpeg',0.9); });
   await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img&&document.getElementById('osv').classList.contains('on'),null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(400);
   const e1=await p.evaluate(()=>{ const r=document.getElementById('osPh').getBoundingClientRect(), H=document.documentElement.clientHeight, q=document.getElementById('osPn').getBoundingClientRect(); return {ph:Math.round(r.height), H, ratio:+(r.height/H).toFixed(2), pnBottom:Math.round(q.bottom)}; });

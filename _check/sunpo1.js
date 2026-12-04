@@ -1,5 +1,5 @@
 /* ★§1747 カメラの入口「寸法写真作成」（本人「このカメラ機能に寸法写真作成を作って。スマホ版にも」）
-   ①入口に4枚目の看板「寸法写真作成」があり、看板どうし重ならない ②押すと「寸法の写真」（カメラ／写真から選ぶ）
+   ①入口に4枚目の看板「寸法写真作成」があり、看板どうし重ならない ②押すと PC は「寸法の写真」（カメラ／写真から選ぶ）・スマホはすぐ写真を選ぶ（§1756）
    ③写真を入れると寸法だけの画面（すぐ寸法・描画・材料の一覧は出ない） ④なぞると線→数字 ⑤「納まり資料作成」は今までどおり材料の一覧が出る
    使い方: node _check/sunpo1.js [camera.html の代わり] */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
@@ -16,12 +16,18 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok(nm+' ①入口に「寸法写真作成」の看板（4枚・重ならない・絵が出る）', e1.ts.length===4&&e1.ts.includes('寸法写真作成')&&e1.over===0&&e1.img, e1);
   if(!e1.ts.includes('寸法写真作成')){ await p.close(); continue; }
   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_入口_'+nm+'.png')});
-  await p.evaluate(()=>{ window.__cam=0; const o=HTMLInputElement.prototype.click; HTMLInputElement.prototype.click=function(){ if(this.id==='osCam') window.__cam++; else return o.call(this); }; });
+  await p.evaluate(()=>{ window.__cam=0; window.__pick=0; const o=HTMLInputElement.prototype.click; HTMLInputElement.prototype.click=function(){ if(this.id==='osCam') window.__cam++; else if(this.id==='osPick') window.__pick++; else return o.call(this); }; });
   await p.evaluate(()=>[...document.querySelectorAll('#nnEntry .nnEnCard')].find(c=>/寸法写真作成/.test(c.textContent)).click());
-  const e2=await p.evaluate(()=>{ const w=document.getElementById('osChoose'); return {vis:!!w&&getComputedStyle(w).display!=='none', t:w&&w.querySelector('.oct').textContent}; });
-  ok(nm+' ②押すと「寸法の写真」の選ぶ画面', e2.vis&&e2.t==='寸法の写真', e2);
-  await p.evaluate(()=>[...document.querySelectorAll('#osChoose button')].find(x=>/カメラで撮る/.test(x.textContent)).click());
-  ok(nm+' ②「カメラで撮る」でカメラが起動', await p.evaluate(()=>window.__cam===1));
+  const e2=await p.evaluate(()=>{ const w=document.getElementById('osChoose'); return {vis:!!w&&getComputedStyle(w).display!=='none', t:w&&w.querySelector('.oct').textContent, pick:window.__pick}; });
+  if(nm==='PC'){
+    ok(nm+' ②押すと「寸法の写真」の選ぶ画面', e2.vis&&e2.t==='寸法の写真', e2);
+    await p.evaluate(()=>[...document.querySelectorAll('#osChoose button')].find(x=>/カメラで撮る/.test(x.textContent)).click());
+    ok(nm+' ②「カメラで撮る」でカメラが起動', await p.evaluate(()=>window.__cam===1));
+  }else{
+    /* ★§1756 スマホ：選ぶ画面を出さず、すぐ写真を選ぶ（capture なし＝iPhone の一覧に写真ライブラリ・写真を撮るの両方） */
+    ok(nm+' ②押すとすぐ写真を選ぶ（選ぶ画面は出ない）', !e2.vis&&e2.pick===1, e2);
+    ok(nm+' ②写真を選ぶ入力は capture なし', await p.evaluate(()=>!document.getElementById('osPick').hasAttribute('capture')));
+  }
   const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=640; c.height=480; const g=c.getContext('2d'); g.fillStyle='#8d8f8c'; g.fillRect(0,0,640,480); return c.toDataURL('image/jpeg',0.9); });
   await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img&&document.getElementById('osv').classList.contains('on'),null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(300);
   const e3=await p.evaluate(()=>{ const v=s=>{ const e=document.querySelector(s); return !!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none'; };

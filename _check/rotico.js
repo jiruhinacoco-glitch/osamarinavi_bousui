@@ -8,7 +8,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
  try{ for(const [nm,opt] of [['PC',{viewport:{width:1440,height:900}}],['スマホたて',{viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true}]]){
   const p=await b.newPage(opt); await p.goto('http://localhost:8899/'+FILE); await p.waitForTimeout(1500);
-  await p.evaluate(()=>{ nnEntryPick('dim'); document.getElementById('osChoose').style.display='none'; });
+  await p.evaluate(()=>{ nnEntryPick('dim'); const w0=document.getElementById('osChoose'); if(w0) w0.style.display='none'; });
   const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=640; c.height=480; const g=c.getContext('2d'); g.fillStyle='#55607a'; g.fillRect(0,0,640,480); return c.toDataURL('image/jpeg',0.9); });
   await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img,null,{timeout:8000}).catch(()=>{});
   await p.waitForFunction(()=>{ const i=document.querySelector('#osRot img'); return i&&i.complete; },null,{timeout:5000}).catch(()=>{});
