@@ -26268,3 +26268,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   `[data-a="retake"]` にとなりと同じ詰め方（上下2px・line-height 1.35）を CSS で。絵は負の上下 margin で行の高さを増やさない。PC は欄がせまいので nowrap。
   ※PC の「メニューへ」「写真を選ぶ」が2行に折れるのは前から（今回は触っていない）。
 - 検査 `_check/sunpo_ico.js`（①②③絵が読めている ④上のボタンの高さがそろい「撮り直す」は1行・PC/スマホ縦/横。直す前は★NG）。
+
+### 1767 寸法写真作成：マイクの絵の差し替え・「写真を選ぶ」に本人の絵（2026-12-04／版名 2026-12-06zh）
+- 本人の新しいマイクの絵（左右に音の弧）→ `icons/btn_mic.png` を同じ名前で上書き（173×96）。「写真を選ぶ」の 🖼 → `icons/btn_pick.png`（新規・sw.js の ASSETS に追加）。
+  ★同じ名前で差し替えたので URL に `?v=` を付ける：JS で作る所は `?v='+V+'`、寸法の窓（`#osMic`・HTML に直書き）は `?v=2026-12-06zh` と書いた。
+  （HTML に `'+NN_VER+'` と書くとそのまま文字になる＝一度まちがえて直した）
+- 「写真を選ぶ」も絵入り＝compact_buttons.js が詰めない→ `[data-a="retake"]` と同じ詰め方の CSS に `[data-a="pick"]` を足した。
+- 検査 `_check/sunpo_ico.js` に ⑤「写真を選ぶ」の絵、②新しい横長のマイクの絵（縦横比1.6以上）を足した。

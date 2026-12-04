@@ -15,15 +15,16 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
    await p.evaluate(s=>nnOsOpen(s),s); await p.waitForTimeout(900);
    const img=(sel,f)=>p.evaluate(([sel,f])=>{ const i=document.querySelector(sel+' img'); return !!(i&&i.complete&&i.naturalWidth>0&&i.src.indexOf(f)>=0&&i.getBoundingClientRect().height>10); },[sel,f]);
    const r1=await img('#osPn [data-a="retake"]','btn_retake.png');
-   if(nm==='PC'){ ok(nm+' ①「撮り直す」に本人の絵', r1);
-     await p.click('#osMicAuto'); await p.waitForTimeout(200); const r2=await img('#osMicAuto','btn_mic.png'); await p.click('#osMicAuto'); await p.waitForTimeout(200); const r2b=await img('#osMicAuto','btn_mic.png');
-     ok(nm+' ②「声で入力」に本人の絵（ON/OFF後も）', r2&&r2b, {r2,r2b});
+   const r5=await img('#osPn [data-a="pick"]','btn_pick.png');
+   if(nm==='PC'){ ok(nm+' ①「撮り直す」に本人の絵', r1); ok(nm+' ⑤「写真を選ぶ」に本人の絵（§1767）', r5);
+     await p.click('#osMicAuto'); await p.waitForTimeout(200); const r2=await img('#osMicAuto','btn_mic.png'); const w2=await p.evaluate(()=>{ const i=document.querySelector('#osMicAuto img'); return i.naturalWidth/i.naturalHeight; }); await p.click('#osMicAuto'); await p.waitForTimeout(200); const r2b=await img('#osMicAuto','btn_mic.png');
+     ok(nm+' ②「声で入力」に本人の絵（ON/OFF後も・§1767 新しい横長の絵）', r2&&r2b&&w2>1.6, {r2,r2b,w2});
      await p.evaluate(()=>{ document.getElementById('osDimSh').classList.add('on'); }); await p.waitForTimeout(200);
      ok(nm+' ③寸法の窓のマイクボタンに本人の絵', await img('#osMic','btn_mic.png'));
      if(SHOT) await p.screenshot({path:SHOT.replace('.png','_pc.png')});
      await p.evaluate(()=>{ document.getElementById('osDimSh').classList.remove('on'); }); }
    const bar=await p.evaluate(()=>[...document.querySelectorAll('#osPn .bar button')].filter(x=>x.offsetParent).map(x=>{ const r=x.getBoundingClientRect(), lh=parseFloat(getComputedStyle(x).fontSize); const rs=[]; const tw=document.createTreeWalker(x,NodeFilter.SHOW_TEXT); let n; while((n=tw.nextNode())){ if(!n.textContent.trim()) continue; const rg=document.createRange(); rg.selectNodeContents(n); [...rg.getClientRects()].forEach(q=>rs.push(Math.round(q.top/4))); } return {t:x.textContent.trim(),h:Math.round(r.height),lines:new Set(rs).size}; }));
-   const hs=bar.map(x=>x.h); ok(nm+' ④上のボタンの高さがそろい「撮り直す」は1行（'+(nm==='スマホ横'?'縦に並ぶ':'横に並ぶ')+'）', bar.length===3&&Math.max(...hs)-Math.min(...hs)<=2&&bar.filter(x=>x.t.indexOf('撮り直す')>=0).every(x=>x.lines===1)&&r1, {bar,r1});
+   const hs=bar.map(x=>x.h); ok(nm+' ④上のボタンの高さがそろい「撮り直す」は1行（'+(nm==='スマホ横'?'縦に並ぶ':'横に並ぶ')+'）', bar.length===3&&Math.max(...hs)-Math.min(...hs)<=2&&bar.filter(x=>x.t.indexOf('撮り直す')>=0||(nm!=='PC'&&x.t.indexOf('写真を選ぶ')>=0)).every(x=>x.lines===1)&&r1&&r5, {bar,r1});
    if(SHOT&&nm!=='PC') await p.screenshot({path:SHOT.replace('.png','_'+(nm==='スマホ縦'?'v':'h')+'.png')});
    await p.close(); }
  }catch(e){ ok('例外なし',false,e.message); }
