@@ -23,7 +23,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   const px=(x,y)=>p.evaluate(([x,y])=>{ const cv=document.getElementById('osCv'), r=cv.getBoundingClientRect(), k=cv.width/r.width; const d=cv.getContext('2d').getImageData(Math.round((x-r.left)*k),Math.round((y-r.top)*k),1,1).data; return [d[0],d[1],d[2]]; },[x,y]);
   await p.click('#osPn [data-col="#1a4fd0"]');
   const A=await scr(100,300), B=await scr(380,300); await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
-  const c2=await p.evaluate(()=>nnOsState().dims.map(d=>d.c)); const m=await scr(240,300), pc=await px(m.x,m.y);
+  const c2=await p.evaluate(()=>nnOsState().dims.map(d=>d.c)); const m=await scr(170,300), pc=await px(m.x,m.y);
   ok('②青を選んで線を引く＝青い線（データも画面の画素も青）', c2.length===1&&c2[0]==='#1a4fd0'&&pc[2]>pc[0]+30, {c2,pc});
   await p.click('#osPn [data-col="#1c9e3c"]'); await p.waitForTimeout(150);
   const c3=await p.evaluate(()=>({c:nnOsState().dims[0].c, sh:document.getElementById('osDimSh').classList.contains('on')}));

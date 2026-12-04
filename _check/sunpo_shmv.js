@@ -36,7 +36,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   const n0=await p.evaluate(()=>nnOsState().dims.length);
   await p.click('#osTxt'); const T0=await scr(500,300); await p.mouse.click(T0.x,T0.y); await p.waitForTimeout(300);
   const t0=await p.evaluate(()=>{ const S=nnOsState(), d=S.dims[S.dims.length-1]; return {t:d.t,a:d.a,on:document.getElementById('osTxtSh').classList.contains('on')}; });
-  await p.mouse.move(T0.x,T0.y); await p.mouse.down(); await p.mouse.move(T0.x+150,T0.y+120,{steps:8}); await p.mouse.up(); await p.waitForTimeout(200);
+  /* ★§1786 文字は写真の上に直接入力＝文字の上は入力欄。動かすのは左上の印 */ const GP=await p.evaluate(()=>nnOsTGrip()); await p.mouse.move(GP.x,GP.y); await p.mouse.down(); await p.mouse.move(GP.x+150,GP.y+120,{steps:8}); await p.mouse.up(); await p.waitForTimeout(200);
   const t1=await p.evaluate(()=>{ const S=nnOsState(), d=S.dims[S.dims.length-1]; return {n:S.dims.length,t:d.t,a:d.a,on:document.getElementById('osTxtSh').classList.contains('on')}; });
   const k=await p.evaluate(()=>nnOsFit().s);
   ok('④窓が出ている間に、まだ空の文字をつまんで動かせる（消えない・窓は開いたまま）', t0.t&&t1.t&&t1.n===n0+1&&t1.on&&Math.abs(t1.a.x-(500+150/k))<3&&Math.abs(t1.a.y-(300+120/k))<3, {t0,t1});

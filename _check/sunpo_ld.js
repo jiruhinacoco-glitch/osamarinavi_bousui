@@ -44,7 +44,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
    ok(nm+' ⑤もう1回足す＝2本目', t.ld.length===2, t.ld.length);
    if(SHOT) await p.screenshot({path:SHOT.replace('.png','_'+nm+'.png')});
    const b0=JSON.parse(JSON.stringify(t)), c0=await scr(t.a.x,t.a.y), c1={x:c0.x+40,y:c0.y+30};
-   await drag(c0,c1); t=await T(); const k=await p.evaluate(()=>nnOsFit().s);
+   /* ★§1786 文字は写真の上に直接入力＝文字の上は入力欄。動かすのは左上の印 */ const GP=await p.evaluate(()=>nnOsTGrip()); await drag(GP,{x:GP.x+40,y:GP.y+30}); t=await T(); const k=await p.evaluate(()=>nnOsFit().s);
    const dx=(t.a.x-b0.a.x), dy=(t.a.y-b0.a.y);
    ok(nm+' ⑥文字を動かすと折れ点は付いてくる・指す先は動かない', Math.abs(dx*k-40)<3&&Math.abs(t.ld[0][2].x-b0.ld[0][2].x-dx)<0.5&&Math.abs(t.ld[0][2].y-b0.ld[0][2].y-dy)<0.5&&Math.abs(t.ld[0][0].x-b0.ld[0][0].x)<0.01, {dx:Math.round(dx*k),dy:Math.round(dy*k)});
    await press('osLdDel'); await p.waitForTimeout(500); t=await T();

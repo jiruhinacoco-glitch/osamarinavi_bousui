@@ -33,7 +33,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   const w2=await wid(T.y), z=await p.evaluate(()=>{ const d=nnOsState().dims.find(d=>d.t); return d&&d.z; });
   ok('①文字の窓に大きさ4つ→「大」＝z1.5・画面の文字が太く大きく', nb.join()==='小,中,大,特大'&&z===1.5&&w2>w1*1.4, {nb,z,w1,w2});
   const sh0=await p.evaluate(()=>document.getElementById('osTxtSh').classList.contains('on'));
-  await p.mouse.move(T.x,T.y); await p.mouse.down(); await p.mouse.move(T.x,T.y+120,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
+  /* ★§1786 文字は写真の上に直接入力＝文字の上は入力欄。動かすのは左上の印 */ const GP=await p.evaluate(()=>nnOsTGrip()); await p.mouse.move(GP.x,GP.y); await p.mouse.down(); await p.mouse.move(GP.x,GP.y+120,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
   const k=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(); return nnOsFit().s; });
   const t2=await p.evaluate(()=>{ const d=nnOsState().dims.find(d=>d.t); return {y:d.a.y,s:d.s,sh:document.getElementById('osTxtSh').classList.contains('on')}; });
   ok('②窓が出ている文字をそのままつまんで動かせる', sh0&&Math.abs(t2.y-(300+120/k))<4&&t2.s==='立上り'&&t2.sh, {sh0,t2,k});   /* ★§1774 つまんで動かしても窓は開いたまま（前は確定して閉じた） */
