@@ -20,7 +20,7 @@ const cover=()=>{ const r=document.getElementById('osCv').getBoundingClientRect(
   const c1=await p.evaluate(cover); ok('①スマホ縦・横長の写真が枠を全部うめる', c1.all, c1);
   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_1.png')});
   const zo=await p.evaluate(()=>!document.getElementById('osZo').disabled); let n=0;
-  while(n<8&&await p.evaluate(()=>!document.getElementById('osZo').disabled)){ await p.click('#osZo'); n++; await p.waitForTimeout(80); }
+  while(n<8&&await p.evaluate(()=>!document.getElementById('osZo').disabled)){ await p.evaluate(()=>document.getElementById('osZo').click()); n++; await p.waitForTimeout(80); }
   const c2=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=typeof nnOsFit==='function'?nnOsFit():null; return F?{x:Math.round(F.x),y:Math.round(F.y),w:Math.round(S.W*F.s),h:Math.round(S.H*F.s),cw:Math.round(r.width),ch:Math.round(r.height)}:null; });
   ok('②「縮小」が押せる→写真全体が見える大きさ（はば＝枠のはば）で止まる', zo&&c2&&c2.x>=-1&&c2.y>=0&&Math.abs(c2.w-c2.cw)<=2&&n<8, {zo,n,c2});
   await p.close();

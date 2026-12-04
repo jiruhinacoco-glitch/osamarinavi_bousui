@@ -16,10 +16,10 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
    const r=await p.evaluate(()=>{ const pn=document.getElementById('osPn').getBoundingClientRect();
      const sq=[...document.querySelectorAll('#osPn [data-col]')].map(x=>x.getBoundingClientRect()); const rows=new Set(sq.map(q=>Math.round((q.top-Math.min(...sq.map(z=>z.top)))/14))).size;
      const bt=[...document.querySelectorAll('#osPn .bar button,#osPn .dsty button,#osPn .dmic button')].filter(x=>x.offsetParent);
-     const st=bt.map(x=>{ const c=getComputedStyle(x), q=x.getBoundingClientRect(); return {t:x.textContent.trim().slice(0,8),on:x.classList.contains('on'),br:c.borderTopLeftRadius,bw:c.borderTopWidth,bg:c.backgroundImage,sk:c.webkitTextStrokeWidth||c.getPropertyValue('-webkit-text-stroke-width'),out:q.left<pn.left-1||q.right>pn.right+1,cut:x.scrollWidth>x.clientWidth+1}; });
+     const st=bt.map(x=>{ const c=getComputedStyle(x), q=x.getBoundingClientRect(); return {t:x.textContent.trim().slice(0,8),mic:x.id==='osMicAuto',on:x.classList.contains('on'),br:c.borderTopLeftRadius,bw:c.borderTopWidth,bg:c.backgroundImage,sk:c.webkitTextStrokeWidth||c.getPropertyValue('-webkit-text-stroke-width'),out:q.left<pn.left-1||q.right>pn.right+1,cut:x.scrollWidth>x.clientWidth+1}; });
      return {sq:Math.round(Math.max(...sq.map(q=>q.width))), rows, st}; });
    ok(nm+' ①色の正方形は24px以下'+(nm==='スマホ横'?'':'・1行'), r.sq<=24&&(nm==='スマホ横'||r.rows===1), {sq:r.sq,rows:r.rows});
-   const off=r.st.filter(x=>!x.on), on=r.st.filter(x=>x.on);
+   const off=r.st.filter(x=>!x.on&&!x.mic), on=r.st.filter(x=>x.on&&!x.mic);   /* ★§1769 声で入力は特別なボタン（sunpo_mic2.js で見る） */
    ok(nm+' ②ボタンが記録帳の作り（角9px・ふち2px・白→灰・字にふち取り）', off.length>=4&&off.every(x=>x.br==='9px'&&x.bw==='2px'&&/255, 255, 255/.test(x.bg)&&/191, 202, 183/.test(x.bg)&&parseFloat(x.sk)>=2), off.slice(0,2));
    ok(nm+' ③選んでいるボタン（実線・矢印）は黄色', on.length===2&&on.every(x=>/255, 228, 90/.test(x.bg)), on.map(x=>x.t));
    const bad=r.st.filter(x=>x.out||x.cut); ok(nm+' ④ボタンが欄からはみ出さない・字が切れない', !bad.length, bad.map(x=>x.t));
