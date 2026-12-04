@@ -1,4 +1,4 @@
-/* ★§1748・§1749 寸法写真作成（スマホ）：本人「写真がレイアウトの半分しかないのは操作性悪い」「納まりナビ専用の数字入れを削除、デフォルトの数字入れに」
+/* ★§1748・§1749・§1751 寸法写真作成（スマホ）：本人「写真がレイアウトの半分しかないのは操作性悪い」「納まりナビ専用の数字入れを削除、デフォルトの数字入れに」
    ①スマホたて：写真の欄が画面の高さの 70% 以上（直す前は約50%） ②線を引いたあと数字の欄を押しても専用の数字パッド（#nnNumpad）が出ない
    ③数字の欄は端末の標準キーボード（inputmode=numeric のまま・none にされない） ④入れた数字で確定できる
    使い方: node _check/sunpo2.js [camera.html の代わり]  SHOT=/path/x.png で画面写し */
@@ -30,6 +30,16 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok('②数字の欄を押しても専用の数字パッドが出ない', e2.sh&&!e2.pad, e2);
   ok('③端末の標準キーボード（inputmode=numeric・欄にカーソル）', e2.im==='numeric'&&e2.focus, e2);
   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_2数字.png')});
+  /* ★§1751 数字の窓は写真の欄の下側（中より下・欄の中）・下の欄の大きい戻る進むは出ない（左の道具の列の戻る進むはある） */
+  const e7=await p.evaluate(()=>{ const r=document.getElementById('osDimSh').getBoundingClientRect(), ph=document.getElementById('osPh').getBoundingClientRect(), ur=document.querySelector('#osPn .bar.ur');
+    return {top:Math.round(r.top), bot:Math.round(r.bottom), phMid:Math.round((ph.top+ph.bottom)/2), phBot:Math.round(ph.bottom), ur:!!ur&&!!ur.offsetParent, tlUndo:!!document.getElementById('osUndo').offsetParent, tlRedo:!!document.getElementById('osRedo').offsetParent}; });
+  ok('⑦数字の窓が写真の欄の下側に出る', e7.top>e7.phMid&&e7.bot<=e7.phBot, e7);
+  ok('⑧下の欄の「戻る・進む」が出ない（左の列の戻る・進むはある）', !e7.ur&&e7.tlUndo&&e7.tlRedo, e7);
+  /* ⑨ 標準キーボードが出た（見えている範囲が下から 330px 狭くなった）とき、窓はその上まで持ち上がる */
+  const e9=await p.evaluate(()=>{ const real=window.visualViewport, H=document.documentElement.clientHeight;
+    Object.defineProperty(window,'visualViewport',{configurable:true,get:()=>({offsetTop:0,offsetLeft:0,height:H-330,width:real.width,scale:1,addEventListener(){}})});
+    real.dispatchEvent(new Event('resize')); const b=document.getElementById('osDimSh').getBoundingClientRect().bottom; return {bot:Math.round(b), kb:H-330}; });
+  ok('⑨キーボードが出たら窓がその上まで上がる', e9.bot<=e9.kb, e9);
   await p.keyboard.type('1500'); await p.evaluate(()=>document.getElementById('osDimOk').click()); await p.waitForTimeout(200);
   const e4=await p.evaluate(()=>({v:nnOsState().dims.map(d=>d.v), sh:document.getElementById('osDimSh').classList.contains('on')}));
   ok('④入れた数字（1500）で確定・窓が閉じる', e4.v.length===1&&e4.v[0]===1500&&!e4.sh, e4);

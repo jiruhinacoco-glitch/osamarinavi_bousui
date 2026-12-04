@@ -26116,3 +26116,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - `#osRot` の文字 `↻`（`.gl`）を `<img src="./icons/btn_rotate.png">` に（寸法写真作成・納まり資料作成の両方で同じボタン）。
   図面・積算の「↻ 90°回す」は文字の中の記号なので触らない。
 - 検査 `_check/rotico.js`（直す前は★NG）。
+
+### 1751. 寸法写真作成：数字の窓を写真の下側に・下の欄の戻る進むを消す（2026-12-06q）
+- 本人「線を引いた際に、入力欄が上に出るのはおかしい。下に表示して」「下の戻る進む不要」。
+- `#osv.dimonly .dimsh{top:auto; bottom:10px}`（写真の欄の下はし）。`#osv.dimonly .pn .bar.ur` を隠す（左の道具の列に戻る・進むがある）。
+- 窓が下なので、標準キーボードが出たら隠れる → `dimLift()`：visualViewport の下はし−8px より下なら translateY で持ち上げる（resize/scroll・開いた直後と350ms後）。閉じたら戻す。
+- 検査 `_check/sunpo2.js` に⑦⑧⑨（⑦⑧は直す前★NG。⑨は visualViewport を差し替えて resize を出す）。
