@@ -16,7 +16,8 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img,null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(400);
   const btn=await p.evaluate(()=>['[data-st="solid"]','[data-st="dash"]','[data-en="tick"]','[data-en="arrow"]'].map(s=>{ const e=document.querySelector('#osPn '+s); return !!e&&!!e.offsetParent; }));
   ok('①下の欄に 実線／点線／直角／矢印', btn.every(Boolean), btn);
-  const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H); return {x:r.left+(r.width-S.W*s)/2+x*s, y:r.top+(r.height-S.H*s)/2+y*s}; },[x,y]);
+  const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(); for(let i=0;i<12;i++){ const z=document.getElementById('osZo'); if(!z||z.disabled) break; z.click(); }   /* ★§1764 写真は枠いっぱい（はみ出す）で開くので、写真全体が見える大きさにしてから測る */
+    const F=nnOsFit(), s=F.s; return {x:r.left+F.x+x*s, y:r.top+F.y+y*s}; },[x,y]);
   const drawL=async(x0,x1,y,v)=>{ const A=await scr(x0,y), B=await scr(x1,y); await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(120);
     await p.evaluate(v=>{ document.getElementById('osDimV').value=v; document.getElementById('osDimOk').click(); },String(v)); await p.waitForTimeout(80); };
   const clk=s=>p.evaluate(s=>{ const e=document.querySelector('#osPn '+s); if(e) e.click(); },s);

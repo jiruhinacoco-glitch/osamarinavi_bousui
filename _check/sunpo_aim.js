@@ -13,7 +13,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=480; c.height=640; const g=c.getContext('2d'); g.fillStyle='#55607a'; g.fillRect(0,0,480,640); return c.toDataURL('image/jpeg',0.9); });
   await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img,null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(400);
   /* 画面の点 → 写真の画素（検査側で別に計算：写真は欄の中央に収める） */
-  const toI=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H); return {x:(x-r.left-(r.width-S.W*s)/2)/s, y:(y-r.top-(r.height-S.H*s)/2)/s}; },[x,y]);
+  const toI=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=nnOsFit(), s=F.s; return {x:(x-r.left-F.x)/s, y:(y-r.top-F.y)/s}; },[x,y]);
   const touch=(pts)=>p.evaluate(pts=>{ const cv=document.getElementById('osCv'); const f=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:x,clientY:y,buttons:t==='pointerup'?0:1}));
     f('pointerdown',pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) f('pointermove',pts[i][0],pts[i][1]); const l=pts[pts.length-1]; f('pointerup',l[0],l[1]); },pts);
   const r=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(); return {l:r.left,t:r.top,w:r.width,h:r.height}; });
@@ -32,7 +32,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   /* 窓を閉じる */
   await p.evaluate(()=>{ document.getElementById('osDimV').value='900'; document.getElementById('osDimOk').click(); }); await p.waitForTimeout(150);
   /* ② 端 b の真上（指の位置）でつまんで右へ30px */
-  const bs=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H), d=S.dims[0].b; return {x:r.left+(r.width-S.W*s)/2+d.x*s, y:r.top+(r.height-S.H*s)/2+d.y*s}; });
+  const bs=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=nnOsFit(), s=F.s, d=S.dims[0].b; return {x:r.left+F.x+d.x*s, y:r.top+F.y+d.y*s}; });
   const b0=await p.evaluate(()=>({...nnOsState().dims[0].b}));
   await touch([[bs.x,bs.y],[bs.x+10,bs.y],[bs.x+30,bs.y]]); await p.waitForTimeout(150);
   const b1=await p.evaluate(()=>({...nnOsState().dims[0].b, n:nnOsState().dims.length}));

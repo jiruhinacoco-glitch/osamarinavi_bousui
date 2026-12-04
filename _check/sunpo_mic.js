@@ -18,7 +18,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.evaluate(()=>{ nnEntryPick('dim'); const w0=document.getElementById('osChoose'); if(w0) w0.style.display='none'; });
   const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=480; c.height=640; const g=c.getContext('2d'); g.fillStyle='#8a8a8a'; g.fillRect(0,0,480,640); return c.toDataURL('image/jpeg',0.95); });
   await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img,null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(400);
-  const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H); return {x:r.left+(r.width-S.W*s)/2+x*s, y:r.top+(r.height-S.H*s)/2+y*s}; },[x,y]);
+  const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=nnOsFit(), s=F.s; return {x:r.left+F.x+x*s, y:r.top+F.y+y*s}; },[x,y]);
   // 文字幅＝その行の赤みのある画素の左右の幅
   const wid=(y)=>p.evaluate((y)=>{ const cv=document.getElementById('osCv'), r=cv.getBoundingClientRect(), k=cv.width/r.width, yy=Math.round((y-r.top)*k), d=cv.getContext('2d').getImageData(0,yy-3,cv.width,7).data; let L=1e9,R=-1;
      for(let i=0;i<d.length;i+=4){ if(d[i]>d[i+1]+80){ const x=(i/4)%cv.width; L=Math.min(L,x); R=Math.max(R,x); } } return R-L; },y);
@@ -34,7 +34,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok('①文字の窓に大きさ4つ→「大」＝z1.5・画面の文字が太く大きく', nb.join()==='小,中,大,特大'&&z===1.5&&w2>w1*1.4, {nb,z,w1,w2});
   const sh0=await p.evaluate(()=>document.getElementById('osTxtSh').classList.contains('on'));
   await p.mouse.move(T.x,T.y); await p.mouse.down(); await p.mouse.move(T.x,T.y+120,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
-  const k=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(); return Math.min(r.width/S.W,r.height/S.H); });
+  const k=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(); return nnOsFit().s; });
   const t2=await p.evaluate(()=>{ const d=nnOsState().dims.find(d=>d.t); return {y:d.a.y,s:d.s,sh:document.getElementById('osTxtSh').classList.contains('on')}; });
   ok('②窓が出ている文字をそのままつまんで動かせる', sh0&&Math.abs(t2.y-(300+120/k))<4&&t2.s==='立上り'&&!t2.sh, {sh0,t2,k});
   // ③ 🎤

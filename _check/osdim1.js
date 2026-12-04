@@ -18,7 +18,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok(nm+' ①道具の列に「寸法」ボタンがあり、画面の中に収まっている', !!has&&has.vis&&has.b<=has.h&&has.t>=0, has);
   if(!has){ await p.close(); continue; }
   await p.click('#osDim');
-  const scr=async(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H); return {x:r.left+(r.width-S.W*s)/2+x*s, y:r.top+(r.height-S.H*s)/2+y*s}; },[x,y]);
+  const scr=async(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=nnOsFit(), s=F.s; return {x:r.left+F.x+x*s, y:r.top+F.y+y*s}; },[x,y]);
   const drag=async(x1,y1,x2,y2)=>{ const a=await scr(x1,y1), c=await scr(x2,y2); await p.mouse.move(a.x,a.y); await p.mouse.down(); for(let i=1;i<=8;i++) await p.mouse.move(a.x+(c.x-a.x)*i/8, a.y+(c.y-a.y)*i/8); await p.mouse.up(); await p.waitForTimeout(150); };
   await drag(160,200,480,200);
   const s2=await p.evaluate(()=>({sh:document.getElementById('osDimSh').classList.contains('on'), n:nnOsState().dims.length, d:nnOsState().dims.map(l=>[Math.round(l.a.x),Math.round(l.a.y),Math.round(l.b.x),Math.round(l.b.y)])}));
@@ -49,7 +49,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   /* ⑦ 書き出し */
   const red=await p.evaluate(()=>new Promise(res=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const g=c.getContext('2d'); g.drawImage(im,0,0); let n=0;
     const S=nnOsState(), l=S.dims[0]; const x=Math.round((l.a.x+l.b.x)/2), y0=Math.round(Math.min(l.a.y,l.b.y)), y1=Math.round(Math.max(l.a.y,l.b.y));
-    for(let y=y0+5;y<y1-5;y+=2){ for(let dx=-3;dx<=3;dx++){ const d=g.getImageData(x+dx,y,1,1).data; if(d[0]>150&&d[0]-d[1]>60&&d[0]-d[2]>60) n++; } } res(n); }; im.src=nnOsExport(); }));
+    for(let y=y0+5;y<y1-5;y+=2){ for(let dx=-3;dx<=3;dx++){ const d=g.getImageData(x+dx,y,1,1).data; if(d[0]-d[1]>25&&d[0]-d[2]>25) n++;   /* ★§1764 §1762 で線が細く（1px）なり JPEG でうすい赤になる→ゆるめる */ } } res(n); }; im.src=nnOsExport(); }));
   ok(nm+' ⑦書き出した絵に赤い寸法線が入る', red>10, red);
   ok(nm+' エラーなし', errs.length===0, errs);
   await p.close(); }

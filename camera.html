@@ -1410,7 +1410,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-06zd';
+const NN_VER='2026-12-06ze';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -2623,7 +2623,9 @@ html[data-nnphone="1"] #osv.dimonly .dmic button{height:28px; font-size:12px;}
 /* ★§1755 本人「スマホを横にしたら写真が小さい。右側の編集画面なんか小さくていい」：寸法写真作成のスマホ横は右の欄を 38%→164px に。
    ボタンは縦1列（文字は1行）・色は5色×2段・送信とLINEも縦に */
 @media (orientation:landscape){
-  html[data-nnphone="1"] #osv.dimonly .pn{flex:0 0 164px; padding:6px; gap:6px;}
+  html[data-nnphone="1"] #osv.dimonly .pn{flex:0 0 140px; padding:6px; gap:6px;}
+  html[data-nnphone="1"] #osv.dimonly{padding-bottom:0;}   /* ★§1764 写真は下のはしまで */
+  html[data-nnphone="1"] #osv.dimonly .dmic button{white-space:nowrap; padding:0 2px;} html[data-nnphone="1"] #osv.dimonly .dmic .dmk{display:none;}   /* 欄が140pxなので「声で入力：OFF」に（言葉の途中で折れない） */
   html[data-nnphone="1"] #osv.dimonly .pn .bar{flex-direction:column; gap:5px;}
   html[data-nnphone="1"] #osv.dimonly .pn .bar button{flex:0 0 auto; white-space:nowrap; font-size:12px; padding:5px 2px;}
   html[data-nnphone="1"] #osv.dimonly .dcol{display:grid; grid-template-columns:repeat(5,1fr); gap:4px;}
@@ -2740,16 +2742,20 @@ function fit(){
   if(!S.W){ FIT={s:1,x:0,y:0}; return; }
   /* ★2026-11-18zk 本人「拡大・移動を入れる」：枠に収めた大きさ（s0）に倍率 Z（1〜6）を掛け、真ん中から PX・PY（画面のpx）だけずらす。
      点・形はぜんぶ写真の画素で持っているので、拡大しても置いた場所は変わらない（toImg／toScr がこの FIT を通る） */
-  var s0=Math.min(r.width/S.W, r.height/S.H), s=s0*Z;
+  /* ★§1764 本人「写真が小さすぎる。枠いっぱいに」：寸法写真作成は、枠いっぱいに広げた大きさ（はみ出た所は切れる）を 1 とする。
+     縮小（指2本でつまむ）で写真全体が見える大きさ（zMin）まで小さくできる */
+  var cov=$('osv').classList.contains('dimonly'), s0=cov?Math.max(r.width/S.W, r.height/S.H):Math.min(r.width/S.W, r.height/S.H), zm=zMin();
+  if(Z<zm) Z=zm; var s=s0*Z;
   var mx=Math.max(0,(S.W*s-r.width)/2), my=Math.max(0,(S.H*s-r.height)/2);   /* 写真のはしより外へは動かせない */
   PX=Math.max(-mx,Math.min(mx,PX)); PY=Math.max(-my,Math.min(my,PY));
-  FIT={s:s, x:(r.width-S.W*s)/2+PX, y:(r.height-S.H*s)/2+PY, d:d};
+  FIT={s:s, x:(r.width-S.W*s)/2+PX, y:(r.height-S.H*s)/2+PY, d:d}; zBtn();   /* ★§1764 開いた直後・回転後も「縮小」を押せる状態に */
 }
 var Z=1, PX=0, PY=0;
+function zMin(){ if(!S.W||!$('osv').classList.contains('dimonly')) return 1; var r=$('osPh').getBoundingClientRect(); if(!r.width||!r.height) return 1; return Math.min(r.width/S.W,r.height/S.H)/Math.max(r.width/S.W,r.height/S.H); }
 /* (cx,cy)＝写真の枠の左上から見た点。その点の下の写真が動かないように拡大・縮小する */
-function zoomAt(z2,cx,cy){ if(!S.img) return; z2=Math.max(1,Math.min(6,z2)); var ix=(cx-FIT.x)/FIT.s, iy=(cy-FIT.y)/FIT.s;
-  Z=z2; if(Z<=1.001){ Z=1; PX=0; PY=0; } fit(); if(Z>1){ PX+=cx-(FIT.x+ix*FIT.s); PY+=cy-(FIT.y+iy*FIT.s); fit(); } draw(); zBtn(); }
-function zBtn(){ var o=$('osZo'), i=$('osZi'); if(o) o.disabled=(Z<=1.001); if(i) i.disabled=(Z>=5.999); }
+function zoomAt(z2,cx,cy){ if(!S.img) return; var zm=zMin(); z2=Math.max(zm,Math.min(6,z2)); var ix=(cx-FIT.x)/FIT.s, iy=(cy-FIT.y)/FIT.s;
+  Z=z2; if(Z<=zm+0.001){ Z=zm; PX=0; PY=0; } fit(); PX+=cx-(FIT.x+ix*FIT.s); PY+=cy-(FIT.y+iy*FIT.s); fit(); draw(); zBtn(); }   /* ずらしすぎは fit() が写真のはしで止める */
+function zBtn(){ var o=$('osZo'), i=$('osZi'); if(o) o.disabled=(Z<=zMin()+0.001); if(i) i.disabled=(Z>=5.999); }
 function toImg(cx,cy){ var r=cv.getBoundingClientRect(); return {x:(cx-r.left-FIT.x)/FIT.s, y:(cy-r.top-FIT.y)/FIT.s}; }
 function toScr(p){ return {x:FIT.x+p.x*FIT.s, y:FIT.y+p.y*FIT.s}; }
 /* ---------- 形を作る（すべて写真の画素で持つ） ---------- */
@@ -2888,7 +2894,7 @@ function panel(){
       +(MODE==='dim'?'<div class="dcol"><b>色</b>'+DCOLS.map(function(c){ return '<button type="button" data-col="'+c[0]+'" title="'+c[1]+'" aria-label="'+c[1]+'" style="background:'+c[0]+'"'+(c[0]===DCOL?' class="on"':'')+'></button>'; }).join('')+'</div>'
         +'<div class="dsty"><b>線</b><button type="button" data-st="solid"'+(DST==='solid'?' class="on"':'')+'><svg viewBox="0 0 40 14" width="34" height="12" aria-hidden="true"><line x1="2" y1="7" x2="38" y2="7" stroke="#222" stroke-width="2"/></svg><i>実線</i></button><button type="button" data-st="dash"'+(DST==='dash'?' class="on"':'')+'><svg viewBox="0 0 40 14" width="34" height="12" aria-hidden="true"><line x1="2" y1="7" x2="38" y2="7" stroke="#222" stroke-width="2" stroke-dasharray="5 3"/></svg><i>点線</i></button>'
         +'<b>端</b><button type="button" data-en="tick"'+(DEN==='tick'?' class="on"':'')+'><svg viewBox="0 0 40 14" width="34" height="12" aria-hidden="true"><path d="M3 7H37M3 2V12M37 2V12" stroke="#222" stroke-width="2" fill="none"/></svg><i>直角</i></button><button type="button" data-en="arrow"'+(DEN==='arrow'?' class="on"':'')+'><svg viewBox="0 0 40 14" width="34" height="12" aria-hidden="true"><path d="M8 7H32" stroke="#222" stroke-width="2"/><path d="M2 7L10 3V11Z M38 7L30 3V11Z" fill="#222"/></svg><i>矢印</i></button></div>'
-        +'<div class="dmic"><button type="button" id="osMicAuto"'+(MICA?' class="on"':'')+'>🎤 声で数字入力：'+(MICA?'ON':'OFF')+'</button></div>':'')
+        +'<div class="dmic"><button type="button" id="osMicAuto"'+(MICA?' class="on"':'')+'>🎤 声で<span class="dmk">数字</span>入力：'+(MICA?'ON':'OFF')+'</button></div>':'')
       +'<div class="sh"><button type="button" data-a="send">✉ 送信</button><button type="button" class="line" data-a="line">LINE</button></div>';
   }
 }
@@ -3163,7 +3169,7 @@ function micStart(){ var SR=window.SpeechRecognition||window.webkitSpeechRecogni
   try{ r.start(); }catch(_){ micStop(); msg('マイクを使えませんでした'); return false; }
   return true; }
 $('osMic').addEventListener('click',function(){ if(MICR) micStop(); else micStart(); });
-$('osPn').addEventListener('click',function(e){ if(!e.target.closest('#osMicAuto')) return; MICA=!MICA; var b=$('osMicAuto'); b.classList.toggle('on',MICA); b.textContent='🎤 声で数字入力：'+(MICA?'ON':'OFF');
+$('osPn').addEventListener('click',function(e){ if(!e.target.closest('#osMicAuto')) return; MICA=!MICA; var b=$('osMicAuto'); b.classList.toggle('on',MICA); b.innerHTML='🎤 声で<span class="dmk">数字</span>入力：'+(MICA?'ON':'OFF');
   if(MICA) msg('線を引いたら、すぐに数字を話してください（例：ごひゃく）'); });
 /* ★§1747 スマホは数字を全ページ共通の数字パッド（nn_numpad.js）で入れる。パッドの「✓確定」・外を押した＝change → 窓も確定して閉じる。
    ただし「線を消す」を押してパッドが閉じたときは消す方を優先（change の直後に押した印 DELT を見る） */
@@ -3192,12 +3198,12 @@ cv.addEventListener('pointermove',function(e){
   if(PTRS[e.pointerId]) PTRS[e.pointerId]={x:e.clientX,y:e.clientY};
   if(PIN){ var ids=Object.keys(PTRS); if(ids.length<2) return; e.preventDefault();
     var a=PTRS[ids[0]], b=PTRS[ids[1]], d=Math.hypot(a.x-b.x,a.y-b.y)||1, mx=(a.x+b.x)/2, my=(a.y+b.y)/2, r=cv.getBoundingClientRect();
-    zoomAt(Z*d/PIN.d, mx-r.left, my-r.top); if(Z>1){ PX+=mx-PIN.mx; PY+=my-PIN.my; fit(); draw(); } PIN={d:d,mx:mx,my:my}; return; }
+    zoomAt(Z*d/PIN.d, mx-r.left, my-r.top); PX+=mx-PIN.mx; PY+=my-PIN.my; fit(); draw(); PIN={d:d,mx:mx,my:my}; return; }
   if(DM){ e.preventDefault(); dimMove(e); return; }
   if(DG){ e.preventDefault(); var q=toImg(e.clientX,e.clientY);
     DG.p.x=Math.max(0,Math.min(S.W,q.x)); DG.p.y=Math.max(0,Math.min(S.H,q.y)); DG.moved=true; if(DG.kind==='edge') relink(); draw(); return; }
   if(PT){ if(!PT.pan&&Math.hypot(e.clientX-PT.x,e.clientY-PT.y)>8) PT.pan=true;
-    if(PT.pan){ e.preventDefault(); if(Z>1){ PX+=e.clientX-PT.lx; PY+=e.clientY-PT.ly; fit(); draw(); } }
+    if(PT.pan){ e.preventDefault(); PX+=e.clientX-PT.lx; PY+=e.clientY-PT.ly; fit(); draw(); }
     PT.lx=e.clientX; PT.ly=e.clientY; }
 });
 function dgEnd(){ if(!DG) return; if(!DG.moved) UN.pop(); DG=null; draw(); }   /* 動かさずに離した＝覚えた姿は要らない（押しただけ＝選ぶ） */
@@ -3289,6 +3295,7 @@ window.nnOsOpen=open;
 function close(){ $('osv').classList.remove('on'); document.documentElement.classList.remove('nn-os-open'); if(window.nnScrollTop) nnScrollTop(); }
 window.nnOsClose=close;
 window.nnOsState=function(){ return S; };
+window.nnOsFit=function(){ return FIT; };   /* ★§1764 検査用：写真の置き場所（枠いっぱい・拡大を含む） */
 window.nnJaNum=jaNum; window.nnJaUnit=jaUnit;   /* ★§1761 検査用 */
 function shoot(){ var i=$('osCam'); i.value=''; i.click(); }
 ['osCam','osPick'].forEach(function(id){ $(id).addEventListener('change',function(){ var f=this.files&&this.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ open(r.result); }; r.readAsDataURL(f); }); });

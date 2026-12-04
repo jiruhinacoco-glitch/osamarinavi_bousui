@@ -19,7 +19,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok('①下の欄に色が10色', cols.length===10, cols);
   if(cols.length!==10){ await b.close(); console.log('★NG '+(NG)+' 件'); process.exit(1); }
   const r=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(); return {l:r.left,t:r.top,w:r.width,h:r.height}; });
-  const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H); return {x:r.left+(r.width-S.W*s)/2+x*s, y:r.top+(r.height-S.H*s)/2+y*s}; },[x,y]);
+  const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=nnOsFit(), s=F.s; return {x:r.left+F.x+x*s, y:r.top+F.y+y*s}; },[x,y]);
   const px=(x,y)=>p.evaluate(([x,y])=>{ const cv=document.getElementById('osCv'), r=cv.getBoundingClientRect(), k=cv.width/r.width; const d=cv.getContext('2d').getImageData(Math.round((x-r.left)*k),Math.round((y-r.top)*k),1,1).data; return [d[0],d[1],d[2]]; },[x,y]);
   await p.click('#osPn [data-col="#1a4fd0"]');
   const A=await scr(100,300), B=await scr(380,300); await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
@@ -39,7 +39,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_1.png')});
   await p.mouse.move(T.x,T.y); await p.mouse.down(); await p.mouse.move(T.x+20,T.y-60,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
   const t5=await p.evaluate(()=>{ const d=nnOsState().dims.find(d=>d.t); return {x:d.a.x,y:d.a.y,sh:document.getElementById('osTxtSh').classList.contains('on')}; }), w5=await scr(240,450);
-  const k5=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(); return Math.min(r.width/S.W,r.height/S.H); });
+  const k5=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(); return nnOsFit().s; });
   ok('⑤文字をつまんで動かせる（窓は出ない）', Math.abs(t5.x-(240+20/k5))<3&&Math.abs(t5.y-(450-60/k5))<3&&!t5.sh, {t5,k5});
   const ex=await p.evaluate(()=>new Promise(res=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const g=c.getContext('2d'); g.drawImage(im,0,0); const S=nnOsState(), d=g.getImageData(0,0,c.width,c.height).data;
     let gr=0,or=0; for(let i=0;i<d.length;i+=4){ const r=d[i],G=d[i+1],B=d[i+2]; if(G>r+50&&G>B+30) gr++; if(r>200&&G>90&&G<170&&B<80) or++; } res({gr,or,w:c.width}); }; im.src=nnOsExport(); }));

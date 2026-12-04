@@ -33,7 +33,8 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   const e3=await p.evaluate(()=>{ const v=s=>{ const e=document.querySelector(s); return !!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none'; };
     return {dimOn:nnOsState().dimOn, pen:v('#osPen'), mats:v('#osPn .mg'), dimoff:!!document.querySelector('#osNow [data-n=dimoff]'), undo:v('#osUndo'), send:v('#osPn [data-a=send]')}; });
   ok(nm+' ③寸法だけの画面（すぐ寸法・描画と材料の一覧は無し・「寸法を終わる」も無し・戻る・送信はある）', e3.dimOn&&!e3.pen&&!e3.mats&&!e3.dimoff&&e3.undo&&e3.send, e3);
-  const scr=async(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H); return {x:r.left+(r.width-S.W*s)/2+x*s, y:r.top+(r.height-S.H*s)/2+y*s}; },[x,y]);
+  const scr=async(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(); for(let i=0;i<12;i++){ const z=document.getElementById('osZo'); if(!z||z.disabled) break; z.click(); }   /* ★§1764 写真は枠いっぱい（はみ出す）で開くので、写真全体が見える大きさにしてから測る */
+    const F=nnOsFit(), s=F.s; return {x:r.left+F.x+x*s, y:r.top+F.y+y*s}; },[x,y]);
   const a=await scr(150,240), c=await scr(500,240); await p.mouse.move(a.x,a.y); await p.mouse.down(); await p.mouse.move(c.x,c.y,{steps:8}); await p.mouse.up(); await p.waitForTimeout(150);
   await p.fill('#osDimV','2400'); await p.press('#osDimV','Enter'); await p.waitForTimeout(100);
   const e4=await p.evaluate(()=>nnOsState().dims.map(l=>[Math.round(l.a.x),Math.round(l.b.x),l.v]));
