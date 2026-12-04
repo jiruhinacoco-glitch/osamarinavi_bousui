@@ -39,7 +39,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok('②窓が出ている文字をそのままつまんで動かせる', sh0&&Math.abs(t2.y-(300+120/k))<4&&t2.s==='立上り'&&!t2.sh, {sh0,t2,k});
   // ③ 🎤
   await p.click('#osTxt'); await p.waitForTimeout(100);
-  const A=await scr(60,450), B=await scr(420,450); await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
+  const A=await scr(130,450), B=await scr(420,450); await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
   const hasMic=await p.evaluate(()=>!!document.getElementById('osMic'));
   await p.evaluate(()=>{ window.__said.push('五百'); }); if(hasMic) await p.click('#osMic',{timeout:3000}); await p.waitForTimeout(400);
   const v3=await p.evaluate(()=>({v:nnOsState().dims.filter(d=>!d.t).map(d=>d.v), sh:document.getElementById('osDimSh').classList.contains('on')}));
@@ -47,11 +47,11 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   // ④ 自動
   const hasA=await p.evaluate(()=>!!document.getElementById('osMicAuto')); if(hasA) await p.click('#osMicAuto');
   await p.evaluate(()=>{ window.__said.push('1200'); window.__started=0; });
-  const C=await scr(60,560), D=await scr(420,560); await p.mouse.move(C.x,C.y); await p.mouse.down(); await p.mouse.move(D.x,D.y,{steps:6}); await p.mouse.up();
+  const C=await scr(130,560), D=await scr(420,560); await p.mouse.move(C.x,C.y); await p.mouse.down(); await p.mouse.move(D.x,D.y,{steps:6}); await p.mouse.up();
   await p.waitForTimeout(60); const foc=await p.evaluate(()=>document.activeElement&&document.activeElement.id); await p.waitForTimeout(400);
   const v4=await p.evaluate(()=>({v:nnOsState().dims.filter(d=>!d.t).map(d=>d.v), st:window.__started}));
   ok('④「線を引いたら声で入れる」ON＝線を引くだけで 1200 が入る（キーボードは出さない）', hasA&&v4.v[1]===1200&&v4.st===1&&foc!=='osDimV', {v4,foc});
-  if(SHOT){ await p.evaluate(()=>{ window.__said.push(undefined); }); const E=await scr(60,200), F=await scr(420,200); await p.mouse.move(E.x,E.y); await p.mouse.down(); await p.mouse.move(F.x,F.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(30); await p.screenshot({path:SHOT.replace('.png','_2.png')}); }
+  if(SHOT){ await p.evaluate(()=>{ window.__said.push(undefined); }); const E=await scr(130,200), F=await scr(420,200); await p.mouse.move(E.x,E.y); await p.mouse.down(); await p.mouse.move(F.x,F.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(30); await p.screenshot({path:SHOT.replace('.png','_2.png')}); }
   const cases=[['五百',500],['千二百',1200],['1.5メートル',1.5],['30センチ',30],['にせんごひゃく',2500],['２５００ミリ',2500],['三百五十',350],['こんにちは',null]];
   const got=await p.evaluate(c=>typeof nnJaNum==='function'?c.map(x=>nnJaNum(x[0])):null,cases);
   ok('⑤言葉から数字（五百/千二百/1.5メートル→1.5/30センチ→30/にせんごひゃく/２５００ミリ/三百五十/数字なし）', got&&cases.every((c,i)=>got[i]===c[1]), got);
@@ -61,7 +61,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok('⑥小数点（1点5/いってんご/2.75/一点二/にてんごメートル/1。5）と単位（m/cm/mm/なし）', g6&&dc.every((c,i)=>g6[i]===c[1])&&JSON.stringify(u6)===JSON.stringify(['m','cm','mm',null]), {g6,u6});
   // ⑦ 単位ボタン＋小数をキーボードで
   await p.evaluate(()=>{ if(document.getElementById('osDimSh').classList.contains('on')) document.getElementById('osDimOk').click(); });
-  await p.click('#osMicAuto'); const G=await scr(60,120), H=await scr(420,120); await p.mouse.move(G.x,G.y); await p.mouse.down(); await p.mouse.move(H.x,H.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(200);
+  await p.click('#osMicAuto'); const G=await scr(130,120), H=await scr(420,120); await p.mouse.move(G.x,G.y); await p.mouse.down(); await p.mouse.move(H.x,H.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(200);
   const hasU=await p.evaluate(()=>!!document.querySelector('#osDimSh [data-un="m"]'));
   if(hasU) await p.dispatchEvent('#osDimSh [data-un="m"]','mousedown');
   const box=await p.evaluate(()=>{ const r=document.getElementById('osDimSh').getBoundingClientRect(); return {l:Math.round(r.left),r:Math.round(r.right),W:document.documentElement.clientWidth}; });
@@ -71,7 +71,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok('⑦単位「m」を押して 1.5 と打つ＝その線は 1.5m（小数も入る）', L7.v===1.5&&L7.u==='m', L7);
   ok('⑧寸法の窓がスマホの画面からはみ出さない（縦）', box.l>=0&&box.r<=box.W, box);
   await p.setViewportSize({width:852,height:393}); await p.waitForTimeout(900);
-  await p.evaluate(()=>{ const d=nnOsState().dims; }); const I=await scr(60,300), J=await scr(420,300); await p.mouse.move(I.x,I.y); await p.mouse.down(); await p.mouse.move(J.x,J.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(250);
+  await p.evaluate(()=>{ const d=nnOsState().dims; }); const I=await scr(130,300), J=await scr(420,300); await p.mouse.move(I.x,I.y); await p.mouse.down(); await p.mouse.move(J.x,J.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(250);
   const box2=await p.evaluate(()=>{ const sh=document.getElementById('osDimSh'), r=sh.getBoundingClientRect(), ph=document.getElementById('osCv').getBoundingClientRect(); return {on:sh.classList.contains('on'),l:Math.round(r.left),r:Math.round(r.right),pl:Math.round(ph.left),pr:Math.round(ph.right)}; });
   ok('⑨横向きでも寸法の窓が写真の枠からはみ出さない', box2.on&&box2.l>=box2.pl-1&&box2.r<=box2.pr+1, box2);
   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_4.png')});
