@@ -26122,3 +26122,11 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - `#osv.dimonly .dimsh{top:auto; bottom:10px}`（写真の欄の下はし）。`#osv.dimonly .pn .bar.ur` を隠す（左の道具の列に戻る・進むがある）。
 - 窓が下なので、標準キーボードが出たら隠れる → `dimLift()`：visualViewport の下はし−8px より下なら translateY で持ち上げる（resize/scroll・開いた直後と350ms後）。閉じたら戻す。
 - 検査 `_check/sunpo2.js` に⑦⑧⑨（⑦⑧は直す前★NG。⑨は visualViewport を差し替えて resize を出す）。
+
+### 1752. 寸法：指で引くと打点を指の右上へずらす（図面作成のスマホと同じ）（2026-12-06r）
+- 本人「スマホ版の図面作成のように、指タッチした部分は指が隠れて対象の部位が見れないから打点の位置をずらして。スマホ版を参考に」。
+- 図面作成（`zumen_sekisan` の `AIM_DX=36, AIM_DY=-52`＝指から右へ36px・上へ52px・マウスは対象外）と同じ値を `DAIM_DX/DAIM_DY` に。
+- `dimDown`：マウス以外は打点＝指＋(36,−52)。`DM.ox/oy` に「打点−指」を持ち、`dimMove`・虫めがねも同じだけずらす。
+  線の端をつまむときは、打点の位置→指の位置の順で探し、`ox/oy`＝「端−指」（つまんだ瞬間の差を保つ＝点が跳ばない）。数字のタップは指の位置のまま。
+- 寸法の道具は共通なので「納まり資料作成」の寸法も同じ動き。
+- 検査 `_check/sunpo_aim.js`（PointerEvent の pointerType:'touch' を直接出す。①は直す前★NG）。sunpo1/sunpo2/osdim1 も通る（マウスで引くので影響なし）。

@@ -1,0 +1,44 @@
+/* ★§1752 寸法写真作成：指（タッチ）で線を引くと、打点は指の位置から「右へ36px・上へ52px」（図面作成のスマホと同じ）
+   ①指でなぞる＝線の両はしが指の右上36/52pxの所 ②引いた線の端を指の位置でつまんで動かしても点が跳ばない（動かした分だけ動く）
+   ③マウスは今までどおり（ずらさない） 使い方: node _check/sunpo_aim.js [camera.html の代わり]  SHOT=/path/x.png */
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+const FILE=process.argv[2]||'camera.html', SHOT=process.env.SHOT||'';
+let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?'  '+JSON.stringify(x).slice(0,240):'')); if(!c)NG++;};
+(async()=>{
+ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+ try{
+  const p=await b.newPage({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+  await p.goto('http://localhost:8899/'+FILE); await p.waitForTimeout(1500);
+  await p.evaluate(()=>{ nnEntryPick('dim'); document.getElementById('osChoose').style.display='none'; });
+  const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=480; c.height=640; const g=c.getContext('2d'); g.fillStyle='#55607a'; g.fillRect(0,0,480,640); return c.toDataURL('image/jpeg',0.9); });
+  await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img,null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(400);
+  /* 画面の点 → 写真の画素（検査側で別に計算：写真は欄の中央に収める） */
+  const toI=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H); return {x:(x-r.left-(r.width-S.W*s)/2)/s, y:(y-r.top-(r.height-S.H*s)/2)/s}; },[x,y]);
+  const touch=(pts)=>p.evaluate(pts=>{ const cv=document.getElementById('osCv'); const f=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:x,clientY:y,buttons:t==='pointerup'?0:1}));
+    f('pointerdown',pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) f('pointermove',pts[i][0],pts[i][1]); const l=pts[pts.length-1]; f('pointerup',l[0],l[1]); },pts);
+  const r=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(); return {l:r.left,t:r.top,w:r.width,h:r.height}; });
+  const X0=r.l+120, X1=r.l+260, Y=r.t+r.h*0.6;
+  await touch([[X0,Y],[X0+40,Y],[X0+100,Y],[X1,Y]]); await p.waitForTimeout(150);
+  const L=await p.evaluate(()=>nnOsState().dims.map(d=>({a:d.a,b:d.b})));
+  const ea=await toI(X0+36,Y-52), eb=await toI(X1+36,Y-52);
+  const d1=L.length?Math.max(Math.hypot(L[0].a.x-ea.x,L[0].a.y-ea.y),Math.hypot(L[0].b.x-eb.x,L[0].b.y-eb.y)):999;
+  ok('①指でなぞると線の両はしが指の右上（右36px・上52px）', L.length===1&&d1<2.5, {L,ea,eb,d1});
+  if(SHOT) await p.screenshot({path:SHOT.replace('.png','_1.png')});
+  /* 窓を閉じる */
+  await p.evaluate(()=>{ document.getElementById('osDimV').value='900'; document.getElementById('osDimOk').click(); }); await p.waitForTimeout(150);
+  /* ② 端 b の真上（指の位置）でつまんで右へ30px */
+  const bs=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), s=Math.min(r.width/S.W,r.height/S.H), d=S.dims[0].b; return {x:r.left+(r.width-S.W*s)/2+d.x*s, y:r.top+(r.height-S.H*s)/2+d.y*s}; });
+  const b0=await p.evaluate(()=>({...nnOsState().dims[0].b}));
+  await touch([[bs.x,bs.y],[bs.x+10,bs.y],[bs.x+30,bs.y]]); await p.waitForTimeout(150);
+  const b1=await p.evaluate(()=>({...nnOsState().dims[0].b, n:nnOsState().dims.length}));
+  const want=await toI(bs.x+30,bs.y), d2=Math.hypot(b1.x-want.x,b1.y-want.y);
+  ok('②線の端を指でつまんで動かすと、動かした分だけ動く（跳ばない）', b1.n===1&&d2<2.5, {b0,b1,want,d2});
+  /* ③ マウスはずらさない */
+  await p.evaluate(()=>{ const S=nnOsState(); }); const M0=r.l+120, MY=r.t+r.h*0.3;
+  await p.mouse.move(M0,MY); await p.mouse.down(); await p.mouse.move(M0+130,MY,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
+  const L3=await p.evaluate(()=>nnOsState().dims.slice(-1)[0]); const m0=await toI(M0,MY);
+  ok('③マウスは押した所にそのまま打つ', L3&&Math.hypot(L3.a.x-m0.x,L3.a.y-m0.y)<2.5, {a:L3&&L3.a,m0});
+  await p.close();
+ }catch(e){ ok('例外なし',false,e.message); }
+ await b.close(); console.log(NG?'★NG '+NG+' 件':'全部 ○'); process.exit(NG?1:0);
+})();
