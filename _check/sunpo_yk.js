@@ -58,6 +58,23 @@ const EXP={q:0,up:0,top:0,ir:0,de:0}; ITEMS.forEach(([n,w,d,h,q])=>{ EXP.q+=q; E
    await p.evaluate(()=>document.getElementById('osYkDel').click()); await p.waitForTimeout(400); const n1=(await YS()).length;
    await p.evaluate(()=>document.getElementById('osUndo').click()); await p.waitForTimeout(400); const n2=(await YS()).length;
    ok(nm+' ⑦「役物を消す」で1つへる・戻るで戻る', n1===2&&n2===3, {n1,n2});
+   /* ★§1782 丸い役物：直径200・高さ300・5本。手計算＝立上り π×0.2×0.3×5／天端 π×0.1²×5／入隅 π×0.2×5／出隅は増えない */
+   const hasR=await p.evaluate(()=>!!document.querySelector('#osYkSh [data-ys="r"]'));
+   if(!hasR) ok(nm+' ⑨丸い役物が入れられる',false);
+   else{ await p.evaluate(()=>{ const b=document.getElementById('osYk'); if(!b.classList.contains('on')) b.click(); }); const PR=await scr(1200,900); await p.mouse.click(PR.x,PR.y); await p.waitForTimeout(400);
+     await p.evaluate(()=>document.querySelector('#osYkSh [data-ys="r"]').dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}))); await p.waitForTimeout(150);
+     const dHid=await p.evaluate(()=>!document.getElementById('osYkD').offsetParent&&document.getElementById('osYkWL').textContent==='直径');
+     await p.fill('#osYkN','配管'); await p.fill('#osYkW','200'); await p.fill('#osYkH','300'); await p.fill('#osYkQ','5'); await p.waitForTimeout(150);
+     if(SHOT) await p.screenshot({path:SHOT.replace('.png','_'+nm+'_r.png')});
+     const fitR=await p.evaluate(()=>{ const s=document.getElementById('osYkSh').getBoundingClientRect(), W=document.documentElement.clientWidth; return s.left>=-1&&s.right<=W+1&&[...document.querySelectorAll('#osYkSh input,#osYkSh button')].filter(e=>e.offsetParent).every(e=>{ const r=e.getBoundingClientRect(); return r.right<=s.right+1; }); });
+     await p.evaluate(()=>document.getElementById('osYkOk').click()); await p.waitForTimeout(400);
+     const tr=await p.evaluate(()=>document.getElementById('osYkT').innerText.replace(/\s+/g,' ')), R=(await YS()).pop();
+     const w2=[(EXP.up+Math.PI*0.2*0.3*5).toFixed(2)+' m²',(EXP.top+Math.PI*0.1*0.1*5).toFixed(2)+' m²',(EXP.ir+Math.PI*0.2*5).toFixed(1)+' m',EXP.de+' か所',(EXP.q+5)+'個'];
+     ok(nm+' ⑨丸い役物：奥行の欄が消えて「直径」・合計が手計算と合う（出隅は増えない）・窓がはみ出さない', dHid&&fitR&&R&&R.ys==='r'&&w2.every(w=>tr.includes(w)), {dHid,fitR,tr,w2});
+     // 四角に戻すと奥行が出る
+     const g3=await scr(R.a.x,R.a.y); await p.evaluate(()=>{ const b=document.getElementById('osYk'); if(b.classList.contains('on')) b.click(); }); await p.mouse.click(g3.x,g3.y); await p.waitForTimeout(400);
+     const st=await p.evaluate(()=>({rnd:document.getElementById('osYkSh').classList.contains('rnd'),w:document.getElementById('osYkW').value}));
+     ok(nm+' ⑩丸の名札を開き直すと丸のまま（直径200）', st.rnd&&st.w==='200', st); }
    await p.close(); }
  }catch(e){ ok('例外なし',false,e.message); }
  await b.close(); console.log(NG?'★NG '+NG+' 件':'全部 ○'); process.exit(NG?1:0);
