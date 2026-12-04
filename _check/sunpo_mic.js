@@ -1,6 +1,6 @@
 /* ★§1761 寸法写真作成：文字の大きさ・文字をそのまま動かす・マイクで数字
    ①文字の窓に「大きさ 小/中/大/特大」→「大」を押すと文字のデータ z=1.5・画面の文字の幅が中の1.4倍以上
-   ②窓が出ている文字をそのままつまんで動かせる（確定されて移動）
+   ②窓が出ている文字をそのままつまんで動かせる（§1774から窓は開いたまま）
    ③寸法の窓の🎤：話した「五百」がその線に 500 で入る（音声認識は見本で置き換え）
    ④下の欄「線を引いたら声で数字を入れる」ON → 線を引いただけで聞き始め、「1200」が入る（キーボードは出さない）
    ⑤言葉から数字：五百/千二百/1.5メートル→1.5/30センチ→30/にせんごひゃく/２５００ミリ
@@ -36,7 +36,8 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.mouse.move(T.x,T.y); await p.mouse.down(); await p.mouse.move(T.x,T.y+120,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
   const k=await p.evaluate(()=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(); return nnOsFit().s; });
   const t2=await p.evaluate(()=>{ const d=nnOsState().dims.find(d=>d.t); return {y:d.a.y,s:d.s,sh:document.getElementById('osTxtSh').classList.contains('on')}; });
-  ok('②窓が出ている文字をそのままつまんで動かせる', sh0&&Math.abs(t2.y-(300+120/k))<4&&t2.s==='立上り'&&!t2.sh, {sh0,t2,k});
+  ok('②窓が出ている文字をそのままつまんで動かせる', sh0&&Math.abs(t2.y-(300+120/k))<4&&t2.s==='立上り'&&t2.sh, {sh0,t2,k});   /* ★§1774 つまんで動かしても窓は開いたまま（前は確定して閉じた） */
+  await p.press('#osTxtV','Enter'); await p.waitForTimeout(600);
   // ③ 🎤
   await p.click('#osTxt'); await p.waitForTimeout(100);
   const A=await scr(130,450), B=await scr(420,450); await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
