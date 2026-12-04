@@ -1,4 +1,5 @@
 /* ★§1753 寸法写真作成：線の色（代表的な10色）・文字
+   ※§1762 線を細く（画面0.6px）したので、②の青の判定は +30・⑥の緑の画素数は 100 以上に
    ①下の欄に色が10色 ②青を選んで線を引く＝青い線（画面の画素も青） ③窓が出ている線で緑を押す＝その線が緑に
    ④「文字」を押して写真をタップ→文字の窓→「立上り」確定＝その色の文字が出る ⑤文字をつまんで動かせる ⑥書き出した絵に文字と線の色が入る
    ⑦戻るで文字の移動→文字の追加が順に取り消される ⑧「納まり資料作成」には色の列・文字の道具は出ない
@@ -23,7 +24,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.click('#osPn [data-col="#1a4fd0"]');
   const A=await scr(100,300), B=await scr(380,300); await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(150);
   const c2=await p.evaluate(()=>nnOsState().dims.map(d=>d.c)); const m=await scr(240,300), pc=await px(m.x,m.y);
-  ok('②青を選んで線を引く＝青い線（データも画面の画素も青）', c2.length===1&&c2[0]==='#1a4fd0'&&pc[2]>pc[0]+60, {c2,pc});
+  ok('②青を選んで線を引く＝青い線（データも画面の画素も青）', c2.length===1&&c2[0]==='#1a4fd0'&&pc[2]>pc[0]+30, {c2,pc});
   await p.click('#osPn [data-col="#1c9e3c"]'); await p.waitForTimeout(150);
   const c3=await p.evaluate(()=>({c:nnOsState().dims[0].c, sh:document.getElementById('osDimSh').classList.contains('on')}));
   ok('③窓が出ている線で緑を押す＝その線が緑に', c3.c==='#1c9e3c', c3);
@@ -42,7 +43,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok('⑤文字をつまんで動かせる（窓は出ない）', Math.abs(t5.x-(240+20/k5))<3&&Math.abs(t5.y-(450-60/k5))<3&&!t5.sh, {t5,k5});
   const ex=await p.evaluate(()=>new Promise(res=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const g=c.getContext('2d'); g.drawImage(im,0,0); const S=nnOsState(), d=g.getImageData(0,0,c.width,c.height).data;
     let gr=0,or=0; for(let i=0;i<d.length;i+=4){ const r=d[i],G=d[i+1],B=d[i+2]; if(G>r+50&&G>B+30) gr++; if(r>200&&G>90&&G<170&&B<80) or++; } res({gr,or,w:c.width}); }; im.src=nnOsExport(); }));
-  ok('⑥書き出した絵に緑の線とオレンジの文字が入る', ex.gr>200&&ex.or>100, ex);
+  ok('⑥書き出した絵に緑の線とオレンジの文字が入る', ex.gr>100&&ex.or>100, ex);
   await p.click('#osUndo'); await p.waitForTimeout(100); const u1=await p.evaluate(()=>{ const d=nnOsState().dims.find(d=>d.t); return d?{x:Math.round(d.a.x),y:Math.round(d.a.y)}:null; });
   await p.click('#osUndo'); await p.waitForTimeout(100); const u2=await p.evaluate(()=>nnOsState().dims.filter(d=>d.t).length);
   ok('⑦戻る1回＝文字が元の場所へ・2回＝文字が消える', u1&&Math.abs(u1.x-240)<3&&Math.abs(u1.y-450)<3&&u2===0, {u1,u2});

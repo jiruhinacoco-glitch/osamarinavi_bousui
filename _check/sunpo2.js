@@ -1,6 +1,6 @@
 /* ★§1748・§1749・§1751 寸法写真作成（スマホ）：本人「写真がレイアウトの半分しかないのは操作性悪い」「納まりナビ専用の数字入れを削除、デフォルトの数字入れに」
    ①スマホたて：写真の欄が画面の高さの 70% 以上（直す前は約50%） ②線を引いたあと数字の欄を押しても専用の数字パッド（#nnNumpad）が出ない
-   ③数字の欄は端末の標準キーボード（inputmode=numeric のまま・none にされない） ④入れた数字で確定できる
+   ③数字の欄は端末の標準キーボード（inputmode=decimal（§1762 小数点も打てる）・none にされない） ④入れた数字で確定できる
    使い方: node _check/sunpo2.js [camera.html の代わり]  SHOT=/path/x.png で画面写し */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const FILE=process.argv[2]||'camera.html', SHOT=process.env.SHOT||'';
@@ -28,7 +28,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.tap('#osDimV').catch(()=>{}); await p.waitForTimeout(400);
   const e2=await p.evaluate(()=>{ const n=document.getElementById('nnNumpad'); const v=document.getElementById('osDimV'); return {sh:document.getElementById('osDimSh').classList.contains('on'), pad:!!n&&n.classList.contains('open'), im:v.getAttribute('inputmode'), focus:document.activeElement===v}; });
   ok('②数字の欄を押しても専用の数字パッドが出ない', e2.sh&&!e2.pad, e2);
-  ok('③端末の標準キーボード（inputmode=numeric・欄にカーソル）', e2.im==='numeric'&&e2.focus, e2);
+  ok('③端末の標準キーボード（inputmode=decimal・欄にカーソル）', e2.im==='decimal'&&e2.focus, e2);
   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_2数字.png')});
   /* ★§1751 数字の窓は写真の欄の下側（中より下・欄の中）・下の欄の大きい戻る進むは出ない（左の道具の列の戻る進むはある） */
   const e7=await p.evaluate(()=>{ const r=document.getElementById('osDimSh').getBoundingClientRect(), ph=document.getElementById('osPh').getBoundingClientRect(), ur=document.querySelector('#osPn .bar.ur');
