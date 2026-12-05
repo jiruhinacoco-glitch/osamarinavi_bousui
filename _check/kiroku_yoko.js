@@ -22,6 +22,21 @@ const TR='<div class="rw"><i></i><b>通</b><b>信</b><b>中</b><em>42%</em></div
   ok(m.sw<=m.cw+1,'④横向き：横にはみ出さない（'+m.sw+'／'+m.cw+'）');
   let t=await tr(p);
   ok(t.h<=56 && t.w<=230,'⑤横向き：通信中の帯は大きすぎない（'+Math.round(t.w)+'×'+Math.round(t.h)+'）');
+  await p.evaluate(()=>{ const e=document.getElementById('nnTrans'); if(e) e.remove(); });
+  /* §1798 iPhoneのカメラ（黒い所）をよける・スクロールしない・白い棒を出さない。カメラの幅は --nnsal で59pxのつもりにする */
+  for(const sd of ['l','r','']){
+    const k=await p.evaluate(sd=>{ const h=document.documentElement; h.style.setProperty('--nnsal','59px'); if(sd) h.setAttribute('data-nnnotch',sd); else h.removeAttribute('data-nnnotch');
+      const D=document.getElementById('dashboard'), R=e=>e.getBoundingClientRect(); void D.offsetHeight;
+      const xs=[...D.querySelectorAll('.stbar, .nn-dnav, .nn-panel-grid, .go-list-btn')].map(R);
+      return {L:Math.min(...xs.map(r=>r.left)), Rr:Math.max(...xs.map(r=>r.right)), sh:D.scrollHeight, ch:D.clientHeight, W:document.documentElement.clientWidth,
+        bar:getComputedStyle(D).scrollbarWidth, wrap:[...D.querySelectorAll('.kgrp .kgs')].filter(e=>R(e).height>22).length}; },sd);
+    const nm=sd==='l'?'カメラが左':sd==='r'?'カメラが右':'どちらか不明';
+    ok((sd==='r'||k.L>=59) && (sd==='l'||k.Rr<=k.W-59),'⑧'+nm+'：中身がカメラの黒い所に入らない（左 '+Math.round(k.L)+'／右 '+Math.round(k.W-k.Rr)+'）');
+    if(sd) ok(k.L<=70||k.W-k.Rr<=70,'⑨'+nm+'：カメラの無い側は広く使う（左 '+Math.round(k.L)+'／右 '+Math.round(k.W-k.Rr)+'）');
+    if(sd!=='') ok(k.sh<=k.ch,'⑩'+nm+'：「全体」は1画面に収まりスクロールしない（中身 '+k.sh+'／枠 '+k.ch+'）');
+    ok(k.bar==='none','⑪'+nm+'：スクロール棒を出さない（'+k.bar+'）');
+  }
+  await p.evaluate(()=>{ const h=document.documentElement; h.style.removeProperty('--nnsal'); });
   if(SHOT) await p.screenshot({path:SHOT});
   await p.close();
   /* 縦向きは今までどおり */
