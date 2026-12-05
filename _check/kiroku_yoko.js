@@ -58,14 +58,30 @@ const TR='<div class="rw"><i></i><b>通</b><b>信</b><b>中</b><em>42%</em></div
   const sbq=()=>p.evaluate(()=>{ const L=document.getElementById('list'), sb=document.getElementById('nnListSb'); if(!sb) return null; const r=sb.getBoundingClientRect(), t=sb.firstChild.getBoundingClientRect(), l=L.getBoundingClientRect(), c=getComputedStyle(sb);
     return {vis:c.display!=='none'&&c.visibility!=='hidden', l:r.left, r:r.right, w:r.width, top:r.top, bot:r.bottom, tt:t.top, tb:t.bottom, lr:l.right, lt:l.top, lb:l.bottom, nat:getComputedStyle(L).scrollbarWidth,
       card:Math.max(...[...L.querySelectorAll('*')].slice(0,60).map(e=>e.getBoundingClientRect().right))}; });
-  let q0=await sbq();
+  /* §1801 開いて少し待てば、棒は一覧の位置にぴったり付いている（位置だけ動いたときも追いかける） */
+  await p.waitForFunction(()=>{ const L=document.getElementById('list'), sb=document.getElementById('nnListSb'); if(!sb) return false; const r=sb.getBoundingClientRect(), l=L.getBoundingClientRect();
+    return Math.abs(r.top-(l.top+2))<=1.5 && Math.abs(r.bottom-(l.bottom-2))<=1.5; },null,{timeout:2500,polling:100}).catch(()=>{});
+  let q0=null; const al=q=>q && Math.abs(q.top-(q.lt+2))<=2 && Math.abs(q.bot-(q.lb-2))<=2;
+  /* 開いて約1秒後に上の段が一瞬出入りして一覧が14px上下する（棒は0.3秒以内に追う）。その一瞬を避けて最大4回測る。ずっとずれていれば4回とも落ちる */
+  for(let i=0;i<4;i++){ q0=await sbq(); if(al(q0)) break; await p.waitForTimeout(450); }
+  ok(q0 && Math.abs(q0.top-(q0.lt+2))<=2 && Math.abs(q0.bot-(q0.lb-2))<=2,'⑳現場一覧：棒の上下が一覧の枠にそろっている（棒 '+(q0?Math.round(q0.top)+'〜'+Math.round(q0.bot):'-')+'／一覧 '+(q0?Math.round(q0.lt)+'〜'+Math.round(q0.lb):'-')+'）');
   ok(q0 && q0.vis && q0.w>=7 && q0.lr-q0.r<=6 && q0.r<=q0.lr && q0.nat==='none','⑮現場一覧：見えるスクロール棒が右端にある（幅 '+(q0?Math.round(q0.w):'-')+'・右端まで '+(q0?Math.round(q0.lr-q0.r):'-')+'px・標準の棒は消す）');
   ok(q0 && q0.card<=q0.l+1,'⑯現場一覧：棒が札に重ならない（札の右 '+(q0?Math.round(q0.card):'-')+'≦棒の左 '+(q0?Math.round(q0.l):'-')+'）');
-  await p.evaluate(()=>{ const L=document.getElementById('list'); L.scrollTop=(L.scrollHeight-L.clientHeight)/2; });
-  await p.waitForFunction(t0=>{ const sb=document.getElementById('nnListSb'); return !sb||sb.firstChild.getBoundingClientRect().top>t0+20; },q0?q0.tt:0,{timeout:3000}).catch(()=>{});
-  let q1=await sbq();
-  const mid=q1?((q1.tt+q1.tb)/2-q1.top)/(q1.bot-q1.top):-1;
-  ok(q1 && mid>0.35 && mid<0.65 && q1.top>=q1.lt-1 && q1.bot<=q1.lb+1,'⑰現場一覧：半分まで動かすと、つまみも真ん中あたり（'+(Math.round(mid*100))+'％）');
+  /* 一覧は送るたびに行が足されて中身が伸びる（「半分」「いちばん下」は当てにならない）。
+     → 下のほうへ送り、その瞬間の「送った割合」を別に計算して、つまみの位置と突き合わせる */
+  await p.evaluate(()=>{ const L=document.getElementById('list'); L.scrollTop=L.scrollHeight; });
+  /* 行が足されて中身が伸びた直後は、棒が合わせ直すまで最大0.3秒ある → 合うのを条件で待つ（合わなければ下の判定で★NG） */
+  await p.waitForFunction(()=>{ const L=document.getElementById('list'), sb=document.getElementById('nnListSb'); if(!sb) return true; const r=sb.getBoundingClientRect(), t=sb.firstChild.getBoundingClientRect();
+    return Math.abs((t.top-r.top)-(r.height-t.height)*(L.scrollTop/(L.scrollHeight-L.clientHeight)))<=2 && Math.abs(r.top-(L.getBoundingClientRect().top+2))<=1.5 && Math.abs(r.bottom-(L.getBoundingClientRect().bottom-2))<=1.5; },null,{timeout:3000,polling:100}).catch(()=>{});
+  let q1=null; const good=q=>q && q.frac>0.5 && Math.abs(q.got-q.want)<=4 && Math.abs(q.top-(q.lt+2))<=2 && Math.abs(q.bot-(q.lb-2))<=2;
+  for(let i=0;i<4;i++){
+  q1=await p.evaluate(()=>new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(()=>{ const L=document.getElementById('list'), sb=document.getElementById('nnListSb'); if(!sb){ res(null); return; }
+    const r=sb.getBoundingClientRect(), t=sb.firstChild.getBoundingClientRect(), l=L.getBoundingClientRect();
+    const frac=L.scrollTop/(L.scrollHeight-L.clientHeight), H=r.height, th=t.height;
+    res({frac, want:(H-th)*frac, got:t.top-r.top, top:r.top, bot:r.bottom, lt:l.top, lb:l.bottom}); }))));
+    if(good(q1)) break; await p.waitForTimeout(450); }
+  ok(q0 && Math.abs(q0.tt-q0.top)<=3 && q1 && q1.frac>0.5 && Math.abs(q1.got-q1.want)<=4 && Math.abs(q1.top-(q1.lt+2))<=2 && Math.abs(q1.bot-(q1.lb-2))<=2,
+    '⑰現場一覧：いちばん上ではつまみが上端、下へ送るとつまみも同じ割合だけ下がる（送った割合 '+(q1?Math.round(q1.frac*100):'-')+'％・つまみ '+(q1?Math.round(q1.got):'-')+'px／あるべき '+(q1?Math.round(q1.want):'-')+'px・上端のずれ '+(q0?Math.round(q0.tt-q0.top):'-')+'・枠とのずれ '+(q1?Math.round(q1.top-q1.lt-2)+'/'+Math.round(q1.lb-2-q1.bot):'-')+'）');
   /* §1800 現場一覧：カメラ側は幅ぶん全部よける・無い側は広く使う */
   for(const sd of ['l','r']){
     const k=await p.evaluate(sd=>{ const h=document.documentElement; h.style.setProperty('--nnsal','59px'); h.setAttribute('data-nnnotch',sd); const L=document.getElementById('list'); void L.offsetWidth;
