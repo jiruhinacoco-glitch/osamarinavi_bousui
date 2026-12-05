@@ -66,6 +66,15 @@ const TR='<div class="rw"><i></i><b>通</b><b>信</b><b>中</b><em>42%</em></div
   let q1=await sbq();
   const mid=q1?((q1.tt+q1.tb)/2-q1.top)/(q1.bot-q1.top):-1;
   ok(q1 && mid>0.35 && mid<0.65 && q1.top>=q1.lt-1 && q1.bot<=q1.lb+1,'⑰現場一覧：半分まで動かすと、つまみも真ん中あたり（'+(Math.round(mid*100))+'％）');
+  /* §1800 現場一覧：カメラ側は幅ぶん全部よける・無い側は広く使う */
+  for(const sd of ['l','r']){
+    const k=await p.evaluate(sd=>{ const h=document.documentElement; h.style.setProperty('--nnsal','59px'); h.setAttribute('data-nnnotch',sd); const L=document.getElementById('list'); void L.offsetWidth;
+      const ks=[...L.children].slice(0,4).map(e=>e.getBoundingClientRect()).filter(r=>r.width>0); const W=document.documentElement.clientWidth;
+      return {l:Math.min(...ks.map(r=>r.left)), r:W-Math.max(...ks.map(r=>r.right)), sw:document.documentElement.scrollWidth, W}; },sd);
+    const cam=sd==='l'?k.l:k.r, oth=sd==='l'?k.r:k.l;
+    ok(cam>=59 && oth<=24 && k.sw<=k.W+1,'⑲現場一覧・カメラが'+(sd==='l'?'左':'右')+'：札がカメラの黒い所に入らず、反対側は広く使う（カメラ側 '+Math.round(cam)+'／反対側 '+Math.round(oth)+'）');
+  }
+  await p.evaluate(()=>{ const h=document.documentElement; h.style.removeProperty('--nnsal'); h.removeAttribute('data-nnnotch'); });
   if(SHOT) await p.screenshot({path:SHOT});
   await p.close();
   /* 縦向きは今までどおり */
