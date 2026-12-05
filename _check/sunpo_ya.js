@@ -16,10 +16,11 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
    const e=await p.evaluate(async()=>{ const u=nnOsExport(), im=new Image(); await new Promise(r=>{ im.onload=r; im.src=u; }); const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const g=c.getContext('2d'); g.drawImage(im,0,0); const k=im.width/1600;
      const cnt=(x0,y0,x1,y1)=>{ const d=g.getImageData(Math.round(x0*k),Math.round(y0*k),Math.max(1,Math.round((x1-x0)*k)),Math.max(1,Math.round((y1-y0)*k))).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]+d[i+1]+d[i+2]<200) n++; return n; };
      const ext=(x0,x1,yc)=>{ const H=12, d=g.getImageData(Math.round(x0*k),Math.round((yc-H)*k),Math.round((x1-x0)*k),Math.round(2*H*k)+1), w=d.width; let m=0; for(let y=0;y<d.height;y++) for(let x=0;x<w;x++){ const i=(y*w+x)*4; if(d.data[i]+d.data[i+1]+d.data[i+2]<200) m=Math.max(m,Math.abs(y-Math.round(H*k))); } return m; };   /* 線から上下に何pxまで黒があるか＝矢印の半分の幅 */
-     return {outL:cnt(676,490,697,510), outR:cnt(719,490,740,510), tallS:Math.max(ext(700,705,500),ext(711,716,500)), tallL:ext(400,420,900)}; });
+     return {dotA:cnt(697,497,703,503), dotB:cnt(713,497,719,503), outL:cnt(676,490,697,510), outR:cnt(719,490,740,510), tallS:Math.max(ext(700,705,500),ext(711,716,500)), tallL:ext(400,420,900)}; });
    ok('①短い線の外（左右）に矢印・しっぽが無い', e.outL<=3&&e.outR<=3, e);
    ok('②短い線の矢印は小さい（上下のはみ出しが3px以下で、長い線の矢印より小さい）', e.tallS<=3&&e.tallS<e.tallL, e);
    ok('③長い線の矢印は今までどおり大きい（上下のはみ出し4px以上）', e.tallL>=4, e.tallL);
+   ok('④★§1796 短い線のはしは黒丸（両はしの6px四方に黒が12画素以上＝小さい矢印は3〜6画素しか無かった）', e.dotA>=12&&e.dotB>=12, {dotA:e.dotA,dotB:e.dotB});
    await p.close();
  }catch(e){ ok('例外なし',false,e.message); }
  await b.close(); console.log(NG?'★NG '+NG+' 件':'全部 ○'); process.exit(NG?1:0);
