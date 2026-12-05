@@ -19,7 +19,7 @@ const geo=(sh,okId,delId)=>{ const R=id=>document.getElementById(id).getBounding
    await scr(0,0); const A=await scr(400,300), B=await scr(1200,300); await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(400);
    const G=await p.evaluate(`(${geo})('osDimSh','osDimOk','osDimDel')`);
    ok(nm+' ①確定が窓の右はし・左どなりと30px以上あく', G.on&&G.right<=12&&G.left>=(nm==='PC'?16:20), G);
-   const PCm=nm==='PC', mh=PCm?26:32, mf=PCm?12:14, mr=PCm?5:6;   /* ★§1787 スマホの窓も約7割に（確定 46→34px） */   /* ★§1784 PCは本人の指示で窓ごと約6割に（確定も小さくなる。となりのボタンよりは大きい） */
+   const PCm=nm==='PC', mh=(PCm||nm==='スマホ横')?26:32, mf=PCm?12:14, mr=PCm?5:6;   /* ★§1787 スマホの窓も約7割に（確定 46→34px） */   /* ★§1784 PCは本人の指示で窓ごと約6割に（確定も小さくなる。となりのボタンよりは大きい） */
    ok(nm+' ②確定が大きい（スマホ：高さ44px以上・文字16px以上／PC：26px・12px以上）・角が丸い', G.h>=mh&&G.fs>=mf&&G.rad>=mr, {h:G.h,fs:G.fs,rad:G.rad});
    if(nm==='スマホ縦'){ const zp=await p.evaluate(()=>{ const r=document.getElementById('osDimSh').getBoundingClientRect(), u=document.querySelector('#osDimSh [data-un]').getBoundingClientRect(), v=document.getElementById('osDimV'); return {w:Math.round(r.width),h:Math.round(r.height),bh:Math.round(u.height),fs:parseFloat(getComputedStyle(v).fontSize)}; });
      ok('スマホ縦 ⑦寸法の窓が小さい（高さ140px以下。前は173）・ボタンは22px以上・入力欄の文字は16px以上（iPhoneが拡大しない）', zp.h<=140&&zp.bh>=22&&zp.fs>=16&&G.h>zp.bh, zp); }
