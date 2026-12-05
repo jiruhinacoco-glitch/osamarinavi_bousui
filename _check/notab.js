@@ -11,7 +11,7 @@ const st=pg=>pg.evaluate(()=>({v:document.body.dataset.nnview, ttl:document.quer
   over:[...document.querySelectorAll('#nnHdr > *')].filter(e=>{const r=e.getBoundingClientRect(); return r.width>0&&(r.right>document.documentElement.clientWidth+0.5||r.left<-0.5);}).map(e=>e.id||e.className)}));
 (async()=>{
   const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
-  for(const [nm,w,h,mob] of [['PC',1440,900,false],['スマホ縦',393,852,true],['スマホ横',852,393,true]]){
+  for(const [nm,w,h,mob] of [['PC',1440,900,false],['スマホ縦',393,852,true],['スマホ縦(幅360)',360,780,true],['スマホ横',852,393,true]]){
     const cx=await b.newContext({viewport:{width:w,height:h},isMobile:mob,hasTouch:mob}); const pg=await cx.newPage();
     /* 現場記録帳から入る */
     await pg.goto(B+F+'?view=list'); await pg.waitForFunction(()=>document.querySelectorAll('#list .pcard').length>0,null,{timeout:15000}).catch(()=>{});
@@ -20,13 +20,13 @@ const st=pg=>pg.evaluate(()=>({v:document.body.dataset.nnview, ttl:document.quer
     ok(s.v==='list'&&s.list&&!s.dash&&s.ttl==='現場記録帳', nm+' ②現場記録帳から入ると一覧・題字は「現場記録帳」', s);
     ok(s.over.length===0, nm+' ③一覧：上の帯のボタンが画面からはみ出さない', s.over);
     const hasBtn=await pg.evaluate(()=>{const e=document.getElementById('nnDashBtn'); return !!e&&e.getBoundingClientRect().width>0;});
-    if(nm!=='スマホ縦'){
+    {   /* §1805 スマホ縦にも近道（絵だけの細いボタン） */
       ok(hasBtn, nm+' ④一覧に「ダッシュボードへ」の近道がある');
       if(hasBtn){ await pg.evaluate(()=>document.getElementById('nnDashBtn').click()); await pg.waitForFunction(()=>document.body.dataset.nnview==='dash'); s=await st(pg);
         ok(s.dash&&!s.list&&s.ttl==='ダッシュボード', nm+' ⑤近道でダッシュボードへ・題字は「ダッシュボード」', s);
         await pg.evaluate(()=>nnBack()); await pg.waitForTimeout(200); s=await st(pg);
         ok(s.v==='list'&&s.list, nm+' ⑥↩で入ってきた一覧へ戻る（ダッシュボードで止まらない）', s); }
-    } else ok(!hasBtn, nm+' ④縦は近道を出さない（帯に入りきらないため）');
+    }
     await Promise.all([pg.waitForURL(/index\.html/,{timeout:8000}).catch(()=>{}), pg.evaluate(()=>nnBack())]);
     ok(/index\.html/.test(pg.url()), nm+' ⑦一覧から↩でホームへ（ダッシュボードを通らない）', pg.url());
     /* ホームの入口 */
