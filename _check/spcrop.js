@@ -44,9 +44,9 @@ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
  const ev=await p.evaluate(()=>{const D=document.getElementById('detail'); const G=e=>{const s=getComputedStyle(e); return {sh:s.textShadow,ls:parseFloat(s.letterSpacing)||0};};
    return {tabs:[...D.querySelectorAll('.dmenu button')].map(G),rail:[...D.querySelectorAll('.drailp .rail > span .rk')].map(G),chk:[...D.querySelectorAll('.drailp .rail > span')].map(e=>getComputedStyle(e,'::before').content).filter(x=>/✓/.test(x)).length};});
  ok(ev.tabs.length===6&&ev.tabs.every(x=>x.sh==='none'&&x.ls<=-0.8)&&ev.rail.every(x=>x.ls<=-0.6)&&   /* ★11-18zp 本人「PC版の詳細のスマホ版を」で、札の白い字のふちはPCと同じ（影で縁取る）に。タブの字は前のまま影なし */ev.chk===0,'⑯タブ・札の字：ふちに影を足していない（同じ太さ）・字間を詰めてある・✓ が無い',{tab:ev.tabs[0],rail:ev.rail[0],chk:ev.chk});
- ok(rz.tab.every(x=>x>=25&&x<=30),'⑪上のタブ（ダッシュボード・現場一覧）の高さが 25〜30px',rz.tab);
+ ok(rz.tab.every(x=>x===0),'⑪上のタブ（ダッシュボード・現場一覧）は出さない（§1804 入口を分けた）',rz.tab);
  const tf=await p.evaluate(()=>['vt_dash','vt_list'].map(id=>parseFloat(getComputedStyle(document.getElementById(id)).fontSize)));
- ok(tf.every(x=>x>=13),'⑪上のタブの字が 13px以上（11-14zh で 12→14px）',tf);
+ /* §1804 タブをやめたので、字の大きさは測らない */
  /* ★11-14zf 白い字のふち：影を上下左右にずらして重ねる作り（ギザギザに見える）ではなく、輪郭の線（text-stroke）を字の下に敷く作りになっている */
  const st=await p.evaluate(()=>{const D=document.getElementById('detail'); const G=e=>{const s=getComputedStyle(e); return {sh:s.textShadow,w:parseFloat(s.webkitTextStrokeWidth)||0,po:s.paintOrder};};
    return [D.querySelector('.drailp .rail > span.past .rk')].filter(Boolean).map(G);});

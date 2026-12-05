@@ -1761,6 +1761,8 @@ header button.new-btn.newbig{font-size:17px !important; padding:3px 13px 4px !im
   <h1><span class="nnTtl">現場記録帳</span></h1>
   <span class="count">全<span id="cnt">0</span>件</span>
   <button class="new-btn newbig" onclick="openModal()" style="font-size:17px; font-weight:800;">＋ 新規作成</button>
+  <!-- ★§1804 タブをやめて入口を分けた。現場記録帳の側からダッシュボードへ行く近道（見せる人を限るのは発売時のログインで） -->
+  <button id="nnDashBtn" class="new-btn" type="button" onclick="showView('dash')" title="ダッシュボード（経営の数字）へ" aria-label="ダッシュボードへ"><img src="./icons/dn_zentai.png" alt=""><span class="lbl">ダッシュボード</span></button>
   <!-- ★2026-09-21c 表示の切りかえ（一覧モード⇄スマホモード）。パソコンでは出さない。
        絵は「切りかえた先」を表す（一覧モードのときはスマホの絵＝押すとスマホ表示になる）。 -->
   <button id="nnVmBtn" class="new-btn" type="button" onclick="nnToggleView()" title="表示の切りかえ（一覧／スマホ）" aria-label="表示の切りかえ"><svg class="ic ic-sp" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.2" y="1.2" width="13.6" height="21.6" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="9.5" y="17.6" width="5" height="2.2" fill="currentColor"/></svg><svg class="ic ic-ls" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2.5" width="20" height="5" fill="currentColor"/><rect x="2" y="9.5" width="20" height="5" fill="currentColor"/><rect x="2" y="16.5" width="20" height="5" fill="currentColor"/></svg><span class="lbl"><span class="l1">スマホ</span><span class="l2">表示</span></span></button>
@@ -4929,14 +4931,15 @@ const NAV=[['home','ホーム'],['kiroku','現場記録帳'],['map','現場マ�
            ['library','ライブラリ'],['zumen','図面/積算'],['shiyou','仕様・材料']];
 /* rev.04 ②：用語集・設定の2つはナビから削除（ホームの右側ボタンと同じ扱い） */
 /* 同じフォルダに置いた各ページへのリンク（ファイル名を合わせれば繋がる） */
-const NAV_LINKS={home:'./index.html', kiroku:'./kirokucho_demo.html', map:'./genba_map_v36.html', hacchu:'./hacchu.html', kokkou:'./kokkosho.html',
+const NAV_LINKS={home:'./index.html', kiroku:'./kirokucho_demo.html?view=list', map:'./genba_map_v36.html', hacchu:'./hacchu.html', kokkou:'./kokkosho.html',
                  camera:'./camera.html', library:'./library.html', yougo:'./yougo.html',
                  zumen:'./zumen_sekisan.html',
                  zairyo:'./zairyo_toroku.html', shiyou:'./shiyo_toroku.html'};
 const NAV_ACTIVE='kiroku';
 function navGo(k,label){
-  if(k===NAV_ACTIVE)return;
-  if(NAV_LINKS[k]){ nnGoPage(encodeURI(NAV_LINKS[k])); }
+  /* ★§1804 ダッシュボードを見ているとき、下の「現場記録帳」を押したら現場一覧へ（タブをやめたので、ここが行き道になる） */
+  if(k===NAV_ACTIVE){ if(typeof view!=='undefined'&&view!=='list'&&typeof showView==='function') showView('list'); return; }
+  if(NAV_LINKS[k]){ nnGoPage(NAV_LINKS[k]); }
   else alert('「'+label+'」は準備中です');
 }
 /* ページ移動：一瞬フェードしてから移動する（真っ白のまま固まったように見えるのを防ぐ） */
@@ -5129,6 +5132,22 @@ document.addEventListener('click',e=>{const p=document.getElementById('colpop');
 
 /* ---------- ビュー切替（ダッシュボード ⇄ 個別記録帳） ---------- */
 let view='dash';
+/* ★§1804 タブ（ダッシュボード｜現場一覧）をやめて、入口を分けた。
+   入口＝ホームの「ダッシュボード」（?view=dash）／下の「現場記録帳」（?view=list）。印なしで開いたときは今までどおりダッシュボードから。
+   nnEntry＝このページへ入ってきた画面。「↩」は 入ってきた画面まで戻り、そこからホームへ戻る。
+   読み込み直し（新しい版の自動の読み込み直し）でも忘れないよう、このタブに覚えておく（sessionStorage nn_kr_ent）。 */
+let nnEntry='dash';
+try{ (function(){
+  const m=location.search.match(/[?&]view=(list|dash)/), op=/[?&]open=/.test(location.search);
+  let rl=false; try{ const nv=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]; rl=!!(nv&&nv.type==='reload'); }catch(_){}
+  if(m) nnEntry=m[1]; else if(op) nnEntry='list'; else if(rl){ const s=sessionStorage.getItem('nn_kr_ent'); if(s==='list'||s==='dash') nnEntry=s; }
+  sessionStorage.setItem('nn_kr_ent',nnEntry);
+})(); }catch(_){}
+const NN_VTTL={dash:'ダッシュボード'};   /* 上の帯の題字（ほかの画面は「現場記録帳」） */
+function nnHdrTitle(v){
+  const t=document.querySelector('#nnHdr h1 .nnTtl'); if(t){ const s=NN_VTTL[v]||'現場記録帳'; if(t.textContent!==s) t.textContent=s; }
+  const im=document.querySelector('#hicon img'); if(im){ const u=(v==='dash')?'./icons/dn_zentai.png':'./icons/kiroku_icon.png?v=2026-10-26zk'; if(im.getAttribute('src')!==u) im.setAttribute('src',u); }
+}
 /* 画面の登場演出：中身が下から浮かび上がる。0.7秒後にクラスを外して通常状態に戻す */
 let nnEnterTm=null, nnEnterFlip=false, nnEnterFirst=true;
 function nnEnter(id){
@@ -5157,6 +5176,7 @@ function showView(v){
   document.getElementById('schedview').style.display = sched ? 'block':'none';
   document.getElementById('mainview').style.display  = v==='list' ? 'flex':'none';
   document.getElementById('toolbar').style.display   = v==='list' ? 'flex':'none';
+  nnHdrTitle(v);
   document.body.dataset.nnview=v;   /* ★2026-09-27a スマホ表示で帯を隠す目印（下の nn-listbar-only） */
   document.getElementById('viewtabs').style.display  = 'flex';
   ['dash','list','zentai','jisha'].forEach(k=>{const b=document.getElementById('vt_'+k); if(b)b.classList.toggle('on',v===k);});
@@ -5196,7 +5216,7 @@ window.nnBack=function(){
   /* ★2026-11-18q 現場ごとに開いた別ウィンドウでは、詳細の「↩」＝このウィンドウを閉じる（閉じられなければ今までどおり一覧へ） */
   if(window.NN_SOLO&&mv&&mv.classList.contains('show-detail')){ try{ nnPropsSave(); }catch(_){} try{ window.close(); }catch(_){} if(window.closed) return; }
   if(view==='list'&&mv&&mv.classList.contains('show-detail')){ backToList(); return; }
-  if(view!=='dash'){ showView('dash'); return; }
+  if(view!==nnEntry){ showView(nnEntry); return; }   /* ★§1804 入ってきた画面まで戻る（もとは必ずダッシュボードへ） */
   location.href='./index.html';
 };
 function goProperty(id){ selectedId=id; curTab='概要'; showView('list'); openDetailFull(); }
@@ -6308,7 +6328,7 @@ buildChips(); buildNav();
    結局ダッシュボードが出来上がるまで画面が出ない（＝1〜2秒真っ白）。
    1度描画させてから（rAF→setTimeout）組み立てることで、
    ヘッダー・タブ・ナビが先に出て、すぐ後に中身が入る。 */
-requestAnimationFrame(()=>{ setTimeout(()=>{ showView('dash'); },0); });
+requestAnimationFrame(()=>{ setTimeout(()=>{ showView(nnEntry==='list'?'list':'dash'); },0); });   /* ★§1804 現場記録帳から入った人には、ダッシュボードを組み立てずに一覧を出す */
 </script>
 <script id="nn-ko-kokkosho">
 /* ★2026-10-31 デバッグ巡回：新規物件の「工法」が10種類だけで、国交省仕様の熱工法（A-1 など）・S-F1・X-1H などが選べなかった
@@ -7092,7 +7112,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-06zzt';
+const NN_VER='2026-12-06zzu';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -11499,7 +11519,7 @@ html:not([data-nnphone="1"]) body #detail#detail#detail#detail#detail#detail#det
 (function(){
   const m=location.search.match(/[?&]view=(list|dash)/); if(!m)return;
   history.replaceState(null,'',location.pathname);
-  addEventListener('load',()=>setTimeout(()=>{ try{ showView(m[1]==='list'?'list':'dash'); }catch(e){} },250));
+  /* ★§1804 はじめの画面は、いちばん最初の showView(nnEntry) がもう出している。ここで遅れて切りかえ直すと、その間に押した行き先が戻されるのでやめた */
 })();
 </script>
 
@@ -15031,6 +15051,22 @@ html[data-nnphone="1"][data-nnvm="mobile"] #dashboard .nn-dnav button{height:30p
 html[data-nnphone="1"][data-nnvm="mobile"] #dashboard .nn-dnav button img{width:24px !important; height:24px !important;}
 html[data-nnphone="1"][data-nnvm="mobile"] #dashboard .nn-dnav button b{font-size:11.5px !important; letter-spacing:-.02em;}
 html[data-nnphone="1"][data-nnvm="mobile"] #dashboard .nn-dnav button em{font-size:9px !important; top:-8px !important; padding:0 4px !important;}
+</style>
+<style id="nn-notab-1804">
+/* ★§1804 本人「ダッシュボードは経営者だけ・現場記録帳は全員。タブをなくして入口で分けたい」
+   タブのボタンだけ消す。段（#viewtabs）そのものは高さ0で残す＝パソコンで段の下に引いていた境界の線（§19632 の影）がそのまま帯の下の線になる。 */
+html body #viewtabs#viewtabs#viewtabs{padding:0 !important; gap:0 !important; min-height:0 !important; height:0 !important; overflow:visible !important;}
+html body #viewtabs#viewtabs#viewtabs > button{display:none !important;}
+/* 現場記録帳 → ダッシュボードの近道（一覧のときだけ。ダッシュボード・詳細では出さない） */
+html body header#nnHdr #nnDashBtn#nnDashBtn{display:none !important; align-items:center; gap:5px;}
+#nnDashBtn img{height:22px; width:auto; display:block; flex:none;}
+html body[data-nnview="list"]:not(.nn-detail) header#nnHdr #nnDashBtn#nnDashBtn{display:inline-flex !important;}
+html[data-nnphone="1"] #nnDashBtn .lbl{display:none;}                 /* スマホは絵だけ（帯がせまい） */
+html[data-nnphone="1"] #nnDashBtn img{height:20px;}
+/* スマホの縦は帯に入りきらない（右端の「一覧」が画面の外へ出る）ので出さない。ホームの「ダッシュボード」から入る */
+@media (orientation:portrait){ html[data-nnphone="1"] body[data-nnview] header#nnHdr #nnDashBtn#nnDashBtn{display:none !important;} }
+/* 題字「ダッシュボード」は7字。スマホの縦では字を少し小さくして、右のボタンを画面の中に納める */
+@media (orientation:portrait){ html[data-nnphone="1"] body[data-nnview="dash"] header#nnHdr h1 .nnTtl{font-size:17px !important; letter-spacing:0 !important;} }
 </style>
 <style id="nn-reg-fit">
 /* ★§1802 本人「新規作成画面、もう少し何とかならないか。タテは極力スクロールなし、横は左右に入力項目・広く使って」
