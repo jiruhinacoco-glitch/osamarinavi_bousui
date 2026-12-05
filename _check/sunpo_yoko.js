@@ -38,8 +38,8 @@ const geo=()=>{ const R=e=>e.getBoundingClientRect(), sh=document.getElementById
    const lay=n=>p.evaluate(n=>{ const h=document.documentElement; h.style.setProperty('--nnsal','59px'); if(n) h.setAttribute('data-nnnotch',n); else h.removeAttribute('data-nnnotch');
      const R=e=>e.getBoundingClientRect(), ph=R(document.getElementById('osPh')), pn=R(document.querySelector('#osv .pn')), W=h.clientWidth; return {phL:Math.round(ph.left), phW:Math.round(ph.width), pnGap:Math.round(W-pn.right)}; },n);
    /* ★§1810 左右（画面の地・右の列）も暗い・右の列の見出し（色・線・端）は明るい・ボタンの字が地に沈まない */
-   const side=await p.evaluate(()=>{ const C=e=>getComputedStyle(e), o=document.getElementById('osv'), pn=o.querySelector('.pn'); return {osv:C(o).backgroundColor, pn:C(pn).backgroundColor, lb:[...pn.querySelectorAll('.dcol b, .dsty b')].filter(e=>e.getBoundingClientRect().width>0).map(e=>C(e).color), sb:[...pn.querySelectorAll('.sh button')].filter(e=>e.getBoundingClientRect().width>0).map(e=>C(e).borderTopColor)}; });
-   ok('⑨左右の地（画面の地・右の列）が納まりナビの深い緑（#1c6b3c）・見出しは明るい', isG(side.osv)&&isG(side.pn)&&side.lb.length>=3&&side.lb.every(c=>lum(c)>=0.6), side);
+   const side=await p.evaluate(()=>{ const C=e=>getComputedStyle(e), o=document.getElementById('osv'), pn=o.querySelector('.pn'); return {osv:C(o).backgroundColor, pn:C(pn).backgroundColor, bi:C(o).backgroundImage, pbi:C(pn).backgroundImage, lb:[...pn.querySelectorAll('.dcol b, .dsty b')].filter(e=>e.getBoundingClientRect().width>0).map(e=>C(e).color), sb:[...pn.querySelectorAll('.sh button')].filter(e=>e.getBoundingClientRect().width>0).map(e=>C(e).borderTopColor)}; });
+   ok('⑨左右の地が「斜めの線＋緑の濃淡」（上の帯と同じ柄。§1812）で1枚つづき（右の列は透かす）・見出しは明るい', /repeating-linear-gradient\(-55deg/.test(side.bi)&&/rgb\(28, 107, 60\)/.test(side.bi)&&/rgb\(72, 194, 116\)/.test(side.bi)&&side.pbi==='none'&&/rgba\(0, 0, 0, 0\)|transparent/.test(side.pn)&&side.lb.length>=3&&side.lb.every(c=>lum(c)>=0.6), side);
    ok('⑩「送信」「LINE」のふちが明るい（緑の地に沈まない）', side.sb.length>=2&&side.sb.every(c=>lum(c)>=0.7), side.sb);
    const L=await lay('l'), Rr=await lay('r');
    ok('⑦カメラが左：写真は左を59px空け、右の列は画面の右はしまで寄る', L.phL===59&&L.pnGap===0, L);
