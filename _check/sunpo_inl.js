@@ -1,11 +1,12 @@
-/* ★§1786 寸法写真作成：文字は写真の上に直接入力／大きさを細かく
-   ①文字の窓の中に入力欄が無い・入力欄は写真の文字の場所（中心が8px以内）に出て、そこに打てる（focus している）
-   ②打った文字が確定でその場所に入る・確定後は入力欄が消える ③「＋」を3回＝130%（データ z=1.3・表示も130）・「－」で戻る・「大」を押すと150
-   ④入力中、写真（canvas）に同じ文字を二重に描かない（入力欄を隠すと文字の所に文字色が無い） ⑤窓が画面からはみ出さない   PC・スマホ縦・横
-   使い方: node _check/sunpo_inl.js [camera.html の代わり]  SHOT=/path/x.png */
+/* ★§1806 寸法写真作成：数字は下の窓ではなく、線の「?」の所で直接入れる
+   ①線を引くと入力欄が写真の上（窓の外）に出て、そこに入力のしるし（フォーカス）がある ②欄の場所＝線の真ん中のすぐ上（自分で計算した場所と突き合わせ）
+   ③打った数字が欄に出る・絵には二重に出ない（Enterで確定→線の値になる・欄は消える） ④ななめの線では欄も線と同じ向き ⑤スマホは字が16px以上 ⑥数字を押して開き直すと、前の値が欄に入っている
+   使い方: node _check/sunpo_inl.js [camera.html の代わり]  SHOT=/path/x.png   直す前の版では★NG */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const FILE=process.argv[2]||'camera.html', SHOT=process.env.SHOT||'';
 let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?'  '+JSON.stringify(x).slice(0,280):'')); if(!c)NG++;};
+const inp=()=>{ const v=document.getElementById('osDimV'), r=v.getBoundingClientRect(), cs=getComputedStyle(v), m=/matrix\(([-\d.e]+), ([-\d.e]+)/.exec(cs.transform||'');
+  return {vis:r.width>0&&cs.display!=='none', inWin:!!v.closest('#osDimSh'), cx:r.left+r.width/2, cy:r.top+r.height/2, fs:parseFloat(cs.fontSize), foc:document.activeElement===v, val:v.value, ang:m?Math.atan2(+m[2],+m[1]):0, win:document.getElementById('osDimSh').classList.contains('on')}; };
 (async()=>{
  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
  try{
@@ -15,26 +16,28 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
    const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=1600; c.height=1200; const g=c.getContext('2d'); g.fillStyle='#46586e'; g.fillRect(0,0,1600,1200); return c.toDataURL('image/jpeg',0.95); });
    await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img,null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(400);
    const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(); for(let i=0;i<12;i++){ const z=document.getElementById('osZo'); if(!z||z.disabled) break; z.click(); } const F=nnOsFit(); return {x:r.left+F.x+x*F.s, y:r.top+F.y+y*F.s}; },[x,y]);
-   const press=sel=>p.evaluate(sel=>document.querySelector(sel).dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})),sel);
-   await scr(0,0); await p.evaluate(()=>document.getElementById('osTxt').click()); const P0=await scr(800,300); await p.mouse.click(P0.x,P0.y); await p.waitForTimeout(500);
-   const g=await p.evaluate(()=>{ const v=document.getElementById('osTxtV'), r=v.getBoundingClientRect(); return {inSh:!!v.closest('#osTxtSh'),vis:!!v.offsetParent,cx:(r.left+r.right)/2,cy:(r.top+r.bottom)/2,foc:document.activeElement===v}; });
-   ok(nm+' ①入力欄は窓の中に無く、写真の文字の場所に出て、そこに打てる', !g.inSh&&g.vis&&g.foc&&Math.hypot(g.cx-P0.x,g.cy-P0.y)<8, {inSh:g.inSh,vis:g.vis,foc:g.foc,d:Math.round(Math.hypot(g.cx-P0.x,g.cy-P0.y))});
-   await p.keyboard.type('1層目 ガムクールFS'); await p.waitForTimeout(200);
-   const fitW=await p.evaluate(()=>{ const v=document.getElementById('osTxtV'); return v.scrollWidth<=v.clientWidth+1; });
-   for(let i=0;i<3;i++){ await press('#osTxtSh [data-tzs="1"]'); await p.waitForTimeout(150); }
-   const z3=await p.evaluate(()=>({z:nnOsState().dims[0].z,n:document.getElementById('osTzN').textContent}));
-   await press('#osTxtSh [data-tzs="-1"]'); await p.waitForTimeout(150); const z2=await p.evaluate(()=>nnOsState().dims[0].z);
-   await press('#osTxtSh [data-tz="1.5"]'); await p.waitForTimeout(150); const zb=await p.evaluate(()=>({z:nnOsState().dims[0].z,n:document.getElementById('osTzN').textContent}));
-   ok(nm+' ③「＋」3回＝130%・「－」で120%・「大」＝150%', Math.abs(z3.z-1.3)<1e-6&&z3.n==='130'&&Math.abs(z2-1.2)<1e-6&&zb.z===1.5&&zb.n==='150', {z3,z2,zb});
-   const dbl=await p.evaluate(()=>{ const v=document.getElementById('osTxtV'), r=v.getBoundingClientRect(), cv=document.getElementById('osCv'), cr=cv.getBoundingClientRect(), k=cv.width/cr.width;
-     const D=cv.getContext('2d').getImageData(Math.round((r.left+16-cr.left)*k),Math.round((r.top+2-cr.top)*k),Math.round((r.width-32)*k),Math.round((r.height-4)*k))   /* 左右16pxは「選んでいる印」の点線が通るので外す */.data; let n=0; for(let i=0;i<D.length;i+=4) if(D[i]>200&&D[i+1]<100&&D[i+2]<100) n++; return n; });
-   ok(nm+' ④入力中は写真の側に同じ文字を描かない（入力欄の下に赤い文字が無い）・長さに合わせて欄が広がる', dbl<6&&fitW, {dbl,fitW});
-   const out=await p.evaluate(()=>{ const s=document.getElementById('osTxtSh').getBoundingClientRect(), W=document.documentElement.clientWidth, H=document.documentElement.clientHeight; return Math.round(Math.max(s.right-W,-s.left,s.bottom-H,...[...document.querySelectorAll('#osTxtSh button')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect().right-s.right))); });
-   ok(nm+' ⑤窓もボタンもはみ出さない', out<=1, out);
+   const line=async(A,B)=>{ await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:6}); await p.mouse.up(); await p.waitForTimeout(500); };
+   await scr(0,0); const A=await scr(400,400), B=await scr(1200,400); await line(A,B);
+   let s=await p.evaluate(inp);
+   ok(nm+' ①入力欄が写真の上（窓の外）に出て、入力のしるしがそこにある', s.vis&&!s.inWin&&s.foc&&s.win, s);
+   const dx=Math.abs(s.cx-(A.x+B.x)/2), up=A.y-s.cy;
+   ok(nm+' ②欄の場所＝線の真ん中のすぐ上（横のずれ3px以内・線の上へ6〜40px）', dx<=3&&up>=6&&up<=40, {dx:+dx.toFixed(1),up:+up.toFixed(1)});
+   if(nm!=='PC') ok(nm+' ⑤欄の字が16px以上（iPhoneが勝手に拡大しない）', s.fs>=16, s.fs);
+   await p.keyboard.type('1234'); await p.waitForTimeout(200); s=await p.evaluate(inp);
+   ok(nm+' ③打った数字がその場の欄に出る', s.val==='1234'&&s.vis, s.val);
    if(SHOT) await p.screenshot({path:SHOT.replace('.png','_'+nm+'.png')});
-   await p.keyboard.press('Enter'); await p.waitForTimeout(700);
-   const e=await p.evaluate(()=>{ const d=nnOsState().dims[0], v=document.getElementById('osTxtV'); return {s:d&&d.s,x:d&&Math.round(d.a.x),vis:!!v.offsetParent,on:document.getElementById('osTxtSh').classList.contains('on')}; });
-   ok(nm+' ②確定でその場所に文字が入る・入力欄は消える', e.s==='1層目 ガムクールFS'&&e.x===800&&!e.vis&&!e.on, e);
+   await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+   const d=await p.evaluate(()=>({v:nnOsState().dims.map(x=>x.v), vis:getComputedStyle(document.getElementById('osDimV')).display!=='none', win:document.getElementById('osDimSh').classList.contains('on')}));
+   ok(nm+' ③Enterで確定：線の値が1234・欄と窓は消える', d.v.length===1&&d.v[0]===1234&&!d.vis&&!d.win, d);
+   /* 数字を押して開き直す（数字は線の真ん中のすぐ上） */
+   await p.mouse.click((A.x+B.x)/2, s.cy); await p.waitForTimeout(500); s=await p.evaluate(inp);
+   ok(nm+' ⑥数字を押すと、その場の欄に前の値が入って開く', s.vis&&s.val==='1234'&&s.win, s);
+   await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+   /* ななめの線 */
+   const C=await scr(500,700), D=await scr(1100,1000); await line(C,D); s=await p.evaluate(inp);
+   const want=Math.atan2(D.y-C.y,D.x-C.x);
+   ok(nm+' ④ななめの線：欄も線と同じ向き（差0.02rad以内）', s.vis&&Math.abs(s.ang-want)<=0.02, {ang:+s.ang.toFixed(3),want:+want.toFixed(3)});
+   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_'+nm+'_n.png')});
    await p.close(); }
  }catch(e){ ok('例外なし',false,e.message); }
  await b.close(); console.log(NG?'★NG '+NG+' 件':'全部 ○'); process.exit(NG?1:0);
