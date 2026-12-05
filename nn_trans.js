@@ -38,6 +38,9 @@
   +'html[data-nnphone="1"] #nnTrans .rw{gap:2vw;}'
   +'html[data-nnphone="1"] #nnTrans .rw i{width:4.9vw; height:4.9vw;}'
   +'html[data-nnphone="1"] #nnTrans .bar{height:1.8vw;}'
+  /* ★§1797 本人「スマホ横画面の通信中の文字やフレームがデカすぎる」：大きさを画面の幅（vw）で決めていた＝横向きは幅が2倍以上になり巨大。横向きは短い辺（vh）で決める＝縦向きと同じ大きさ */
+  +'@media (orientation:landscape){ html[data-nnphone="1"] #nnTrans{padding:1.8vh 3.6vh 1.8vh 6vh; gap:1vh; font-size:4.9vh; bottom:calc(env(safe-area-inset-bottom,0px) + 7vh); clip-path:polygon(4vh 0,100% 0,100% 100%,0 100%); border-width:.5vh 0;}'
+  +'  html[data-nnphone="1"] #nnTrans .rw{gap:2vh;} html[data-nnphone="1"] #nnTrans .rw i{width:4.9vh; height:4.9vh;} html[data-nnphone="1"] #nnTrans .bar{height:1.8vh;} }'
   +'@media (prefers-reduced-motion:reduce){ #nnTrans .rw b, #nnTrans .rw i, #nnTrans .bar i{animation:none;} }';
   var st=document.createElement('style'); st.id='nnTransCss'; st.textContent=css;
   (document.head||document.documentElement).appendChild(st);
