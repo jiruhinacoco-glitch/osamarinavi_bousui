@@ -12,7 +12,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
   await ctx.addInitScript(()=>{try{localStorage.setItem('nn_view_mode','mobile')}catch(e){}});
   const P=mode+' ', pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
   await pg.goto('http://localhost:8899/'+(process.argv[2]||'kirokucho_demo')+'.html',{waitUntil:'load'}); await pg.waitForTimeout(1300);
-  await pg.evaluate(()=>openModal()); await pg.waitForTimeout(300);
+  await pg.evaluate(()=>openModal()); /* §1803 スマホは3段切り替え：屋根の欄は③の段にある */ await pg.evaluate(()=>{ if(window.nnRegStep&&document.documentElement.getAttribute('data-nnphone')==='1') nnRegStep(3); }); await pg.waitForTimeout(300);
   let q=await pg.evaluate(()=>{const t=document.getElementById('modalTitle'),cs=getComputedStyle(t);
     return {fs:parseFloat(cs.fontSize),fw:+cs.fontWeight,sq:[...document.querySelectorAll('#modalbg .msec')].filter(m=>m.offsetHeight).every(m=>/■/.test(getComputedStyle(m,'::before').content)),
       rad:Math.max(...[...document.querySelectorAll('#modalbg input,#modalbg select')].filter(e=>e.offsetHeight).map(e=>parseFloat(getComputedStyle(e).borderTopLeftRadius)))};});
@@ -54,7 +54,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
   q=await pg.evaluate(()=>{const p=props.find(x=>x.name==='テスト区分物件');return p&&{kind:p.kind,kizon:p.kizon,kouzou:p.kouzou,a:p.areas.map(r=>[r.kz,r.ex,r.ko,r.items.map(i=>i.k+(i.ko?'*':'')).join('/')])};});
   ok(q&&q.kind==='改修'&&q.kizon==='露出アスファルト防水'&&q.a[1][0]==='S'&&q.a[1][1]==='ゴムシート防水（接着）'&&/立上り\*/.test(q.a[0][3]),P+'⑫⑬屋根ごとの構造体・既存防水・部位の別工法が保存される',q);
   const id=await pg.evaluate(()=>props.find(x=>x.name==='テスト区分物件').id);
-  await pg.evaluate(id=>openModal(id),id); await pg.waitForTimeout(300);
+  await pg.evaluate(id=>openModal(id),id); /* §1803 スマホは3段切り替え：屋根の欄は③の段にある */ await pg.evaluate(()=>{ if(window.nnRegStep&&document.documentElement.getAttribute('data-nnphone')==='1') nnRegStep(3); }); await pg.waitForTimeout(300);
   q=await pg.evaluate(()=>({ex:[...document.querySelectorAll('#f_kouji .rfe')].map(e=>e.value),z:[...document.querySelectorAll('#f_kouji .rfz')].map(e=>e.value),set:document.querySelectorAll('#f_kouji .kob.set').length}));
   ok(q.ex.join()==='露出アスファルト防水,ゴムシート防水（接着）'&&q.z.join()==='RC,S'&&q.set===1,P+'編集で開くと屋根ごとの仕様・別工法が戻る',q);
   ok(errs.length===0,P+'JSエラーなし',errs);

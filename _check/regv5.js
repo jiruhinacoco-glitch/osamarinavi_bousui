@@ -13,7 +13,7 @@ for(const ph of [0,1]){
 const ctx=await b.newContext(ph?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',serviceWorkers:'block'}:{viewport:{width:1400,height:900},serviceWorkers:'block'});
 const p=await ctx.newPage(); const T=ph?'スマホ ':'PC ';
 await p.goto('http://localhost:8899/'+file); await p.waitForTimeout(1200);
-await p.evaluate(()=>openModal()); await p.waitForTimeout(500);
+await p.evaluate(()=>openModal()); /* §1803 スマホは3段切り替え：屋根の欄は③の段にある */ await p.evaluate(()=>{ if(window.nnRegStep&&document.documentElement.getAttribute('data-nnphone')==='1') nnRegStep(3); }); await p.waitForTimeout(500);
 const r=await p.evaluate(()=>{const rf=document.querySelector('#f_kouji .rf'); const arr=[...rf.querySelectorAll('.arr')];
   const hira=arr.find(a=>a.dataset.k==='平場'), tate=arr.find(a=>a.dataset.k==='立上り');
   const cs=getComputedStyle(hira), bf=getComputedStyle(hira,'::before');

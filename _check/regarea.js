@@ -10,7 +10,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
  const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
  await pg.goto('http://localhost:8899/kirokucho_demo.html',{waitUntil:'load'}); await pg.waitForTimeout(1200);
  const P=phone?'スマホ ':'PC ';
- await pg.evaluate(()=>openModal()); await pg.waitForTimeout(300);
+ await pg.evaluate(()=>openModal()); /* §1803 スマホは3段切り替え：屋根の欄は③の段にある */ await pg.evaluate(()=>{ if(window.nnRegStep&&document.documentElement.getAttribute('data-nnphone')==='1') nnRegStep(3); }); await pg.waitForTimeout(300);
  let q=await pg.evaluate(()=>[...document.querySelectorAll('#f_kouji .arr')].map(r=>r.dataset.k+(r.offsetParent?'':'(隠)')));
  ok(q.join()==='平場,立上り,屋根内周','既定は平場・立上り・屋根内周',q);
  await pg.fill('#f_name','テスト部位物件');
@@ -30,7 +30,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
  q=await pg.evaluate(()=>{const p=props.find(x=>x.name==='テスト部位物件');const s=JSON.parse(localStorage.getItem(NN_PROPS_KEY));return p&&{m:p.m,areas:p.areas,roof:p.roofs[0],saved:JSON.stringify(s).includes('屋根内周')}});
  ok(q&&q.m===365.5&&q.areas.length===1&&q.areas[0].items.length===4&&q.roof.tachi===45.5&&q.roof.hiraba===320&&q.roof.yaku===120&&q.saved,P+'保存：部位・面積表・端末保存',q);
  const id=await pg.evaluate(()=>props.find(x=>x.name==='テスト部位物件').id);
- await pg.evaluate(id=>openModal(id),id); await pg.waitForTimeout(300);
+ await pg.evaluate(id=>openModal(id),id); /* §1803 スマホは3段切り替え：屋根の欄は③の段にある */ await pg.evaluate(()=>{ if(window.nnRegStep&&document.documentElement.getAttribute('data-nnphone')==='1') nnRegStep(3); }); await pg.waitForTimeout(300);
  q=await pg.evaluate(()=>[...document.querySelectorAll('#f_kouji .arr')].map(r=>r.dataset.k+'='+r.querySelector('input').value));
  ok(q.join()==='平場=300,立上り=45.5,屋根内周=120,天端=20',P+'編集で開くと部位が戻る',q);
  // はみ出し
