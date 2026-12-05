@@ -36,13 +36,44 @@ const TR='<div class="rw"><i></i><b>通</b><b>信</b><b>中</b><em>42%</em></div
     if(sd!=='') ok(k.sh<=k.ch,'⑩'+nm+'：「全体」は1画面に収まりスクロールしない（中身 '+k.sh+'／枠 '+k.ch+'）');
     ok(k.bar==='none','⑪'+nm+'：スクロール棒を出さない（'+k.bar+'）');
   }
+  /* §1799 ステータス分布・工法別受注情報もスクロールなし（カメラが左のつもりのまま＝いちばん狭い条件） */
+  await p.evaluate(()=>document.documentElement.setAttribute('data-nnnotch','l'));
+  for(const nm of ['ステータス','工法別']){
+    await p.evaluate(n=>{ [...document.querySelectorAll('#dashboard .nn-dnav button')].find(b=>b.textContent.replace(/\s/g,'').includes(n)).click(); },nm);
+    await p.waitForFunction(n=>{ const t=[...document.querySelectorAll('#dashboard .nn-panel-grid '+(n==='ステータス'?'.st-tbl':'.hou-tbl'))].find(e=>e.getBoundingClientRect().width>0); return !!t; },nm);
+    await p.waitForTimeout(300);
+    const k=await p.evaluate(()=>{ const D=document.getElementById('dashboard'), R=e=>e.getBoundingClientRect(); const pn=[...D.querySelectorAll('.nn-panel-grid .dpanel')].find(e=>R(e).width>0);
+      const t=[...pn.querySelectorAll('table')].find(e=>R(e).width>0), bd=pn.querySelector('.nn-panel-body'), pie=pn.querySelector('.stpiebox svg'), dr=R(D);
+      return {sh:D.scrollHeight, ch:D.clientHeight, tb:R(t).bottom, tr:R(t).right, pr:R(pn).right, db:dr.bottom, bsh:bd.scrollHeight, bch:bd.clientHeight, bsw:bd.scrollWidth, bcw:bd.clientWidth, pie:pie?[R(pie).width,R(pie).bottom,R(pie).right]:null, rows:t.rows.length}; });
+    ok(k.sh<=k.ch && k.tb<=k.db && k.bsh<=k.bch+1,'⑫'+nm+'：1画面に収まりスクロールしない（中身 '+k.sh+'／枠 '+k.ch+'・表の下 '+Math.round(k.tb)+'≦'+Math.round(k.db)+'・行 '+k.rows+'）');
+    ok(k.tr<=k.pr+1 && k.bsw<=k.bcw+1,'⑬'+nm+'：表が横にはみ出さない（表の右 '+Math.round(k.tr)+'≦枠 '+Math.round(k.pr)+'）');
+    if(nm==='ステータス') ok(k.pie && k.pie[0]>=120 && k.pie[1]<=k.db && k.pie[2]<=k.pr+1,'⑭ステータス：円グラフも同じ画面に見える（幅 '+(k.pie?Math.round(k.pie[0]):'-')+'）');
+  }
+  await p.evaluate(()=>{ document.documentElement.removeAttribute('data-nnnotch'); });
   await p.evaluate(()=>{ const h=document.documentElement; h.style.removeProperty('--nnsal'); });
+  /* §1799 現場一覧：自前のスクロール棒が右端にあり、動かすとつまみが下がる */
+  await p.evaluate(()=>{ [...document.querySelectorAll('#viewtabs *')].find(e=>e.textContent.trim()==='現場一覧').click(); });
+  await p.waitForFunction(()=>{ const L=document.getElementById('list'); return L&&L.getBoundingClientRect().height>50&&L.scrollHeight>L.clientHeight+50; });
+  await p.waitForTimeout(400);
+  const sbq=()=>p.evaluate(()=>{ const L=document.getElementById('list'), sb=document.getElementById('nnListSb'); if(!sb) return null; const r=sb.getBoundingClientRect(), t=sb.firstChild.getBoundingClientRect(), l=L.getBoundingClientRect(), c=getComputedStyle(sb);
+    return {vis:c.display!=='none'&&c.visibility!=='hidden', l:r.left, r:r.right, w:r.width, top:r.top, bot:r.bottom, tt:t.top, tb:t.bottom, lr:l.right, lt:l.top, lb:l.bottom, nat:getComputedStyle(L).scrollbarWidth,
+      card:Math.max(...[...L.querySelectorAll('*')].slice(0,60).map(e=>e.getBoundingClientRect().right))}; });
+  let q0=await sbq();
+  ok(q0 && q0.vis && q0.w>=7 && q0.lr-q0.r<=6 && q0.r<=q0.lr && q0.nat==='none','⑮現場一覧：見えるスクロール棒が右端にある（幅 '+(q0?Math.round(q0.w):'-')+'・右端まで '+(q0?Math.round(q0.lr-q0.r):'-')+'px・標準の棒は消す）');
+  ok(q0 && q0.card<=q0.l+1,'⑯現場一覧：棒が札に重ならない（札の右 '+(q0?Math.round(q0.card):'-')+'≦棒の左 '+(q0?Math.round(q0.l):'-')+'）');
+  await p.evaluate(()=>{ const L=document.getElementById('list'); L.scrollTop=(L.scrollHeight-L.clientHeight)/2; });
+  await p.waitForFunction(t0=>{ const sb=document.getElementById('nnListSb'); return !sb||sb.firstChild.getBoundingClientRect().top>t0+20; },q0?q0.tt:0,{timeout:3000}).catch(()=>{});
+  let q1=await sbq();
+  const mid=q1?((q1.tt+q1.tb)/2-q1.top)/(q1.bot-q1.top):-1;
+  ok(q1 && mid>0.35 && mid<0.65 && q1.top>=q1.lt-1 && q1.bot<=q1.lb+1,'⑰現場一覧：半分まで動かすと、つまみも真ん中あたり（'+(Math.round(mid*100))+'％）');
   if(SHOT) await p.screenshot({path:SHOT});
   await p.close();
   /* 縦向きは今までどおり */
   p=await open({width:393,height:852});
   m=await p.evaluate(()=>{ const n=document.querySelector('#dashboard .nn-dnav'); return {cols:getComputedStyle(n).gridTemplateColumns.split(' ').length, pos:getComputedStyle(n).position}; });
   ok(m.cols===3 && m.pos!=='sticky','⑥縦向き：入口は今までどおり3列（'+m.cols+'列）');
+  const pv=await p.evaluate(()=>{ const sb=document.getElementById('nnListSb'); return !sb||getComputedStyle(sb).display==='none'; });
+  ok(pv,'⑱縦向き：自前のスクロール棒は出さない（今までどおり）');
   t=await tr(p);
   ok(t.h>=38 && t.h<=56 && t.w<=230,'⑦縦向き：通信中の帯は今までどおり（'+Math.round(t.w)+'×'+Math.round(t.h)+'）');
   await p.close(); await b.close();
