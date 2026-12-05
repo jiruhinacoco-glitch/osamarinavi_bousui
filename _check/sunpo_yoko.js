@@ -41,6 +41,12 @@ const geo=()=>{ const R=e=>e.getBoundingClientRect(), sh=document.getElementById
    const side=await p.evaluate(()=>{ const C=e=>getComputedStyle(e), o=document.getElementById('osv'), pn=o.querySelector('.pn'); return {osv:C(o).backgroundColor, pn:C(pn).backgroundColor, bi:C(o).backgroundImage, pbi:C(pn).backgroundImage, lb:[...pn.querySelectorAll('.dcol b, .dsty b')].filter(e=>e.getBoundingClientRect().width>0).map(e=>C(e).color), sb:[...pn.querySelectorAll('.sh button')].filter(e=>e.getBoundingClientRect().width>0).map(e=>C(e).borderTopColor)}; });
    ok('⑨左右の地が「斜めの線＋緑の濃淡」（上の帯と同じ柄。§1812）で1枚つづき（右の列は透かす）・見出しは明るい', /repeating-linear-gradient\(-55deg/.test(side.bi)&&/rgb\(28, 107, 60\)/.test(side.bi)&&/rgb\(72, 194, 116\)/.test(side.bi)&&side.pbi==='none'&&/rgba\(0, 0, 0, 0\)|transparent/.test(side.pn)&&side.lb.length>=3&&side.lb.every(c=>lum(c)>=0.6), side);
    ok('⑩「送信」「LINE」のふちが明るい（緑の地に沈まない）', side.sb.length>=2&&side.sb.every(c=>lum(c)>=0.7), side.sb);
+   /* ★§1813 右の列（メニューへ〜LINE）は高さのまん中：上下の空きが同じ（差2px以内）で、393pxの高さなら18px以上空く（スマホの丸い角に当たらない） */
+   const vm=await p.evaluate(()=>{ const pn=document.querySelector('#osv .pn'), bs=[...pn.querySelectorAll('button')].filter(e=>e.getBoundingClientRect().height>0).map(e=>e.getBoundingClientRect()), H=document.documentElement.clientHeight; return {top:Math.round(Math.min(...bs.map(r=>r.top))), bot:Math.round(H-Math.max(...bs.map(r=>r.bottom))), n:bs.length}; });
+   ok('⑪右の列が高さのまん中（上下の空きが同じ・18px以上）', vm.n>=10&&Math.abs(vm.top-vm.bot)<=2&&vm.top>=18&&vm.bot>=18, vm);
+   /* ★§1813 入力中の「?」に枠がある（ふち2px以上・地が透明でない） */
+   const fr=await p.evaluate(()=>{ const v=document.getElementById('osDimV'), c=getComputedStyle(v); return {ed:v.classList.contains('ed'), bw:parseFloat(c.borderTopWidth), bs:c.borderTopStyle, bg:c.backgroundColor}; });
+   ok('⑫入力中の「?」に入力の枠がある', fr.ed&&fr.bw>=2&&fr.bs==='solid'&&!/rgba\(0, 0, 0, 0\)|transparent/.test(fr.bg), fr);
    const L=await lay('l'), Rr=await lay('r');
    ok('⑦カメラが左：写真は左を59px空け、右の列は画面の右はしまで寄る', L.phL===59&&L.pnGap===0, L);
    ok('⑧カメラが右：写真は画面の左はしから、右の列は右を59px空ける・写真の幅は左のときと同じ', Rr.phL===0&&Rr.pnGap===59&&Rr.phW===L.phW, Rr);
