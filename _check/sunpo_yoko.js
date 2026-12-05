@@ -2,13 +2,14 @@
    本人の画面と同じ幅（写真の枠が約600px＝画面幅740）で：①窓のボタンが2段 ②高さ80px以下（マイクの知らせが出ても100px以下。前は107／135）
    ③幅460px以下（前は584＝写真の幅いっぱい） ④確定は右はし・32px以上・「線を消す」とは別の段で横にも14px以上はなれる ⑤太さの段と数字の段が重ならない・窓からはみ出さない
    ★§1808 本人「もっとコンパクトにできるはず」で、しきい値をさらに厳しく（高さ62・幅400・知らせあり80）。確定は 32→26px（スマホ横だけ）
+   ★§1809 本人「やっぱもう少し大きく／背景は暗い方が／右の列をもう少し右に・写真を広げて」：大きさのしきい値を直し、⑥地の色 ⑦⑧カメラのある側だけ空ける を足した
    使い方: node _check/sunpo_yoko.js [camera.html の代わり]   直す前の版では★NG */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const FILE=process.argv[2]||'camera.html';
 let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?'  '+JSON.stringify(x).slice(0,260):'')); if(!c)NG++;};
 const geo=()=>{ const R=e=>e.getBoundingClientRect(), sh=document.getElementById('osDimSh'), s=R(sh), o=R(document.getElementById('osDimOk')), d=R(document.getElementById('osDimDel')), op=[...sh.querySelectorAll('.tsz.opt')].map(R);
   const bs=[...sh.querySelectorAll('button')].map(R).filter(r=>r.width>0);
-  return {w:Math.round(s.width), h:Math.round(s.height), rows:[...new Set(bs.map(r=>Math.round(r.top+r.height/2)))].length, okR:Math.round(s.right-o.right), okH:Math.round(o.height), delok:Math.round(o.left-d.right), dy:Math.round(Math.abs((o.top+o.bottom)/2-(d.top+d.bottom)/2)),
+  return {bh:Math.round(R(sh.querySelector('[data-un]')).height), bg:getComputedStyle(sh).backgroundColor, lc:getComputedStyle(sh.querySelector('.tsz b')).color, w:Math.round(s.width), h:Math.round(s.height), rows:[...new Set(bs.map(r=>Math.round(r.top+r.height/2)))].length, okR:Math.round(s.right-o.right), okH:Math.round(o.height), delok:Math.round(o.left-d.right), dy:Math.round(Math.abs((o.top+o.bottom)/2-(d.top+d.bottom)/2)),
     optGap:Math.round(op[1].left-op[0].right), out:Math.round(Math.max(...bs.map(r=>Math.max(r.right-s.right, s.left-r.left, r.bottom-s.bottom))))}; };
 (async()=>{
  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
@@ -22,13 +23,22 @@ const geo=()=>{ const R=e=>e.getBoundingClientRect(), sh=document.getElementById
    await p.waitForFunction(()=>document.getElementById('osDimSh').classList.contains('on'),null,{timeout:5000}).catch(()=>{}); await p.waitForTimeout(300);
    const g=await p.evaluate(geo);
    ok('①窓のボタンが2段', g.rows===2, g.rows);
-   ok('②高さ62px以下（はじめは107・§1807で78）', g.h<=62, g.h);
-   ok('③幅400px以下（はじめは584・§1807で446）', g.w<=400, g.w);
-   ok('④確定は右はし・ほかのボタンより大きい（26px以上）・「線を消す」とは別の段で横にも8px以上はなれる', g.okR<=12&&g.okH>=26&&g.delok>=8&&g.dy>=14, {okR:g.okR,okH:g.okH,delok:g.delok,dy:g.dy});
+   ok('②高さ74px以下（はじめは107）・小さすぎない（ボタン25px以上＝§1809「やっぱもう少し大きく」）', g.h<=74&&g.bh>=25, {h:g.h,bh:g.bh});
+   ok('③幅455px以下（はじめは584）', g.w<=455, g.w);
+   ok('④確定は右はし・ほかのボタンより大きい（26px以上）・「線を消す」とは別の段で横にも8px以上はなれる', g.okR<=12&&g.okH>=g.bh+3&&g.delok>=8&&g.dy>=14, {okR:g.okR,okH:g.okH,delok:g.delok,dy:g.dy});
    ok('⑤太さと数字の段が重ならない（6px以上あく）・ボタンが窓からはみ出さない', g.optGap>=6&&g.out<=0, {optGap:g.optGap,out:g.out});
    await p.evaluate(()=>{const e=document.getElementById('osMicSt'); e.textContent='マイクが見つかりません'; e.className='micst fail';});
    const g2=await p.evaluate(geo);
-   ok('②マイクの知らせが出ても高さ80px以下（はじめは135）・幅は変わらない', g2.h<=80&&g2.w===g.w, {h:g2.h,w:g2.w});
+   ok('②マイクの知らせが出ても高さ94px以下（はじめは135）・幅は変わらない', g2.h<=94&&g2.w===g.w, {h:g2.h,w:g2.w});
+   /* ★§1809 窓の地は暗い色（明るさ 0.25 以下）・見出しは明るい色（0.6 以上） */
+   const lum=c=>{ const m=/(\d+),\s*(\d+),\s*(\d+)/.exec(c); return m?(0.299*m[1]+0.587*m[2]+0.114*m[3])/255:1; };
+   ok('⑥窓の地が暗い・見出しの字は明るい', lum(g.bg)<=0.25&&lum(g.lc)>=0.6, {bg:g.bg,lc:g.lc});
+   /* ★§1809 カメラ（ノッチ）のある側だけ空ける：--nnsal（検査用の差しかえ口）を 59px にして、左／右／分からない を測る */
+   const lay=n=>p.evaluate(n=>{ const h=document.documentElement; h.style.setProperty('--nnsal','59px'); if(n) h.setAttribute('data-nnnotch',n); else h.removeAttribute('data-nnnotch');
+     const R=e=>e.getBoundingClientRect(), ph=R(document.getElementById('osPh')), pn=R(document.querySelector('#osv .pn')), W=h.clientWidth; return {phL:Math.round(ph.left), phW:Math.round(ph.width), pnGap:Math.round(W-pn.right)}; },n);
+   const L=await lay('l'), Rr=await lay('r');
+   ok('⑦カメラが左：写真は左を59px空け、右の列は画面の右はしまで寄る', L.phL===59&&L.pnGap===0, L);
+   ok('⑧カメラが右：写真は画面の左はしから、右の列は右を59px空ける・写真の幅は左のときと同じ', Rr.phL===0&&Rr.pnGap===59&&Rr.phW===L.phW, Rr);
    await p.close();
  }catch(e){ ok('例外なし',false,e.message); }
  await b.close(); console.log(NG?'★NG '+NG+' 件':'全部 ○'); process.exit(NG?1:0);
