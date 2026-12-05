@@ -31,14 +31,16 @@ const geo=()=>{ const R=e=>e.getBoundingClientRect(), sh=document.getElementById
    const g2=await p.evaluate(geo);
    ok('②マイクの知らせが出ても高さ94px以下（はじめは135）・幅は変わらない', g2.h<=94&&g2.w===g.w, {h:g2.h,w:g2.w});
    /* ★§1809 窓の地は暗い色（明るさ 0.25 以下）・見出しは明るい色（0.6 以上） */
+   const isG=c=>{ const m=/(\d+),\s*(\d+),\s*(\d+)/.exec(c); return !!m&&+m[1]===0x1c&&+m[2]===0x6b&&+m[3]===0x3c; };   // §1811 納まりナビの深い緑そのもの
    const lum=c=>{ const m=/(\d+),\s*(\d+),\s*(\d+)/.exec(c); return m?(0.299*m[1]+0.587*m[2]+0.114*m[3])/255:1; };
    ok('⑥窓の地が暗い・見出しの字は明るい', lum(g.bg)<=0.25&&lum(g.lc)>=0.6, {bg:g.bg,lc:g.lc});
    /* ★§1809 カメラ（ノッチ）のある側だけ空ける：--nnsal（検査用の差しかえ口）を 59px にして、左／右／分からない を測る */
    const lay=n=>p.evaluate(n=>{ const h=document.documentElement; h.style.setProperty('--nnsal','59px'); if(n) h.setAttribute('data-nnnotch',n); else h.removeAttribute('data-nnnotch');
      const R=e=>e.getBoundingClientRect(), ph=R(document.getElementById('osPh')), pn=R(document.querySelector('#osv .pn')), W=h.clientWidth; return {phL:Math.round(ph.left), phW:Math.round(ph.width), pnGap:Math.round(W-pn.right)}; },n);
    /* ★§1810 左右（画面の地・右の列）も暗い・右の列の見出し（色・線・端）は明るい・ボタンの字が地に沈まない */
-   const side=await p.evaluate(()=>{ const C=e=>getComputedStyle(e), o=document.getElementById('osv'), pn=o.querySelector('.pn'); return {osv:C(o).backgroundColor, pn:C(pn).backgroundColor, lb:[...pn.querySelectorAll('.dcol b, .dsty b')].filter(e=>e.getBoundingClientRect().width>0).map(e=>C(e).color)}; });
-   ok('⑨左右の地（画面の地・右の列）が暗い・見出しは明るい', lum(side.osv)<=0.25&&lum(side.pn)<=0.25&&side.lb.length>=3&&side.lb.every(c=>lum(c)>=0.6), side);
+   const side=await p.evaluate(()=>{ const C=e=>getComputedStyle(e), o=document.getElementById('osv'), pn=o.querySelector('.pn'); return {osv:C(o).backgroundColor, pn:C(pn).backgroundColor, lb:[...pn.querySelectorAll('.dcol b, .dsty b')].filter(e=>e.getBoundingClientRect().width>0).map(e=>C(e).color), sb:[...pn.querySelectorAll('.sh button')].filter(e=>e.getBoundingClientRect().width>0).map(e=>C(e).borderTopColor)}; });
+   ok('⑨左右の地（画面の地・右の列）が納まりナビの深い緑（#1c6b3c）・見出しは明るい', isG(side.osv)&&isG(side.pn)&&side.lb.length>=3&&side.lb.every(c=>lum(c)>=0.6), side);
+   ok('⑩「送信」「LINE」のふちが明るい（緑の地に沈まない）', side.sb.length>=2&&side.sb.every(c=>lum(c)>=0.7), side.sb);
    const L=await lay('l'), Rr=await lay('r');
    ok('⑦カメラが左：写真は左を59px空け、右の列は画面の右はしまで寄る', L.phL===59&&L.pnGap===0, L);
    ok('⑧カメラが右：写真は画面の左はしから、右の列は右を59px空ける・写真の幅は左のときと同じ', Rr.phL===0&&Rr.pnGap===59&&Rr.phW===L.phW, Rr);
