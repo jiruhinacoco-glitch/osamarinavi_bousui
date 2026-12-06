@@ -276,6 +276,6 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
       await q.locator('#nnSelPop .gb',{hasText:/^アスファルト防水\d+$/}).tap(); await q.waitForTimeout(450); const j1=await top();
       await q.locator('#nnSelPop .gb',{hasText:/^塩ビシート防水\d+$/}).tap(); await q.waitForTimeout(450); const j2=await top();
       await q.locator('#nnSelPop .gb',{hasText:/^ウレタン塗膜防水\d+$/}).tap(); await q.waitForTimeout(450); const j3=await top();
-      ok('64 一覧の上に種類のボタン（5種類・張り付いたまま）：押すとその種類の先頭へ飛ぶ（見出し＝その種類・その種類の最初の工法がまん中の印の行）・押しても一覧は閉じない・押した種類に色', names.join('/')==='ウレタン塗膜防水/改質アスファルトシート防水/アスファルト防水/塩ビシート防水/シート防水'&&j1.head==='アスファルト防水'&&/^アスファルト防水/.test(j1.first)&&j1.gap<=1&&j1.stuck&&j1.open&&j1.on==='アスファルト防水'&&j2.head==='塩ビシート防水'&&/^塩ビ/.test(j2.first)&&j2.on==='塩ビシート防水'&&j3.head==='ウレタン塗膜防水'&&/^ウレタン塗膜 通気緩衝工法\(X-1\)/.test(j3.first)&&j1.gxh<=70&&j1.w<=390, {names,j1,j2,j3}); }
+      ok('64 一覧の上に種類のボタン（5種類・張り付いたまま）：押すとその種類の先頭へ飛ぶ（見出し＝その種類・その種類の最初の工法がまん中の印の行）・押しても一覧は閉じない・押した種類に色', names.filter(n=>n!=='最近使った工法').join('/')==='ウレタン塗膜防水/改質アスファルトシート防水/アスファルト防水/塩ビシート防水/シート防水'&&j1.head==='アスファルト防水'&&/^アスファルト防水/.test(j1.first)&&j1.gap<=1&&j1.stuck&&j1.open&&j1.on==='アスファルト防水'&&j2.head==='塩ビシート防水'&&/^塩ビ/.test(j2.first)&&j2.on==='塩ビシート防水'&&j3.head==='ウレタン塗膜防水'&&/^ウレタン塗膜 通気緩衝工法\(X-1\)/.test(j3.first)&&j1.gxh<=70&&j1.w<=390, {names,j1,j2,j3}); }
     await q.close(); }catch(e){ ok('59〜64 途中で止まった', false, String(e.message||e).slice(0,200)); }
   await b.close(); console.log(ng?('★NG '+ng+' 件'):'全部 ○'); process.exit(ng?1:0); })();

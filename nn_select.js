@@ -98,10 +98,14 @@ function whSetup(p){ wh=null; p.classList.remove('wh');
   var gx=p.querySelector('.gx'), g0=p.querySelector('.g');
   var bar=document.createElement('div'); bar.className='wk'; bar.innerHTML='<span class="wn">上下にはじいて回す → まん中の行で</span><b class="wb">決定</b>'; p.appendChild(bar);
   p.classList.add('wh');
-  var top=(gx?gx.offsetHeight:0)+(g0?g0.offsetHeight:0), av=Math.max(40,p.clientHeight-top-bar.offsetHeight);
+  /* ★§1849 高さ・位置は小数まで測る（offsetTop／offsetHeight は整数に丸まる。1行 29.25px のような行が続くと丸めが積もり、止まる位置が1〜2pxずれた）。
+     getBoundingClientRect は表示倍率をかけた後の値なので z で割って、かける前にそろえる（§61） */
+  var pr0=p.getBoundingClientRect(), z=(pr0.height/p.offsetHeight)||1, hh=function(e){ return e?e.getBoundingClientRect().height/z:0; };
+  var top=hh(gx)+hh(g0), av=Math.max(40,p.clientHeight-top-hh(bar));
   var s1=document.createElement('div'), s2=document.createElement('div'); s1.className=s2.className='ws'; s1.style.height=s2.style.height=Math.round(av/2)+'px';
   var first=gx?gx.nextSibling:p.firstChild; p.insertBefore(s1,first); p.insertBefore(s2,bar);
-  wh={rows:[].map.call(p.querySelectorAll('.o:not(.dis)'),function(o){ return {o:o,c:o.offsetTop+o.offsetHeight/2}; }), top:top, av:av, raf:0};
+  var pr1=p.getBoundingClientRect(), st0=p.scrollTop, bt=p.clientTop;
+  wh={rows:[].map.call(p.querySelectorAll('.o:not(.dis)'),function(o){ var r=o.getBoundingClientRect(); return {o:o,c:(r.top-pr1.top)/z-bt+st0+r.height/z/2}; }), top:top, av:av, raf:0};
   if(!wh.rows.length){ wh=null; p.classList.remove('wh'); return; }
   var on=p.querySelector('.o.on:not(.dis)'), r0=on?wh.rows.filter(function(r){ return r.o===on; })[0]:wh.rows[0]; whTo(r0.c-top-av/2,0); }
 function ensurePop(){
@@ -113,7 +117,7 @@ function ensurePop(){
   pop.addEventListener('click',function(e){
     /* ★2026-12-06 §1839 種類の名前のボタン（一覧の上）を押したら、その種類の先頭へ飛ぶ */
     var gb=e.target.closest('.gb'); if(gb){ var gx=pop.querySelector('.gx'), g=pop.querySelector('.g[data-g="'+gb.getAttribute('data-g')+'"]'), f1=g&&g.nextElementSibling;
-      if(f1&&wh){ whTo(f1.offsetTop+f1.offsetHeight/2-wh.top-wh.av/2,180); [].forEach.call(pop.querySelectorAll('.gb'),function(x){ x.classList.toggle('on',x===gb); }); return; }
+      if(f1&&wh){ var r1=wh.rows.filter(function(r){ return r.o===f1; })[0]; whTo((r1?r1.c:f1.offsetTop+f1.offsetHeight/2)-wh.top-wh.av/2,180); [].forEach.call(pop.querySelectorAll('.gb'),function(x){ x.classList.toggle('on',x===gb); }); return; }
       if(f1){ pop.scrollTop=Math.max(0,f1.offsetTop-(gx?gx.offsetHeight:0)-g.offsetHeight); [].forEach.call(pop.querySelectorAll('.gb'),function(x){ x.classList.toggle('on',x===gb); }); } return; }
     var o=e.target.closest('.wb')?pop.querySelector('.o.sl'):e.target.closest('.o'); if(!o||o.classList.contains('dis')||!cur) return;
     var sel=cur, i=+o.getAttribute('data-i');
@@ -195,13 +199,13 @@ function open(sel, anchor, force){
     if(im) t='<img class="oi" src="'+esc(im)+'" alt="" onerror="this.style.visibility=\'hidden\'">'+t; else if(o.parentNode&&[].some.call(o.parentNode.children,function(x){ return x.getAttribute&&x.getAttribute('data-img'); })) t='<span class="oi"></span>'+t;
     var rt=o.getAttribute('data-right'); if(rt){ var rc=o.getAttribute('data-rtag'); var pr=rt.split('｜'); t+='<span class="or">'+(pr.length>1?'<b'+(rc?' style="--tg:'+esc(rc)+'"':'')+'>'+esc(pr[0])+'</b>'+esc(pr.slice(1).join('｜')):esc(rt))+'</span>'; }
     return '<div class="o'+(o.index===idx?' on':'')+(o.disabled?' dis':'')+'" role="option" data-i="'+o.index+'">'+t+'</div>'; }
-  var GL=[], GC=[];
+  var GL=[], GC=[], GX=0;   /* GX＝全件数に数えない件数（data-extra の種類＝同じ物をもう一度並べた「最近使った工法」など） */
   Array.prototype.forEach.call(sel.children,function(ch){
-    if(ch.tagName==='OPTGROUP'){ var gi=ch.getAttribute('data-img'); GL.push(ch.label); GC.push([].filter.call(ch.children,function(o){ return !o.hidden; }).length); h+='<div class="g" data-g="'+(GL.length-1)+'">'+(gi?'<img class="oi" src="'+esc(gi)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')+esc(ch.label)+'</div>'; Array.prototype.forEach.call(ch.children,function(o){ if(!o.hidden) h+=row(o); }); }
+    if(ch.tagName==='OPTGROUP'){ var gi=ch.getAttribute('data-img'); GL.push(ch.label); GC.push([].filter.call(ch.children,function(o){ return !o.hidden; }).length); if(ch.hasAttribute('data-extra')) GX+=GC[GC.length-1]; h+='<div class="g" data-g="'+(GL.length-1)+'">'+(gi?'<img class="oi" src="'+esc(gi)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')+esc(ch.label)+'</div>'; Array.prototype.forEach.call(ch.children,function(o){ if(!o.hidden) h+=row(o); }); }
     else if(ch.tagName==='OPTION' && !ch.hidden) h+=row(ch);
   });
   var selG=sel.options[idx]&&sel.options[idx].parentNode&&sel.options[idx].parentNode.tagName==='OPTGROUP'?sel.options[idx].parentNode.label:null;
-  if(GL.length>=2&&document.documentElement.getAttribute('data-nnphone')==='1') h='<div class="gx">'+GL.map(function(n,i){ return '<span class="gb'+(n===selG?' on':'')+'" data-g="'+i+'">'+esc(n)+'<i>'+GC[i]+'</i></span>'; }).join('')+'<span class="gn">全'+GC.reduce(function(a,b){ return a+b; },0)+'件</span></div>'+h;
+  if(GL.length>=2&&document.documentElement.getAttribute('data-nnphone')==='1') h='<div class="gx">'+GL.map(function(n,i){ return '<span class="gb'+(n===selG?' on':'')+'" data-g="'+i+'">'+esc(n)+'<i>'+GC[i]+'</i></span>'; }).join('')+'<span class="gn">全'+(GC.reduce(function(a,b){ return a+b; },0)-GX)+'件</span></div>'+h;
   var C2=sel.getAttribute('data-cols')==='2'; p.classList.toggle('c2',C2); if(C2) p.style.setProperty('--c2r',Math.ceil((h.match(/class="o[ "]/g)||[]).length/2)); else p.style.removeProperty('--c2r');
   p.innerHTML=h; p.classList.add('open'); p.style.removeProperty('--gxh');
   var a=anchor||sel, r=a.getBoundingClientRect();

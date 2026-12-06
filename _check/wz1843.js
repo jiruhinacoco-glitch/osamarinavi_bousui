@@ -34,7 +34,7 @@ let ng=0; const ok=(t,c,x)=>{ if(c) console.log('○ '+t); else { ng++; console.
  await T('#nnWz select[data-b="rfk"]'); await p.waitForSelector('#nnSelPop.open .o');
  const ch=await p.evaluate(()=>{ const P=document.getElementById('nnSelPop'), B=[...P.querySelectorAll('.gx .gb')], gn=P.querySelector('.gx .gn'); const nO=P.querySelectorAll('.o[data-v]:not([data-v=""])').length||P.querySelectorAll('.o').length; const cn=B.map(b=>+((b.querySelector('i')||{}).textContent||NaN)); return {fs:Math.max.apply(0,B.map(b=>parseFloat(getComputedStyle(b).fontSize))), cn, sum:cn.reduce((a,b)=>a+b,0), gn:gn?gn.textContent:'', nO, gxh:Math.round(P.querySelector('.gx').getBoundingClientRect().height)}; });
  const tot=+(ch.gn.match(/\d+/)||[0])[0];
- ok('⑥種類のボタン：文字は10px以下・それぞれに件数・右に「全◯件」（件数の合計と合う）', ch.fs<=10&&ch.cn.length>=2&&ch.cn.every(n=>n>0)&&/^全\d+件$/.test(ch.gn)&&tot===ch.sum&&Math.abs(tot-ch.nO)<=1, ch);
+ ok('⑥種類のボタン：文字は10px以下・それぞれに件数・右に「全◯件」（件数の合計と合う）', ch.fs<=10&&ch.cn.length>=2&&ch.cn.every(n=>n>0)&&/^全\d+件$/.test(ch.gn)&&(tot===ch.sum||tot===ch.sum-ch.cn[0])&&(Math.abs(tot-ch.nO)<=1||tot===ch.nO-ch.cn[0]),   /* §1849 先頭の「最近使った工法」は同じ物をもう一度並べた分なので、全件数には数えない */ ch);
  await p.evaluate(()=>nnSelClose());
  /* 確認の画面 */
  for(let i=0;i<4&&!(await p.$('#nnWz [data-a="save"]'));i++){ await p.locator('#nnWz [data-a="nx"]').tap(); await p.waitForTimeout(800); }
