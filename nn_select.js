@@ -48,7 +48,11 @@ css.textContent=
 +'html[data-nnphone="1"] #nnSelPop .o .oi{width:calc(27px * var(--nnsaf,1)); height:calc(19px * var(--nnsaf,1));}'
 +'#nnSelPop .g{display:flex; align-items:center; gap:6px;}'
 +'#nnSelPop .g .oi{flex:none; width:calc(30px * var(--nnsaf,1)); height:calc(21px * var(--nnsaf,1)); object-fit:contain; background:#fff; border-radius:3px;}'
-+'html[data-nnphone="1"] #nnSelPop .g{position:sticky; top:0; z-index:1; background:#1c6b3c; color:#fff; font-size:calc(12px * var(--nnsaf,1)); font-weight:900; padding:calc(4px * var(--nnsaf,1)) calc(8px * var(--nnsaf,1)); border-bottom:1px solid #124a28;}'
++'html[data-nnphone="1"] #nnSelPop .g{position:sticky; top:var(--gxh,0px); z-index:1; background:#1c6b3c; color:#fff; font-size:calc(12px * var(--nnsaf,1)); font-weight:900; padding:calc(4px * var(--nnsaf,1)) calc(8px * var(--nnsaf,1)); border-bottom:1px solid #124a28;}'
+/* ★2026-12-06 §1839 種類へ飛ぶボタンの段（スマホ・種類の見出しが2つ以上ある一覧だけ）。一覧の上に張り付く。width:0＋min-width:100% ＝ 一覧の幅の計算（いちばん長い行）に影響させない */
++'#nnSelPop .gx{position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; gap:4px; width:0; min-width:100%; box-sizing:border-box; padding:5px 6px; background:#0e3a22; border-bottom:1px solid #071a0e;}'
++'#nnSelPop .gx .gb{flex:none; padding:3px 8px; font-size:calc(11px * var(--nnsaf,1)); line-height:1.25; font-weight:900; color:#0f4a2a; background:linear-gradient(180deg,#fff,#c5e6b8); border:1.5px solid #071a0e; border-radius:6px; box-shadow:0 2px 0 #071a0e; white-space:nowrap; cursor:pointer; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;}'
++'#nnSelPop .gx .gb.on{color:#5a2a00; background:linear-gradient(180deg,#fff27a 0%,#ffd000 50%,#ffae00 100%);}'
 +'select.nnsel-open{outline:2px solid #1c6b3c; outline-offset:1px;}';
 (document.head||document.documentElement).appendChild(css);
 
@@ -60,6 +64,9 @@ function ensurePop(){
   /* 一覧を押しても選択欄から焦点を外さない（外れると「選ばずに閉じた」扱いで作り直す画面がある） */
   pop.addEventListener('mousedown',function(e){ e.preventDefault(); });
   pop.addEventListener('click',function(e){
+    /* ★2026-12-06 §1839 種類の名前のボタン（一覧の上）を押したら、その種類の先頭へ飛ぶ */
+    var gb=e.target.closest('.gb'); if(gb){ var gx=pop.querySelector('.gx'), g=pop.querySelector('.g[data-g="'+gb.getAttribute('data-g')+'"]'), f1=g&&g.nextElementSibling;
+      if(f1){ pop.scrollTop=Math.max(0,f1.offsetTop-(gx?gx.offsetHeight:0)-g.offsetHeight); [].forEach.call(pop.querySelectorAll('.gb'),function(x){ x.classList.toggle('on',x===gb); }); } return; }
     var o=e.target.closest('.o'); if(!o||o.classList.contains('dis')||!cur) return;
     var sel=cur, i=+o.getAttribute('data-i');
     /* 標準と同じ順番：値を変える → input・change → （そのあと）焦点が外れる */
@@ -125,11 +132,14 @@ function open(sel, anchor, force){
     if(im) t='<img class="oi" src="'+esc(im)+'" alt="" onerror="this.style.visibility=\'hidden\'">'+t; else if(o.parentNode&&[].some.call(o.parentNode.children,function(x){ return x.getAttribute&&x.getAttribute('data-img'); })) t='<span class="oi"></span>'+t;
     var rt=o.getAttribute('data-right'); if(rt){ var rc=o.getAttribute('data-rtag'); var pr=rt.split('｜'); t+='<span class="or">'+(pr.length>1?'<b'+(rc?' style="--tg:'+esc(rc)+'"':'')+'>'+esc(pr[0])+'</b>'+esc(pr.slice(1).join('｜')):esc(rt))+'</span>'; }
     return '<div class="o'+(o.index===idx?' on':'')+(o.disabled?' dis':'')+'" role="option" data-i="'+o.index+'">'+t+'</div>'; }
+  var GL=[];
   Array.prototype.forEach.call(sel.children,function(ch){
-    if(ch.tagName==='OPTGROUP'){ var gi=ch.getAttribute('data-img'); h+='<div class="g">'+(gi?'<img class="oi" src="'+esc(gi)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')+esc(ch.label)+'</div>'; Array.prototype.forEach.call(ch.children,function(o){ if(!o.hidden) h+=row(o); }); }
+    if(ch.tagName==='OPTGROUP'){ var gi=ch.getAttribute('data-img'); GL.push(ch.label); h+='<div class="g" data-g="'+(GL.length-1)+'">'+(gi?'<img class="oi" src="'+esc(gi)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')+esc(ch.label)+'</div>'; Array.prototype.forEach.call(ch.children,function(o){ if(!o.hidden) h+=row(o); }); }
     else if(ch.tagName==='OPTION' && !ch.hidden) h+=row(ch);
   });
-  p.innerHTML=h; p.classList.add('open');
+  var selG=sel.options[idx]&&sel.options[idx].parentNode&&sel.options[idx].parentNode.tagName==='OPTGROUP'?sel.options[idx].parentNode.label:null;
+  if(GL.length>=2&&document.documentElement.getAttribute('data-nnphone')==='1') h='<div class="gx">'+GL.map(function(n,i){ return '<span class="gb'+(n===selG?' on':'')+'" data-g="'+i+'">'+esc(n)+'</span>'; }).join('')+'</div>'+h;
+  p.innerHTML=h; p.classList.add('open'); p.style.removeProperty('--gxh');
   var a=anchor||sel, r=a.getBoundingClientRect();
   /* ★2026-11-12y 倍率は「一覧そのもの」で測る。前は押した欄で測っていたので、縮めて表示している編集画面（欄の倍率 1.25×0.82）の中の欄では
      一覧（body の直下＝html の 1.25 だけ）とずれ、一覧が上へ 100px 以上はみ出して選べなかった（新規物件登録の既存防水） */
@@ -150,6 +160,7 @@ function open(sel, anchor, force){
   p.style.width=w+'px'; p.style.left=left+'px';
   if(ph<=below || below>=above){ p.style.top=(B+3)+'px'; p.style.bottom=''; p.style.maxHeight=Math.max(120,below)+'px'; }
   else{ p.style.top=''; p.style.bottom=(H-T+3)+'px'; p.style.maxHeight=Math.max(120,above)+'px'; }
+  var gx0=p.querySelector('.gx'); if(gx0) p.style.setProperty('--gxh',gx0.offsetHeight+'px');
   var on=p.querySelector('.o.on'); if(on) p.scrollTop=Math.max(0,on.offsetTop-p.clientHeight/2+on.offsetHeight/2);
 }
 window.nnSelOpen=open; window.nnSelClose=close;
