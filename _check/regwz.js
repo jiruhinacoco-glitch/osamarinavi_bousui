@@ -1,0 +1,57 @@
+/* §1822 新規物件登録（スマホ）：1項目ずつ進む画面。実際の操作を端から端まで通して「登録された中身」まで見る（出来上がりの検査）。
+   ① スマホの新規＝1項目ずつの画面が出て、今までの一覧式は隠れる／「質問」「完成」の字が無い
+   ② 工事名が空のまま「次へ」＝進まない
+   ③ 8項目を順に入れる → 確認の画面に入れた値が並ぶ／どの画面も1画面に収まる（下の帯が画面の外へ出ない）
+   ④ 「登録する」＝物件が1件増え、入れた工事名・住所・ステータス・請負額・面積で保存されている
+   ⑤ 確認の画面の「細かく入れる」＝今までの一覧式へ切り替わり、入れた値はそのまま
+   ⑥ スマホの「編集」は今までの一覧式（1項目ずつの画面は出ない）
+   ⑦ PC の新規は今までどおり（1項目ずつの画面は出ない）
+   使い方：node _check/regwz.js [ファイル名] */
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+(async()=>{ let ng=0; const ok=(n,c,v)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+n+'  '+(v===undefined?'':JSON.stringify(v))); };
+  const F=process.argv[2]||'kirokucho_demo.html';
+  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); p.on('dialog',d=>d.accept());
+  await p.goto('http://localhost:8899/'+F+'?view=list'); await p.waitForFunction(()=>typeof openModal==='function'&&document.documentElement.getAttribute('data-nnphone')==='1'); await p.waitForTimeout(1200);
+  await p.evaluate(()=>{ try{ Object.keys(localStorage).filter(k=>/draft/i.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(_){} });
+  const NAME='検査1822ビル屋上防水';
+  const vis=sel=>p.evaluate(s=>{ const e=document.querySelector(s); if(!e) return false; const r=e.getBoundingClientRect(); return r.width>0&&r.height>0; },sel);
+  const pad=async()=>{ for(let i=0;i<3;i++){ const o=p.locator('#nnNumpad.open [data-k="ok"]'); if(await o.count()){ await o.tap(); await p.waitForTimeout(550); } else break; } };
+  const tap=async sel=>{ await pad(); await p.locator(sel).first().tap({timeout:4000}); await p.waitForTimeout(120); };
+  const pg=()=>p.evaluate(()=>{ const w=document.getElementById('nnWz'); return w?w.getAttribute('data-pg'):null; });
+  const fit=async()=>p.evaluate(()=>{ const f=document.querySelector('#nnWz .wzFt'), c=document.querySelector('#nnWz .wzCard'), w=document.querySelector('#nnWz .wzWin'); if(!f) return null; const r=f.getBoundingClientRect(), cr=c.getBoundingClientRect(), wr=w.getBoundingClientRect(); return {ft:Math.round(r.bottom), vh:document.documentElement.clientHeight, gap:Math.round(cr.top-wr.bottom), over:w.scrollHeight-w.clientHeight}; });
+  const n0=await p.evaluate(()=>props.length);
+  await p.evaluate(()=>openModal()); await p.waitForTimeout(600);
+  let fits=[]; const keep=async()=>{ const f=await fit(); if(f) fits.push(f); };
+  try{
+    const t1=await p.evaluate(()=>{ const w=document.getElementById('nnWz'); return w?w.textContent:''; });
+    ok('①スマホの新規＝1項目ずつの画面が出て一覧式は隠れる・「質問」「完成」の字が無い', (await vis('#nnWz'))&&!(await vis('#nnStepBar'))&&!(await vis('#f_name'))&&(await pg())==='name'&&!/質問|しつもん|完成！/.test(t1), {pg:await pg()});
+    await tap('#nnWz [data-a="nx"]');
+    ok('②工事名が空のまま「次へ」＝進まない', (await pg())==='name', await p.evaluate(()=>document.querySelector('#nnWz .wzErr').textContent));
+    await keep(); await p.fill('#nnWz [data-b="name"]',NAME); await tap('#nnWz [data-a="nx"]');
+    await keep(); await p.fill('#nnWz [data-b="addr"]','札幌市西区検査1条2丁目'); await tap('#nnWz [data-a="nx"]');
+    await tap('#nnWz [data-c="st"][data-v="契約済"]'); await p.fill('#nnWz [data-b="kb"]','2026-12-06'); await keep(); await tap('#nnWz [data-a="nx"]');
+    await keep(); await tap('#nnWz [data-k="1"]');
+    await keep(); await tap('#nnWz [data-a="nx"]');
+    await keep(); await tap('#nnWz [data-a="nx"]');
+    await p.fill('#nnWz [data-b="hira"]','600'); await p.fill('#nnWz [data-b="tachi"]','80'); await pad(); await keep(); await tap('#nnWz [data-a="nx"]');
+    await pad(); await p.fill('#nnWz [data-b="amt"]','5000000'); await pad(); await keep(); await tap('#nnWz [data-a="nx"]');
+    const rows=await p.evaluate(()=>[...document.querySelectorAll('#nnWz .wzWin.fin .wzRow')].map(r=>r.textContent).join(' / '));
+    const bad=fits.filter(f=>f.ft>f.vh+1||f.gap<0||f.over>1);
+    ok('③8項目を順に入れると確認の画面に値が並ぶ・どの画面も1画面に収まる', (await pg())==='fin'&&rows.includes(NAME)&&/契約済/.test(rows)&&/600/.test(rows)&&/5,000,000/.test(rows)&&fits.length>=8&&bad.length===0, {rows:rows.slice(0,150), n:fits.length, bad});
+    /* ⑤ 細かく入れる → 一覧式（値はそのまま）→ もう一度ひらき直さず、そのまま保存はしない。ここでは見るだけにして1項目ずつへ戻す手段が無いので、別に開いて確かめる */
+    await tap('#nnWz [data-a="save"]'); await p.waitForFunction(()=>!document.getElementById('modalbg').classList.contains('open'),null,{timeout:4000}).catch(()=>{});
+    const sv=await p.evaluate(nm=>{ const q=props.filter(x=>x.name===nm)[0]; return {n:props.length, open:document.getElementById('modalbg').classList.contains('open'), p:q?{addr:q.addr, st:q.status||q.st, amt:q.amt||q.amount||q.ukeoi, js:JSON.stringify(q).slice(0,0)}:null, all:q?JSON.stringify(q):''}; },NAME);
+    ok('④「登録する」＝1件増え、入れた工事名・住所・請負額・面積・契約日で保存されている', sv.n===n0+1&&!sv.open&&!!sv.p&&/札幌市西区検査1条2丁目/.test(sv.all)&&/5000000/.test(sv.all)&&/600/.test(sv.all)&&/2026-12-06|2026\/12\/06/.test(sv.all), {n0, n:sv.n, open:sv.open, p:sv.p});
+    await p.evaluate(()=>openModal()); await p.waitForTimeout(500); await p.fill('#nnWz [data-b="name"]','検査1822B'); await p.evaluate(()=>nnWz.go(99)); await tap('#nnWz [data-a="more"]');
+    ok('⑤「細かく入れる」＝一覧式へ切り替わり、入れた工事名はそのまま', !(await vis('#nnWz'))&&(await vis('#f_name'))&&(await p.evaluate(()=>f_name.value))==='検査1822B', await p.evaluate(()=>f_name.value));
+    await p.evaluate(()=>{ f_name.value=''; closeModal(); });
+    await p.evaluate(nm=>{ const q=props.filter(x=>x.name===nm)[0]; openModal(q.id); },NAME); await p.waitForTimeout(500);
+    ok('⑥スマホの「編集」は今までの一覧式', !(await vis('#nnWz'))&&(await vis('#f_name'))&&(await p.evaluate(()=>f_name.value))===NAME);
+  }catch(e){ ok('途中で止まった（1項目ずつの画面が無い・押せない）', false, String(e.message).slice(0,160)); }
+  await p.close();
+  const q=await b.newPage({viewport:{width:1400,height:900}}); await q.goto('http://localhost:8899/'+F+'?view=list'); await q.waitForFunction(()=>typeof openModal==='function'); await q.waitForTimeout(1000);
+  await q.evaluate(()=>openModal()); await q.waitForTimeout(500);
+  const pc=await q.evaluate(()=>{ const w=document.getElementById('nnWz'), f=document.getElementById('f_name'); return {wz:!!(w&&w.getBoundingClientRect().width>0), form:f.getBoundingClientRect().width>0}; });
+  ok('⑦PC の新規は今までどおり（1項目ずつの画面は出ない）', !pc.wz&&pc.form, pc);
+  await b.close(); console.log(ng?('★NG '+ng+' 件'):'全部 ○'); process.exit(ng?1:0); })();

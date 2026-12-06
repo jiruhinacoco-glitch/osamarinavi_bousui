@@ -7,7 +7,7 @@ let ng=0; const ok=(n,c,d)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+n+'  
   const F=process.argv[2]||'kirokucho_demo.html';
   const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); const p=await ctx.newPage();
   await p.goto('http://localhost:8899/'+F+'?view=list'); await p.waitForFunction(()=>typeof nnRegStep==='function',null,{timeout:15000}); await p.waitForTimeout(800);
-  await p.evaluate(()=>{ const n=[...document.querySelectorAll('button')].find(e=>/新規/.test(e.textContent)&&e.getBoundingClientRect().width>0); n.click(); });
+  await p.evaluate(()=>{ const n=[...document.querySelectorAll('button')].find(e=>/新規/.test(e.textContent)&&e.getBoundingClientRect().width>0); n.click(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは今までの一覧式の検査なので切り替える */ });
   await p.waitForFunction(()=>document.getElementById('modalbg').classList.contains('open')&&document.getElementById('nnStepBar'),null,{timeout:8000}); await p.waitForTimeout(400);
   const cdp=await ctx.newCDPSession(p);
   const drag=async(x,y,dx,dy)=>{ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
@@ -56,7 +56,7 @@ let ng=0; const ok=(n,c,d)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+n+'  
   await p.evaluate(()=>{ const e=document.getElementById('f_addr'); e.value='検査の住所1816'; e.dispatchEvent(new Event('input',{bubbles:true})); });
   await p.waitForTimeout(700);
   await p.evaluate(()=>document.getElementById('f_draftBtn').click()); await p.waitForFunction(()=>!document.getElementById('modalbg').classList.contains('open'),null,{timeout:5000}).catch(()=>{});
-  await p.evaluate(()=>{ const t=document.getElementById('toast'); t.textContent=''; t.classList.remove('show'); openModal(); }); await p.waitForTimeout(500);
+  await p.evaluate(()=>{ const t=document.getElementById('toast'); t.textContent=''; t.classList.remove('show'); openModal(); if(window.nnWz) nnWz.exit(); }); await p.waitForTimeout(500);
   const dr=await p.evaluate(()=>({addr:document.getElementById('f_addr').value, toast:document.getElementById('toast').textContent, info:(document.getElementById('f_draftInfo')||{}).textContent||''}));
   ok('⑥下書きの中身は戻る・「復元しました」の知らせは出ない', dr.addr==='検査の住所1816'&&!/復元/.test(dr.toast)&&!/復元/.test(dr.info), dr);
  }catch(e){ ok('例外なし',false,e.message); }
