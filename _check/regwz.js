@@ -38,7 +38,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
       const gone=await p.waitForFunction(()=>!document.querySelector('.nnWzFly')&&[...document.querySelectorAll('#nnWz .wzRow span')].every(e=>e.style.visibility!=='hidden'),null,{timeout:2500}).then(()=>true).catch(()=>false);
       ok('⑯決めた内容が下の「入力した内容」へ飛ぶ（飛ぶ札に入れた工事名・着いたら札は消えて行の字が出る）', f0===0&&f1===NAME&&gone, {f1,gone}); }
     { const g=await p.evaluate(()=>{ const w=document.getElementById('nnWz'), r=w.querySelector('.wzRow.now'); return {dec:w.getAttribute('data-dec'), shine:getComputedStyle(w,'::after').animationName, stamp:r?getComputedStyle(r,'::after').content:''}; });
-      ok('⑩決定した瞬間：光が横切る印が付き、入った行にチェックの印が出る', g.dec==='1'&&g.shine==='nnWzShine'&&/✓/.test(g.stamp), g);
+      ok('⑩決定した瞬間：光が横切る印が付き、入った行にチェックの印が出る', g.dec==='1'&&g.shine==='nnWzShine'&&/済/.test(g.stamp), g);
       await p.locator('#nnWz [data-a="pv"]').tap(); await p.waitForTimeout(120);
       const d2=await p.evaluate(()=>document.getElementById('nnWz').getAttribute('data-dec'));
       await p.locator('#nnWz [data-a="nx"]').tap(); await p.waitForTimeout(120);
@@ -46,11 +46,11 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     { const g=await p.evaluate(()=>{ const w=document.querySelector('#nnWz .wzWin'), c=getComputedStyle(w), h=getComputedStyle(document.querySelector('#nnWz .wzH')); return {bw:c.borderTopWidth, bc:c.borderTopColor, anim:document.getElementById('nnWz').getAttribute('data-anim'), ts:h.textShadow.length>20}; });
       ok('⑧窓は太い白ふち（3px）・見出しはふち取り・項目が変わると「すべり込み」の印が付く', g.bw==='3px'&&g.bc==='rgb(255, 255, 255)'&&g.anim==='1'&&g.ts, g); }
     await tap('#nnWz [data-c="st"][data-v="契約済"]'); await p.fill('#nnWz [data-b="kb"]','2026-12-06'); await keep(); { const g=await p.evaluate(()=>{ const o=document.querySelector('#nnWz .wzCh button.on'), u=document.querySelector('#nnWz .wzCh button:not(.on)'), c=getComputedStyle(u), n=getComputedStyle(document.querySelector('#nnWz .wzPg .bar s.n')), d=getComputedStyle(document.querySelector('#nnWz .wzPg .bar s:not(.n)')), h=getComputedStyle(document.querySelector('#modalbg .modal h3#modalTitle')); return {on:getComputedStyle(o).backgroundColor, un:c.color, unB:c.borderTopColor, nh:parseFloat(n.height), dh:parseFloat(d.height), nw:parseFloat(n.width), dw:parseFloat(d.width), line:h.borderBottomColor}; });
-      ok('⑱ステータスのボタンは記録帳と同じ色（契約済＝#d1862a で塗り・引合い＝#8a63c9 の字とふち）・上のバーは今の項目だけ大きい・題名の下の線は白', g.on==='rgb(209, 134, 42)'&&g.un==='rgb(138, 99, 201)'&&g.unB==='rgb(138, 99, 201)'&&g.nh>=g.dh*2&&g.nw>=g.dw*2&&g.line==='rgb(255, 255, 255)', g); } ok('⑭えらぶ項目の見出しは「ステータス選択」', (await p.evaluate(()=>document.querySelector('#nnWz .wzH').textContent))==='ステータス選択'); { const g=await p.evaluate(()=>{ const o=document.querySelector('#nnWz .wzCh button.on'); return {cur:getComputedStyle(o,'::before').content, sh:getComputedStyle(o).boxShadow.includes('4px'), anim:document.getElementById('nnWz').getAttribute('data-anim')}; });
+      ok('⑱ステータスのボタンは記録帳と同じ色（契約済＝#d1862a で塗り・引合い＝#8a63c9 の字とふち）・上のバーは今の項目だけ大きい・題名の下の線は白', g.on==='rgb(209, 134, 42)'&&g.un==='rgb(138, 99, 201)'&&g.unB==='rgb(138, 99, 201)'&&g.nh>=g.dh*2&&g.nw>=g.dw*2&&g.line==='rgb(255, 255, 255)', g); } ok('⑭えらぶ項目の見出しは「ステータス選択」', (await p.evaluate(()=>document.querySelector('#nnWz .wzH').textContent))==='ステータス選択'); { const g=await p.evaluate(()=>{ const o=document.querySelector('#nnWz .wzCh button.on'); return {cur:getComputedStyle(o,'::before').content, sh:getComputedStyle(o).boxShadow.includes('3px'), anim:document.getElementById('nnWz').getAttribute('data-anim')}; });
       ok('⑨選んだボタンに赤いカーソル（▶）と厚み・同じ項目の描き直しではすべり込まない', /▶/.test(g.cur)&&g.sh&&g.anim==='0', g); } await tap('#nnWz [data-a="nx"]');
-    await keep(); await tap('#nnWz [data-k="1"]');
-    await keep(); await tap('#nnWz [data-a="nx"]');
-    await keep(); await tap('#nnWz [data-a="nx"]');
+    await keep(); await tap('#nnWz [data-k="1"]'); await tap('#nnWz [data-a="nx"]');
+    await tap('#nnWz [data-c="sr0"][data-v]:nth-child(2)'); await tap('#nnWz [data-c="sr1"]'); await keep(); await tap('#nnWz [data-a="nx"]');
+    await tap('#nnWz [data-c="rfz"]'); await keep(); await tap('#nnWz [data-a="nx"]');
     { const g=await p.evaluate(()=>({kz:!!document.querySelector('#nnWz [data-b="rfe"]'), tk:document.querySelectorAll('#nnWz [data-tk]').length})); await p.selectOption('#nnWz [data-b="rfe"]',{index:1}); await p.locator('#nnWz [data-tk]').nth(2).tap(); await p.waitForTimeout(150);
       const r=await p.evaluate(()=>({rfe:document.querySelector('#f_kouji select.rfe').value, tk:[...document.querySelectorAll('#f_kouji .rf .tkseg button')].findIndex(b=>b.classList.contains('on'))}));
       ok('⑰屋根の画面に既存防水と「扱い」があり、選ぶと本物の欄に入る', g.kz&&g.tk===3&&r.rfe!=='不明'&&r.tk===2, {g,r}); }
@@ -111,7 +111,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
         const rad=s=>parseFloat(getComputedStyle(document.querySelector(s)).borderTopLeftRadius);
         const tm=t=>{ const e=new Event('touchmove',{bubbles:true,cancelable:true}); t.dispatchEvent(e); return e.defaultPrevented; };
         return {L:+(w.left-m.left-bw).toFixed(1), R:+(m.right-bw-w.right).toFixed(1), gap:Math.round(c.top-w.bottom), tail:Math.round(m.bottom-f.bottom), vh:document.documentElement.clientHeight, mh:Math.round(m.height),
-          r:[rad('#nnWz .wzCp'),rad('#nnWz .wzFt .nx'),rad('#nnWz input.wzI')], fs:[parseFloat(getComputedStyle(document.querySelector('#nnWz .wzH')).fontSize), parseFloat(getComputedStyle(document.querySelector('#nnWz input.wzI')).fontSize)],
+          r:[rad('#nnWz .wzCp'),rad('#nnWz .wzFt .nx'),rad('#nnWz .wzF')], fs:[parseFloat(getComputedStyle(document.querySelector('#nnWz .wzH')).fontSize), parseFloat(getComputedStyle(document.querySelector('#nnWz input.wzI')).fontSize)],
           tm:[tm(document.querySelector('#nnWz .wzHd')), tm(document.querySelector('#nnWz .wzCard')), tm(document.querySelector('#nnWz input.wzI'))]}; });
       ok('㉘窓は左右の真ん中（左右のすき間が同じ）・窓の高さは中身に合わせる（窓と下のカードの間が20px以下・画面いっぱいではない）', Math.abs(g.L-g.R)<=1&&g.gap>=0&&g.gap<=20&&g.tail<=8&&g.mh<g.vh-60, g);
       ok('㉙ボタンは角丸（6px以上）・見出し16px以下・入力欄の字は16px（iPhoneが拡大しない大きさ）', g.r[0]>=6&&g.r[1]>=6&&g.r[2]>=4&&g.fs[0]<=16&&g.fs[1]===16, g);
@@ -143,8 +143,32 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     const d1=await act('#nnWz [data-a="nx"]');                       /* 次へ＝決定 */
     const d2=await act('#nnWz [data-c="st"][data-v="見積済"]');      /* 押すと進む＝決定 */
     const b1=await act('#nnWz [data-a="pv"]');                       /* 戻る */
-    ok('㉛選択＝上へすべる1音・決定＝上がる3音（選択とは別の音）・押すと進むボタンも決定の音', s1.k==='sel'&&s1.f.length===1&&s1.f[0]===988&&d1.k==='dec'&&d1.f.slice(0,3).join()==='1047,1568,2093'&&d2.k==='dec', {s1,d1,d2});
-    ok('㉜戻る＝下がる2音・入力もれ＝低い2音（進まない）', b1.k==='back'&&b1.f.join()==='784,523'&&e1.k==='err'&&e1.f.join()==='196,185'&&(await q.evaluate(()=>nnWz.cur()))===1, {b1,e1});
+    ok('㉛選択＝上へすべる1音・決定（次へ）＝上がる3音（選択とは別の音）・えらぶボタンは選択の音（押しただけでは決定にならない）', s1.k==='sel'&&s1.f.length===1&&s1.f[0]===988&&d1.k==='dec'&&d1.f.slice(0,3).join()==='1047,1568,2093'&&d2.k==='sel', {s1,d1,d2});
+    ok('㉜戻る＝下がる2音・入力もれ＝低い2音（進まない）', b1.k==='back'&&b1.f.join()==='784,523'&&e1.k==='err'&&e1.f.join()==='196,185'&&(await q.evaluate(()=>nnWz.cur()))===0, {b1,e1});
     ok('㉝この画面のボタンでは、共通の「ピッ」(1047Hzの1音だけ)を重ねて鳴らさない', ![e1,s1,b1].some(x=>x.f.includes(1047))&&d1.f.filter(x=>x===1047).length===1, {s1:s1.f,d1:d1.f}); }
     await q.close(); }catch(e){ ok('㉛〜㉝ 途中で止まった', false, String(e.message||e).slice(0,160)); }
+  /* §1834 選んでから「次へ」・決めていない項目は表に出さない・表は白地で「済」・窓は動かさない・矢印は揺らさず切れない */
+  try{ const q=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); q.on('dialog',d=>d.accept());
+    await q.goto('http://localhost:8899/'+F+'?view=list'); await q.waitForFunction(()=>typeof openModal==='function'&&document.documentElement.getAttribute('data-nnphone')==='1'); await q.waitForTimeout(1200);
+    await q.evaluate(()=>{ try{ Object.keys(localStorage).filter(k=>/draft/i.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(_){} openModal(); }); await q.waitForTimeout(600);
+    const T=async s=>{ await q.locator(s).first().tap(); await q.waitForTimeout(200); };
+    const rows=()=>q.evaluate(()=>[...document.querySelectorAll('#nnWz .wzCard .wzRow')].map(r=>r.querySelector('i').textContent+'='+r.querySelector('span').textContent+(getComputedStyle(r,'::after').content.includes('済')?'[済]':'')).join(' '));
+    const r0=await rows();
+    const g0=await q.evaluate(()=>{ const c=document.querySelector('#nnWz .wzCard'), r=c.querySelector('.wzRow'), l=document.querySelector('#nnWz .wzF label'), M=document.querySelector('#modalbg .modal');
+      return {ttl:c.querySelector('h4').textContent, bg:getComputedStyle(c).backgroundColor, rbg:getComputedStyle(r).backgroundColor, line:getComputedStyle(r).borderBottomStyle, cell:getComputedStyle(r.querySelector('i')).borderRightWidth, small:!!document.querySelector('#nnWz .wzPg small'), bar:getComputedStyle(l).borderLeftWidth, nodrag:M.getAttribute('data-nodrag')!=null, txt:document.getElementById('nnWz').textContent}; });
+    ok('㉟始めは下の表がどの行も空（引合い・改修・1次請・RC を勝手に入れない）・表の題は「現場情報」・「あと◯項目」は無い', r0==='工事名= 住所= ステータス= 工事区分= 商流= 建物= 屋根1= 請負額='&&g0.ttl==='現場情報'&&!g0.small&&!/あと\d項目/.test(g0.txt), {r0,ttl:g0.ttl});
+    ok('㊱下の表は白地・罫線の表（行は実線・見出しの列に縦線）・入力欄の見出しに左の色帯が無い・窓は指で引いても動かさない印', g0.bg==='rgb(255, 255, 255)'&&g0.rbg==='rgb(255, 255, 255)'&&g0.line==='solid'&&parseFloat(g0.cell)>=1&&g0.bar==='0px'&&g0.nodrag, g0);
+    await q.fill('#nnWz [data-b="name"]','検査1834'); await T('#nnWz [data-a="nx"]');
+    const on0=await q.evaluate(()=>document.querySelectorAll('#nnWz .wzCh button.on').length);
+    await T('#nnWz [data-a="nx"]'); const stop=await q.evaluate(()=>({cur:nnWz.cur(), err:document.querySelector('#nnWz .wzErr').textContent}));
+    await T('#nnWz [data-c="st"][data-v="引合い"]');
+    const a1=await q.evaluate(()=>{ const o=document.querySelector('#nnWz .wzCh button.on'), w=document.querySelector('#nnWz .wzBd').getBoundingClientRect(), r=o.getBoundingClientRect(), b=getComputedStyle(o,'::before'), bl=parseFloat(b.left), sh=3+2;
+      return {cur:nnWz.cur(), on:o.childNodes[0].textContent, anim:b.animationName, left:bl, in:r.left+bl>=w.left&&r.bottom+sh<=w.bottom+0.5&&r.left-2>=w.left-0.5, fe:b.content.includes('\uFE0E')}; });
+    const r1=await rows();
+    await T('#nnWz [data-c="st"][data-v="見積済"]'); const on2=await q.evaluate(()=>[...document.querySelectorAll('#nnWz .wzCh button.on')].map(x=>x.childNodes[0].textContent).join(','));
+    await T('#nnWz [data-a="nx"]'); await q.waitForTimeout(700); const r2=await rows(), c2=await q.evaluate(()=>nnWz.cur());
+    ok('㊲ステータスは押しただけでは進まない：始めは何も選ばれていない→選ばずに「次へ」は止まる→押すと矢印がそこへ移る→別のを押すと移る→「次へ」で決まる', on0===0&&stop.cur===1&&/選んでください/.test(stop.err)&&a1.cur===1&&a1.on==='引合い'&&on2==='見積済'&&c2===2, {on0,stop,a1,on2,c2});
+    ok('㊳選んだボタンの矢印は揺れない・ボタンの中にあり、下の厚みと白ふちも窓の中に収まる（見切れない）・iPhoneで絵文字にならない指定つき', a1.anim==='none'&&a1.left>=0&&a1.in&&a1.fe, a1);
+    ok('㊴下の表：選んだだけでは入らない→「次へ」で入り「済」が付く・行の字は消えない', r1==='工事名=検査1834[済] 住所= ステータス= 工事区分= 商流= 建物= 屋根1= 請負額='&&/ステータス=見積済\[済\] 工事区分= 商流= 建物=/.test(r2)&&(await q.evaluate(()=>[...document.querySelectorAll('#nnWz .wzRow span')].every(e=>e.style.visibility!=='hidden'))), {r1,r2});
+    await q.close(); }catch(e){ ok('㉟〜㊴ 途中で止まった', false, String(e.message||e).slice(0,200)); }
   await b.close(); console.log(ng?('★NG '+ng+' 件'):'全部 ○'); process.exit(ng?1:0); })();
