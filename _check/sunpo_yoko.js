@@ -24,7 +24,7 @@ const geo=()=>{ const R=e=>e.getBoundingClientRect(), sh=document.getElementById
    const g=await p.evaluate(geo);
    ok('①窓のボタンが2段', g.rows===2, g.rows);
    ok('②高さ74px以下（はじめは107）・小さすぎない（ボタン25px以上＝§1809「やっぱもう少し大きく」）', g.h<=74&&g.bh>=25, {h:g.h,bh:g.bh});
-   ok('③幅455px以下（はじめは584）', g.w<=455, g.w);
+   ok('③幅480px以下（はじめは584。§1815 で数字の欄を窓に戻した分 448→474）', g.w<=480, g.w);
    ok('④確定は右はし・ほかのボタンより大きい（26px以上）・「線を消す」とは別の段で横にも8px以上はなれる', g.okR<=12&&g.okH>=g.bh+3&&g.delok>=8&&g.dy>=14, {okR:g.okR,okH:g.okH,delok:g.delok,dy:g.dy});
    ok('⑤太さと数字の段が重ならない（6px以上あく）・ボタンが窓からはみ出さない', g.optGap>=6&&g.out<=0, {optGap:g.optGap,out:g.out});
    await p.evaluate(()=>{const e=document.getElementById('osMicSt'); e.textContent='マイクが見つかりません'; e.className='micst fail';});
@@ -44,9 +44,12 @@ const geo=()=>{ const R=e=>e.getBoundingClientRect(), sh=document.getElementById
    /* ★§1813 右の列（メニューへ〜LINE）は高さのまん中：上下の空きが同じ（差2px以内）で、393pxの高さなら18px以上空く（スマホの丸い角に当たらない） */
    const vm=await p.evaluate(()=>{ const pn=document.querySelector('#osv .pn'), bs=[...pn.querySelectorAll('button')].filter(e=>e.getBoundingClientRect().height>0).map(e=>e.getBoundingClientRect()), H=document.documentElement.clientHeight; return {top:Math.round(Math.min(...bs.map(r=>r.top))), bot:Math.round(H-Math.max(...bs.map(r=>r.bottom))), n:bs.length}; });
    ok('⑪右の列が高さのまん中（上下の空きが同じ・18px以上）', vm.n>=10&&Math.abs(vm.top-vm.bot)<=2&&vm.top>=18&&vm.bot>=18, vm);
-   /* ★§1813 入力中の「?」に枠がある（ふち2px以上・地が透明でない） */
-   const fr=await p.evaluate(()=>{ const v=document.getElementById('osDimV'), c=getComputedStyle(v); return {ed:v.classList.contains('ed'), bw:parseFloat(c.borderTopWidth), bs:c.borderTopStyle, bg:c.backgroundColor}; });
-   ok('⑫入力中の「?」に入力の枠がある', fr.ed&&fr.bw>=2&&fr.bs==='solid'&&!/rgba\(0, 0, 0, 0\)|transparent/.test(fr.bg), fr);
+   /* ★§1815 数字の欄は下の窓の中（線の上には重ねない）：1段目の右はし＝確定の真上・字は16px以上・見えている */
+   const fr=await p.evaluate(()=>{ const v=document.getElementById('osDimV'), sh=document.getElementById('osDimSh'), r=v.getBoundingClientRect(), o=sh.querySelector('.ok').getBoundingClientRect(), w=sh.getBoundingClientRect(); return {inWin:sh.contains(v), w:Math.round(r.width), h:Math.round(r.height), fs:parseFloat(getComputedStyle(v).fontSize), aboveOk:Math.round(o.top-r.bottom), dR:Math.round(Math.abs(o.right-r.right)), inside:r.left>=w.left&&r.right<=w.right&&r.top>=w.top}; });
+   ok('⑫数字の欄が下の窓の中にある（確定の真上・幅70px以上・字16px以上）', fr.inWin&&fr.inside&&fr.w>=70&&fr.h>=24&&fr.fs>=16&&fr.aboveOk>=2&&fr.dR<=3, fr);
+   /* ★§1815 写真は「全体がそのまま見える大きさ」で始まる（枠からはみ出さない＝切れない） */
+   const ft=await p.evaluate(()=>{ const f=nnOsFit(), st=nnOsState(), r=document.getElementById('osPh').getBoundingClientRect(); return {w:Math.round(st.W*f.s), h:Math.round(st.H*f.s), fw:Math.round(r.width), fh:Math.round(r.height)}; });
+   ok('⑬写真は全体が見える大きさ（枠より大きくない・縦か横のどちらかは枠ぴったり）', ft.w<=ft.fw+1&&ft.h<=ft.fh+1&&(Math.abs(ft.w-ft.fw)<=1||Math.abs(ft.h-ft.fh)<=1), ft);
    const L=await lay('l'), Rr=await lay('r');
    ok('⑦カメラが左：写真は左を59px空け、右の列は画面の右はしまで寄る', L.phL===59&&L.pnGap===0, L);
    ok('⑧カメラが右：写真は画面の左はしから、右の列は右を59px空ける・写真の幅は左のときと同じ', Rr.phL===0&&Rr.pnGap===59&&Rr.phW===L.phW, Rr);

@@ -9,7 +9,7 @@ const FILE=process.argv[2]||'camera.html', SHOT=process.env.SHOT||''; let NG=0;
   await p.waitForFunction(()=>nnOsState().img); await p.waitForTimeout(500);
   await p.evaluate(()=>document.getElementById('osTxt').click()).catch(()=>{});
   const r=await p.evaluate(()=>{const r=document.getElementById('osCv').getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height};});
-  const tx=r.x+r.w*0.3, ty=r.y+r.h*0.25;
+  const tx=r.x+r.w*0.4, ty=r.y+r.h*0.45;   /* §1815 はじめは写真全体が見える大きさ（スマホ縦は上下に黒い帯）→ 写真の中を押す */
   if(vp.hasTouch) await p.touchscreen.tap(tx,ty); else await p.mouse.click(tx,ty);
   await p.waitForTimeout(600); await p.keyboard.type('ああああああ'); await p.waitForTimeout(400);
   const o=await p.evaluate(()=>{ const v=document.getElementById('osTxtV').getBoundingClientRect(), s=document.getElementById('osTxtSh'), sr=s.getBoundingClientRect(), k=document.getElementById('osTxtOk').getBoundingClientRect(), d=document.getElementById('osTxtDel').getBoundingClientRect(); return {on:s.classList.contains('on'),cx:Math.round(v.left+v.width/2),cy:Math.round(v.top+v.height/2),sh:[Math.round(sr.width),Math.round(sr.height)],ok:[Math.round(k.width),Math.round(k.height)],okBg:getComputedStyle(document.getElementById('osTxtOk')).backgroundImage.slice(0,30),delUnderOk:d.right>k.left&&d.left<k.right,txt:s.innerText.includes('直接入力'),okRow:Math.abs((k.top+k.bottom)/2-(function(){var q=s.querySelector('[data-tz]').getBoundingClientRect();return (q.top+q.bottom)/2;})())<8&&k.left>s.querySelector('[data-tzs="1"]').getBoundingClientRect().right,z:window.nnPZ}; });
