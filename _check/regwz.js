@@ -82,6 +82,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     ok('⑫登録できたら黄色い帯「登録しました」が流れ、1.5秒後には消えている', band==='登録しました'&&(await p.waitForFunction(()=>!document.getElementById('nnWzDone'),null,{timeout:2500}).then(()=>true).catch(()=>false)), band);
     const sv=await p.evaluate(nm=>{ const q=props.filter(x=>x.name===nm)[0]; return {n:props.length, open:document.getElementById('modalbg').classList.contains('open'), p:q?{addr:q.addr, st:q.status||q.st, amt:q.amt||q.amount||q.ukeoi, js:JSON.stringify(q).slice(0,0)}:null, all:q?JSON.stringify(q):''}; },NAME);
     ok('④「登録する」＝1件増え、入れた工事名・住所・請負額・面積・契約日で保存されている', sv.n===n0+1&&!sv.open&&!!sv.p&&/札幌市西区検査1条2丁目/.test(sv.all)&&/5000000/.test(sv.all)&&/600/.test(sv.all)&&/2026-12-06|2026\/12\/06/.test(sv.all), {n0, n:sv.n, open:sv.open, p:sv.p});
+    ok('㉞登録できたとき＝上がる4音＋和音の音を鳴らす', await p.evaluate(()=>!!(window.nnWz&&nnWz.sfxLog)&&nnWz.sfxLog[nnWz.sfxLog.length-1]==='fan'));
     { const it=await p.evaluate(nm=>{ const q=props.filter(x=>x.name===nm)[0]; const m=JSON.stringify(q).match(/\{"k":"(屋根内周|天端|役物周り)","q":\d+/g); return m?m.join(' '):''; },NAME);
       ok('㉒保存した物件に、外周(屋根内周)120・天端15・役物周り4 が入っている', /屋根内周","q":120/.test(it)&&/天端","q":15/.test(it)&&/役物周り","q":4/.test(it), it); }
     await p.evaluate(()=>openModal()); await p.waitForTimeout(500); await p.fill('#nnWz [data-b="name"]','検査1822B'); await p.evaluate(()=>nnWz.go(99)); await tap('#nnWz [data-a="more"]');
@@ -129,4 +130,21 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     const fin=await q.evaluate(()=>[...document.querySelectorAll('#nnWz .wzWin.fin .wzRow')].map(r=>r.textContent).join(' / '));
     ok('㉖確認の画面の屋根の行に、引き継いだ工法の記号が出る（面積は未入力）', /S-M1（面積は未入力）/.test(fin), fin.slice(0,200)); }
     await q.close(); }catch(e){ ok('㉓〜㉖ 途中で止まった', false, String(e.message||e).slice(0,160)); }
+  /* §1833 音：選択・決定・戻る・入力もれ・登録できた。共通の「ピッ」とは二重に鳴らさない。音は耳で聞けないので「どの種類を・いくつの音で鳴らしたか」を数える */
+  try{ const q=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); q.on('dialog',d=>d.accept());
+    await q.addInitScript(()=>{ window.__osc=[]; const C=window.AudioContext||window.webkitAudioContext; if(C){ const o0=C.prototype.createOscillator; C.prototype.createOscillator=function(){ const o=o0.call(this); const s0=o.frequency.setValueAtTime.bind(o.frequency); o.frequency.setValueAtTime=function(f,t){ window.__osc.push(Math.round(f)); return s0(f,t); }; return o; }; } });
+    await q.goto('http://localhost:8899/'+F+'?view=list'); await q.waitForFunction(()=>typeof openModal==='function'&&document.documentElement.getAttribute('data-nnphone')==='1'); await q.waitForTimeout(1200);
+    await q.evaluate(()=>{ try{ Object.keys(localStorage).filter(k=>/draft/i.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(_){} openModal(); }); await q.waitForTimeout(600);
+    const has=await q.evaluate(()=>!!(window.nnWz&&nnWz.sfxLog));
+    if(!has){ ok('㉛〜㉝ この画面の音が無い', false); } else {
+    const act=async(sel)=>{ await q.evaluate(()=>{ window.__osc.length=0; nnWz.sfxLog.length=0; }); await q.locator(sel).first().tap(); await q.waitForTimeout(260); return q.evaluate(()=>({k:nnWz.sfxLog.join(','), f:window.__osc.slice()})); };
+    const e1=await act('#nnWz [data-a="nx"]');                       /* 工事名が空のまま次へ＝入力もれ */
+    const s1=await act('#nnWz [data-add]');                          /* 候補の札＝選択 */
+    const d1=await act('#nnWz [data-a="nx"]');                       /* 次へ＝決定 */
+    const d2=await act('#nnWz [data-c="st"][data-v="見積済"]');      /* 押すと進む＝決定 */
+    const b1=await act('#nnWz [data-a="pv"]');                       /* 戻る */
+    ok('㉛選択＝上へすべる1音・決定＝上がる3音（選択とは別の音）・押すと進むボタンも決定の音', s1.k==='sel'&&s1.f.length===1&&s1.f[0]===988&&d1.k==='dec'&&d1.f.slice(0,3).join()==='1047,1568,2093'&&d2.k==='dec', {s1,d1,d2});
+    ok('㉜戻る＝下がる2音・入力もれ＝低い2音（進まない）', b1.k==='back'&&b1.f.join()==='784,523'&&e1.k==='err'&&e1.f.join()==='196,185'&&(await q.evaluate(()=>nnWz.cur()))===1, {b1,e1});
+    ok('㉝この画面のボタンでは、共通の「ピッ」(1047Hzの1音だけ)を重ねて鳴らさない', ![e1,s1,b1].some(x=>x.f.includes(1047))&&d1.f.filter(x=>x===1047).length===1, {s1:s1.f,d1:d1.f}); }
+    await q.close(); }catch(e){ ok('㉛〜㉝ 途中で止まった', false, String(e.message||e).slice(0,160)); }
   await b.close(); console.log(ng?('★NG '+ng+' 件'):'全部 ○'); process.exit(ng?1:0); })();
