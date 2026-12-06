@@ -39,6 +39,9 @@ css.textContent=
 +'#nnSelPop .o.dis{color:#a4ada6; cursor:default;}'
 +'#nnSelPop .g{padding:calc(4px * var(--nnsaf,1)) calc(10px * var(--nnsaf,1)); background:#eef3ee; font-size:calc(11px * var(--nnsaf,1));'
 +' font-weight:800; color:#5a6b5f; border-bottom:1px solid #d7e0d5;}'
+/* ★2026-12-06 §1837 指でなぞって選ぶ：なぞっている間は指の下の行に色（.sl）。離した行に決まる */
++'#nnSelPop.sliding .o:not(.sl), #nnSelPop.sliding .o.on:not(.sl){background:#fff;}'
++'#nnSelPop .o.sl{background:#ffe46b; box-shadow:inset 0 0 0 2px #1c6b3c; font-weight:800;}'
 +'select.nnsel-open{outline:2px solid #1c6b3c; outline-offset:1px;}';
 (document.head||document.documentElement).appendChild(css);
 
@@ -57,6 +60,28 @@ function ensurePop(){
       sel.dispatchEvent(new Event('input',{bubbles:true})); sel.dispatchEvent(new Event('change',{bubbles:true})); }
     close();
   });
+  /* ★2026-12-06 §1837 本人「タップだけでなく指をなぞりながらでも移動できるようにして。選択タブ系はすべて」
+     一覧の上で指をすべらせると、指の下の行へ印が移る → 指を離した行に決まる（押して離すだけの選び方も今までどおり）。
+     ★一覧が長くて中で送れる（スクロールする）ときは、なぞる動きは「一覧を送る」ために使うので、この選び方はしない（両方は同時にできない） */
+  var sl=null;
+  function slMark(o){ var p0=pop.querySelector('.o.sl'); if(p0===o) return; if(p0) p0.classList.remove('sl'); if(o) o.classList.add('sl'); }
+  function slEnd(){ sl=null; if(pop){ pop.classList.remove('sliding'); slMark(null); } }
+  pop.addEventListener('touchstart',function(e){
+    sl=(e.touches.length===1&&pop.scrollHeight<=pop.clientHeight+1)?{x:e.touches[0].clientX,y:e.touches[0].clientY,moved:false}:null;
+  },{passive:true});
+  pop.addEventListener('touchmove',function(e){
+    if(!sl||!e.touches[0]) return; var t=e.touches[0];
+    if(!sl.moved&&Math.hypot(t.clientX-sl.x,t.clientY-sl.y)>6){ sl.moved=true; pop.classList.add('sliding'); }
+    if(!sl.moved) return; if(e.cancelable) e.preventDefault();
+    var el=document.elementFromPoint(t.clientX,t.clientY), o=el&&el.closest?el.closest('#nnSelPop .o'):null;
+    slMark(o&&!o.classList.contains('dis')?o:null);
+  },{passive:false});
+  pop.addEventListener('touchend',function(e){
+    if(!sl||!sl.moved){ sl=null; return; }
+    var o=pop.querySelector('.o.sl'); if(e.cancelable) e.preventDefault();   /* あとから来る「押した」扱いを止める（二重に選ばない） */
+    slEnd(); if(o) o.click();
+  },{passive:false});
+  pop.addEventListener('touchcancel',slEnd,{passive:true});
   return pop;
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
