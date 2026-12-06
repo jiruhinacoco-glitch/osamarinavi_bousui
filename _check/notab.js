@@ -49,7 +49,7 @@ const st=pg=>pg.evaluate(()=>({v:document.body.dataset.nnview, ttl:document.quer
   await b.close();
   /* 全ページの下のメニュー：現場記録帳の行き先は一覧 */
   const P='index kirokucho_demo zumen_sekisan genba_map_v36 hacchu kokkosho camera library shiyo_toroku yougo zairyo_toroku'.split(' ');
-  const bad=P.filter(p=>!/kiroku:'\.\/kirokucho_demo\.html\?view=list'/.test(fs.readFileSync(path.join(__dirname,'..',p+'.html'),'utf8')));
-  ok(bad.length===0, '⑭全11ページ：下の「現場記録帳」の行き先が一覧（?view=list）', bad);
+  const bad=P.filter(p=>!/kiroku:'\.\/kirokucho_demo\.html\?view=menu'/.test(fs.readFileSync(path.join(__dirname,'..',p+'.html'),'utf8')));
+  ok(bad.length===0, '⑭全11ページ：下の「現場記録帳」の行き先が入口メニュー（?view=menu・§1840）', bad);
   console.log(ng?('★NG '+ng+' 件'):'すべて○'); process.exit(ng?1:0);
 })();
