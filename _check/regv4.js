@@ -28,7 +28,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
  await pg.evaluate(()=>openModal()); await pg.waitForTimeout(300);
  q=await pg.evaluate(()=>{const rf=document.querySelector('#f_kouji .rf');const arr=[...rf.querySelectorAll('.arr')];
    return {tk:[...rf.querySelectorAll('.tkseg button')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')),hiraKob:(()=>{ const k=arr[0].querySelector('.kob'); k.click(); const pop=document.getElementById('nnSelPop'); const open=!!(pop&&pop.offsetParent); if(window.nnSelClose) nnSelClose(); return k.classList.contains('std')&&!open?'std':'picker'; })(),alt:!!rf.querySelector('.rfalt')};});
- ok(q.tk.join()==='かぶせ*,部分撤去,全面撤去'&&q.hiraKob==='std'&&!q.alt,'改修：既存防水の扱い（はじめはかぶせ）・平場は工法を選べない（新規防水と同じ絵を出すだけ・§511）・別工法の行なし',q);
+ ok(q.tk.join()==='かぶせ(非撤去)*,かぶせ(部分撤去),全面撤去'/* §1842 呼び名を変えた */&&q.hiraKob==='std'&&!q.alt,'改修：既存防水の扱い（はじめはかぶせ）・平場は工法を選べない（新規防水と同じ絵を出すだけ・§511）・別工法の行なし',q);
  await pg.fill('#f_name','テスト撤去物件');
  await pg.evaluate(()=>{const rf=document.querySelector('#f_kouji .rf');rf.querySelectorAll('.tkseg button')[2].click();const i=rf.querySelectorAll('.arr input');i[0].value=100;i[0].dispatchEvent(new Event('input',{bubbles:true}));
    const k=rf.querySelector('.rfk');k.value='改修ウレタン自社標準';k.dispatchEvent(new Event('change',{bubbles:true}));});
