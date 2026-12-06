@@ -11,7 +11,7 @@
      ので、こちらの修正が確実に端末へ届く。
      ★ページを直したら、必ずこの番号を1つ上げること。
    ============================================================ */
-const CACHE = 'nn-cache-v1984';
+const CACHE = 'nn-cache-v1985';
 
 const ASSETS = [
   './kouzu/kouzu.html',
@@ -180,9 +180,11 @@ function isPage(req, url) {
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    /* 導入のときだけは必ず通信から取り直す（古い保存分を持ち越さない） */
+    /* 導入のときは必ずサーバーに「変わった？」と聞く（古い保存分を持ち越さない）。
+       ★§1850 前は cache:'reload'＝変わっていない物まで毎回全部取り直していた（版を上げるたびに約14MB）。
+       cache:'no-cache'＝必ず聞くのは同じで、変わっていなければ中身は送られてこない（届く中身は同じまま、通信だけ減る） */
     const queue=[...new Set(ASSETS)];let next=0;
-    await Promise.all(Array.from({length:6},async()=>{while(next<queue.length){const u=queue[next++];try{await c.add(new Request(u,{cache:'reload'}));}catch(_){}}}));
+    await Promise.all(Array.from({length:6},async()=>{while(next<queue.length){const u=queue[next++];try{await c.add(new Request(u,{cache:'no-cache'}));}catch(_){}}}));
     await self.skipWaiting();
   })());
 });
