@@ -35,6 +35,10 @@ let ng=0; const ok=(n,c,d)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+n+'  
   /* ⑦ §1817 窓の地は見本の緑の濃淡（上 #009e41 → 下 #12492a）・地に乗る項目名は明るい */
   const bgc=await p.evaluate(()=>{ const m=document.querySelector('#modalbg .modal'), c=getComputedStyle(m), l=document.querySelector('#modalbg .modal label[for="f_addr"]')||[...m.querySelectorAll('label')].find(e=>e.getBoundingClientRect().width>0); const q=/(\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(l).color); return {bi:c.backgroundImage, lum:q?(0.299*q[1]+0.587*q[2]+0.114*q[3])/255:0}; });
   ok('⑦窓の地が緑の濃淡（#009e41→#12492a）・項目名の字は明るい（0.8以上）', /linear-gradient/.test(bgc.bi)&&/rgb\(0, 158, 65\)/.test(bgc.bi)&&/rgb\(18, 73, 42\)/.test(bgc.bi)&&bgc.lum>=0.8, {lum:bgc.lum, bi:bgc.bi.slice(0,60)});
+  /* ⑧ §1818 項目をくくる「面」（角丸・うすく暗い地）がある・見出しは黄色い札・②商流では空の面を出さない */
+  const cool=await p.evaluate(()=>{ const m=document.querySelector('#modalbg .modal'), C=e=>getComputedStyle(e), t=m.querySelector(':scope > .nnSrTop'), c=m.querySelector(':scope > .mwrap > .mcol'), h=c.querySelector(':scope > .msec'); nnRegStep(2); const hid=C(c).display==='none'; nnRegStep(1);
+    return {tR:parseFloat(C(t).borderTopLeftRadius), tBg:C(t).backgroundColor, cR:parseFloat(C(c).borderTopLeftRadius), hBg:C(h).backgroundColor, hClip:C(h).clipPath!=='none', hid, inside:[...t.querySelectorAll('input,select')].filter(e=>e.getBoundingClientRect().width>0).every(e=>{ const a=e.getBoundingClientRect(), b=t.getBoundingClientRect(); return a.left>=b.left+4&&a.right<=b.right-4; })}; });
+  ok('⑧項目をくくる面（角丸8px以上・半透明の暗い地）・見出しは黄色い平行四辺形・入力欄は面の中・②では空の面を出さない', cool.tR>=8&&cool.cR>=8&&/rgba\(0, 0, 0, 0\.2/.test(cool.tBg)&&/rgb\(255, 210, 63\)/.test(cool.hBg)&&cool.hClip&&cool.hid&&cool.inside, cool);
   /* ⑥ §1816 下書きを復元しても「復元しました」の知らせは出ない（中身はちゃんと戻る） */
   await p.evaluate(()=>{ const e=document.getElementById('f_addr'); e.value='検査の住所1816'; e.dispatchEvent(new Event('input',{bubbles:true})); });
   await p.waitForTimeout(700);
