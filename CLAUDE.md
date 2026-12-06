@@ -98,7 +98,7 @@
 3. `sw.js` の `const CACHE = 'nn-cache-vN'` の番号を1つ上げる
 4. `index.html` の `<div id="nnver">` の表示も合わせる
 
-**いまの版：`2026-12-06zzzzn` ／ `nn-cache-v1982` ／ 画面左上 `v2026-12-06 zzzzn`（スマホは右上）**
+**いまの版：`2026-12-06zzzzp` ／ `nn-cache-v1983` ／ 画面左上 `v2026-12-06 zzzzp`（スマホは右上）**
 ※ 版名の末尾は `l`（数字の1と紛らわしい）と `o`（0と紛らわしい）を飛ばす（k→m→n→p）。z の次は za→zb…（§667）。
 
 ### 関連する「増やしたら足すもの」
@@ -234,6 +234,9 @@ console.log('blocks',n,'bad',bad);
 - [ ] **更新のたびの取り込みを「変わった物だけ」にする**（§1610）：いまは版を上げるたびに `sw.js` の導入が
   `cache:'reload'` で ASSETS（約14MB）を全部取り直す。`cache:'no-cache'`（変わっていなければ取り直さない）にする。
   見た目・中身は変わらず、お客さんの通信だけが減る。急ぎではない。
+
+- [ ] **スマホの新規物件登録の見た目の指定を1つにまとめる**（§1848・本人「別日にして」）：`kirokucho_demo.html` の `nn-wz-1822`〜`nn-wz-1846` は、
+  直すたびに「前より強い指定」を重ねた20段以上。見た目は変えずに1つにまとめ直す（`regwz`・`wz1841`〜`wz1846` が全部○のまま、が合格の目安）。
 
 ### 増張り（防水層）を触るときに流す検査（この順で）
 `tsuranuki` → `kutai` → `tsugime` → `desumi` → `yobisen` → `aimcam` → `onaji` → `parts` → `drain` → `teepa` → `datten` → `uku` → `pvline` → `tate` → `ptaim` → `ptdata` → `pfjoint` → `memface` → `sheetfold` → `gptfb` → `kado2` →
