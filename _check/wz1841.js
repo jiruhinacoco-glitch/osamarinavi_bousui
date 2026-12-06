@@ -65,7 +65,7 @@ let ng=0; const ok=(t,c,x)=>{ if(c) console.log('○ '+t); else { ng++; console.
      cut:R.filter(r=>{ const s=r.querySelector('span'); return s.scrollWidth>s.clientWidth+1||getComputedStyle(s).textOverflow==='ellipsis'; }).length, file:!!document.querySelector('#nnWz [data-a="file"]'),
      fit:(()=>{ const w=document.querySelector('#nnWz').getBoundingClientRect(), f=document.querySelector('#nnWz .wzFt').getBoundingClientRect(), c=document.querySelector('#nnWz .wzWin.fin .wzCard'); return f.bottom<=document.documentElement.clientHeight+0.5&&c.scrollHeight<=c.clientHeight+1; })()}; });
  ok('⑭確認の画面に「現場担当者・既存防水・防水仕様・メーカー・写真・資料」の行がある', /現場担当者/.test(fin.names)&&/既存防水,防水仕様,メーカー,屋根1/.test(fin.names)&&/写真・資料$/.test(fin.names), fin.names);
- ok('⑮中身：担当者＝山田／既存防水＝名前＋かぶせ(部分撤去)／メーカー＝ダイフレックス／屋根1＝平場 2000㎡・立上り 40㎡・外周 20m', fin.tn==='山田'&&/／かぶせ\(部分撤去\)$/.test(fin.kz||'')&&fin.mk==='ダイフレックス'&&fin.rf==='平場 2000㎡・立上り 40㎡・外周 20m'&&!!fin.ks, fin);
+ ok('⑮中身：担当者＝山田／既存防水＝名前＋かぶせ(部分撤去)／メーカー＝ダイフレックス／屋根1＝平2000㎡ 立40㎡ 周20m（§1846 四角で囲った頭文字＋数字）', fin.tn==='山田'&&/／かぶせ\(部分撤去\)$/.test(fin.kz||'')&&fin.mk==='ダイフレックス'&&String(fin.rf).replace(/\s/g,'')==='平2000㎡立40㎡周20m'&&!!fin.ks, fin);
  ok('⑯既存防水・防水仕様の行の右に絵が出る', fin.kzI&&fin.ksI, {kz:fin.kzI,ks:fin.ksI});
  ok('⑰確認の画面の字は「…」で切れない・全部の行と「登録する」が1画面に入る（中で送らない）', fin.cut===0&&fin.fit, {cut:fin.cut,fit:fin.fit});
  /* 写真・資料 */

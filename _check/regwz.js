@@ -33,10 +33,11 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     await tap('#nnWz [data-a="nx"]');
     ok('②工事名が空のまま「次へ」＝進まない', (await pg())==='gen', await p.evaluate(()=>document.querySelector('#nnWz .wzErr').textContent));
     await keep(); await p.fill('#nnWz [data-b="name"]',NAME); await p.fill('#nnWz [data-b="addr"]','札幌市西区検査1条2丁目');
-    { const f0=await p.evaluate(()=>document.querySelectorAll('.nnWzFly').length); await p.locator('#nnWz [data-a="nx"]').first().tap();
-      const f1=await p.waitForFunction(()=>{ const f=document.querySelector('.nnWzFly'); return f?f.textContent:false; },null,{timeout:1500}).then(h=>h.jsonValue()).catch(()=>'');
-      const gone=await p.waitForFunction(()=>!document.querySelector('.nnWzFly')&&[...document.querySelectorAll('#nnWz .wzRow span')].every(e=>e.style.visibility!=='hidden'),null,{timeout:2500}).then(()=>true).catch(()=>false);
-      ok('⑯決めた内容が下の「入力した内容」へ飛ぶ（飛ぶ札に入れた工事名・着いたら札は消えて行の字が出る）', f0===0&&f1===NAME&&gone, {f1,gone}); }
+    { /* §1846 入れた内容は、その場で下の表に出る（「次へ」を待たない・飛ぶ札は選ぶボタンのときだけ） */
+      const live=await p.evaluate(()=>{ const r=[...document.querySelectorAll('#nnWz .wzCard .wzRow')].find(r=>r.querySelector('i').textContent==='工事名'); return {t:r.querySelector('span').textContent.trim(), ok:r.classList.contains('ok')}; });
+      await p.locator('#nnWz [data-a="nx"]').first().tap(); await p.waitForTimeout(500);
+      const aft=await p.evaluate(()=>{ const r=[...document.querySelectorAll('#nnWz .wzCard .wzRow')].find(r=>r.querySelector('i').textContent==='工事名'); return {t:r.querySelector('span').textContent.trim(), ok:r.classList.contains('ok'), fly:document.querySelectorAll('.nnWzFly').length, vis:[...document.querySelectorAll('#nnWz .wzRow span')].every(e=>e.style.visibility!=='hidden')}; });
+      ok('⑯入れた工事名は、その場で下の表に出る（「済」は「次へ」を押してから付く）・「次へ」のあとも字は出たまま', live.t===NAME&&!live.ok&&aft.t===NAME&&aft.ok&&aft.fly===0&&aft.vis, {live,aft}); }
     { const g=await p.evaluate(()=>{ const w=document.getElementById('nnWz'), r=w.querySelector('.wzRow.now'); return {dec:w.getAttribute('data-dec'), shine:getComputedStyle(w,'::after').animationName, stamp:r?getComputedStyle(r,'::after').content:''}; });
       ok('⑩決定した瞬間：光が横切る印が付き、入った行にチェックの印が出る', g.dec==='1'&&g.shine==='nnWzShine'&&/済/.test(g.stamp), g);
       await p.locator('#nnWz [data-a="pv"]').tap(); await p.waitForTimeout(120);
@@ -169,7 +170,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     await T('#nnWz [data-a="nx"]'); await q.waitForTimeout(700); const r2=await rows(), c2=await q.evaluate(()=>nnWz.cur());
     ok('㊲ステータスは押しただけでは進まない：始めは何も選ばれていない→選ばずに「次へ」は止まる→押すと矢印がそこへ移る→別のを押すと移る→「次へ」で決まる', on0===0&&stop.cur===1&&/選んでください/.test(stop.err)&&a1.cur===1&&a1.on==='引合い'&&on2==='見積済'&&c2===2, {on0,stop,a1,on2,c2});
     ok('㊳選んだボタンの矢印は揺れない・ボタンの中にあり、下の厚みと白ふちも窓の中に収まる（見切れない）・矢印は字ではなく絵（フチ取りの字を使わない＝絵文字にも化けない）', a1.anim==='none'&&a1.left>=0&&a1.in&&a1.fe, a1);
-    ok('㊴下の表：選んだだけでは入らない→「次へ」で入り「済」が付く・行の字は消えない', r1==='工事名=検査1834[済] 住所= ステータス= 工事区分= 商流= 建物= 屋根1= 請負額='&&/ステータス=見積済\[済\] 工事区分= 商流= 建物=/.test(r2)&&(await q.evaluate(()=>[...document.querySelectorAll('#nnWz .wzRow span')].every(e=>e.style.visibility!=='hidden'))), {r1,r2});
+    ok('㊴下の表（§1846）：選んだらその場で入る（「済」はまだ付かない）→「次へ」で「済」が付く・行の字は消えない', r1==='工事名=検査1834[済] 住所= ステータス=引合い 工事区分= 商流= 建物= 屋根1= 請負額='&&/ステータス=見積済\[済\] 工事区分= 商流= 建物=/.test(r2)&&(await q.evaluate(()=>[...document.querySelectorAll('#nnWz .wzRow span')].every(e=>e.style.visibility!=='hidden'))), {r1,r2});
 
     /* §1835 本人の実機スクショ3枚（いまは 3/7。ステータス＝見積済 を選んで決めたところ） */
     { await q.evaluate(()=>nnWz.go(1)); await q.waitForTimeout(350);
@@ -250,7 +251,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     ok('59 上のバーは左右の真ん中（ずれ3px以内）・「次へ」は赤（オレンジではない）', Math.abs(pc.d)<=3&&/rgb\(238, 59, 43\)/.test(pc.nx)&&!/rgb\(255, 138, 26\)/.test(pc.nx), pc);
     await T('#nnWz [data-c="st"][data-v="見積済"]'); const a0=await row('ステータス'); await T('#nnWz [data-a="nx"]'); const a1=await row('ステータス');
     await T('#nnWz [data-a="pv"]'); const a2=await row('ステータス'); await T('#nnWz [data-a="nx"]'); const a3=await row('ステータス');
-    ok('60 下の表：いま入れている画面の行は出さない（選んだだけ＝空→「次へ」で入る→戻ってその画面にいる間は空→もう一度「次へ」で入る）', a0===''&&a1==='見積済[済]'&&a2===''&&a3==='見積済[済]', {a0,a1,a2,a3});
+    ok('60 下の表（§1846）：いま入れている画面の行もその場で出る（選んだだけ＝字だけ→「次へ」で「済」→戻っても消えない）', a0==='見積済'&&a1==='見積済[済]'&&a2==='見積済[済]'&&a3==='見積済[済]', {a0,a1,a2,a3});
     await T('#nnWz [data-k="1"]'); await T('#nnWz [data-a="nx"]'); await T('#nnWz [data-c="sr0"][data-v]:nth-child(2)');
     const lb=await q.evaluate(()=>{ const L=[...document.querySelectorAll('#nnWz .wzBd .wzL')], bd=document.querySelector('#nnWz .wzBd').getBoundingClientRect(), o=document.querySelector('#nnWz .wzCh button.on'), sh=getComputedStyle(o).boxShadow, f=getComputedStyle(document.querySelector('#nnWz .wzF')).boxShadow;
       return {t:L.map(l=>l.textContent).join('/'), band:L.every(l=>{ const c=getComputedStyle(l), r=l.getBoundingClientRect(); return /linear-gradient/.test(c.backgroundImage)&&r.width>=bd.width-2&&r.height<=24; }), ring:sh.indexOf('rgb(255, 230, 0) 0px 0px 0px 2px')>=0, white:sh.indexOf('rgb(255, 255, 255) 0px 0px 0px 2px')>=0, glow:/rgba\(255, 236, 80, 0\.8\) 0px 0px 7px/.test(sh), f}; });

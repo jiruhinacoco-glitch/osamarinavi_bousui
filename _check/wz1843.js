@@ -23,7 +23,7 @@ let ng=0; const ok=(t,c,x)=>{ if(c) console.log('○ '+t); else { ng++; console.
  await p.locator('#nnSelPop .o',{hasText:/^15日$/}).tap(); await p.waitForTimeout(300);
  /* 飛ぶ札 */
  await p.evaluate(()=>{ window.__fl=[]; const mo=new MutationObserver(()=>{ const f=document.querySelector('.nnWzFly'); if(f&&!window.__fl.length){ const t=f.querySelector('.wzTab'), cs=t?getComputedStyle(t):null; const hid=[...document.querySelectorAll('#nnWz .wzRow > span')].filter(s=>getComputedStyle(s).visibility==='hidden').length; window.__fl.push({tab:!!t, bg:cs?cs.backgroundImage+cs.backgroundColor:'', rad:cs?parseFloat(cs.borderTopLeftRadius):0, fbg:getComputedStyle(f).backgroundImage, hid}); } }); mo.observe(document.body,{childList:true,subtree:true}); });
- await p.locator('#nnWz [data-a="nx"]').tap(); await p.waitForFunction(()=>window.__fl.length>0||!document.querySelector('#nnWz [data-c="st"]'),null,{timeout:4000}).catch(()=>{}); await p.waitForTimeout(900);
+ /* §1846 札が飛ぶのは「選んだとき」（前は「次へ」のとき） */ await p.locator('#nnWz [data-c="st"][data-v="見積済"]').tap(); await p.waitForFunction(()=>window.__fl.length>0,null,{timeout:4000}).catch(()=>{}); await p.waitForFunction(()=>!document.querySelector('.nnWzFly'),null,{timeout:4000}).catch(()=>{}); await p.waitForTimeout(200);
  const fl=await p.evaluate(()=>({f:window.__fl[0]||null, left:document.querySelectorAll('.nnWzFly').length, vis:[...document.querySelectorAll('#nnWz .wzRow > span')].every(s=>getComputedStyle(s).visibility!=='hidden')}));
  ok('④飛ぶ札：行と同じ角丸の札のまま飛ぶ（黄色い四角ではない）・飛んでいる間、行の中身はまだ出ていない・着いたら出る', !!fl.f&&fl.f.tab&&fl.f.rad>=3&&fl.f.fbg==='none'&&fl.f.hid===1&&fl.left===0&&fl.vis, fl);
  /* 屋根の画面へ */
