@@ -174,17 +174,17 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     /* §1835 本人の実機スクショ3枚（いまは 3/7。ステータス＝見積済 を選んで決めたところ） */
     { await q.evaluate(()=>nnWz.go(1)); await q.waitForTimeout(350);
       const g=await q.evaluate(()=>{ const B=[...document.querySelectorAll('#nnWz .wzCh button')], k=B.find(x=>x.getAttribute('data-v')==='完成済'), o=document.querySelector('#nnWz .wzCh button.on'), ck=getComputedStyle(k), co=getComputedStyle(o), sh=co.boxShadow;
-        return {small:document.querySelectorAll('#nnWz .wzCh small').length, kbg:ck.backgroundImage, kc:ck.color, obg:co.backgroundImage, ring:sh.indexOf('rgb(255, 255, 255) 0px 0px 0px 2px'), dark:sh.search(/0px 2px 0px 2px/), h:k.getBoundingClientRect().height}; });
+        return {small:document.querySelectorAll('#nnWz .wzCh small').length, kbg:ck.backgroundImage, kc:ck.color, obg:co.backgroundImage, ring:sh.indexOf('rgb(255, 230, 0) 0px 0px 0px 2px'), dark:sh.search(/0px 2px 0px 2px/), h:k.getBoundingClientRect().height}; });
       ok('㊵ステータスのボタン：説明の小さい字が無い・完成済は記録帳のタブと同じつやのある桃色（4段の色）と字の色・低い（32px以下）', g.small===0&&/rgb\(252, 231, 24[12]\) 0%, rgb\(248, 204, 226\) 50%, rgb\(244, 173, 209\) 51%, rgb\(247, 194, 220\) 100%/.test(g.kbg)&&g.kc==='rgb(116, 43, 80)'&&g.h<=32, g);
-      ok('㊶選んだステータスもタブの色のまま（べた塗りにしない）・白い枠は全周が見える（黒い影より上に重ねる）', /rgb\(162, 201, 233\) 51%/.test(g.obg)&&g.ring>=0&&g.dark>g.ring, g);
+      ok('㊶選んだステータスもタブの色のまま（べた塗りにしない）・黄色い枠は全周が見える（黒い影より上に重ねる）', /rgb\(162, 201, 233\) 51%/.test(g.obg)&&g.ring>=0&&g.dark>g.ring, g);
       const w=await q.evaluate(()=>{ const bg=document.getElementById('modalbg'), M=bg.querySelector('.modal').getBoundingClientRect(), br=bg.getBoundingClientRect(), pt=parseFloat(getComputedStyle(bg).paddingTop), R=s=>document.querySelector(s).getBoundingClientRect(), C=s=>getComputedStyle(document.querySelector(s)), ft=R('#nnWz .wzFt'), nx=R('#nnWz .wzFt .nx'), pv=R('#nnWz .wzFt .pv'), n=C('#nnWz .wzPg .bar s.n'), x=C('#nnWz .wzFt .nx');
         return {down:Math.round(M.top-br.top-pt), fit:M.bottom<=br.bottom+0.5, win:parseFloat(C('#nnWz .wzWin').borderTopWidth), card:parseFloat(C('#nnWz .wzCard').borderTopWidth), ftl:parseFloat(C('#nnWz .wzFt').borderTopWidth), nh:nx.height, ph:pv.height, top:Math.round(nx.top-ft.top), ptop:Math.round(pv.top-ft.top), bot:Math.round(ft.bottom-nx.bottom), bar:parseFloat(n.animationDuration), nxa:parseFloat(x.animationDuration), steps:n.animationTimingFunction+x.animationTimingFunction}; });
       ok('㊷窓の全体を下げる（上のすき間が20px以上＝iOSの上のくもりを避ける）・それでも画面の中に収まる', w.down>=20&&w.fit, w);
       ok('㊸白い枠は細い（窓・下の表・下の段の線が2px以下）・下のボタンは低く（30px以下）上の線から離す（6px以上）', w.win<=2&&w.card<=2&&w.ftl<=2&&w.nh<=30&&w.ph<=30&&w.top>=6&&w.ptop>=6&&w.bot>=4, w);
       ok('㊹明るさの行き来はゆっくり（上のバー・「次へ」とも1.5秒以上・カクカク切り替えない）', w.bar>=1.5&&w.nxa>=1.5&&!/steps/.test(w.steps), w);
       await q.evaluate(()=>nnWz.go(4)); await q.waitForTimeout(350); await T('#nnWz [data-c="rfz"]');
-      const z=await q.evaluate(()=>{ const o=document.querySelector('#nnWz .wzCh button.on'), c=getComputedStyle(o), t=getComputedStyle(document.querySelector('#nnWz .wzTag')), sh=c.boxShadow; return {same:c.backgroundImage===t.backgroundImage, col:c.color===t.color, bg:c.backgroundImage.slice(0,60), ring:sh.indexOf('rgb(255, 255, 255) 0px 0px 0px 2px'), dark:sh.search(/0px 2px 0px 2px/), h:o.getBoundingClientRect().height, fs:parseFloat(c.fontSize)}; });
-      ok('㊺構造の選んだボタン＝上の黄色い平行四辺形と同じ色・白い枠が全周見える・字は小さく（13px以下）低い（42px以下）', z.same&&z.col&&z.ring>=0&&z.dark>z.ring&&z.h<=42&&z.fs<=13, z);
+      const z=await q.evaluate(()=>{ const o=document.querySelector('#nnWz .wzCh button.on'), c=getComputedStyle(o), t=getComputedStyle(document.querySelector('#nnWz .wzTag')), sh=c.boxShadow; return {same:c.backgroundImage===t.backgroundImage, col:c.color===t.color, bg:c.backgroundImage.slice(0,60), ring:sh.indexOf('rgb(255, 230, 0) 0px 0px 0px 2px'), dark:sh.search(/0px 2px 0px 2px/), h:o.getBoundingClientRect().height, fs:parseFloat(c.fontSize)}; });
+      ok('㊺構造の選んだボタン＝上の黄色い平行四辺形と同じ色・黄色い枠が全周見える・字は小さく（13px以下）低い（42px以下）', z.same&&z.col&&z.ring>=0&&z.dark>z.ring&&z.h<=42&&z.fs<=13, z);
       { const k=await q.evaluate(async()=>{ const B=[...document.querySelectorAll('#nnWz .wzCh.kz button')]; await Promise.all(B.map(b=>{ const i=b.querySelector('img'); return i&&!i.complete?new Promise(r=>{ i.onload=i.onerror=r; }):0; })); const bd=document.querySelector('#nnWz .wzBd');
           return {n:B.length, img:B.filter(b=>{ const i=b.querySelector('img'); return i&&i.naturalWidth>0; }).length, edge:B.every(b=>{ const i=b.querySelector('img'); return i&&(getComputedStyle(i).filter.match(/drop-shadow\(rgb\(255, 255, 255\)/g)||[]).length===4; }), left:B.every(b=>{ const i=b.querySelector('img').getBoundingClientRect(), r=b.getBoundingClientRect(); const t=document.createRange(); t.selectNodeContents(b.childNodes[0]); return i.left>=r.left+12&&i.right<=t.getBoundingClientRect().left+1&&i.height>=28&&i.bottom<=r.bottom; }), fit:B.every(b=>b.scrollWidth<=b.clientWidth+1), over:bd.scrollHeight-bd.clientHeight}; });
         ok('㊾構造のボタン6つに絵が入る（読み込める）・絵のフチは白（上下左右）・絵は矢印の右・字の左・ボタンからはみ出さない', k.n===6&&k.img===6&&k.edge&&k.left&&k.fit&&k.over<=0, k); }
@@ -239,4 +239,33 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     const sv=await q.evaluate(()=>{ const x=props.filter(p=>p.name==='検査1837')[0]; return {n:props.length, open:document.getElementById('modalbg').classList.contains('open'), all:x?JSON.stringify(x).slice(0,400):''}; });
     ok('58 契約済・契約日なしでも登録できる（1件増える）', sv.n===n0+1&&!sv.open&&/契約済|keiyaku/.test(sv.all), sv);
     await q.close(); }catch(e){ ok('㊿〜58 途中で止まった', false, String(e.message||e).slice(0,200)); }
+
+  /* §1838 本人の実機スクショ3枚：長い一覧でもなぞって選べる・種類の見出し（絵つき）・一覧の字を小さく／選んだ枠は黄色＋光／項目の見出しは緑の帯／欄に白い境界線／バーは真ん中／いまの画面の行は出さない／「次へ」は赤 */
+  try{ const q=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); q.on('dialog',d=>d.accept());
+    await q.goto('http://localhost:8899/'+F+'?view=list'); await q.waitForFunction(()=>typeof openModal==='function'); await q.waitForTimeout(1200);
+    const T=async s=>{ await q.locator(s).first().tap(); await q.waitForTimeout(250); };
+    const row=k=>q.evaluate(k=>{ const r=[...document.querySelectorAll('#nnWz .wzCard .wzRow')].find(r=>r.querySelector('i').textContent===k); return r?(r.querySelector('span').textContent+(getComputedStyle(r,'::after').content.includes('済')?'[済]':'')):'?'; },k);
+    await q.evaluate(()=>openModal()); await q.waitForTimeout(600); await q.fill('#nnWz [data-b="name"]','検査1838'); await T('#nnWz [data-a="nx"]');
+    const pc=await q.evaluate(()=>{ const P=document.querySelector('#nnWz .wzPg').getBoundingClientRect(), S=[...document.querySelectorAll('#nnWz .wzPg .bar s')], l=S[0].getBoundingClientRect().left, r=S[S.length-1].getBoundingClientRect().right, x=getComputedStyle(document.querySelector('#nnWz .wzFt .nx')); return {d:Math.round((l+r)/2-(P.left+P.right)/2), nx:x.backgroundImage}; });
+    ok('59 上のバーは左右の真ん中（ずれ3px以内）・「次へ」は赤（オレンジではない）', Math.abs(pc.d)<=3&&/rgb\(238, 59, 43\)/.test(pc.nx)&&!/rgb\(255, 138, 26\)/.test(pc.nx), pc);
+    await T('#nnWz [data-c="st"][data-v="見積済"]'); const a0=await row('ステータス'); await T('#nnWz [data-a="nx"]'); const a1=await row('ステータス');
+    await T('#nnWz [data-a="pv"]'); const a2=await row('ステータス'); await T('#nnWz [data-a="nx"]'); const a3=await row('ステータス');
+    ok('60 下の表：いま入れている画面の行は出さない（選んだだけ＝空→「次へ」で入る→戻ってその画面にいる間は空→もう一度「次へ」で入る）', a0===''&&a1==='見積済[済]'&&a2===''&&a3==='見積済[済]', {a0,a1,a2,a3});
+    await T('#nnWz [data-k="1"]'); await T('#nnWz [data-a="nx"]'); await T('#nnWz [data-c="sr0"][data-v]:nth-child(2)');
+    const lb=await q.evaluate(()=>{ const L=[...document.querySelectorAll('#nnWz .wzBd .wzL')], bd=document.querySelector('#nnWz .wzBd').getBoundingClientRect(), o=document.querySelector('#nnWz .wzCh button.on'), sh=getComputedStyle(o).boxShadow, f=getComputedStyle(document.querySelector('#nnWz .wzF')).boxShadow;
+      return {t:L.map(l=>l.textContent).join('/'), band:L.every(l=>{ const c=getComputedStyle(l), r=l.getBoundingClientRect(); return /linear-gradient/.test(c.backgroundImage)&&r.width>=bd.width-2&&r.height<=24; }), ring:sh.indexOf('rgb(255, 230, 0) 0px 0px 0px 2px')>=0, white:sh.indexOf('rgb(255, 255, 255) 0px 0px 0px 2px')>=0, glow:/rgba\(255, 236, 80, 0\.8\) 0px 0px 7px/.test(sh), f}; });
+    ok('61 項目の見出しは緑の帯（窓の幅いっぱい・「自社のポジション」「請け方」）・選んだボタンの枠は黄色＋光（白い枠ではない）・入力の欄に白い境界線', lb.t==='自社のポジション/請け方'&&lb.band&&lb.ring&&!lb.white&&lb.glow&&/rgb\(255, 255, 255\) 0px 0px 0px 1px/.test(lb.f), lb);
+    await T('#nnWz [data-c="sr1"]'); await T('#nnWz [data-a="nx"]'); await T('#nnWz [data-c="rfz"]'); await T('#nnWz [data-a="nx"]');
+    await T('#nnWz select[data-b="rfk"]'); await q.waitForSelector('#nnSelPop.open .o');
+    const sl=await q.evaluate(async()=>{ const P=document.getElementById('nnSelPop'), G=[...P.querySelectorAll('.g')], pr=P.getBoundingClientRect(); const vis=()=>[...P.querySelectorAll('.o')].filter(o=>{ const r=o.getBoundingClientRect(); return r.top>=pr.top+30&&r.bottom<=pr.bottom-50; });
+      const V=vis(), A=V[0], B=V[2], c=o=>{ const r=o.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2}; };
+      const ev=(ty,pt,end)=>{ const t=new Touch({identifier:9,target:A,clientX:pt.x,clientY:pt.y}); return A.dispatchEvent(new TouchEvent(ty,{touches:end?[]:[t],targetTouches:end?[]:[t],changedTouches:[t],bubbles:true,cancelable:true})); };
+      const info={groups:G.map(g=>g.textContent).join('/'), gimg:G.filter(g=>{ const i=g.querySelector('img'); return i&&String(i.getAttribute('src')).indexOf('icons/k')>=0; }).length, fs:parseFloat(getComputedStyle(A).fontSize), oh:A.getBoundingClientRect().height, ta:getComputedStyle(P).touchAction, long:P.scrollHeight>P.clientHeight+200};
+      const s0=P.scrollTop; ev('touchstart',c(A)); ev('touchmove',c(B)); info.mark=(P.querySelector('.o.sl')||{}).textContent===B.textContent; info.still=P.scrollTop===s0;
+      ev('touchmove',{x:c(B).x,y:pr.bottom-6}); await new Promise(r=>setTimeout(r,500)); info.auto=P.scrollTop-s0;
+      const M=vis()[1], want=M.textContent; ev('touchmove',c(M)); await new Promise(r=>setTimeout(r,60)); info.mark2=(P.querySelector('.o.sl')||{}).textContent===want; ev('touchend',c(M),true); await new Promise(r=>setTimeout(r,300));
+      info.want=want; info.got=(document.querySelector('#f_kouji select.rfk')||{}).value; info.open=P.classList.contains('open'); return info; });
+    ok('62 新規防水の一覧：種類ごとの見出し（絵つき・4種類以上）・字は13px以下で1行34px以下', /ウレタン塗膜防水\/改質アスファルトシート防水\/アスファルト防水/.test(sl.groups)&&sl.gimg>=4&&sl.fs<=13&&sl.oh<=34, sl);
+    ok('63 長い一覧でも指でなぞって選べる：なぞっても一覧ごと動かない（印だけ移る）・下の端へ持っていくと自動で送る・離した行に決まる', sl.long&&sl.ta==='none'&&sl.mark&&sl.still&&sl.auto>=60&&sl.mark2&&sl.got===sl.want&&!sl.open, sl);
+    await q.close(); }catch(e){ ok('59〜63 途中で止まった', false, String(e.message||e).slice(0,200)); }
   await b.close(); console.log(ng?('★NG '+ng+' 件'):'全部 ○'); process.exit(ng?1:0); })();

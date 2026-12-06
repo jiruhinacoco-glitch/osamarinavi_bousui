@@ -42,6 +42,13 @@ css.textContent=
 /* ★2026-12-06 §1837 指でなぞって選ぶ：なぞっている間は指の下の行に色（.sl）。離した行に決まる */
 +'#nnSelPop.sliding .o:not(.sl), #nnSelPop.sliding .o.on:not(.sl){background:#fff;}'
 +'#nnSelPop .o.sl{background:#ffe46b; box-shadow:inset 0 0 0 2px #1c6b3c; font-weight:800;}'
+/* ★2026-12-06 §1838 スマホ：一覧の字が大きい（本人）→ 字 15→12.5px・上下の余白 10→6px。指の動きはなぞって選ぶのに使う（touch-action:none）。種類の見出し（optgroup）は濃い緑の帯＋絵 */
++'html[data-nnphone="1"] #nnSelPop{touch-action:none;}'
++'html[data-nnphone="1"] #nnSelPop .o{padding:calc(6px * var(--nnsaf,1)) calc(10px * var(--nnsaf,1)); font-size:calc(12.5px * var(--nnsaf,1)); gap:6px;}'
++'html[data-nnphone="1"] #nnSelPop .o .oi{width:calc(27px * var(--nnsaf,1)); height:calc(19px * var(--nnsaf,1));}'
++'#nnSelPop .g{display:flex; align-items:center; gap:6px;}'
++'#nnSelPop .g .oi{flex:none; width:calc(30px * var(--nnsaf,1)); height:calc(21px * var(--nnsaf,1)); object-fit:contain; background:#fff; border-radius:3px;}'
++'html[data-nnphone="1"] #nnSelPop .g{position:sticky; top:0; z-index:1; background:#1c6b3c; color:#fff; font-size:calc(12px * var(--nnsaf,1)); font-weight:900; padding:calc(4px * var(--nnsaf,1)) calc(8px * var(--nnsaf,1)); border-bottom:1px solid #124a28;}'
 +'select.nnsel-open{outline:2px solid #1c6b3c; outline-offset:1px;}';
 (document.head||document.documentElement).appendChild(css);
 
@@ -65,19 +72,31 @@ function ensurePop(){
      ★一覧が長くて中で送れる（スクロールする）ときは、なぞる動きは「一覧を送る」ために使うので、この選び方はしない（両方は同時にできない） */
   var sl=null;
   function slMark(o){ var p0=pop.querySelector('.o.sl'); if(p0===o) return; if(p0) p0.classList.remove('sl'); if(o) o.classList.add('sl'); }
-  function slEnd(){ sl=null; if(pop){ pop.classList.remove('sliding'); slMark(null); } }
+  /* ★2026-12-06 §1838 長い一覧（中で送れる一覧）でも、なぞって選べるようにした。
+     前は「長い一覧ではなぞる動き＝一覧を送る」にしていたので、本人「指でなぞっても表全体が動いて、選択中のものを移せない」。
+     → 指の動きは全部「印を移す」に使う（CSS touch-action:none で、ブラウザが一覧を送り始めないようにする）。
+       長い一覧は、指を上下の端（36px以内）へ持っていくと、その向きへ自動で送る（端に近いほど速い）。 */
+  var slT=0;
+  function slAt(x,y){ var el=document.elementFromPoint(x,y), o=el&&el.closest?el.closest('#nnSelPop .o'):null; slMark(o&&!o.classList.contains('dis')?o:null); }
+  function slStop(){ if(slT){ clearInterval(slT); slT=0; } }
+  function slEdge(){ if(!sl||!sl.moved){ slStop(); return; }
+    var r=pop.getBoundingClientRect(), E=36, v=0;
+    if(sl.cy<r.top+E) v=-Math.min(1,(r.top+E-sl.cy)/E); else if(sl.cy>r.bottom-E) v=Math.min(1,(sl.cy-(r.bottom-E))/E);
+    if(!v||pop.scrollHeight<=pop.clientHeight+1){ slStop(); return; }
+    if(!slT) slT=setInterval(function(){ if(!sl){ slStop(); return; } var b=pop.scrollTop; pop.scrollTop=b+Math.round(sl.v*16); if(pop.scrollTop===b){ slStop(); return; } slAt(sl.cx,Math.max(r.top+2,Math.min(r.bottom-2,sl.cy))); },16);
+    sl.v=v; }
+  function slEnd(){ slStop(); sl=null; if(pop){ pop.classList.remove('sliding'); slMark(null); } }
   pop.addEventListener('touchstart',function(e){
-    sl=(e.touches.length===1&&pop.scrollHeight<=pop.clientHeight+1)?{x:e.touches[0].clientX,y:e.touches[0].clientY,moved:false}:null;
+    slStop(); sl=(e.touches.length===1)?{x:e.touches[0].clientX,y:e.touches[0].clientY,cx:e.touches[0].clientX,cy:e.touches[0].clientY,moved:false,v:0}:null;
   },{passive:true});
   pop.addEventListener('touchmove',function(e){
-    if(!sl||!e.touches[0]) return; var t=e.touches[0];
+    if(!sl||!e.touches[0]) return; var t=e.touches[0]; sl.cx=t.clientX; sl.cy=t.clientY;
     if(!sl.moved&&Math.hypot(t.clientX-sl.x,t.clientY-sl.y)>6){ sl.moved=true; pop.classList.add('sliding'); }
     if(!sl.moved) return; if(e.cancelable) e.preventDefault();
-    var el=document.elementFromPoint(t.clientX,t.clientY), o=el&&el.closest?el.closest('#nnSelPop .o'):null;
-    slMark(o&&!o.classList.contains('dis')?o:null);
+    var r=pop.getBoundingClientRect(); slAt(t.clientX,Math.max(r.top+2,Math.min(r.bottom-2,t.clientY))); slEdge();
   },{passive:false});
   pop.addEventListener('touchend',function(e){
-    if(!sl||!sl.moved){ sl=null; return; }
+    slStop(); if(!sl||!sl.moved){ sl=null; return; }
     var o=pop.querySelector('.o.sl'); if(e.cancelable) e.preventDefault();   /* あとから来る「押した」扱いを止める（二重に選ばない） */
     slEnd(); if(o) o.click();
   },{passive:false});
@@ -107,7 +126,7 @@ function open(sel, anchor, force){
     var rt=o.getAttribute('data-right'); if(rt){ var rc=o.getAttribute('data-rtag'); var pr=rt.split('｜'); t+='<span class="or">'+(pr.length>1?'<b'+(rc?' style="--tg:'+esc(rc)+'"':'')+'>'+esc(pr[0])+'</b>'+esc(pr.slice(1).join('｜')):esc(rt))+'</span>'; }
     return '<div class="o'+(o.index===idx?' on':'')+(o.disabled?' dis':'')+'" role="option" data-i="'+o.index+'">'+t+'</div>'; }
   Array.prototype.forEach.call(sel.children,function(ch){
-    if(ch.tagName==='OPTGROUP'){ h+='<div class="g">'+esc(ch.label)+'</div>'; Array.prototype.forEach.call(ch.children,function(o){ if(!o.hidden) h+=row(o); }); }
+    if(ch.tagName==='OPTGROUP'){ var gi=ch.getAttribute('data-img'); h+='<div class="g">'+(gi?'<img class="oi" src="'+esc(gi)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')+esc(ch.label)+'</div>'; Array.prototype.forEach.call(ch.children,function(o){ if(!o.hidden) h+=row(o); }); }
     else if(ch.tagName==='OPTION' && !ch.hidden) h+=row(ch);
   });
   p.innerHTML=h; p.classList.add('open');
