@@ -26,6 +26,9 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
   try{
     const t1=await p.evaluate(()=>{ const w=document.getElementById('nnWz'); return w?w.textContent:''; });
     ok('①スマホの新規＝1項目ずつの画面が出て一覧式は隠れる・「質問」「完成」の字が無い', (await vis('#nnWz'))&&!(await vis('#nnStepBar'))&&!(await vis('#f_name'))&&(await pg())==='name'&&!/質問|しつもん|完成！/.test(t1), {pg:await pg()});
+    { const g=await p.evaluate(()=>{ const h=document.querySelector('#nnWz .wzHd'), d=document.querySelector('#nnWz .wzBd'); if(!h||!d) return null; const a=getComputedStyle(h), c=getComputedStyle(d), hr=h.getBoundingClientRect(), dr=d.getBoundingClientRect(), tr=h.querySelector('.wzH').getBoundingClientRect(), ir=d.querySelector('input').getBoundingClientRect();
+        return {line:a.borderBottomWidth+' '+a.borderBottomColor, hbg:a.backgroundImage.slice(-60), dbg:c.backgroundImage.slice(-60), order:tr.bottom<=hr.bottom&&ir.top>=dr.top&&Math.abs(hr.bottom-dr.top)<1, full:Math.round(hr.width)===Math.round(dr.width)}; });
+      ok('⑮窓は上下2段：見出しの下に白い線（3px）・上の段と下の段で地の色が違う・入力欄は下の段', !!g&&g.line==='3px rgb(255, 255, 255)'&&g.hbg!==g.dbg&&g.order&&g.full, g); }
     ok('⑬見出しは「工事名入力」の形（「〜してください」と書かない）', (await p.evaluate(()=>document.querySelector('#nnWz .wzH').textContent))==='工事名入力', await p.evaluate(()=>document.querySelector('#nnWz .wzH').textContent));
     await tap('#nnWz [data-a="nx"]');
     ok('②工事名が空のまま「次へ」＝進まない', (await pg())==='name', await p.evaluate(()=>document.querySelector('#nnWz .wzErr').textContent));
