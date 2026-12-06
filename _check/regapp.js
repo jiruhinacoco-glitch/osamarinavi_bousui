@@ -49,6 +49,9 @@ let ng=0; const ok=(n,c,d)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+n+'  
   /* ⑪ §1820 題名の板と字はページ題名「現場記録帳」と同じ作り：板は明るい緑（#a2e8ae→#1c7c3e）で字の下半分（高さ24px以下）・字は灰色 #606261 のふち */
   const pl=await p.evaluate(()=>{ const h=document.querySelector('#modalbg .modal h3#modalTitle'), b=getComputedStyle(h,'::before'); return {bg:b.backgroundImage.slice(0,70), h:parseFloat(b.height), ts:getComputedStyle(h).textShadow.slice(0,40)}; });
   ok('⑪題名の板＝明るい緑で字の下半分・字は灰色のふち（現場記録帳と同じ）', /rgb\(162, 232, 174\)/.test(pl.bg)&&pl.h<=24&&pl.h>=14&&/rgb\(96, 98, 97\)/.test(pl.ts), pl);
+  /* ⑫ §1821 入力画面（スマホ）に Googleマップ／Google Earth のボタンを出さない */
+  const gm=await p.evaluate(()=>[...document.querySelectorAll('#modalbg .modal button')].filter(e=>/Google/.test(e.textContent)&&e.getBoundingClientRect().width>0).length);
+  ok('⑫Googleマップのボタンが出ていない', gm===0, gm);
   /* ⑥ §1816 下書きを復元しても「復元しました」の知らせは出ない（中身はちゃんと戻る） */
   await p.evaluate(()=>{ const e=document.getElementById('f_addr'); e.value='検査の住所1816'; e.dispatchEvent(new Event('input',{bubbles:true})); });
   await p.waitForTimeout(700);

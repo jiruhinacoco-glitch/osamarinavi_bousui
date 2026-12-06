@@ -26788,3 +26788,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   `common.css` の `.nnTtl::before` と同じ作り（明るい緑 `#a2e8ae→#1c7c3e`・字の下半分・skewX(-20deg)・濃い緑 `#1e6838` のふち＋右下の影 `#08341a`）へ。
   字のふちも同じ灰色 `#606261` 1.5px＋下に `#3e403f` 3px。§1819 の「見本の濃い緑の板」はここで取り消し。
 - 検査：`_check/regapp.js` ⑩⑪（直す前の版で★NG）。実機の iPhone では未確認。
+
+### 1821. 新規物件登録（スマホ）：Googleマップ／Google Earth のボタンを出さない（2026-12-06zzzm）
+- 本人「Googleマップのボタンも見本どおり消して」→ 入力画面の住所欄の下の2つのボタン（`.adrmap`）を**スマホの入力画面だけ**隠した（`nn-reg-mock-1819` の中）。
+  ボタンの仕組み（`nnMapOpen`）は残してあり、PC の入力画面では今までどおり出る。
+- 検査：`_check/regapp.js` ⑫（直す前の版で★NG）。実機の iPhone では未確認。
