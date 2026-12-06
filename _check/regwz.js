@@ -105,6 +105,16 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     const hasBtn=await q.locator('#nnWz [data-a="copy"]').count(); if(hasBtn) await q.locator('#nnWz [data-a="copy"]').tap(); await q.waitForTimeout(400);
     const pk=await q.evaluate(()=>{ const w=document.getElementById('nnSrPick'); return {on:!!w&&w.classList.contains('on'), n:w?w.querySelectorAll('[data-id]').length:0}; });
     ok('㉓最初の画面に「前の現場から引き継ぐ」があり、押すと現場の一覧が出る', hasBtn===1&&pk.on&&pk.n>5, {hasBtn,pk});
+    /* §1832 窓は左右の真ん中・窓の高さは中身に合わせる・ボタンは角丸・入力欄の外を指で引いても動かない */
+    { const g=await q.evaluate(()=>{ const M=document.querySelector('#modalbg .modal'), m=M.getBoundingClientRect(), bw=parseFloat(getComputedStyle(M).borderLeftWidth), w=document.querySelector('#nnWz .wzWin').getBoundingClientRect(), c=document.querySelector('#nnWz .wzCard').getBoundingClientRect(), f=document.querySelector('#nnWz .wzFt').getBoundingClientRect();
+        const rad=s=>parseFloat(getComputedStyle(document.querySelector(s)).borderTopLeftRadius);
+        const tm=t=>{ const e=new Event('touchmove',{bubbles:true,cancelable:true}); t.dispatchEvent(e); return e.defaultPrevented; };
+        return {L:+(w.left-m.left-bw).toFixed(1), R:+(m.right-bw-w.right).toFixed(1), gap:Math.round(c.top-w.bottom), tail:Math.round(m.bottom-f.bottom), vh:document.documentElement.clientHeight, mh:Math.round(m.height),
+          r:[rad('#nnWz .wzCp'),rad('#nnWz .wzFt .nx'),rad('#nnWz input.wzI')], fs:[parseFloat(getComputedStyle(document.querySelector('#nnWz .wzH')).fontSize), parseFloat(getComputedStyle(document.querySelector('#nnWz input.wzI')).fontSize)],
+          tm:[tm(document.querySelector('#nnWz .wzHd')), tm(document.querySelector('#nnWz .wzCard')), tm(document.querySelector('#nnWz input.wzI'))]}; });
+      ok('㉘窓は左右の真ん中（左右のすき間が同じ）・窓の高さは中身に合わせる（窓と下のカードの間が20px以下・画面いっぱいではない）', Math.abs(g.L-g.R)<=1&&g.gap>=0&&g.gap<=20&&g.tail<=8&&g.mh<g.vh-60, g);
+      ok('㉙ボタンは角丸（6px以上）・見出し16px以下・入力欄の字は16px（iPhoneが拡大しない大きさ）', g.r[0]>=6&&g.r[1]>=6&&g.r[2]>=4&&g.fs[0]<=16&&g.fs[1]===16, g);
+      ok('㉚入力欄の外（見出し・下のカード・欄の上）を指で引いても画面を動かさない', g.tm[0]&&g.tm[1]&&g.tm[2], g.tm); }
     { const g=await q.evaluate(()=>{ const w=document.getElementById('nnSrPick'), bx=w.querySelector('.bx'), hd=w.querySelector('.hd'), r=w.querySelector('.ls button'), c=getComputedStyle(bx), rc=getComputedStyle(r), rs=[...w.querySelectorAll('.ls button')].slice(0,6).map(x=>x.getBoundingClientRect());
         return {bw:c.borderTopWidth, bc:c.borderTopColor, rad:c.borderTopLeftRadius, line:getComputedStyle(hd).borderBottomWidth+' '+getComputedStyle(hd).borderBottomColor, rb:rc.borderTopColor, sh:rc.boxShadow, blur:/\dpx \dpx [1-9]/.test(rc.boxShadow), arrow:getComputedStyle(r,'::after').content,
           lap:rs.some((x,i)=>i&&x.top<rs[i-1].bottom+3), inW:rs.every(x=>x.left>=bx.getBoundingClientRect().left&&x.right<=bx.getBoundingClientRect().right)}; });
