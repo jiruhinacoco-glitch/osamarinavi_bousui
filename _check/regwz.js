@@ -54,7 +54,24 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     { const g=await p.evaluate(()=>({kz:!!document.querySelector('#nnWz [data-b="rfe"]'), tk:document.querySelectorAll('#nnWz [data-tk]').length})); await p.selectOption('#nnWz [data-b="rfe"]',{index:1}); await p.locator('#nnWz [data-tk]').nth(2).tap(); await p.waitForTimeout(150);
       const r=await p.evaluate(()=>({rfe:document.querySelector('#f_kouji select.rfe').value, tk:[...document.querySelectorAll('#f_kouji .rf .tkseg button')].findIndex(b=>b.classList.contains('on'))}));
       ok('⑰屋根の画面に既存防水と「扱い」があり、選ぶと本物の欄に入る', g.kz&&g.tk===3&&r.rfe!=='不明'&&r.tk===2, {g,r}); }
-    await p.fill('#nnWz [data-b="hira"]','600'); await p.fill('#nnWz [data-b="tachi"]','80'); await pad(); await keep(); await tap('#nnWz [data-a="nx"]');
+    /* §1829 屋根の部位：外周（元の「屋根内周」）・足した部位が、元のフォーム（PCと同じ欄）と行き来する */
+    { const lab=()=>p.evaluate(()=>[...document.querySelectorAll('#nnWz .wz3 > div')].map(d=>d.querySelector('.wzL').childNodes[0].textContent.trim()+'|'+d.querySelector('.wzNum b').textContent+'|'+d.querySelector('input').value).join(','));
+      const real=()=>p.evaluate(()=>[...document.querySelectorAll('#f_kouji .rf .arrows .arr')].map(a=>a.dataset.k+'='+a.querySelector('input').value).join(','));
+      const l0=await lab();
+      await p.fill('#nnWz [data-ar="0"]','600'); await p.fill('#nnWz [data-ar="1"]','80'); await p.fill('#nnWz [data-ar="2"]','120'); await pad();
+      const r1=await real();
+      ok('⑲平場・立上りに加えて「外周」(m)の欄があり、入れると元の屋根内周の欄に入る', /^平場\|㎡\|,立上り\|㎡\|,外周\|m\|$/.test(l0)&&r1==='平場=600,立上り=80,屋根内周=120', {l0,r1});
+      await p.selectOption('#nnWz select.wzAdd','天端'); await p.waitForTimeout(200); await p.fill('#nnWz [data-ar="3"]','15'); await pad();
+      const r2=await real();
+      /* 元のフォーム側（PCと同じ操作）で役物周りを足す → 1項目ずつの画面を描き直すと出ている */
+      await p.evaluate(()=>{ const so=window.nnSelOpen; window.nnSelOpen=null; try{ document.querySelector('#f_kouji .rf .aradd').click(); }finally{ window.nnSelOpen=so; } const pk=document.querySelector('#f_kouji > select'); pk.value='役物周り'; pk.dispatchEvent(new Event('change',{bubbles:true})); const i=[...document.querySelectorAll('#f_kouji .rf .arrows .arr')].filter(a=>a.dataset.k==='役物周り')[0].querySelector('input'); i.value='4'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); if(document.activeElement) document.activeElement.blur(); nnWz.go(nnWz.cur()); });
+      await p.waitForTimeout(250); await pad(); const l3=await lab();
+      const left=await p.evaluate(()=>[...document.querySelectorAll('#nnWz select.wzAdd option')].map(o=>o.value).filter(Boolean).join(','));
+      ok('⑳「＋部位を追加」で天端を足せて元の欄に入る・元のフォームで足した役物周りもこの画面に出る・足した物は一覧から消える', r2==='平場=600,立上り=80,屋根内周=120,天端=15'&&/天端\|㎡\|15,役物周り\|か所\|4$/.test(l3)&&!/天端|役物周り/.test(left)&&/タテドレン/.test(left), {r2,l3,left});
+      await p.selectOption('#nnWz select.wzAdd','笠木'); await p.waitForTimeout(200); const nx=await p.locator('#nnWz .wzX').count(); await p.locator('#nnWz .wzX').last().tap(); await p.waitForTimeout(200);
+      const r4=await real(), fx=await p.evaluate(()=>{ const w=document.querySelector('#nnWz .wz3'), r=w.getBoundingClientRect(); return [...w.querySelectorAll('input')].every(i=>{ const q=i.getBoundingClientRect(); return q.width>=40&&q.left>=r.left-1&&q.right<=r.right+1; }); });
+      ok('㉑足した部位だけ ✕ で消せる（平場・立上り・外周には ✕ が無い）・欄が枠からはみ出さない', nx===3&&r4==='平場=600,立上り=80,屋根内周=120,天端=15,役物周り=4'&&fx, {nx,r4,fx}); }
+    await pad(); await keep(); await tap('#nnWz [data-a="nx"]');
     await pad(); await p.fill('#nnWz [data-b="amt"]','5000000'); await pad(); await keep(); await tap('#nnWz [data-a="nx"]');
     const rows=await p.evaluate(()=>[...document.querySelectorAll('#nnWz .wzWin.fin .wzRow')].map(r=>r.textContent).join(' / '));
     const bad=fits.filter(f=>f.ft>f.vh+1||f.gap<0||f.over>1);
@@ -65,6 +82,8 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     ok('⑫登録できたら黄色い帯「登録しました」が流れ、1.5秒後には消えている', band==='登録しました'&&(await p.waitForFunction(()=>!document.getElementById('nnWzDone'),null,{timeout:2500}).then(()=>true).catch(()=>false)), band);
     const sv=await p.evaluate(nm=>{ const q=props.filter(x=>x.name===nm)[0]; return {n:props.length, open:document.getElementById('modalbg').classList.contains('open'), p:q?{addr:q.addr, st:q.status||q.st, amt:q.amt||q.amount||q.ukeoi, js:JSON.stringify(q).slice(0,0)}:null, all:q?JSON.stringify(q):''}; },NAME);
     ok('④「登録する」＝1件増え、入れた工事名・住所・請負額・面積・契約日で保存されている', sv.n===n0+1&&!sv.open&&!!sv.p&&/札幌市西区検査1条2丁目/.test(sv.all)&&/5000000/.test(sv.all)&&/600/.test(sv.all)&&/2026-12-06|2026\/12\/06/.test(sv.all), {n0, n:sv.n, open:sv.open, p:sv.p});
+    { const it=await p.evaluate(nm=>{ const q=props.filter(x=>x.name===nm)[0]; const m=JSON.stringify(q).match(/\{"k":"(屋根内周|天端|役物周り)","q":\d+/g); return m?m.join(' '):''; },NAME);
+      ok('㉒保存した物件に、外周(屋根内周)120・天端15・役物周り4 が入っている', /屋根内周","q":120/.test(it)&&/天端","q":15/.test(it)&&/役物周り","q":4/.test(it), it); }
     await p.evaluate(()=>openModal()); await p.waitForTimeout(500); await p.fill('#nnWz [data-b="name"]','検査1822B'); await p.evaluate(()=>nnWz.go(99)); await tap('#nnWz [data-a="more"]');
     ok('⑤「細かく入れる」＝一覧式へ切り替わり、入れた工事名はそのまま', !(await vis('#nnWz'))&&(await vis('#f_name'))&&(await p.evaluate(()=>f_name.value))==='検査1822B', await p.evaluate(()=>f_name.value));
     await p.evaluate(()=>{ f_name.value=''; closeModal(); });
