@@ -29,6 +29,12 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     await tap('#nnWz [data-a="nx"]');
     ok('②工事名が空のまま「次へ」＝進まない', (await pg())==='name', await p.evaluate(()=>document.querySelector('#nnWz .wzErr').textContent));
     await keep(); await p.fill('#nnWz [data-b="name"]',NAME); await tap('#nnWz [data-a="nx"]');
+    { const g=await p.evaluate(()=>{ const w=document.getElementById('nnWz'), r=w.querySelector('.wzRow.now'); return {dec:w.getAttribute('data-dec'), shine:getComputedStyle(w,'::after').animationName, stamp:r?getComputedStyle(r,'::after').content:''}; });
+      ok('⑩決定した瞬間：光が横切る印が付き、入った行にチェックの印が出る', g.dec==='1'&&g.shine==='nnWzShine'&&/✓/.test(g.stamp), g);
+      await p.locator('#nnWz [data-a="pv"]').tap(); await p.waitForTimeout(120);
+      const d2=await p.evaluate(()=>document.getElementById('nnWz').getAttribute('data-dec'));
+      await p.locator('#nnWz [data-a="nx"]').tap(); await p.waitForTimeout(120);
+      ok('⑪「戻る」では決定の演出を出さない', d2===null, d2); }
     { const g=await p.evaluate(()=>{ const w=document.querySelector('#nnWz .wzWin'), c=getComputedStyle(w), h=getComputedStyle(document.querySelector('#nnWz .wzH')); return {bw:c.borderTopWidth, bc:c.borderTopColor, anim:document.getElementById('nnWz').getAttribute('data-anim'), ts:h.textShadow.length>20}; });
       ok('⑧窓は太い白ふち（3px）・見出しはふち取り・項目が変わると「すべり込み」の印が付く', g.bw==='3px'&&g.bc==='rgb(255, 255, 255)'&&g.anim==='1'&&g.ts, g); }
     await keep(); await p.fill('#nnWz [data-b="addr"]','札幌市西区検査1条2丁目'); await tap('#nnWz [data-a="nx"]');
@@ -44,6 +50,8 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     ok('③8項目を順に入れると確認の画面に値が並ぶ・どの画面も1画面に収まる', (await pg())==='fin'&&rows.includes(NAME)&&/契約済/.test(rows)&&/600/.test(rows)&&/5,000,000/.test(rows)&&fits.length>=8&&bad.length===0, {rows:rows.slice(0,150), n:fits.length, bad});
     /* ⑤ 細かく入れる → 一覧式（値はそのまま）→ もう一度ひらき直さず、そのまま保存はしない。ここでは見るだけにして1項目ずつへ戻す手段が無いので、別に開いて確かめる */
     await tap('#nnWz [data-a="save"]'); await p.waitForFunction(()=>!document.getElementById('modalbg').classList.contains('open'),null,{timeout:4000}).catch(()=>{});
+    const band=await p.waitForFunction(()=>{ const o=document.getElementById('nnWzDone'); if(!o) return false; const r=o.firstChild.getBoundingClientRect(); return (r.left<40&&r.right>350)?o.textContent:false; },null,{timeout:2500}).then(h=>h.jsonValue()).catch(()=>'');   /* 帯が実際に画面の幅いっぱいに見えていること */
+    ok('⑫登録できたら黄色い帯「登録しました」が流れ、1.5秒後には消えている', band==='登録しました'&&(await p.waitForFunction(()=>!document.getElementById('nnWzDone'),null,{timeout:2500}).then(()=>true).catch(()=>false)), band);
     const sv=await p.evaluate(nm=>{ const q=props.filter(x=>x.name===nm)[0]; return {n:props.length, open:document.getElementById('modalbg').classList.contains('open'), p:q?{addr:q.addr, st:q.status||q.st, amt:q.amt||q.amount||q.ukeoi, js:JSON.stringify(q).slice(0,0)}:null, all:q?JSON.stringify(q):''}; },NAME);
     ok('④「登録する」＝1件増え、入れた工事名・住所・請負額・面積・契約日で保存されている', sv.n===n0+1&&!sv.open&&!!sv.p&&/札幌市西区検査1条2丁目/.test(sv.all)&&/5000000/.test(sv.all)&&/600/.test(sv.all)&&/2026-12-06|2026\/12\/06/.test(sv.all), {n0, n:sv.n, open:sv.open, p:sv.p});
     await p.evaluate(()=>openModal()); await p.waitForTimeout(500); await p.fill('#nnWz [data-b="name"]','検査1822B'); await p.evaluate(()=>nnWz.go(99)); await tap('#nnWz [data-a="more"]');
