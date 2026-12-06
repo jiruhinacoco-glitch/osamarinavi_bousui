@@ -62,10 +62,48 @@ css.textContent=
 +'#nnSelPop .gx .gb i{font-style:normal; display:inline-block; margin-left:4px; padding:0 4px; min-width:1.1em; text-align:center; font-size:.92em; line-height:1.3; color:#fff; background:#17603a; border-radius:8px;}'
 +'#nnSelPop .gx .gb.on i{background:#7a3c00;}'
 +'#nnSelPop .gx .gn{margin-left:auto; flex:none; color:#fff; font-size:calc(9.5px * var(--nnsaf,1)); font-weight:800; white-space:nowrap; padding-left:4px;}'
+/* ★2026-12-06 §1844 回す一覧（スマホ・画面に入りきらない長い一覧）：指ではじくとスロットのように上下に回り、まん中の行（.sl）で止まる。下の「決定」か、行を押して決める */
++'#nnSelPop.wh{overflow-y:hidden;}'
++'#nnSelPop.wh .ws{pointer-events:none;}'
++'#nnSelPop.wh .o{transition:opacity .12s;}'
++'#nnSelPop.wh .o:not(.sl){opacity:.62;}'
++'#nnSelPop.wh .o.on:not(.sl){background:#fff7c7;}'
++'#nnSelPop.wh .o.sl:not(.on){font-weight:inherit;}'
++'#nnSelPop.wh .o.sl{opacity:1; background:#ffe46b; box-shadow:inset 0 0 0 2px #1c6b3c, inset 0 0 0 4px #fff27a; text-shadow:.45px 0 0 currentColor, -.45px 0 0 currentColor; color:#0b2a16;}'   /* 太字にすると行が折り返して高さが変わる（覚えた行の位置がずれる）ので、影で太く見せる */
++'#nnSelPop .wk{position:sticky; bottom:0; z-index:2; display:flex; align-items:center; gap:6px; width:0; min-width:100%; box-sizing:border-box; padding:5px 6px; background:#0e3a22; border-top:1px solid #071a0e; color:#fff;}'
++'#nnSelPop .wk .wn{flex:1 1 auto; min-width:0; font-size:calc(10px * var(--nnsaf,1)); font-weight:800; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}'
++'#nnSelPop .wk .wb{flex:none; padding:5px 18px; font-size:calc(13px * var(--nnsaf,1)); line-height:1.2; font-weight:900; color:#fff; background:linear-gradient(180deg,#ff8a7a 0%,#ee3b2b 50%,#c41e10 100%); border:1.5px solid #071a0e; border-radius:6px; box-shadow:0 2px 0 #071a0e; cursor:pointer; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;}'
 +'select.nnsel-open{outline:2px solid #1c6b3c; outline-offset:1px;}';
 (document.head||document.documentElement).appendChild(css);
 
 var pop=null, cur=null, openedAt=0;
+/* ---- §1844 回す一覧 ----
+   wh＝{rows:[{o,c}] 行と行の中心（一覧の中身の座標・倍率をかける前）, top:上に張り付く段の高さ, av:行が見える高さ, v:速さ(px/ms), raf}
+   まん中の線＝ scrollTop + top + av/2。そこにいちばん近い行に印（.sl）。同じ近さなら上の行（並び順で決まり、ゆれない） */
+var wh=null;
+function whMid(){ return pop.scrollTop+wh.top+wh.av/2; }
+function whNear(){ var m=whMid(), b=null, bd=1e9; for(var i=0;i<wh.rows.length;i++){ var d=Math.abs(wh.rows[i].c-m); if(d<bd-0.01){ bd=d; b=wh.rows[i]; } else if(wh.rows[i].c>m) break; } return b; }
+function whMark(){ if(!wh) return; var n=whNear(), p0=pop.querySelector('.o.sl'); if(n&&p0!==n.o){ if(p0) p0.classList.remove('sl'); n.o.classList.add('sl'); } }
+function whStop(){ if(wh&&wh.raf){ cancelAnimationFrame(wh.raf); wh.raf=0; } }
+function whTo(y,ms){ whStop(); var a=pop.scrollTop, t0=0; y=Math.max(0,Math.min(pop.scrollHeight-pop.clientHeight,y));
+  if(!ms||Math.abs(y-a)<0.5){ pop.scrollTop=y; whMark(); return; }
+  wh.raf=requestAnimationFrame(function st(t){ if(!wh) return; if(!t0) t0=t; var k=Math.min(1,(t-t0)/ms); k=1-Math.pow(1-k,3); pop.scrollTop=a+(y-a)*k; whMark(); wh.raf=k<1?requestAnimationFrame(st):0; }); }
+function whSnap(ms){ var n=whNear(); if(n) whTo(n.c-wh.top-wh.av/2,ms); }
+function whSpin(v){ whStop(); var last=0;   /* 指を離したあと：速さがだんだん落ちて、止まったらいちばん近い行へ吸い付く */
+  wh.raf=requestAnimationFrame(function st(t){ if(!wh) return; if(!last){ last=t; wh.raf=requestAnimationFrame(st); return; }
+    var dt=Math.min(40,t-last), b=pop.scrollTop; last=t; pop.scrollTop=b+v*dt; v*=Math.pow(0.95,dt/16); whMark();
+    if(Math.abs(v)<0.06||pop.scrollTop===b){ wh.raf=0; whSnap(160); return; } wh.raf=requestAnimationFrame(st); }); }
+function whSetup(p){ wh=null; p.classList.remove('wh');
+  if(document.documentElement.getAttribute('data-nnphone')!=='1'||p.classList.contains('c2')||p.scrollHeight<=p.clientHeight+1) return;
+  var gx=p.querySelector('.gx'), g0=p.querySelector('.g');
+  var bar=document.createElement('div'); bar.className='wk'; bar.innerHTML='<span class="wn">上下にはじいて回す → まん中の行で</span><b class="wb">決定</b>'; p.appendChild(bar);
+  p.classList.add('wh');
+  var top=(gx?gx.offsetHeight:0)+(g0?g0.offsetHeight:0), av=Math.max(40,p.clientHeight-top-bar.offsetHeight);
+  var s1=document.createElement('div'), s2=document.createElement('div'); s1.className=s2.className='ws'; s1.style.height=s2.style.height=Math.round(av/2)+'px';
+  var first=gx?gx.nextSibling:p.firstChild; p.insertBefore(s1,first); p.insertBefore(s2,bar);
+  wh={rows:[].map.call(p.querySelectorAll('.o:not(.dis)'),function(o){ return {o:o,c:o.offsetTop+o.offsetHeight/2}; }), top:top, av:av, raf:0};
+  if(!wh.rows.length){ wh=null; p.classList.remove('wh'); return; }
+  var on=p.querySelector('.o.on:not(.dis)'), r0=on?wh.rows.filter(function(r){ return r.o===on; })[0]:wh.rows[0]; whTo(r0.c-top-av/2,0); }
 function ensurePop(){
   if(pop&&pop.isConnected) return pop;
   pop=document.createElement('div'); pop.id='nnSelPop'; pop.setAttribute('role','listbox');
@@ -75,8 +113,9 @@ function ensurePop(){
   pop.addEventListener('click',function(e){
     /* ★2026-12-06 §1839 種類の名前のボタン（一覧の上）を押したら、その種類の先頭へ飛ぶ */
     var gb=e.target.closest('.gb'); if(gb){ var gx=pop.querySelector('.gx'), g=pop.querySelector('.g[data-g="'+gb.getAttribute('data-g')+'"]'), f1=g&&g.nextElementSibling;
+      if(f1&&wh){ whTo(f1.offsetTop+f1.offsetHeight/2-wh.top-wh.av/2,180); [].forEach.call(pop.querySelectorAll('.gb'),function(x){ x.classList.toggle('on',x===gb); }); return; }
       if(f1){ pop.scrollTop=Math.max(0,f1.offsetTop-(gx?gx.offsetHeight:0)-g.offsetHeight); [].forEach.call(pop.querySelectorAll('.gb'),function(x){ x.classList.toggle('on',x===gb); }); } return; }
-    var o=e.target.closest('.o'); if(!o||o.classList.contains('dis')||!cur) return;
+    var o=e.target.closest('.wb')?pop.querySelector('.o.sl'):e.target.closest('.o'); if(!o||o.classList.contains('dis')||!cur) return;
     var sel=cur, i=+o.getAttribute('data-i');
     /* 標準と同じ順番：値を変える → input・change → （そのあと）焦点が外れる */
     if(sel.selectedIndex!==i){ sel.selectedIndex=i;
@@ -103,20 +142,35 @@ function ensurePop(){
     sl.v=v; }
   function slEnd(){ slStop(); sl=null; if(pop){ pop.classList.remove('sliding'); slMark(null); } }
   pop.addEventListener('touchstart',function(e){
+    if(wh){ var spun=!!wh.raf; whStop(); sl=null; var t0=e.touches[0];
+      wh.d=(e.touches.length===1)?{y:t0.clientY,s:pop.scrollTop,moved:false,spun:spun,z:(pop.getBoundingClientRect().height/pop.offsetHeight)||1,h:[{t:e.timeStamp,y:t0.clientY}]}:null; return; }
     slStop(); sl=(e.touches.length===1)?{x:e.touches[0].clientX,y:e.touches[0].clientY,cx:e.touches[0].clientX,cy:e.touches[0].clientY,moved:false,v:0}:null;
   },{passive:true});
   pop.addEventListener('touchmove',function(e){
+    if(wh){ var d=wh.d, tt=e.touches[0]; if(!d||!tt) return;
+      if(!d.moved&&Math.abs(tt.clientY-d.y)>6) d.moved=true; if(!d.moved) return; if(e.cancelable) e.preventDefault();
+      pop.scrollTop=d.s-(tt.clientY-d.y)/d.z; whMark(); d.h.push({t:e.timeStamp,y:tt.clientY}); if(d.h.length>6) d.h.shift(); return; }
     if(!sl||!e.touches[0]) return; var t=e.touches[0]; sl.cx=t.clientX; sl.cy=t.clientY;
     if(!sl.moved&&Math.hypot(t.clientX-sl.x,t.clientY-sl.y)>6){ sl.moved=true; pop.classList.add('sliding'); }
     if(!sl.moved) return; if(e.cancelable) e.preventDefault();
     var r=pop.getBoundingClientRect(); slAt(t.clientX,Math.max(r.top+2,Math.min(r.bottom-2,t.clientY))); slEdge();
   },{passive:false});
   pop.addEventListener('touchend',function(e){
+    if(wh){ var d=wh.d; wh.d=null; if(!d) return;
+      if(!d.moved){ if(d.spun){ if(e.cancelable) e.preventDefault(); whSnap(160); } return; }   /* 回っている最中に押した＝止めるだけ（選ばない） */
+      if(e.cancelable) e.preventDefault();
+      /* 離す直前の動きから速さを出す。指が止まってから離したら回さない */
+      /* ★「離す前100msの知らせが2つ以上」だけで見ると、知らせがまばらな端末（1つしか入らない）で速さ0＝回らなかった。
+         → 最後の知らせ L が離す80ms以内にあれば「指は動いていた」。L から100ms以内でいちばん古い知らせ（無ければ1つ前・200ms以内）との差で速さを出す */
+      var H=d.h, L=H[H.length-1], F0=null, v=0, hi;
+      if(H.length>=2&&e.timeStamp-L.t<=80){ for(hi=0;hi<H.length-1;hi++){ if(L.t-H[hi].t<=100){ F0=H[hi]; break; } } if(!F0&&L.t-H[H.length-2].t<=200) F0=H[H.length-2];
+        if(F0&&L.t>F0.t) v=-(L.y-F0.y)/d.z/(L.t-F0.t); }
+      v=Math.max(-4,Math.min(4,v)); if(Math.abs(v)<0.15) whSnap(160); else whSpin(v); return; }
     slStop(); if(!sl||!sl.moved){ sl=null; return; }
     var o=pop.querySelector('.o.sl'); if(e.cancelable) e.preventDefault();   /* あとから来る「押した」扱いを止める（二重に選ばない） */
     slEnd(); if(o) o.click();
   },{passive:false});
-  pop.addEventListener('touchcancel',slEnd,{passive:true});
+  pop.addEventListener('touchcancel',function(){ if(wh){ wh.d=null; whSnap(160); return; } slEnd(); },{passive:true});
   return pop;
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -124,7 +178,7 @@ function target(sel){
   return sel && sel.tagName==='SELECT' && !sel.multiple && !(sel.size>1) && !sel.hasAttribute('data-nn-native');
 }
 function close(){
-  if(pop){ pop.classList.remove('open'); pop.innerHTML=''; }
+  whStop(); wh=null; if(pop){ pop.classList.remove('open'); pop.classList.remove('wh'); pop.innerHTML=''; }
   var c=cur; cur=null;
   if(c){ c.classList.remove('nnsel-open');
     /* 指の端末で focus() の代わりに一覧を出した欄は、閉じたときに「焦点が外れた」ことを知らせる */
@@ -133,7 +187,7 @@ function close(){
 function open(sel, anchor, force){
   if(cur===sel){ if(!force) close(); return; }
   close(); if(sel.disabled) return;
-  var p=ensurePop(); cur=sel; openedAt=Date.now(); sel.classList.add('nnsel-open');
+  var p=ensurePop(); p.classList.remove('wh'); cur=sel; openedAt=Date.now(); sel.classList.add('nnsel-open');
   var idx=sel.selectedIndex, h='';
   /* data-tag（色）がある選択肢は、画面のタグと同じ見た目（色の枠）で出す（ステータスなど） */
   function row(o){ var c=o.getAttribute('data-tag'), im=o.getAttribute('data-img'); var t=c?'<span class="tg" style="--tg:'+esc(c)+'">'+esc(o.textContent)+'</span>':esc(o.textContent);
@@ -172,6 +226,7 @@ function open(sel, anchor, force){
   else{ p.style.top=''; p.style.bottom=(H-T+3)+'px'; p.style.maxHeight=Math.max(120,above)+'px'; }
   var gx0=p.querySelector('.gx'); if(gx0) p.style.setProperty('--gxh',gx0.offsetHeight+'px');
   var on=p.querySelector('.o.on'); if(on) p.scrollTop=Math.max(0,on.offsetTop-p.clientHeight/2+on.offsetHeight/2);
+  whSetup(p);
 }
 window.nnSelOpen=open; window.nnSelClose=close;
 
