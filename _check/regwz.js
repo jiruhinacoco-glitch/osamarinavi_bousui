@@ -29,8 +29,11 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     await tap('#nnWz [data-a="nx"]');
     ok('②工事名が空のまま「次へ」＝進まない', (await pg())==='name', await p.evaluate(()=>document.querySelector('#nnWz .wzErr').textContent));
     await keep(); await p.fill('#nnWz [data-b="name"]',NAME); await tap('#nnWz [data-a="nx"]');
+    { const g=await p.evaluate(()=>{ const w=document.querySelector('#nnWz .wzWin'), c=getComputedStyle(w), h=getComputedStyle(document.querySelector('#nnWz .wzH')); return {bw:c.borderTopWidth, bc:c.borderTopColor, anim:document.getElementById('nnWz').getAttribute('data-anim'), ts:h.textShadow.length>20}; });
+      ok('⑧窓は太い白ふち（3px）・見出しはふち取り・項目が変わると「すべり込み」の印が付く', g.bw==='3px'&&g.bc==='rgb(255, 255, 255)'&&g.anim==='1'&&g.ts, g); }
     await keep(); await p.fill('#nnWz [data-b="addr"]','札幌市西区検査1条2丁目'); await tap('#nnWz [data-a="nx"]');
-    await tap('#nnWz [data-c="st"][data-v="契約済"]'); await p.fill('#nnWz [data-b="kb"]','2026-12-06'); await keep(); await tap('#nnWz [data-a="nx"]');
+    await tap('#nnWz [data-c="st"][data-v="契約済"]'); await p.fill('#nnWz [data-b="kb"]','2026-12-06'); await keep(); { const g=await p.evaluate(()=>{ const o=document.querySelector('#nnWz .wzCh button.on'); return {cur:getComputedStyle(o,'::before').content, sh:getComputedStyle(o).boxShadow.includes('4px'), anim:document.getElementById('nnWz').getAttribute('data-anim')}; });
+      ok('⑨選んだボタンに赤いカーソル（▶）と厚み・同じ項目の描き直しではすべり込まない', /▶/.test(g.cur)&&g.sh&&g.anim==='0', g); } await tap('#nnWz [data-a="nx"]');
     await keep(); await tap('#nnWz [data-k="1"]');
     await keep(); await tap('#nnWz [data-a="nx"]');
     await keep(); await tap('#nnWz [data-a="nx"]');
