@@ -32,6 +32,9 @@ let ng=0; const ok=(n,c,d)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+n+'  
   const inp=await p.evaluate(()=>{ const m=document.querySelector('#modalbg .modal'), C=e=>getComputedStyle(e); const L=[...m.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select')].filter(e=>e.getBoundingClientRect().width>0);
     return {n:L.length, maxH:Math.max(...L.map(e=>Math.round(e.getBoundingClientRect().height))), maxB:Math.max(...L.map(e=>parseFloat(C(e).borderTopWidth))), minF:Math.min(...L.map(e=>parseFloat(C(e).fontSize))), modalB:parseFloat(C(m).borderTopWidth)}; });
   ok('⑤入力欄：高さ26px以下・ふち1px・字16px以上／窓のふち1px', inp.n>=5&&inp.maxH<=26&&inp.maxB<=1&&inp.minF>=16&&inp.modalB<=1, inp);
+  /* ⑦ §1817 窓の地は見本の緑の濃淡（上 #009e41 → 下 #12492a）・地に乗る項目名は明るい */
+  const bgc=await p.evaluate(()=>{ const m=document.querySelector('#modalbg .modal'), c=getComputedStyle(m), l=document.querySelector('#modalbg .modal label[for="f_addr"]')||[...m.querySelectorAll('label')].find(e=>e.getBoundingClientRect().width>0); const q=/(\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(l).color); return {bi:c.backgroundImage, lum:q?(0.299*q[1]+0.587*q[2]+0.114*q[3])/255:0}; });
+  ok('⑦窓の地が緑の濃淡（#009e41→#12492a）・項目名の字は明るい（0.8以上）', /linear-gradient/.test(bgc.bi)&&/rgb\(0, 158, 65\)/.test(bgc.bi)&&/rgb\(18, 73, 42\)/.test(bgc.bi)&&bgc.lum>=0.8, {lum:bgc.lum, bi:bgc.bi.slice(0,60)});
   /* ⑥ §1816 下書きを復元しても「復元しました」の知らせは出ない（中身はちゃんと戻る） */
   await p.evaluate(()=>{ const e=document.getElementById('f_addr'); e.value='検査の住所1816'; e.dispatchEvent(new Event('input',{bubbles:true})); });
   await p.waitForTimeout(700);

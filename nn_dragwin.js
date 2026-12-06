@@ -69,6 +69,9 @@
     return true;
   }
   function gripFor(box){
+    /* ★2026-12-06 §1817 本人「ほかの窓の『つかんで移動』も全部なくして」：つまみはもう出さない。
+       窓の地（ボタン・入力欄でない所）をつかめば今までどおり動く。暗いところでうしろを動かす仕組みもそのまま。 */
+    return null;
     if(!box || box.getAttribute('data-nngrip')!=null) return null;
     if(box.__nnGrip && box.__nnGrip.isConnected) { placeGrip(box.__nnGrip); return box.__nnGrip; }
     var v=box.parentElement; if(!v) return null;
