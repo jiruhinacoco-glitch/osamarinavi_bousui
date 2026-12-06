@@ -95,4 +95,24 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
   await q.evaluate(()=>openModal()); await q.waitForTimeout(500);
   const pc=await q.evaluate(()=>{ const w=document.getElementById('nnWz'), f=document.getElementById('f_name'); return {wz:!!(w&&w.getBoundingClientRect().width>0), form:f.getBoundingClientRect().width>0}; });
   ok('⑦PC の新規は今までどおり（1項目ずつの画面は出ない）', !pc.wz&&pc.form, pc);
+  /* §1830 前の現場から引き継ぐ：最初の画面のボタン → 一覧 → 選ぶと、商流・工法・構造が入り、工事名は残り、面積は空 */
+  try{ const q=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); q.on('dialog',d=>d.accept());
+    await q.goto('http://localhost:8899/'+F+'?view=list'); await q.waitForFunction(()=>typeof openModal==='function'&&document.documentElement.getAttribute('data-nnphone')==='1'); await q.waitForTimeout(1200);
+    await q.evaluate(()=>{ try{ Object.keys(localStorage).filter(k=>/draft/i.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(_){} openModal(); }); await q.waitForTimeout(500);
+    const wz=await q.evaluate(()=>document.querySelector('#modalbg .modal').classList.contains('nnwz'));
+    if(!wz){ ok('㉓〜㉕（1項目ずつの画面が出ない）',false); } else {
+    await q.fill('#nnWz [data-b="name"]','検査1830引き継ぎ');
+    const hasBtn=await q.locator('#nnWz [data-a="copy"]').count(); if(hasBtn) await q.locator('#nnWz [data-a="copy"]').tap(); await q.waitForTimeout(400);
+    const pk=await q.evaluate(()=>{ const w=document.getElementById('nnSrPick'); return {on:!!w&&w.classList.contains('on'), n:w?w.querySelectorAll('[data-id]').length:0}; });
+    ok('㉓最初の画面に「前の現場から引き継ぐ」があり、押すと現場の一覧が出る', hasBtn===1&&pk.on&&pk.n>5, {hasBtn,pk});
+    const src=await q.evaluate(()=>{ const it=[...document.querySelectorAll('#nnSrPick [data-id]')].filter(x=>/S-M1/.test(x.textContent))[0]; const p=props.find(x=>x.id===+it.dataset.id); it.setAttribute('data-pick1830','1'); return {name:p.name, moto:p.moto, kouhou:p.kouhou}; });
+    await q.locator('#nnSrPick [data-pick1830]').tap(); await q.waitForTimeout(600);
+    const a=await q.evaluate(()=>({wz:document.querySelector('#modalbg .modal').classList.contains('nnwz'), cur:nnWz.cur(), name:(document.querySelector('#nnWz [data-b="name"]')||{}).value, ok:(document.querySelector('#nnWz .wzCpOk')||{}).textContent||'',
+      ko:(()=>{ const e=document.querySelector('#f_kouji select.rfk'); return e.options[e.selectedIndex].textContent; })(), moto:document.querySelector('#nnSrBand .nms .nmr.opt input').value, q:[...document.querySelectorAll('#f_kouji .rf .arrows .arr input')].map(i=>+i.value||0).reduce((x,y)=>x+y,0)}));
+    ok('㉔選ぶと：1項目ずつの画面のまま最初の項目・工事名は残る・どの現場から引き継いだかが出る', a.wz&&a.cur===0&&a.name==='検査1830引き継ぎ'&&a.ok.includes(src.name), a);
+    ok('㉕選んだ現場の工法・元請が元の欄に入り、面積は空（＝数字は写さない）', a.ko.includes('S-M1')&&!!a.moto&&src.moto.replace(/（株）|\(株\)|株式会社/g,'').includes(a.moto.replace(/（株）|\(株\)|株式会社/g,'').trim().slice(0,4))&&a.q===0, {ko:a.ko, moto:a.moto, src});
+    await q.evaluate(()=>nnWz.go(99)); await q.waitForTimeout(300);
+    const fin=await q.evaluate(()=>[...document.querySelectorAll('#nnWz .wzWin.fin .wzRow')].map(r=>r.textContent).join(' / '));
+    ok('㉖確認の画面の屋根の行に、引き継いだ工法の記号が出る（面積は未入力）', /S-M1（面積は未入力）/.test(fin), fin.slice(0,200)); }
+    await q.close(); }catch(e){ ok('㉓〜㉖ 途中で止まった', false, String(e.message||e).slice(0,160)); }
   await b.close(); console.log(ng?('★NG '+ng+' 件'):'全部 ○'); process.exit(ng?1:0); })();
