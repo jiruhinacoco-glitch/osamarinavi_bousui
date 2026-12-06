@@ -6,7 +6,7 @@ let ng=0; const ok=(c,t)=>{ console.log((c?'○ ':'★NG ')+t); if(!c) ng++; };
 (async()=>{ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
   const open=async(vp,notch,pc)=>{ const p=await b.newPage(pc?{viewport:vp}:{viewport:vp,isMobile:true,hasTouch:true}); p.on('dialog',d=>d.accept().catch(()=>{})); await p.goto('http://localhost:8899/'+F); await p.waitForFunction(()=>typeof openModal==='function'&&document.querySelector('#dashboard .nn-dnav button')); await p.waitForTimeout(600);
     if(notch) await p.evaluate(()=>{ const h=document.documentElement; h.style.setProperty('--nnsal','59px'); h.setAttribute('data-nnnotch','l'); });
-    await p.evaluate(()=>openModal()); await p.waitForFunction(()=>{ const m=document.querySelector('#modalbg .modal'); return m&&m.getBoundingClientRect().height>200; }); await p.waitForTimeout(500); return p; };
+    await p.evaluate(()=>{ openModal(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の検査なので切り替える */ }); await p.waitForFunction(()=>{ const m=document.querySelector('#modalbg .modal'); return m&&m.getBoundingClientRect().height>200; }); await p.waitForTimeout(500); return p; };
   const meas=p=>p.evaluate(()=>{ const m=document.querySelector('#modalbg .modal'), R=e=>e.getBoundingClientRect(), V=e=>!!e&&R(e).width>0, r=R(m), h=R(m.querySelector('h3')), c=R(m.querySelector('.mclose')), bt=R(m.querySelector('.btns')), bar=document.getElementById('nnStepBar');
     const bs=[...m.querySelectorAll('.btns button')].map(R);
     return {W:document.documentElement.clientWidth,H:document.documentElement.clientHeight,l:r.left,rt:r.right,t:r.top,bm:r.bottom,sh:m.scrollHeight,ch:m.clientHeight,sw:m.scrollWidth,cw:m.clientWidth,hh:h.height,
@@ -46,7 +46,7 @@ let ng=0; const ok=(c,t)=>{ console.log((c?'○ ':'★NG ')+t); if(!c) ng++; };
     await tap(p,'#modalbg .btns .ok'); await p.waitForTimeout(900);
     const saved=await p.evaluate(nm=>({closed:!document.getElementById('modalbg').classList.contains('open'), inData:JSON.stringify(Object.keys(localStorage).map(k=>localStorage.getItem(k))).includes(nm)||document.body.textContent.includes(nm)}),NAME);
     ok(jumped && saved.closed && saved.inData,'⑭'+nm+'：通し（①で工事名 → 帯で③へ → 保存）で登録できる（窓が閉じる '+saved.closed+'・データに入る '+saved.inData+'）');
-    await p.evaluate(()=>openModal()); await p.waitForTimeout(500); q=await meas(p);
+    await p.evaluate(()=>{ openModal(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の検査なので切り替える */ }); await p.waitForTimeout(500); q=await meas(p);
     ok(q.st==='1','⑮'+nm+'：開き直すと①から始まる');
     await p.close();
   }

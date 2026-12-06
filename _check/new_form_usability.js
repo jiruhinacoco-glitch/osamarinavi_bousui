@@ -11,7 +11,7 @@ const ok=(c,m)=>{ console.log((c?'○ ':'★NG ')+m); if(!c)ng++; };
   const errs=[]; p.on('pageerror',e=>errs.push(String(e)));
   await p.goto('http://localhost:8899/kirokucho_demo.html',{waitUntil:'load'});
   await p.waitForFunction(()=>typeof openModal==='function');
-  await p.evaluate(()=>openModal());
+  await p.evaluate(()=>{ openModal(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の検査なので切り替える */ });
   const first=await p.evaluate(()=>{
     const modal=document.querySelector('#modalbg .modal');
     const fields=[...modal.querySelectorAll('.mgrid input,.mgrid select')];

@@ -10,7 +10,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
  const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
  await pg.goto('http://localhost:8899/kirokucho_demo.html',{waitUntil:'load'}); await pg.waitForTimeout(1200);
  const P=phone?'スマホ ':'PC ';
- await pg.evaluate(()=>openModal()); /* §1803 スマホは3段切り替え：屋根の欄は③の段にある */ await pg.evaluate(()=>{ if(window.nnRegStep&&document.documentElement.getAttribute('data-nnphone')==='1') nnRegStep(3); }); await pg.waitForTimeout(300);
+ await pg.evaluate(()=>{ openModal(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の検査なので切り替える */ }); /* §1803 スマホは3段切り替え：屋根の欄は③の段にある */ await pg.evaluate(()=>{ if(window.nnRegStep&&document.documentElement.getAttribute('data-nnphone')==='1') nnRegStep(3); }); await pg.waitForTimeout(300);
  let q=await pg.evaluate(()=>[...document.querySelectorAll('#f_kouji .arr')].map(r=>r.dataset.k+(r.offsetParent?'':'(隠)')));
  ok(q.join()==='平場,立上り,屋根内周','既定は平場・立上り・屋根内周',q);
  await pg.fill('#f_name','テスト部位物件');

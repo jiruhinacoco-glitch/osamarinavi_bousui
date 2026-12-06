@@ -10,7 +10,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     localStorage.setItem('nn_materials_v1',JSON.stringify({v:1,items:[{id:'m1',n:'アスクールC PQ-160',maker:'田島ルーフィング',c1:'塗膜防水',ou:'缶',cv:16,cu:'kg'}]}));}catch(e){}});
   const P=mode+' ', pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
   await pg.goto('http://localhost:8899/'+(process.argv[2]||'kirokucho_demo')+'.html',{waitUntil:'load'}); await pg.waitForTimeout(1200);
-  await pg.evaluate(()=>openModal()); await pg.waitForTimeout(300);
+  await pg.evaluate(()=>{ openModal(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の検査なので切り替える */ }); await pg.waitForTimeout(300);
   let q=await pg.evaluate(()=>{const s=document.querySelector('#f_kouji .rfk');return [...s.querySelectorAll('optgroup')].map(g=>g.label+':'+g.children.length);});
   ok(q.some(x=>/マイ仕様/.test(x))&&q.some(x=>/登録済み材料/.test(x)),P+'屋根の工法の一覧に マイ仕様・登録済み材料 のまとまり',q);
   await pg.fill('#f_name','テスト仕様物件');

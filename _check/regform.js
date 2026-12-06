@@ -7,7 +7,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
  await ctx.addInitScript(m=>{try{localStorage.setItem('nn_view_mode',m)}catch(e){}},mode);
  const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
  await pg.goto('http://localhost:8899/kirokucho_demo.html',{waitUntil:'load'}); await pg.waitForTimeout(1200);
- await pg.evaluate(()=>openModal()); await pg.waitForTimeout(400);
+ await pg.evaluate(()=>{ openModal(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の検査なので切り替える */ }); await pg.waitForTimeout(400);
  const ok=(c,m,x)=>console.log((c?'○ ':'★NG ')+m+(x!==undefined?' '+JSON.stringify(x):''));
  let q=await pg.evaluate(()=>({adv:document.getElementById('f_advBtn').textContent,advVis:!!document.getElementById('f_kb').offsetParent}));
  ok(/詳細入力/.test(q.adv)&&!/くわしく/.test(q.adv),'畳むボタンの名前は「詳細入力」',q);

@@ -26811,3 +26811,6 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   `_check/regapp.js` は一覧式の検査なので、開いたあと `nnWz.exit()` で一覧式へ切り替えるようにした。
   ★スマホで新規の入力画面を開いて `#f_name` などを直接さわる古い検査は、同じように `nnWz.exit()` が要る（落ちたらまずこれを疑う）。
 - 実機の iPhone では未確認（キーボードが出たときの見え方を含む）。
+- （§1822 の続き）裏で流した結果：スマホで新規の入力画面を開く古い検査28本のうち、新しい画面のせいで落ちたのは7本
+  （`artan` `new_form_usability` `reg_fit` `regarea` `regform` `regspec` `regv5`）。引数なしの `openModal()` の直後に `nnWz.exit()` を足して、直す前と同じ結果に戻した。
+  直す前から★NGが残っている検査（今回とは別）：`artan` 1・`reg_fit` 1・`regarea` 2・`regv2` 3・`regv3` 3・`shoryu` 2・`srpop` 2・`yakuko` 2。

@@ -8,7 +8,7 @@ const ctx=await b.newContext({viewport:{width:393,height:852},deviceScaleFactor:
 await ctx.addInitScript(()=>{try{localStorage.setItem('nn_view_mode','mobile')}catch(_){}});
 const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:8899/'+PG); await p.waitForTimeout(1800);
-await p.evaluate(()=>openModal()); await p.waitForTimeout(700);
+await p.evaluate(()=>{ openModal(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の検査なので切り替える */ }); await p.waitForTimeout(700);
 await p.fill('#f_name','検査 単価の写し');
 /* 1つ目の屋根の最初の数量欄（平場）に 120 を入れる */
 await p.evaluate(()=>{const e=[...document.querySelectorAll('#modalbg .roofs input')].find(x=>x.offsetParent&&(x.type==='number'||x.inputMode==='decimal')); e.value='120'; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}));});
