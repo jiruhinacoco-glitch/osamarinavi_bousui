@@ -43,6 +43,12 @@ let ng=0; const ok=(n,c,d)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+n+'  
   const hd=await p.evaluate(()=>{ const h=document.querySelector('#modalbg .modal h3#modalTitle'), i=h.querySelector('.nbi'), c=getComputedStyle(h), L=h.querySelector('.nnLeg'), nb=document.querySelector('#nnStepBar button.need'), fb=document.querySelector('#modalbg label[for="f_name"] > b');
     return {iw:Math.round(i.getBoundingClientRect().width), fl:getComputedStyle(i).filter.slice(0,60), fs:parseFloat(c.fontSize), col:c.color, fw:c.fontWeight, leg:L?Math.round(L.getBoundingClientRect().width):0, need:nb?getComputedStyle(nb,'::after').content:'none', fb:fb?Math.round(fb.getBoundingClientRect().width):0, hh:Math.round(h.getBoundingClientRect().height)}; });
   ok('⑨題名：絵は幅58px以上＋白いふち・字は24px以上の白い太字・「必須/選択/任意」の札なし・段階と工事名の「必須」なし・帯の高さ48px以下', hd.iw>=58&&/drop-shadow\(rgb\(255, 255, 255\)/.test(hd.fl)&&hd.fs>=24&&hd.col==='rgb(255, 255, 255)'&&+hd.fw>=900&&hd.leg===0&&(hd.need==='none'||hd.need==='normal')&&hd.fb===0&&hd.hh<=48, hd);
+  /* ⑩ §1820 項目名は見本どおり「工事名」「住所」（スマホでは「必須」の字は見えない） */
+  const lb=await p.evaluate(()=>{ const t=id=>{ const i=document.getElementById(id), l=i.closest('div').querySelector('label'); return [...l.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join(''); }; return {n:t('f_name'), a:t('f_addr')}; });
+  ok('⑩項目名は「工事名」「住所」', lb.n==='工事名'&&lb.a==='住所', lb);
+  /* ⑪ §1820 題名の板と字はページ題名「現場記録帳」と同じ作り：板は明るい緑（#a2e8ae→#1c7c3e）で字の下半分（高さ24px以下）・字は灰色 #606261 のふち */
+  const pl=await p.evaluate(()=>{ const h=document.querySelector('#modalbg .modal h3#modalTitle'), b=getComputedStyle(h,'::before'); return {bg:b.backgroundImage.slice(0,70), h:parseFloat(b.height), ts:getComputedStyle(h).textShadow.slice(0,40)}; });
+  ok('⑪題名の板＝明るい緑で字の下半分・字は灰色のふち（現場記録帳と同じ）', /rgb\(162, 232, 174\)/.test(pl.bg)&&pl.h<=24&&pl.h>=14&&/rgb\(96, 98, 97\)/.test(pl.ts), pl);
   /* ⑥ §1816 下書きを復元しても「復元しました」の知らせは出ない（中身はちゃんと戻る） */
   await p.evaluate(()=>{ const e=document.getElementById('f_addr'); e.value='検査の住所1816'; e.dispatchEvent(new Event('input',{bubbles:true})); });
   await p.waitForTimeout(700);
