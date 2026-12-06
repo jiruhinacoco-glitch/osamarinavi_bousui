@@ -53,6 +53,15 @@ css.textContent=
 +'#nnSelPop .gx{position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; gap:4px; width:0; min-width:100%; box-sizing:border-box; padding:5px 6px; background:#0e3a22; border-bottom:1px solid #071a0e;}'
 +'#nnSelPop .gx .gb{flex:none; padding:3px 8px; font-size:calc(11px * var(--nnsaf,1)); line-height:1.25; font-weight:900; color:#0f4a2a; background:linear-gradient(180deg,#fff,#c5e6b8); border:1.5px solid #071a0e; border-radius:6px; box-shadow:0 2px 0 #071a0e; white-space:nowrap; cursor:pointer; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;}'
 +'#nnSelPop .gx .gb.on{color:#5a2a00; background:linear-gradient(180deg,#fff27a 0%,#ffd000 50%,#ffae00 100%);}'
+/* ★2026-12-07 §1843 data-cols="2" の選択欄は一覧を2列に（日付の「日」＝1〜16｜17〜31 が送らずに全部見える）。行も少し低く */
++'#nnSelPop.c2.open{display:grid; grid-auto-flow:column; grid-template-rows:repeat(var(--c2r,16),auto); grid-template-columns:1fr 1fr;}'
++'#nnSelPop.c2 .o{border-right:1px solid #cfd8cf; padding-top:calc(4.5px * var(--nnsaf,1)); padding-bottom:calc(4.5px * var(--nnsaf,1));}'
+/* ★§1843 種類へ飛ぶボタン：字を小さく・その種類の件数を右に・段の右端に全部の件数 */
++'#nnSelPop .gx{align-items:center; gap:3px; padding:4px 5px;}'
++'#nnSelPop .gx .gb{padding:2px 5px; font-size:calc(9.5px * var(--nnsaf,1)); border-radius:5px; box-shadow:0 1.5px 0 #071a0e;}'
++'#nnSelPop .gx .gb i{font-style:normal; display:inline-block; margin-left:4px; padding:0 4px; min-width:1.1em; text-align:center; font-size:.92em; line-height:1.3; color:#fff; background:#17603a; border-radius:8px;}'
++'#nnSelPop .gx .gb.on i{background:#7a3c00;}'
++'#nnSelPop .gx .gn{margin-left:auto; flex:none; color:#fff; font-size:calc(9.5px * var(--nnsaf,1)); font-weight:800; white-space:nowrap; padding-left:4px;}'
 +'select.nnsel-open{outline:2px solid #1c6b3c; outline-offset:1px;}';
 (document.head||document.documentElement).appendChild(css);
 
@@ -132,13 +141,14 @@ function open(sel, anchor, force){
     if(im) t='<img class="oi" src="'+esc(im)+'" alt="" onerror="this.style.visibility=\'hidden\'">'+t; else if(o.parentNode&&[].some.call(o.parentNode.children,function(x){ return x.getAttribute&&x.getAttribute('data-img'); })) t='<span class="oi"></span>'+t;
     var rt=o.getAttribute('data-right'); if(rt){ var rc=o.getAttribute('data-rtag'); var pr=rt.split('｜'); t+='<span class="or">'+(pr.length>1?'<b'+(rc?' style="--tg:'+esc(rc)+'"':'')+'>'+esc(pr[0])+'</b>'+esc(pr.slice(1).join('｜')):esc(rt))+'</span>'; }
     return '<div class="o'+(o.index===idx?' on':'')+(o.disabled?' dis':'')+'" role="option" data-i="'+o.index+'">'+t+'</div>'; }
-  var GL=[];
+  var GL=[], GC=[];
   Array.prototype.forEach.call(sel.children,function(ch){
-    if(ch.tagName==='OPTGROUP'){ var gi=ch.getAttribute('data-img'); GL.push(ch.label); h+='<div class="g" data-g="'+(GL.length-1)+'">'+(gi?'<img class="oi" src="'+esc(gi)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')+esc(ch.label)+'</div>'; Array.prototype.forEach.call(ch.children,function(o){ if(!o.hidden) h+=row(o); }); }
+    if(ch.tagName==='OPTGROUP'){ var gi=ch.getAttribute('data-img'); GL.push(ch.label); GC.push([].filter.call(ch.children,function(o){ return !o.hidden; }).length); h+='<div class="g" data-g="'+(GL.length-1)+'">'+(gi?'<img class="oi" src="'+esc(gi)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')+esc(ch.label)+'</div>'; Array.prototype.forEach.call(ch.children,function(o){ if(!o.hidden) h+=row(o); }); }
     else if(ch.tagName==='OPTION' && !ch.hidden) h+=row(ch);
   });
   var selG=sel.options[idx]&&sel.options[idx].parentNode&&sel.options[idx].parentNode.tagName==='OPTGROUP'?sel.options[idx].parentNode.label:null;
-  if(GL.length>=2&&document.documentElement.getAttribute('data-nnphone')==='1') h='<div class="gx">'+GL.map(function(n,i){ return '<span class="gb'+(n===selG?' on':'')+'" data-g="'+i+'">'+esc(n)+'</span>'; }).join('')+'</div>'+h;
+  if(GL.length>=2&&document.documentElement.getAttribute('data-nnphone')==='1') h='<div class="gx">'+GL.map(function(n,i){ return '<span class="gb'+(n===selG?' on':'')+'" data-g="'+i+'">'+esc(n)+'<i>'+GC[i]+'</i></span>'; }).join('')+'<span class="gn">全'+GC.reduce(function(a,b){ return a+b; },0)+'件</span></div>'+h;
+  var C2=sel.getAttribute('data-cols')==='2'; p.classList.toggle('c2',C2); if(C2) p.style.setProperty('--c2r',Math.ceil((h.match(/class="o[ "]/g)||[]).length/2)); else p.style.removeProperty('--c2r');
   p.innerHTML=h; p.classList.add('open'); p.style.removeProperty('--gxh');
   var a=anchor||sel, r=a.getBoundingClientRect();
   /* ★2026-11-12y 倍率は「一覧そのもの」で測る。前は押した欄で測っていたので、縮めて表示している編集画面（欄の倍率 1.25×0.82）の中の欄では

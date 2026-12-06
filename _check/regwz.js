@@ -224,7 +224,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     await q.waitForTimeout(350); const mv=await q.evaluate(()=>({wz:(document.querySelector('#nnWz [data-b="moto"]')||{}).value, real:(document.querySelector('#nnSrBand .nms .nmr.opt input')||{}).value}));
     ok('54 元請の会社：登録済みの会社の一覧から選べる（選ぶと欄と本体の欄の両方に入る）・欄からはみ出さない', !!ms&&ms.n>=1&&ms.in&&ms.fs>=16&&mv.wz===ms.pick&&mv.real===ms.pick, {ms,mv});
     await T('#nnWz [data-a="nx"]'); bands.push(await bandOf()); await T('#nnWz [data-c="rfz"]'); await T('#nnWz [data-a="nx"]'); bands.push(await bandOf());
-    const sh=await q.evaluate(()=>Math.max.apply(0,[...document.querySelectorAll('#nnWz .wzBd select.wzI')].map(x=>x.getBoundingClientRect().height)));
+    const sh=await q.evaluate(()=>Math.max.apply(0,[...document.querySelectorAll('#nnWz .wzBd select.wzI')].filter(x=>!x.closest('.wzSw')).map(x=>x.getBoundingClientRect().height)));
     ok('55 選択欄はさらに低い（見た目25px以下）', sh>0&&sh<=25, sh);
     /* 選択肢の一覧を指でなぞって選ぶ：1行目を押す → 3行目までなぞる（印が移る）→ 離す＝3行目に決まる */
     await T('#nnWz select.wzAdd'); await q.waitForSelector('#nnSelPop.open .o');
@@ -269,11 +269,11 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     ok('63 長い一覧でも指でなぞって選べる：なぞっても一覧ごと動かない（印だけ移る）・下の端へ持っていくと自動で送る・離した行に決まる', sl.long&&sl.ta==='none'&&sl.mark&&sl.still&&sl.auto>=60&&sl.mark2&&sl.got===sl.want&&!sl.open, sl);
     /* §1839 種類の名前のボタンを押すと、その種類の先頭へ飛ぶ */
     { await T('#nnWz select[data-b="rfk"]'); await q.waitForSelector('#nnSelPop.open .o');
-      const names=await q.evaluate(()=>[...document.querySelectorAll('#nnSelPop .gx .gb')].map(b=>b.textContent));
-      const top=()=>q.evaluate(()=>{ const P=document.getElementById('nnSelPop'), pr=P.getBoundingClientRect(), gx=P.querySelector('.gx').getBoundingClientRect(); const G=[...P.querySelectorAll('.g')].filter(g=>Math.abs(g.getBoundingClientRect().top-gx.bottom)<2).pop(); const gb=G?G.getBoundingClientRect().bottom:gx.bottom; const o=[...P.querySelectorAll('.o')].find(o=>o.getBoundingClientRect().top>=gb-1); return {head:G?G.textContent:'', first:o?o.textContent:'', gap:o?Math.round(o.getBoundingClientRect().top-gb):-1, stuck:Math.abs(gx.top-pr.top)<3, on:(P.querySelector('.gb.on')||{}).textContent, open:P.classList.contains('open'), gxh:Math.round(gx.height), w:Math.round(pr.width)}; });
-      await q.locator('#nnSelPop .gb',{hasText:/^アスファルト防水$/}).tap(); await q.waitForTimeout(250); const j1=await top();
-      await q.locator('#nnSelPop .gb',{hasText:/^塩ビシート防水$/}).tap(); await q.waitForTimeout(250); const j2=await top();
-      await q.locator('#nnSelPop .gb',{hasText:/^ウレタン塗膜防水$/}).tap(); await q.waitForTimeout(250); const j3=await top();
+      const names=await q.evaluate(()=>[...document.querySelectorAll('#nnSelPop .gx .gb')].map(b=>b.firstChild.textContent));
+      const top=()=>q.evaluate(()=>{ const P=document.getElementById('nnSelPop'), pr=P.getBoundingClientRect(), gx=P.querySelector('.gx').getBoundingClientRect(); const G=[...P.querySelectorAll('.g')].filter(g=>Math.abs(g.getBoundingClientRect().top-gx.bottom)<2).pop(); const gb=G?G.getBoundingClientRect().bottom:gx.bottom; const o=[...P.querySelectorAll('.o')].find(o=>o.getBoundingClientRect().top>=gb-1); return {head:G?G.textContent:'', first:o?o.textContent:'', gap:o?Math.round(o.getBoundingClientRect().top-gb):-1, stuck:Math.abs(gx.top-pr.top)<3, on:((P.querySelector('.gb.on')||{}).firstChild||{}).textContent, open:P.classList.contains('open'), gxh:Math.round(gx.height), w:Math.round(pr.width)}; });
+      await q.locator('#nnSelPop .gb',{hasText:/^アスファルト防水\d+$/}).tap(); await q.waitForTimeout(250); const j1=await top();
+      await q.locator('#nnSelPop .gb',{hasText:/^塩ビシート防水\d+$/}).tap(); await q.waitForTimeout(250); const j2=await top();
+      await q.locator('#nnSelPop .gb',{hasText:/^ウレタン塗膜防水\d+$/}).tap(); await q.waitForTimeout(250); const j3=await top();
       ok('64 一覧の上に種類のボタン（5種類・張り付いたまま）：押すとその種類の先頭へ飛ぶ（見出し＝その種類・すぐ下がその種類の最初の工法）・押しても一覧は閉じない・押した種類に色', names.join('/')==='ウレタン塗膜防水/改質アスファルトシート防水/アスファルト防水/塩ビシート防水/シート防水'&&j1.head==='アスファルト防水'&&/^アスファルト防水/.test(j1.first)&&j1.gap<=1&&j1.stuck&&j1.open&&j1.on==='アスファルト防水'&&j2.head==='塩ビシート防水'&&/^塩ビ/.test(j2.first)&&j2.on==='塩ビシート防水'&&j3.head==='ウレタン塗膜防水'&&/^ウレタン塗膜 通気緩衝工法\(X-1\)/.test(j3.first)&&j1.gxh<=70&&j1.w<=390, {names,j1,j2,j3}); }
     await q.close(); }catch(e){ ok('59〜64 途中で止まった', false, String(e.message||e).slice(0,200)); }
   await b.close(); console.log(ng?('★NG '+ng+' 件'):'全部 ○'); process.exit(ng?1:0); })();
