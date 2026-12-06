@@ -105,6 +105,10 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     const hasBtn=await q.locator('#nnWz [data-a="copy"]').count(); if(hasBtn) await q.locator('#nnWz [data-a="copy"]').tap(); await q.waitForTimeout(400);
     const pk=await q.evaluate(()=>{ const w=document.getElementById('nnSrPick'); return {on:!!w&&w.classList.contains('on'), n:w?w.querySelectorAll('[data-id]').length:0}; });
     ok('㉓最初の画面に「前の現場から引き継ぐ」があり、押すと現場の一覧が出る', hasBtn===1&&pk.on&&pk.n>5, {hasBtn,pk});
+    { const g=await q.evaluate(()=>{ const w=document.getElementById('nnSrPick'), bx=w.querySelector('.bx'), hd=w.querySelector('.hd'), r=w.querySelector('.ls button'), c=getComputedStyle(bx), rc=getComputedStyle(r), rs=[...w.querySelectorAll('.ls button')].slice(0,6).map(x=>x.getBoundingClientRect());
+        return {bw:c.borderTopWidth, bc:c.borderTopColor, rad:c.borderTopLeftRadius, line:getComputedStyle(hd).borderBottomWidth+' '+getComputedStyle(hd).borderBottomColor, rb:rc.borderTopColor, sh:rc.boxShadow, blur:/\dpx \dpx [1-9]/.test(rc.boxShadow), arrow:getComputedStyle(r,'::after').content,
+          lap:rs.some((x,i)=>i&&x.top<rs[i-1].bottom+3), inW:rs.every(x=>x.left>=bx.getBoundingClientRect().left&&x.right<=bx.getBoundingClientRect().right)}; });
+      ok('㉗現場の一覧もゲーム調：白い太ふち3px・角は立てる・見出しの下に白い線・行は黒ふち＋厚み（ぼかし無し）＋▶・行は重ならず枠の中', g.bw==='3px'&&g.bc==='rgb(255, 255, 255)'&&g.rad==='0px'&&g.line==='3px rgb(255, 255, 255)'&&g.rb==='rgb(7, 26, 14)'&&/0px 4px 0px/.test(g.sh)&&/▶/.test(g.arrow)&&!g.lap&&g.inW, g); }
     const src=await q.evaluate(()=>{ const it=[...document.querySelectorAll('#nnSrPick [data-id]')].filter(x=>/S-M1/.test(x.textContent))[0]; const p=props.find(x=>x.id===+it.dataset.id); it.setAttribute('data-pick1830','1'); return {name:p.name, moto:p.moto, kouhou:p.kouhou}; });
     await q.locator('#nnSrPick [data-pick1830]').tap(); await q.waitForTimeout(600);
     const a=await q.evaluate(()=>({wz:document.querySelector('#modalbg .modal').classList.contains('nnwz'), cur:nnWz.cur(), name:(document.querySelector('#nnWz [data-b="name"]')||{}).value, ok:(document.querySelector('#nnWz .wzCpOk')||{}).textContent||'',
