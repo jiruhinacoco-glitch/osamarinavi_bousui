@@ -26973,3 +26973,12 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   9. 下の表のステータス・工事区分は記録帳のタブ（.wzTab）で出す（`tabV()`）。
 - 検査：`_check/regwz.js` ㊵〜㊽を追加、⑧⑨⑮⑱㊳を新しい仕様に直した。直す前の版では★NG 15件。
 - 未確認：実機の iPhone（くもりを避けられる下げ幅か・欄を押して拡大しないか）。「RCS」の構造アイコンは icons に無い（kz_rc/s/salc/w/src/sdeck の6枚）。
+
+### 1836. スマホの新規登録：構造のボタンに絵（フチは白）（2026-12-06zzzzb）
+- 本人の指示：構造選択のボタンに、図面・積算の屋根条件で使っている構造の絵を入れる。絵のフチは白くまとう。
+- 絵は既にある icons/kz_*.png（sw.js の ASSETS にも登録済み＝足す物なし）。対応は `WKZ`：RC=kz_rc／S=kz_s／ALC=kz_salc／W=kz_w／SRC=kz_src／RCS=kz_src。
+  ★RCS 専用の絵は無い。記録帳の一覧の `KZIMG` が前から RCS→kz_src なので同じにした（SRC と同じ絵になる）。ALC は S+ALC の絵。
+- 白いフチ：絵の形どおりにふちどるため、枠線ではなく `filter:drop-shadow` を上下左右に1.5pxずつ（透明PNGの形に沿う）。
+- 並び：`<img>` は字の後ろに置き CSS の `order:-1` で左へ（検査が「ボタンの最初の子＝名前の字」を読むので DOM の順は変えない）。ボタンの高さ 30→40px。
+- 検査：`_check/regwz.js` ㊾を追加（直す前の版では★NG）。㊺の高さの上限を 32→42px。
+- 未確認：実機の iPhone。
