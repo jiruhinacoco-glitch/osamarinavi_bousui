@@ -6,14 +6,14 @@ const ok=(c,t,x)=>{ if(!c)ng++; console.log((c?'○ ':'★NG ')+t+(x!==undefined
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
 const c=await b.newContext({viewport:{width:1100,height:900}});const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:8899/'+(process.argv[2]||'shisaku_sekou.html'));await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000});
-const m=await p.evaluate(()=>{const G=nnGiji,c=G.cam;return {f:c&&c.f,guess:c&&c.guess,Cz:c&&c.C[2],pts:G.pts,c0:G.proj(0,0,0),c1:G.proj(900,0,0),c2:G.proj(900,400,0),up:G.proj(0,0,50),up170:G.proj(0,0,170),n:G.boards.length};});
+const m=await p.evaluate(()=>{const G=nnGiji,c=G.cam;return {f:c&&c.f,guess:c&&c.guess,Cz:c&&c.C[2],pts:G.pts,c0:G.proj(0,0,0),c2:G.proj(500,500,0),c1:G.proj(500,0,0),n2:G.proj(0,-305,350),n3:G.proj(0,-610,525),n:G.boards.length};});
 ok(m.f>800&&m.f<1800&&!m.guess,'①撮った位置が計算できる（画角の値 '+Math.round(m.f)+'・スマホの標準はおよそ1200）');
 ok(m.Cz>500&&m.Cz<3000,'②カメラの高さが床から 0.5〜3m（'+Math.round(m.Cz)+'mm）');
 const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 ok(d(m.c0,m.pts[0])<0.5&&d(m.c1,m.pts[1])<0.5&&d(m.c2,m.pts[2])<0.5,'③長方形の角が4つの丸にぴったり重なる');
-const ang=Math.atan2(m.up[1]-m.c0[1],m.up[0]-m.c0[0])*180/Math.PI, ref=Math.atan2(713-773,1123-1107)*180/Math.PI, L=d(m.up,m.c0), Lref=Math.hypot(60,16)*50/170;
-ok(Math.abs(ang-ref)<6,'④板の厚みの向きが、写真の蹴上げの縦の辺と同じ向き（'+ang.toFixed(1)+'°／写真 '+ref.toFixed(1)+'°）');
-ok(L>Lref*0.7&&L<Lref*1.4,'⑤厚み50mmの見かけの長さが写真の縮尺に合う（'+L.toFixed(1)+'px／目安 '+Lref.toFixed(1)+'px）');
+/* 写真で読んだ段鼻の角：2段目 (1003,506)・3段目 (892,328)。蹴上げ175・踏面305 なら、床から (0,-305,350)・(0,-610,525) の点がそこに来る */
+const e2=Math.hypot(m.n2[0]-1003,m.n2[1]-506), e3=Math.hypot(m.n3[0]-892,m.n3[1]-328);
+ok(e2<8&&e3<8,'④⑤床から計算した2段目・3段目の段鼻の角が、写真の角に重なる（ずれ '+e2.toFixed(1)+'px・'+e3.toFixed(1)+'px）');
 ok(m.n===2,'⑥見本は角から2枚置いてある',m.n);
 await p.click('#bGo'); await p.click('#bClr'); await p.click('#bAdd');
 const q=await p.evaluate(()=>{const G=nnGiji,b=G.boards[0],v=G.view();const t=G.proj(b.x+300,b.y+200,50);return {b:{...b},sx:t[0]*v.s+v.ox,sy:t[1]*v.s+v.oy};});
@@ -38,10 +38,20 @@ ok(near(c0,[63,63,66],3),'⑫透かす0%：板の色そのまま',c0);
 ok(near(c60,mix,6)&&!near(c60,[63,63,66],3),'⑬透かす60%：下の写真が6割見える（実測 '+c60+'／計算 '+mix+'）');
 ok(await p.evaluate(()=>document.getElementById('vA').textContent)==='60%','⑭表示が 60%');
 /* §1854 立上り：見本には右の壁の根元に「立上り1」（高さ300）がある。写真で読んだ蹴上げの上の角（1123,713・高さ170）と突き合わせる */
-await p.click('#bClr'); await p.click('#t1'); await p.fill('#iW','900'); await p.fill('#iD','400'); await p.click('#bGo');   /* ⑩で変えた枠の寸法を見本の値に戻す */
-const w=await p.evaluate(()=>{const G=nnGiji,fr=G.frame(1);return {n:G.walls.length,N:fr.N,L:fr.L,H:fr.H,top:G.P3(1,0,170,0),out:G.P3(1,0,0,50),fl:G.proj(50,0,0)};});
-ok(w.n===1&&Math.round(w.L)===1200&&w.H===300,'⑮見本に立上り1（長さ1200・高さ300）がある',[w.n,w.L,w.H]);
-ok(Math.hypot(w.top[0]-1123,w.top[1]-713)<5,'⑯立上りの高さ170mmの点が、写真の蹴上げの上の角に重なる（ずれ '+Math.hypot(w.top[0]-1123,w.top[1]-713).toFixed(1)+'px）');
+await p.click('#bClr'); await p.click('#t1'); await p.fill('#iW','500'); await p.fill('#iD','500'); await p.click('#bGo');   /* ⑩で変えた枠の寸法を見本の値に戻す */
+const w=await p.evaluate(()=>{const G=nnGiji,fr=G.frame(1);return {n:G.walls.length,N:fr.N,L:fr.L,H:fr.H,out:G.P3(1,0,0,50),fl:G.proj(50,0,0)};});
+ok(w.n===3&&Math.round(w.L)===1200&&w.H===300,'⑮見本に立上り1（長さ1200・高さ300）・立上り2・踏面1がある',[w.n,w.L,w.H]);
+/* §1855 踏面：踏面1を選んで「＋奥に蹴上げ」「＋上に踏面」→ 踏面2 の手前の角が写真の2段目の段鼻の角に来る */
+await p.click('#faces .fc[data-f="3"]'); await p.click('#bNext'); await p.click('#bNext');
+const st=await p.evaluate(()=>{const G=nnGiji,W=G.walls;return {n:W.length,t:W.map(x=>x.t||'w').join(''),o:G.P3(5,0,0,0),z:W[4].z,d:W[4].d,h:W[3].h,names:[...document.querySelectorAll('#faces .fc')].map(e=>e.textContent).join('|')};});
+ok(st.n===5&&st.t==='wwsws'&&st.z===350&&st.d===305&&st.h===175&&/踏面2/.test(st.names),'⑯踏面→蹴上げ→踏面と交互に足せる（高さ350・奥行305を引き継ぐ）',st.names);
+ok(Math.hypot(st.o[0]-1003,st.o[1]-506)<8,'⑯b 足した踏面2の手前の角が、写真の2段目の段鼻の角に重なる（ずれ '+Math.hypot(st.o[0]-1003,st.o[1]-506).toFixed(1)+'px）');
+await p.click('#faces .fc[data-f="3"]'); await p.click('#bAdd');
+const sb=await p.evaluate(()=>({...nnGiji.boards[0]}));
+ok(sb.f===3&&sb.w===1200&&sb.d===305&&sb.x===0&&sb.y===0,'⑯c 踏面に「＋1枚」：横長1200で、奥行305に切って置かれる',sb);
+await p.click('#bFill'); const sf=await p.evaluate(()=>nnGiji.boards.map(b=>[b.f,b.x,b.w,b.d].join())), si=await p.evaluate(()=>document.getElementById('info').textContent);
+ok(sf.join('|')==='3,0,1200,305|3,1200,600,305'&&/踏面0\.55/.test(si)&&!/立上り/.test(si),'⑯d 踏面に「全面に並べる」：幅1800に 1200＋600・表示は「踏面0.55」',[sf,si]);
+await p.click('#bClr');
 ok(w.N[0]===1&&Math.hypot(w.out[0]-w.fl[0],w.out[1]-w.fl[1])<0.01,'⑰板の厚みは部屋の側（カメラのある側）へ出る',w.N);
 await p.click('#faces .fc[data-f="1"]'); await p.click('#bAdd');
 const w1=await p.evaluate(()=>({...nnGiji.boards[0]}));
@@ -54,9 +64,9 @@ await p.fill('#iH','900'); await p.click('#bFill');
 const w3=await p.evaluate(()=>({B:nnGiji.boards.map(b=>[b.f,b.x,b.y,b.w,b.d]),info:document.getElementById('info').textContent}));
 ok(w3.B.length===1&&w3.B[0].join()==='1,0,0,1200,900'&&/立上り1\.08/.test(w3.info)&&/切り物0/.test(w3.info),'⑳高さ900にして「全面に並べる」：1200×900が1枚・切り物0・立上り1.08㎡',w3);
 await p.click('#faces .fc[data-f="add"]');
-const tp=await p.evaluate(()=>{const G=nnGiji,v=G.view();return [[300,20],[800,-30]].map(q=>{const t=G.proj(q[0],q[1],0);return [t[0]*v.s+v.ox,t[1]*v.s+v.oy];});});
+const tp=await p.evaluate(()=>{const G=nnGiji,v=G.view();return [[100,20],[400,-30]].map(q=>{const t=G.proj(q[0],q[1],0);return [t[0]*v.s+v.ox,t[1]*v.s+v.oy];});});
 await p.mouse.click(r.x+tp[0][0],r.y+tp[0][1]); await p.mouse.click(r.x+tp[1][0],r.y+tp[1][1]);
-const w4=await p.evaluate(()=>{const G=nnGiji,W=G.walls[1];return W?{a:W.a,b:W.b,N:G.frame(2).N,cf:G.cf,chips:document.querySelectorAll('#faces .fc').length}:null;});
-ok(w4&&w4.a.join()==='300,0'&&w4.b.join()==='800,0'&&w4.N[1]===1&&w4.cf===2&&w4.chips===4,'㉑「＋立上り」→境目を2か所押す：枠の辺に寄って立上り2ができ、その面が選ばれる',w4);
+const w4=await p.evaluate(()=>{const G=nnGiji,n=G.walls.length,W=G.walls[n-1];return W?{a:W.a,b:W.b,N:G.frame(n).N,cf:G.cf,n:n,chips:document.querySelectorAll('#faces .fc').length}:null;});
+ok(w4&&w4.a.join()==='100,0'&&w4.b.join()==='400,0'&&w4.N[1]===1&&w4.n===6&&w4.cf===6&&w4.chips===8,'㉑「＋立上り」→境目を2か所押す：枠の辺に寄って立上りができ、その面が選ばれる',w4);
 ok(errs.length===0,'⑪ページのエラーなし',errs.slice(0,2));
 await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();

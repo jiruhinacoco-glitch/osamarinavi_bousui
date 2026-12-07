@@ -135,7 +135,8 @@ function unproj(px,py){ var G=CAM.G, u=px-CAM.cx, v=py-CAM.cy, w=G[2][0]*u+G[2][
    立上りは床との境目 a→b を横、真上を縦にした垂直の面。手前Nは「カメラのある側」。 */
 function dot(a,b){ return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
 function frame(fi){ if(!fi) return {O:[0,0,0],U:[1,0,0],V:[0,1,0],N:[0,0,1],L:RW,H:RD};
-  var w=WL[fi-1], dx=w.b[0]-w.a[0], dy=w.b[1]-w.a[1], L=Math.hypot(dx,dy)||1, U=[dx/L,dy/L,0], N=[-U[1],U[0],0], O=[w.a[0],w.a[1],0];
+  var w=WL[fi-1], dx=w.b[0]-w.a[0], dy=w.b[1]-w.a[1], L=Math.hypot(dx,dy)||1, U=[dx/L,dy/L,0], N=[-U[1],U[0],0], O=[w.a[0],w.a[1],w.z||0];
+  if(w.t==='s') return {O:O,U:U,V:[w.bk[0],w.bk[1],0],N:[0,0,1],L:L,H:w.d};      /* §1855 踏面：高さ z の水平な面。横＝段鼻の線、縦＝奥（bk）へ */
   if(CAM&&dot([CAM.C[0]-O[0],CAM.C[1]-O[1],CAM.C[2]],N)<0) N=[-N[0],-N[1],0];
   return {O:O,U:U,V:[0,0,1],N:N,L:L,H:w.h}; }
 function P3(fr,u,v,n){ return proj(fr.O[0]+fr.U[0]*u+fr.V[0]*v+fr.N[0]*n, fr.O[1]+fr.U[1]*u+fr.V[1]*v+fr.N[1]*n, fr.O[2]+fr.U[2]*u+fr.V[2]*v+fr.N[2]*n); }
@@ -144,8 +145,13 @@ function camL(fr){ var d=[CAM.C[0]-fr.O[0],CAM.C[1]-fr.O[1],CAM.C[2]-fr.O[2]]; r
 function rayHit(fr,px,py){ var c=CAM, dc=[(px-c.cx)/c.f,(py-c.cy)/c.f,1], Mi=c.Mi, d=[Mi[0][0]*dc[0]+Mi[0][1]*dc[1]+Mi[0][2]*dc[2], Mi[1][0]*dc[0]+Mi[1][1]*dc[1]+Mi[1][2]*dc[2], Mi[2][0]*dc[0]+Mi[2][1]*dc[1]+Mi[2][2]*dc[2]];
   var dn=dot(d,fr.N); if(Math.abs(dn)<1e-9) return null; var t=dot([fr.O[0]-c.C[0],fr.O[1]-c.C[1],fr.O[2]-c.C[2]],fr.N)/dn; if(!(t>0)) return null;
   var p=[c.C[0]+d[0]*t-fr.O[0], c.C[1]+d[1]*t-fr.O[1], c.C[2]+d[2]*t-fr.O[2]]; return [dot(p,fr.U),dot(p,fr.V)]; }
+/* §1855 踏面＝選んだ立上り（蹴上げ）の上の端から奥へ。蹴上げ＝選んだ踏面の奥の端から上へ。交互に足すと階段になる */
+function addStep(k){ var w=WL[k-1]; if(!w||w.t==='s') return -1; var N=frame(k).N; var dd=300,j; for(j=k-2;j>=0;j--) if(WL[j].t==='s'){ dd=WL[j].d; break; }   /* 奥行は手前の踏面と同じ（無ければ300） */
+  WL.push({t:'s',a:w.a.slice(),b:w.b.slice(),z:(w.z||0)+w.h,d:dd,bk:[-N[0],-N[1]]}); cf=WL.length; return cf; }
+function addRise(k){ var w=WL[k-1]; if(!w||w.t!=='s') return -1; var h=175,i; for(i=k-2;i>=0;i--) if(WL[i].t!=='s'){ h=WL[i].h; break; }
+  WL.push({a:[w.a[0]+w.bk[0]*w.d,w.a[1]+w.bk[1]*w.d],b:[w.b[0]+w.bk[0]*w.d,w.b[1]+w.bk[1]*w.d],z:w.z,h:h}); cf=WL.length; return cf; }
 function addWall(a,b,h){ if(Math.hypot(b[0]-a[0],b[1]-a[1])<50) return -1; WL.push({a:a,b:b,h:h||300}); cf=WL.length; return cf; }
-window.nnGiji={ get walls(){return WL;}, get cf(){return cf;}, set cf(v){cf=v;faces();draw();}, addWall:function(a,b,h){var r=addWall(a,b,h);faces();draw();return r;}, frame:function(i){return frame(i);},
+window.nnGiji={ get walls(){return WL;}, get cf(){return cf;}, set cf(v){cf=v;faces();draw();}, addWall:function(a,b,h){var r=addWall(a,b,h);faces();draw();return r;}, addStep:function(k){var r=addStep(k);faces();draw();return r;}, addRise:function(k){var r=addRise(k);faces();draw();return r;}, frame:function(i){return frame(i);},
   P3:function(fi,u,v,n){return CAM?P3(frame(fi),u,v,n):null;}, get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, get alpha(){return alpha;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
   setPts:function(p){PT=p;solve();draw();}, view:function(){return V;}, B:[BW,BD,BH] };
 
@@ -204,8 +210,8 @@ function draw(){
   info();
 }
 function isCut(b){ return !((b.w===BW&&b.d===BD)||(b.w===BD&&b.d===BW)); }
-function info(){ var a=0,aw=0,cut=0; BO.forEach(function(b){ a+=b.w*b.d; if(b.f) aw+=b.w*b.d; if(isCut(b)) cut++; });
-  document.getElementById('info').textContent=BO.length?(BO.length+'枚（うち切り物'+cut+'）・'+(a/1e6).toFixed(2)+'㎡'+(aw?'（床'+((a-aw)/1e6).toFixed(2)+'／立上り'+(aw/1e6).toFixed(2)+'）':'')):'まだ0枚';
+function info(){ var a=0,aw=0,as=0,cut=0; BO.forEach(function(b){ a+=b.w*b.d; if(b.f){ if(WL[b.f-1]&&WL[b.f-1].t==='s') as+=b.w*b.d; else aw+=b.w*b.d; } if(isCut(b)) cut++; });
+  document.getElementById('info').textContent=BO.length?(BO.length+'枚（うち切り物'+cut+'）・'+(a/1e6).toFixed(2)+'㎡'+((aw||as)?'（床'+((a-aw-as)/1e6).toFixed(2)+(aw?'／立上り'+(aw/1e6).toFixed(2):'')+(as?'／踏面'+(as/1e6).toFixed(2):'')+'）':'')):'まだ0枚';
   document.getElementById('bRot').disabled=document.getElementById('bDel').disabled=(sel<0);
   document.getElementById('warn').textContent=!CAM?'　★角の並びが長方形になっていません':(CAM.guess?'　★奥行きの向きを読み取りにくい撮り方です（目安で表示）':''); }
 
@@ -229,14 +235,16 @@ function fill(){ var fr=frame(cf), t=newB(cf,0,0); BO=BO.filter(function(o){ ret
   for(var y=0;y<fr.H-1;y+=t.d) for(var x=0;x<fr.L-1;x+=t.w) BO.push({f:cf,x:x,y:y,w:Math.round(Math.min(t.w,fr.L-x)),d:Math.round(Math.min(t.d,fr.H-y))}); }
 /* 立上りを足す：床との境目を2か所押す。枠の辺・角の近く（80mm以内）は辺の上へ寄せる（枠を入隅に合わせてあれば、境目はたいてい枠の辺の延長） */
 function snapW(w){ var x=w[0],y=w[1]; if(Math.abs(x)<80) x=0; else if(Math.abs(x-RW)<80) x=RW; if(Math.abs(y)<80) y=0; else if(Math.abs(y-RD)<80) y=RD; return [Math.round(x/10)*10,Math.round(y/10)*10]; }
-function faces(){ var h='<button class="fc'+(cf===0&&!addW?' on':'')+'" data-f="0">床</button>'; WL.forEach(function(w,i){ h+='<button class="fc'+(cf===i+1&&!addW?' on':'')+'" data-f="'+(i+1)+'">立上り'+(i+1)+'</button>'; });
+function faces(){ var h='<button class="fc'+(cf===0&&!addW?' on':'')+'" data-f="0">床</button>'; var nw=0,ns=0; WL.forEach(function(w,i){ h+='<button class="fc'+(cf===i+1&&!addW?' on':'')+'" data-f="'+(i+1)+'">'+(w.t==='s'?'踏面'+(++ns):'立上り'+(++nw))+'</button>'; });
   h+='<button class="fc add'+(addW?' on':'')+'" data-f="add">＋立上り</button>';
-  if(cf>0&&!addW) h+='<label>高さ<input id="iH" type="number" inputmode="numeric" value="'+WL[cf-1].h+'">mm</label><button class="bt r" id="bWdel" style="height:26px">この面を消す</button>';
+  if(cf>0&&!addW){ var st=WL[cf-1].t==='s'; h+='<label>'+(st?'奥行':'高さ')+'<input id="iH" type="number" inputmode="numeric" value="'+(st?WL[cf-1].d:WL[cf-1].h)+'">mm</label>'
+    +'<button class="bt y" id="bNext" style="height:26px">'+(st?'＋奥に蹴上げ':'＋上に踏面')+'</button><button class="bt r" id="bWdel" style="height:26px">この面を消す</button>'; }
   document.getElementById('faces').innerHTML=h;
-  document.getElementById('h2').textContent=addW?('立上りの根元（床との境目）を2か所押してください（'+(addW.length+1)+'か所目）'):(cf?'立上りを押すとそこに1枚置きます。高さより大きい分は切ります。':'床を押すとそこに1枚置きます。'); }
+  document.getElementById('h2').textContent=addW?('立上りの根元（床との境目）を2か所押してください（'+(addW.length+1)+'か所目）'):(cf?(WL[cf-1].t==='s'?'踏面を押すとそこに1枚置きます。奥行より大きい分は切ります。':'立上りを押すとそこに1枚置きます。高さより大きい分は切ります。'):'床を押すとそこに1枚置きます。'); }
 document.getElementById('faces').addEventListener('click',function(e){ var t=e.target.closest('.fc'); if(t){ var v=t.getAttribute('data-f'); if(v==='add'){ addW=addW?null:[]; } else { addW=null; cf=+v; } sel=-1; faces(); draw(); return; }
+  if(e.target.id==='bNext'&&cf>0){ if(WL[cf-1].t==='s') addRise(cf); else addStep(cf); sel=-1; faces(); draw(); return; }
   if(e.target.id==='bWdel'&&cf>0){ var k=cf; BO=BO.filter(function(o){ return bf(o)!==k; }); BO.forEach(function(o){ if(bf(o)>k) o.f--; }); WL.splice(k-1,1); cf=0; sel=-1; faces(); draw(); } });
-document.getElementById('faces').addEventListener('input',function(e){ if(e.target.id==='iH'&&cf>0){ WL[cf-1].h=Math.max(50,+e.target.value||0); draw(); } });
+document.getElementById('faces').addEventListener('input',function(e){ if(e.target.id==='iH'&&cf>0){ var v=Math.max(50,+e.target.value||0); if(WL[cf-1].t==='s') WL[cf-1].d=v; else WL[cf-1].h=v; draw(); } });
 
 function pos(e){ var r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; }
 cv.addEventListener('pointerdown',function(e){ if(!IW) return; var s=pos(e), ip=I(s[0],s[1]); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
@@ -282,9 +290,10 @@ function load(src,pts,dim,bo,wl){ var im=new Image(); im.onload=function(){ var 
   im.src=src; }
 addEventListener('resize',fit); addEventListener('orientationchange',function(){ setTimeout(fit,300); });
 /* 見本：階段の踊り場。角は「いちばん下の蹴上げの根元」と「壁の根元」に沿わせてある（写真の幅・高さに対する割合） */
-/* 写真に写っている床は奥行き500mmほどしか無いので、合わせる長方形は 900×400mm。板は本人の見本どおり、角から2枚（写真の外へはみ出す） */
-load('./shisaku_kaidan.jpg?v=1',[[0.6918,0.6445],[0.4651,0.8172],[0.5564,0.9744],[0.7915,0.7516]],[900,400],[{f:0,x:0,y:0,w:BW,d:BD},{f:0,x:BW,y:0,w:BW,d:BD}],
-  [{a:[0,0],b:[0,1200],h:300}]);   /* 立上り1＝右の壁の根元（枠の辺の延長）・高さ300 */
+/* §1855 見本の合わせ直し：階段の段（蹴上げ175・踏面305と見て、段鼻の角2つ）に合うように向きを解いた。合わせる長方形は角から 500×500mm。
+   立上り1＝右の壁の根元・高さ300／立上り2＝いちばん下の蹴上げ（高さ175）／踏面1＝その上（奥行305） */
+load('./shisaku_kaidan.jpg?v=1',[[0.6916,0.6446],[0.5404,0.7598],[0.6976,0.9746],[0.8526,0.8176]],[500,500],[{f:0,x:0,y:0,w:BW,d:BD},{f:0,x:BW,y:0,w:BW,d:BD}],
+  [{a:[0,0],b:[0,1200],h:300},{a:[0,0],b:[1800,0],h:175},{t:'s',a:[0,0],b:[1800,0],z:175,d:305,bk:[0,-1]}]);
 })();
 </script>
 </body>
