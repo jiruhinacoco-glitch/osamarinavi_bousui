@@ -138,5 +138,41 @@ await p.evaluate(()=>{window._sv.forEach(b=>nnGiji.boards.push(b));nnGiji.redraw
 ok(isBoard(b0)&&!isBoard(cIn)&&same(cIn,photo)&&isBoard(cOut),'㊵囲みの中は写真が板より手前に出る／囲みの外は板のまま（中 '+cIn+'・写真 '+photo+'・外 '+cOut+'）');
 await p.click('#bMaskU'); const cBack=await pxAt(mq.c);
 ok(isBoard(cBack)&&await p.evaluate(()=>nnGiji.masks.length===0&&document.getElementById('bMaskU').hidden),'㊶「囲みを戻す」で囲みが消え、板が見える',cBack);
+/* §1859 材料登録・積算とつなぐ：登録材料を入れて開き直す → 選ぶと板の寸法がその材料になり、枚数・巻数・金額が手計算と合う。
+   検算：断熱材は 2枚×1500円＝3000円。防水層は断熱材の載っている範囲（2枚の外わく）の面積÷8㎡を切り上げた巻数×12000円。 */
+await p.evaluate(()=>localStorage.setItem('nn_materials_v1',JSON.stringify({v:1,items:[
+  {id:'tA',n:'テスト断熱40',c2:'断熱材',sp:'910mm×910mm　厚さ40mm',ou:'枚',cv:0.828,cu:'㎡',price:1500},
+  {id:'tB',n:'テストシート',c1:'アスファルト防水',sp:'1m×8m巻　厚さ2.5mm',ou:'巻',cv:8,cu:'㎡',price:12000},
+  {id:'tC',n:'単価なし断熱',c2:'断熱材',sp:'910mm×910mm　厚さ25mm',ou:'枚',cv:0.828,cu:'㎡',price:null},
+  {id:'tD',n:'テスト塗材',c1:'塗膜防水',sp:'18kg缶',ou:'缶',cv:18,cu:'kg',price:9000}]})));
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo');
+if(!(await p.locator('#bMat').count())){ ok(false,'㊷〜㊽「材料・積算」のボタンが無い'); }
+else{
+await p.click('#bMat');
+const z1=await p.evaluate(()=>({open:!document.getElementById('mp').hidden,o0:[].map.call(document.getElementById('sM0').options,o=>o.value),o1:[].map.call(document.getElementById('sM1').options,o=>o.value),r0:document.getElementById('mr0').textContent,mt:document.getElementById('mt').textContent,info:document.getElementById('info').textContent}));
+ok(z1.open&&z1.o0.join()===',tA,tC'&&z1.o1.join()===',tB','㊷「材料・積算」で、断熱材の欄に断熱材だけ・防水層の欄に㎡売りのシートだけが並ぶ（塗材は出ない）',[z1.o0,z1.o1]);
+ok(/登録した材料を選ぶ/.test(z1.r0)&&/¥0/.test(z1.mt)&&!/材料費/.test(z1.info),'㊸選ぶ前は金額を出さない（仮の材料に値段を付けない）',[z1.r0,z1.mt]);
+await p.selectOption('#sM0','tA');
+const z2=await p.evaluate(()=>{const G=nnGiji;return {sv:document.getElementById('sM0').value,mt:[G.MT[0].w,G.MT[0].d,G.MT[0].t],b:G.boards.map(b=>[b.w,b.d]),r0:document.getElementById('mr0').textContent,tot:G.cost().total,info:document.getElementById('info').textContent};});
+ok(z2.sv==='tA'&&z2.mt.join()==='910,910,40'&&z2.b.length===2&&z2.b.every(x=>x.join()==='910,910'),'㊹登録材料を選ぶと、板が規格の寸法（910×910・厚40）になる（欄も選んだ材料のまま）',[z2.mt,z2.b]);
+ok(z2.tot===3000&&/2枚/.test(z2.r0)&&/¥3,000/.test(z2.r0)&&/材料費 ¥3,000/.test(z2.info),'㊺断熱材 2枚×1,500円＝3,000円（下の集計にも出る）',[z2.r0,z2.info]);
+const z2b=await p.evaluate(()=>({tabs:getComputedStyle(document.getElementById('tabs')).display,p2:document.getElementById('p2').hidden}));
+ok(z2b.tabs==='none'&&z2b.p2===true,'㊺b 開いている間は下の操作の欄と入れ替わる（写真に重ねない）',z2b);
+await p.selectOption('#sM1','tB'); await p.click('#bMpX'); await p.click('#mats .fc[data-m="1"]'); await p.click('#bFill'); await p.click('#bMat');
+const z3=await p.evaluate(()=>{const G=nnGiji,I=G.boards.filter(b=>!b.m);const x0=Math.min(...I.map(b=>b.x)),x1=Math.max(...I.map(b=>b.x+b.w)),y0=Math.min(...I.map(b=>b.y)),y1=Math.max(...I.map(b=>b.y+b.d));
+  return {exp:(x1-x0)*(y1-y0)/1e6,mt:[G.MT[1].d,G.MT[1].t],c:G.cost(),r1:document.getElementById('mr1').textContent,mtx:document.getElementById('mt').textContent};});
+const rolls=Math.ceil(z3.exp/8), r1=z3.c.rows[1];
+ok(z3.mt.join()==='1000,2.5'&&Math.abs(r1.need-z3.exp)<0.001&&r1.qty===rolls&&r1.cost===rolls*12000&&z3.c.total===3000+rolls*12000&&z3.mtx.indexOf('¥'+(3000+rolls*12000).toLocaleString('ja-JP'))>=0,'㊻防水層：'+z3.exp.toFixed(2)+'㎡÷8㎡巻＝'+rolls+'巻×12,000円。合計も合う',[z3.r1,z3.mtx]);
+await p.selectOption('#sM0','tC');
+const z4=await p.evaluate(()=>{const G=nnGiji,c=G.cost();return {t:G.MT[0].t,c0:c.rows[0].cost,why:c.rows[0].why,tot:c.total,mtx:document.getElementById('mt').textContent,cls:document.getElementById('mr0').className};});
+ok(z4.t===25&&z4.c0===null&&/単価が未登録/.test(z4.why)&&z4.tot===rolls*12000&&/数えていない材料あり/.test(z4.mtx)&&/ng/.test(z4.cls),'㊼単価が無い材料は金額に入れず「単価が未登録」「数えていない材料あり」と出す',z4);
+const z5=await p.evaluate(()=>{const f=nnGiji.parseSp;return [f('１ｍ×１６ｍ巻　厚さ1.5mm'),f('910mm×1820mm 厚30mm'),f('18kg缶')];});
+ok(z5[0].a===1000&&z5[0].b===16000&&z5[0].t===1.5&&z5[1].a===910&&z5[1].b===1820&&z5[1].t===30&&z5[2].a===undefined,'㊽規格の文字から寸法を読む（1m×16m巻→幅1000・長16000／読めない物は寸法なし）',z5);
+await p.selectOption('#sM0','');
+const z6=await p.evaluate(()=>{const G=nnGiji;return {mt:[G.MT[0].w,G.MT[0].d,G.MT[0].t],b:G.boards.filter(b=>!b.m).map(b=>[b.w,b.d].join('x')),h:document.getElementById('h1m').textContent};});
+ok(z6.mt.join()==='900,1200,50'&&z6.b.every(x=>x==='900x1200'),'㊾「仮の材料」に戻すと、板は元の 900×1200・厚50 に戻る',z6);
+await p.click('#bMpX'); ok(await p.evaluate(()=>document.getElementById('mp').hidden&&!document.getElementById('p2').hidden&&getComputedStyle(document.getElementById('tabs')).display==='flex'),'㊿「とじる」で閉じ、操作の欄が戻る');
+}
+await p.evaluate(()=>localStorage.removeItem('nn_materials_v1'));
 ok(errs.length===0,'⑪ページのエラーなし',errs.slice(0,2));
 await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();
