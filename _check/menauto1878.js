@@ -35,7 +35,7 @@ const DRAW=()=>new Promise(res=>{ const W=1036,H=784,c=document.createElement('c
       /* §1879 ⑬床に貼った物が、立っている壁の上にかぶらない：壁のまん中の画素は、貼る前と同じ色のまま。手前の床の画素は変わる */
       const px=await p.evaluate(TR=>{ const cv=document.getElementById('cv'), v=nnGiji.view(), c=nnGiji.cam, at=(fx,fy)=>{ const x=Math.round((fx*c.cx*2*v.s+v.ox)*v.dpr), y=Math.round((fy*c.cy*2*v.s+v.oy)*v.dpr); return Array.from(cv.getContext('2d').getImageData(x,y,1,1).data).slice(0,3); };
         const wm=[(TR[0][0]+TR[2][0])/2,(TR[0][1]+TR[2][1])/2]; nnGiji.AL[1]=1; nnGiji.cf=0; nnGiji.redraw(); return {wall:at(wm[0],wm[1]),floor:at(0.5,0.93)}; },TR);
-      const near=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]); ok(near(px.wall,[195,192,184])<60&&near(px.floor,[138,141,136])>40,'⑬床の材料は壁にかぶらない（壁は写真の色のまま・手前の床は材料の色）',px);
+      const near=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]); ok(near(px.wall,[195,192,184])<12&&near(px.floor,[138,141,136])>15&&px.floor[2]>px.floor[0]+8,'⑬床の材料は壁にかぶらない（壁は写真の色のまま・手前の床は塗膜の色＝青みのグレーへ変わる。§1880 板を乗せず画素を塗り替える）',px);
       ok(hits.includes('men_depth.onnx')&&hits.includes('men_yomi.js'),'⑧部品は ai/ から取っている',hits); }
     await c.close(); }
   /* B：AIの本体が取れないとき */

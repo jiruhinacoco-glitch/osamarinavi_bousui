@@ -77,15 +77,22 @@ function scene(d,W,H,opt){ opt=opt||{}; var k=opt.k||Math.max(1,Math.round(Math.
   /* 区間ごとに、垂直な面を立てて、物のマスがその面に乗っているか（奥行きが合うか）を確かめる。高さは乗っているマスの上の端 */
   /* 根元は「物のいちばん下のマス」から「どちらとも言えない段」の下の端までのどこか。奥行きといちばん合う段を採る */
   var tryW=function(sg,k){ var qa=onF(sg.a.u,sg.a.v+k+0.5), qb=onF(sg.b.u,sg.b.v+k+0.5); if(!qa||!qb) return null; var pa=f2(qa,X,Y), pb=f2(qb,X,Y), L=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]); if(L<150) return null;
-    var tx=(pb[0]-pa[0])/L, ty=(pb[1]-pa[1])/L, T=[X[0]*tx+Y[0]*ty,X[1]*tx+Y[1]*ty,X[2]*tx+Y[2]*ty], Nw=cross(up,T), hs=[], all=[], inS=0, sco=0;
+    var tx=(pb[0]-pa[0])/L, ty=(pb[1]-pa[1])/L, T=[X[0]*tx+Y[0]*ty,X[1]*tx+Y[1]*ty,X[2]*tx+Y[2]*ty], Nw=cross(up,T), hs=[], all=[], inS=0, sco=0, prof=[];
     sg.cc.forEach(function(c){ var u=c%gw, v=(c-u)/gw, r=ray(u,v), dn=dot(r,Nw); if(Math.abs(dn)<1e-6) return; var t=dot(qa,Nw)/dn; if(!(t>0)) return;
       var e=[r[0]*t-qa[0],r[1]*t-qa[1],r[2]*t-qa[2]], s=dot(e,T), h=dot(e,up); if(s<-L*0.02||s>L*1.02||h<0||h>6000) return; all.push(h);
-      var pd=sc/t, tl=Math.max(0.012,0.05*pd), er=Math.abs(D[c]-pd); if(er<tl){ hs.push(h); sco+=1-er/tl; } });
+      var pd=sc/t, tl=Math.max(0.012,0.05*pd), er=Math.abs(D[c]-pd); if(er<tl){ hs.push(h); sco+=1-er/tl; } if(er<Math.max(0.03,0.15*pd)) prof.push([h,(D[c]-pd)/pd]); });   /* 段を探すための記録は広め（15％）に取る。5％で切ると、張り出しの大きいアゴは記録に残らず見逃す */
     var h=hs.length?pct(hs,0.99):0; all.forEach(function(x){ if(x<=h) inS++; });   /* 比べる相手は「その高さまでの帯」にあるマスだけ（うしろの足場やパラペットまで数えると、本物の壁も落ちる） */
-    return {a:pa,b:pb,L:L,h:h,on:hs.length,inS:inS,fit:inS?hs.length/inS:0,k:k,sco:sco,ia:[sg.a.u,sg.a.v+k],ib:[sg.b.u,sg.b.v+k]}; };
+    return {a:pa,b:pb,L:L,h:h,on:hs.length,inS:inS,fit:inS?hs.length/inS:0,k:k,sco:sco,prof:prof,ia:[sg.a.u,sg.a.v+k],ib:[sg.b.u,sg.b.v+k]}; };
   var walls=[], cand=[]; out.dbg=[]; segs.forEach(function(sg){ var best=null, k; for(k=0;k<=sg.g;k++){ var w=tryW(sg,k); if(w&&(!best||w.sco>best.sco)) best=w; }                 /* 「乗っている数」だけだと同点になる。ずれの小ささで選ぶ */
     if(best) out.dbg.push({a:[sg.a.u,sg.a.v],b:[sg.b.u,sg.b.v],L:Math.round(best.L),n:sg.n,g:sg.g,k:best.k,inS:best.inS,on:best.on,h:Math.round(best.h)});
     if(!best||best.on<6||best.fit<0.7||!(best.h>40)) return;                        /* 面に乗っているマスが7割に満たない＝まっすぐな壁ではない（人・丸い物・横のふち） */
+    /* §1880 アゴ（上の張り出し）：面に乗っているマスを高さ50mmごとに分け、奥行きが「面より手前」へ はっきり出はじめる高さで立上りを止める。
+       架台の写真で実測：600mmまで ずれ0〜1％、700mmから上は +4〜5％（張り出しのぶん手前）。下の半分のずれを基準にし、そこから +2.5％ を2段続けて超えた所。 */
+    var bins={}, ks, lo=[], cut=0; best.prof.forEach(function(q){ var i=Math.floor(q[0]/50); (bins[i]=bins[i]||[]).push(q[1]); });
+    ks=Object.keys(bins).map(Number).sort(function(a,b){ return a-b; }); var mean=function(a){ var m=0; a.forEach(function(v){ m+=v/a.length; }); return m; };
+    ks.forEach(function(i){ if(i*50<best.h*0.4) lo=lo.concat(bins[i]); }); var b0=lo.length?pct(lo,0.5):0;
+    for(var bi=0;bi<ks.length-1;bi++){ var i0=ks[bi], i1=ks[bi+1]; if(i0*50<best.h*0.25||bins[i0].length<3||bins[i1].length<3) continue; if(mean(bins[i0])>b0+0.025&&mean(bins[i1])>b0+0.025){ cut=i0*50; break; } }
+    if(cut>40){ best.hAll=best.h; best.h=cut; best.ago=true; }
     cand.push(best); });
   /* 長い順に採る。すでに採った立上りの「縦のふち」（根元のはし→上のはし）に両はしが乗っている区間は、その壁の横のふちを根元と見まちがえた物なので採らない */
   var pjg=function(x,y,z){ var P=[O[0]+X[0]*x+Y[0]*y+up[0]*z,O[1]+X[1]*x+Y[1]*y+up[1]*z,O[2]+X[2]*x+Y[2]*y+up[2]*z]; return P[2]>1e-6?[f*P[0]/P[2]+cx-0.5,f*P[1]/P[2]+cy-0.5]:null; };
@@ -110,7 +117,7 @@ function scene(d,W,H,opt){ opt=opt||{}; var k=opt.k||Math.max(1,Math.round(Math.
     if(!bad){ cor=pr; break; } }while(++tries<80);
   if(!cor||!(R[1]-R[0]>100)||!(R[3]-R[2]>100)){ out.why='床の形を決められません'; return out; }
   out.floor={pts:cor,RW:Math.round(R[1]-R[0]),RD:Math.round(R[3]-R[2])};
-  walls.forEach(function(w){ var a=rot(w.a,c0,s0), b=rot(w.b,c0,s0); out.walls.push({a:[Math.round(a[0]-R[0]),Math.round(a[1]-R[2])],b:[Math.round(b[0]-R[0]),Math.round(b[1]-R[2])],h:Math.round(w.h),fit:+w.fit.toFixed(2)}); });
+  walls.forEach(function(w){ var a=rot(w.a,c0,s0), b=rot(w.b,c0,s0); out.walls.push({a:[Math.round(a[0]-R[0]),Math.round(a[1]-R[2])],b:[Math.round(b[0]-R[0]),Math.round(b[1]-R[2])],h:Math.round(w.h),fit:+w.fit.toFixed(2),ago:!!w.ago,hAll:Math.round(w.hAll||w.h)}); });
   /* 床より手前に立っている物の地図（元の細かさ W×H）。床に貼った物を、その物の上に描かないために使う */
   var mk=new Uint8Array(W*H), mxd=0; for(i=0;i<W*H;i++) if(d[i]>mxd) mxd=d[i];
   if(mxd>0) for(v=0;v<H;v++) for(u=0;u<W;u++){ var gu=(u+0.5)/k-0.5, gv=(v+0.5)/k-0.5; mk[v*W+u]=kind(d[v*W+u]/mxd,fp[0]*gu+fp[1]*gv+fp[2])===2?1:0; }

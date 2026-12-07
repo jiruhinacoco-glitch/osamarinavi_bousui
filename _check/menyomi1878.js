@@ -4,11 +4,12 @@
 const path=require('path'); const M=require(path.resolve(process.argv[2]||'ai/men_yomi.js'));
 let ng=0; const ok=(c,m,d)=>{ console.log((c?'○ ':'★NG ')+m+'  '+JSON.stringify(d)); if(!c) ng++; };
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-function make(W,H,pitch,yaw,dist,wl,wh){ const f=0.75*Math.max(W,H), cx=W/2, cy=H/2, th=pitch*Math.PI/180, up=[0,-Math.cos(th),-Math.sin(th)], fw=[0,-Math.sin(th),Math.cos(th)], rt=[1,0,0];
+function make(W,H,pitch,yaw,dist,wl,wh,ov,oh){ const f=0.75*Math.max(W,H), cx=W/2, cy=H/2, th=pitch*Math.PI/180, up=[0,-Math.cos(th),-Math.sin(th)], fw=[0,-Math.sin(th),Math.cos(th)], rt=[1,0,0];
   const ya=yaw*Math.PI/180, nw=[ -Math.sin(ya)*rt[0]-Math.cos(ya)*fw[0], -Math.sin(ya)*rt[1]-Math.cos(ya)*fw[1], -Math.sin(ya)*rt[2]-Math.cos(ya)*fw[2] ], tw=cross(up,nw);
   const foot=[up[0]*-1400,up[1]*-1400,up[2]*-1400], Pw=[foot[0]+fw[0]*dist,foot[1]+fw[1]*dist,foot[2]+fw[2]*dist], d=new Float32Array(W*H);
   for(let v=0;v<H;v++) for(let u=0;u<W;u++){ const r=[(u+0.5-cx)/f,(v+0.5-cy)/f,1]; let t=Infinity; const ru=dot(r,up); if(ru<-1e-6) t=-1400/ru;
-    const dn=dot(r,nw); if(Math.abs(dn)>1e-9){ const tt=dot(Pw,nw)/dn; if(tt>0&&tt<t){ const e=[r[0]*tt-Pw[0],r[1]*tt-Pw[1],r[2]*tt-Pw[2]], s=dot(e,tw), h=dot(e,up); if(Math.abs(s)<=wl/2&&h>=0&&h<=wh) t=tt; } }
+    const dn=dot(r,nw); if(Math.abs(dn)>1e-9){ const tt=dot(Pw,nw)/dn; if(tt>0&&tt<t){ const e=[r[0]*tt-Pw[0],r[1]*tt-Pw[1],r[2]*tt-Pw[2]], s=dot(e,tw), h=dot(e,up); if(Math.abs(s)<=wl/2&&h>=0&&h<=wh) t=tt; }
+      if(ov){ const P2=[Pw[0]+nw[0]*ov,Pw[1]+nw[1]*ov,Pw[2]+nw[2]*ov], t2=dot(P2,nw)/dn; if(t2>0&&t2<t){ const e=[r[0]*t2-P2[0],r[1]*t2-P2[1],r[2]*t2-P2[2]], s=dot(e,tw), h=dot(e,up); if(Math.abs(s)<=wl/2+ov&&h>=wh&&h<=wh+oh) t=t2; } } }   /* アゴ：高さ wh から上は ov だけ手前に張り出す */
     d[v*W+u]=isFinite(t)?1/t:0; }
   const pj=P=>[(f*P[0]/P[2]+cx)/W,(f*P[1]/P[2]+cy)/H], A=[Pw[0]-tw[0]*wl/2,Pw[1]-tw[1]*wl/2,Pw[2]-tw[2]*wl/2], B=[Pw[0]+tw[0]*wl/2,Pw[1]+tw[1]*wl/2,Pw[2]+tw[2]*wl/2];
   return {d,ends:[pj(A),pj(B)]}; }
@@ -29,5 +30,9 @@ function homog(src,dst){ const A=[],b=[]; for(let i=0;i<4;i++){ const [X,Y]=src[
   ok(inP([0.5,0.9],s.floor.pts),nm+' ⑦床の四角が、写真の手前の床（下から1割）まで届く',s.floor.pts.map(q=>q.map(v=>+v.toFixed(2))));
   const mid=[(T.ends[0][0]+T.ends[1][0])/2,(T.ends[0][1]+T.ends[1][1])/2], mAt=(x,y)=>s.mask?s.mask[Math.round(y*H)*W+Math.round(x*W)]:-1, up=mAt(mid[0],mid[1]-0.5*Math.abs(hm(w.a)[1]-mid[1])-0.03), dn=mAt(0.5,0.92);
   ok(up===1&&dn===0,nm+' ⑧立っている物の地図：壁の中は1・手前の床は0',{wall:up,floor:dn}); });
+/* §1880 アゴ（張り出し）のある架台：高さ600の立上りの上に、120mm張り出した厚さ300の天板。立上りは天板の下で止まる */
+{ const W=518,H=392, T=make(W,H,30,10,2500,1600,600,120,300), s=M.scene(T.d,W,H), w=s.walls&&s.walls.slice().sort((a,b)=>Math.hypot(b.b[0]-b.a[0],b.b[1]-b.a[1])-Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]))[0];
+  ok(!!w&&w.ago===true,'アゴあり ⑨張り出しを見つける',w&&{h:w.h,ago:w.ago,hAll:w.hAll}); ok(!!w&&Math.abs(w.h-600)<=75,'アゴあり ⑩立上りの高さは天板の下（600mm・±75）で止まる',w&&w.h);
+  const T0=make(W,H,30,10,2500,1600,600), s0=M.scene(T0.d,W,H), w0=s0.walls&&s0.walls[0]; ok(!!w0&&w0.ago===false&&Math.abs(w0.h-600)<72,'アゴなし ⑪張り出しが無ければ止めない（高さ600のまま）',w0&&{h:w0.h,ago:w0.ago}); }
 { const W=518,H=392,d=new Float32Array(W*H).fill(0.5), s=M.scene(d,W,H); ok(!s.ok,'⑥のっぺりした写真（面が無い）では「読めない」と返す＝でたらめな床を作らない',{ok:s.ok,why:s.why}); }
 console.log(ng?('★NG '+ng+'件'):'全部○'); process.exit(ng?1:0);

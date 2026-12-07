@@ -346,7 +346,10 @@ function draw(){
     /* §1879 自動で面を読んだ写真では、①床の物 → ②床より手前に立っている物を写真のまま戻す（MKA）→ ③立上り・踏面の物、の順に描く。床の材料が架台や人の上にかぶらない */
     for(pass=0;pass<(MKA?2:1);pass++){ if(pass) g.drawImage(MKA,V.ox,V.oy,IW*V.s,IH*V.s);
     for(i=0;i<od.length;i++){ var b=BO[od[i].i]; if(MKA&&(bf(b)?1:0)!==pass) continue; var F=boardFaces(b);
-      for(var k=0;k<F.length;k++){ var fc=F[k]; if(!ok4(fc.p)) continue; g.globalAlpha=AL[bm(b)]; poly(fc.p,fc.c,null); g.globalAlpha=1;   /* 面だけ透かす。ふちの線は透かさない（透けても板の形と継ぎ目が読める） */
+      for(var k=0;k<F.length;k++){ var fc=F[k]; if(!ok4(fc.p)) continue;
+        if(PNT&&bm(b)===1){ if(!fc.top) continue; g.save(); g.beginPath(); fc.p.forEach(function(pp,n){ var q=S(pp); if(n) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); }); g.closePath(); g.clip();
+          g.globalAlpha=AL[1]; g.drawImage((bf(b)&&PNTO)?PNTO:PNT,V.ox,V.oy,IW*V.s,IH*V.s); g.restore(); if(od[i].i===sel) poly(fc.p,'rgba(255,145,36,.28)',null); continue; }   /* 塗る：継ぎ目の線は描かない（塗膜に継ぎ目は無い） */
+        g.globalAlpha=AL[bm(b)]; poly(fc.p,fc.c,null); g.globalAlpha=1;   /* 面だけ透かす。ふちの線は透かさない（透けても板の形と継ぎ目が読める） */
         if(!fc.top) poly(fc.p,null,fc.l,1); else { if(od[i].i===sel) poly(fc.p,'rgba(255,145,36,.28)',null);
           for(var e=0;e<fc.p.length;e++) if(fc.e[e]) line(fc.p[e],fc.p[(e+1)%fc.p.length],od[i].i===sel?'#ff9124':fc.l,od[i].i===sel?2.5:1.2); } }   /* 上面は「割っただけの線」を描かない */
     } }
@@ -540,7 +543,7 @@ document.getElementById('fPick').onchange=function(){ var f=this.files&&this.fil
 function load(src,pts,dim,bo,wl){ var im=new Image(); im.onload=function(){ camOff(); var mx=2000, k=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight));
     /* 大きな写真は小さくして持つ（スマホの写真は4000pxあり、そのままだと重い） */
     var c=document.createElement('canvas'); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    img=c; IW=c.width; IH=c.height; MKA=null; ZM=1; ZX=0; ZY=0; UN=[]; PRE=null; BO=bo||[]; WL=wl||[]; cm=BO.length?0:-1; matUi();   /* §1869 新しい写真は、材料をまだ選んでいない（勝手に断熱材にしない） */
+    img=c; IW=c.width; IH=c.height; MKA=null; PNT=null; PNTO=null; ZM=1; ZX=0; ZY=0; UN=[]; PRE=null; BO=bo||[]; WL=wl||[]; cm=BO.length?0:-1; matUi();   /* §1869 新しい写真は、材料をまだ選んでいない（勝手に断熱材にしない） */
     cf=0; addW=null; sel=-1; MK=[]; mk=null; mkT=null; selM=-1; document.getElementById('bMask').textContent='手前の物を囲む'; document.getElementById('bMaskU').hidden=true;
     if(dim){ RW=dim[0]; RD=dim[1]; document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; }
     PT=pts?pts.map(function(p){ return [p[0]*IW,p[1]*IH]; }):[]; AUTOF=!pts;   /* §1865 新しい写真は丸を置かない＝角を4つ押してもらう */
@@ -552,9 +555,15 @@ addEventListener('resize',fit); addEventListener('orientationchange',function(){
    ・?men=0 で止められる。自動の検査のブラウザ（navigator.webdriver）では ?men=1 を付けたときだけ動く（前からある検査は「手で角を置く流れ」を確かめ続ける）。
    ・読み取りの大きさ：指で使う機械（スマホ）は長辺392、ほかは518（スマホの記憶と待ち時間を抑える）。 */
 var MKA=null;   /* 床より手前に立っている物だけを写した写真（ほかは透明）。applyScene が作り、新しい写真で消す */
-function menMask(sc){ MKA=null; if(!sc||!sc.mask||!sc.mw) return; var c=document.createElement('canvas'); c.width=sc.mw; c.height=sc.mh; var x=c.getContext('2d'), im=x.createImageData(sc.mw,sc.mh), n=sc.mw*sc.mh, i, any=0;
+function menMask(sc){ MKA=null; menPaint(); if(!sc||!sc.mask||!sc.mw) return; var c=document.createElement('canvas'); c.width=sc.mw; c.height=sc.mh; var x=c.getContext('2d'), im=x.createImageData(sc.mw,sc.mh), n=sc.mw*sc.mh, i, any=0;
   for(i=0;i<n;i++) if(sc.mask[i]){ im.data[i*4+3]=255; any=1; } if(!any) return; x.putImageData(im,0,0);
-  var o=document.createElement('canvas'); o.width=IW; o.height=IH; var y=o.getContext('2d'); y.imageSmoothingEnabled=true; y.drawImage(c,0,0,IW,IH); y.globalCompositeOperation='source-in'; y.drawImage(img,0,0,IW,IH); MKA=o; }
+  var o=document.createElement('canvas'); o.width=IW; o.height=IH; var y=o.getContext('2d'); y.imageSmoothingEnabled=true; y.drawImage(c,0,0,IW,IH); y.globalCompositeOperation='source-in'; y.drawImage(img,0,0,IW,IH); MKA=o; MKA=o;
+  var o2=document.createElement('canvas'); o2.width=IW; o2.height=IH; var z=o2.getContext('2d'); z.imageSmoothingEnabled=true; z.drawImage(c,0,0,IW,IH); z.globalCompositeOperation='source-in'; z.drawImage(PNT,0,0); PNTO=o2; }
+/* §1880 「塗る」：防水層は板を乗せず、写真の画素そのものを塗り替える（明るさ＝質感・影・光はそのまま、色だけ塗膜の色へ）。
+   PNT＝写真全体を塗り替えた絵／PNTO＝そのうち「床より手前に立っている物」の所だけ（立上りに塗るとき、物の外へはみ出さない）。 */
+var PNT=null, PNTO=null, TINT='#7d8a92';
+function menPaint(){ PNT=null; PNTO=null; if(!IW) return; var o=document.createElement('canvas'); o.width=IW; o.height=IH; var y=o.getContext('2d'); y.drawImage(img,0,0,IW,IH);
+  y.globalCompositeOperation='color'; y.fillStyle=TINT; y.fillRect(0,0,IW,IH); y.globalCompositeOperation='source-over'; y.globalAlpha=0.42; y.fillRect(0,0,IW,IH); y.globalAlpha=1; PNT=o; }
 var MENON=/[?&]men=1(&|$)/.test(location.search)||(!navigator.webdriver&&!/[?&]men=0(&|$)/.test(location.search)), MEN={p:null,s:null,st:'idle',msg:'',n:0,last:null};
 function lds(src){ return new Promise(function(ok,ng){ var e=document.createElement('script'); e.src=src; e.onload=ok; e.onerror=function(){ ng(new Error('読み込めません '+src)); }; document.head.appendChild(e); }); }
 function menReady(){ if(MEN.p) return MEN.p; var q='?v='+encodeURIComponent((/[?&]v=([^&]*)/.exec(location.search)||[])[1]||'1');
@@ -579,7 +588,7 @@ function autoMen(){ var my=++MEN.n, t0=Date.now(); menMsg('busy','面を読み�
       if(applyScene(sc)) menMsg('ok',''); else menMsg('ng','自動で面を読めませんでした。貼る面の角を 4つ 押してください'); })
     .catch(function(e){ if(my!==MEN.n) return; MEN.err=String(e&&e.message||e); menMsg('ng','自動で面を読めませんでした。貼る面の角を 4つ 押してください'); }); }
 window.nnGiji.men=function(){ return {st:MEN.st,msg:MEN.msg,ms:MEN.ms,err:MEN.err,last:MEN.last}; }; window.nnGiji.applyScene=applyScene; window.nnGiji.autoMen=autoMen; window.nnGiji.menSize=function(v){ MEN.size=v; };
-window.nnGiji.loadUrl=function(u){ window.nnGijiReady=false; load(u,null,null,null,null); }; window.nnGiji.fillAll=function(m){ cm=m; matUi(); for(var i=0;i<=WL.length;i++){ cf=i; fill(); } cf=0; faces(); draw(); return BO.length; };
+window.nnGiji.loadUrl=function(u){ window.nnGijiReady=false; load(u,null,null,null,null); }; window.nnGiji.wallOnly=function(m){ cm=m; matUi(); for(var i=1;i<=WL.length;i++){ if(frame(i).L<300) continue; cf=i; fill(); } cf=0; faces(); draw(); return BO.length; }; window.nnGiji.fillAll=function(m){ cm=m; matUi(); for(var i=0;i<=WL.length;i++){ cf=i; fill(); } cf=0; faces(); draw(); return BO.length; };
 /* 見本：階段の踊り場。角は「いちばん下の蹴上げの根元」と「壁の根元」に沿わせてある（写真の幅・高さに対する割合） */
 /* §1855 見本の合わせ直し：階段の段（蹴上げ175・踏面305と見て、段鼻の角2つ）に合うように向きを解いた。合わせる長方形は角から 500×500mm。
    立上り1＝右の壁の根元・高さ300／立上り2＝いちばん下の蹴上げ（高さ175）／踏面1＝その上（奥行305） */
