@@ -63,7 +63,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
     <div id="p2" hidden>
       <div class="row" id="faces"></div>
       <div class="row"><span id="mats"><button class="fc on" data-m="0">断熱材</button><button class="fc" data-m="1">防水層</button></span><button class="bt y" id="bAdd">＋1枚</button><button class="bt" id="bFill">全面に並べる</button>
-        <button class="bt" id="bRot" disabled>回す</button><button class="bt r" id="bDel" disabled>消す</button><button class="bt r" id="bClr">全部消す</button><button class="bt" id="bWide">引いて見る</button>
+        <button class="bt" id="bRot" disabled>回す</button><button class="bt r" id="bDel" disabled>消す</button><button class="bt r" id="bClr">全部消す</button><button class="bt" id="bWide">引いて見る</button><button class="bt" id="bMask">手前の物を囲む</button><button class="bt r" id="bMaskU" hidden>囲みを戻す</button>
         <label><span id="lA">透かす</span><input id="iA" type="range" min="0" max="80" step="5" value="0"><b id="vA">0%</b></label>
         <span id="info"></span></div>
       <div id="hint" class="h2"><span id="h1m">ギルフォーム 900×1200mm・厚さ50mm。</span>板は指で動かせます（となりの板や枠の端に吸い付き、壁の向こうへ出た分は切れます）。<span id="h2">床を押すとそこに1枚置きます。</span></div>
@@ -89,6 +89,9 @@ var WL=[];                                         /* 立上り {a:[X,Y],b:[X,Y]
 var MT=[{w:BW,d:BD,t:BH,top:'#3f3f42',top2:'#4a4a4e',s1:'#e9d064',s2:'#fbe98a',ln:'#8f7a1e',tl:'#19191b'},
         {w:2000,d:1000,t:3,top:'#9fb6bf',top2:'#abc0c8',s1:'#5f6f76',s2:'#6c7d85',ln:'#3c484d',tl:'#3c484d'}];
 var cm=0;                                          /* いま貼る材料 */
+/* §1858 手前の物：写真の中で板より手前にある物（手すり・配管・設備など）を、ふちを押して囲む。囲みの中は写真を板の上から描き直す＝板が物の後ろに隠れて見える。
+   写真1枚からは奥行きが分からないので、どれが手前かは人が教える。MK＝囲み（写真のpxの多角形）の並び／mk＝いま囲んでいる途中の点／mkT＝指を置いている間の仮の点 */
+var MK=[], mk=null, mkT=null, selM=-1;   /* selM＝直前に作った囲み（点線で見せる。「囲みを戻す」で消える） */
 var cf=0, addW=null;                               /* いま貼る面／立上りを足している途中（押した点） */
 var AL=[1,1];   /* 材料ごとの濃さ（§1856：防水層だけ透かして下の断熱材を見る、ができる） */
 var alpha=1;                                        /* 板の濃さ（1＝透けない／0.2＝ほとんど透ける）。§1853 */
@@ -160,7 +163,7 @@ function addRise(k){ var w=WL[k-1]; if(!w||w.t!=='s') return -1; var h=175,i; fo
   WL.push({a:[w.a[0]+w.bk[0]*w.d,w.a[1]+w.bk[1]*w.d],b:[w.b[0]+w.bk[0]*w.d,w.b[1]+w.bk[1]*w.d],z:w.z,h:h}); cf=WL.length; return cf; }
 function addWall(a,b,h){ if(Math.hypot(b[0]-a[0],b[1]-a[1])<50) return -1; WL.push({a:a,b:b,h:h||300}); cf=WL.length; return cf; }
 window.nnGiji={ get walls(){return WL;}, get cf(){return cf;}, set cf(v){cf=v;faces();draw();}, addWall:function(a,b,h){var r=addWall(a,b,h);faces();draw();return r;}, addStep:function(k){var r=addStep(k);faces();draw();return r;}, addRise:function(k){var r=addRise(k);faces();draw();return r;}, frame:function(i){return frame(i);},
-  P3:function(fi,u,v,n){return CAM?P3(frame(fi),u,v,n):null;}, get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, pieces:function(i){return pieces(BO[i]);}, cutArea:function(i){return cutArea(BO[i]);}, redraw:function(){draw();}, baseN:function(i){return baseN(BO[i]);}, get cm(){return cm;}, get alpha(){return alpha;}, get AL(){return AL;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
+  P3:function(fi,u,v,n){return CAM?P3(frame(fi),u,v,n):null;}, get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, get masks(){return MK;}, get mk(){return mk;}, pieces:function(i){return pieces(BO[i]);}, cutArea:function(i){return cutArea(BO[i]);}, redraw:function(){draw();}, baseN:function(i){return baseN(BO[i]);}, get cm(){return cm;}, get alpha(){return alpha;}, get AL(){return AL;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
   setPts:function(p){PT=p;solve();draw();}, view:function(){return V;}, B:[BW,BD,BH] };
 
 /* ---------- 画面 ---------- */
@@ -227,7 +230,9 @@ function draw(){
           for(var e=0;e<fc.p.length;e++) if(fc.e[e]) line(fc.p[e],fc.p[(e+1)%fc.p.length],od[i].i===sel?'#ff9124':fc.l,od[i].i===sel?2.5:1.2); } }   /* 上面は「割っただけの線」を描かない */
     }
   }
-  if(CAM&&mode===2){ for(i=1;i<=WL.length;i++){ var fw=frame(i), q4=[P3(fw,0,0,0),P3(fw,fw.L,0,0),P3(fw,fw.L,fw.H,0),P3(fw,0,fw.H,0)]; if(!ok4(q4)) continue;
+  if(CAM&&mode===2){   /* 囲みは「板のあと・面の枠線のまえ」に描く（枠線まで隠すと面が選べなくなる） */
+    for(i=0;i<MK.length;i++){ g.save(); g.beginPath(); MK[i].forEach(function(p,k){ var q=S(p); if(k) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); }); g.closePath(); g.clip(); g.drawImage(img,V.ox,V.oy,IW*V.s,IH*V.s); g.restore(); }
+    for(i=1;i<=WL.length;i++){ var fw=frame(i), q4=[P3(fw,0,0,0),P3(fw,fw.L,0,0),P3(fw,fw.L,fw.H,0),P3(fw,0,fw.H,0)]; if(!ok4(q4)) continue;
       g.setLineDash(i===cf?[]:[5,4]); poly(q4,i===cf?'rgba(60,220,255,.10)':null,'#fff',i===cf?3.5:2.5); poly(q4,null,i===cf?'#0a9fd6':'#3cc',i===cf?2:1.2); g.setLineDash([]); }
     if(addW&&addW.length){ var qa=proj(addW[0][0],addW[0][1],0); if(qa){ qa=S(qa); g.beginPath(); g.arc(qa[0],qa[1],7,0,6.3); g.fillStyle='#0a9fd6'; g.fill(); g.lineWidth=2.5; g.strokeStyle='#fff'; g.stroke(); } } }
   g.restore();
@@ -239,6 +244,10 @@ function draw(){
     for(i=0;i<PT.length;i++){ var q=S(PT[i]); g.beginPath(); g.arc(q[0],q[1],13,0,6.3); g.fillStyle='rgba(255,208,0,.35)'; g.fill(); g.lineWidth=3; g.strokeStyle='#fff'; g.stroke();
       g.lineWidth=1.5; g.strokeStyle='#7a5200'; g.stroke(); g.beginPath(); g.arc(q[0],q[1],2.2,0,6.3); g.fillStyle='#d00'; g.fill(); }
   }
+  if(mode===2&&mk){ var pts=mkT?mk.concat([mkT]):mk; if(pts.length){ g.beginPath(); pts.forEach(function(p,k){ var q=S(p); if(k) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); });
+      g.lineWidth=4; g.strokeStyle='#fff'; g.stroke(); g.lineWidth=2; g.strokeStyle='#e0218a'; g.stroke();
+      pts.forEach(function(p,k){ var q=S(p); g.beginPath(); g.arc(q[0],q[1],k?4:8,0,6.3); g.fillStyle=k?'#e0218a':'#fff'; g.fill(); g.lineWidth=2.5; g.strokeStyle=k?'#fff':'#e0218a'; g.stroke(); }); } }
+  if(mode===2&&!mk&&selM>=0&&MK[selM]){ g.beginPath(); MK[selM].forEach(function(p,k){ var q=S(p); if(k) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); }); g.closePath(); g.setLineDash([6,4]); g.lineWidth=2; g.strokeStyle='#e0218a'; g.stroke(); g.setLineDash([]); }
   if(loupe){ var R=52, Z=3, lx=Math.min(Math.max(loupe.sx,R+4),V.w-R-4), ly=loupe.sy-R-46; if(ly<R+4) ly=loupe.sy+R+46;
     g.save(); g.beginPath(); g.arc(lx,ly,R,0,6.3); g.clip(); var sw=2*R/(Z*V.s);
     g.fillStyle='#000'; g.fillRect(lx-R,ly-R,2*R,2*R); g.drawImage(img,loupe.ix-sw/2,loupe.iy-sw/2,sw,sw,lx-R,ly-R,2*R,2*R); g.restore();
@@ -248,7 +257,7 @@ function draw(){
 }
 function isCut(b){ return !bm(b)&&(!((b.w===BW&&b.d===BD)||(b.w===BD&&b.d===BW))||cutArea(b)<b.w*b.d-1); }
 function info(){ var a=0,aw=0,as=0,cut=0,n0=0,a1=0; BO.forEach(function(b){ var ca=cutArea(b); if(bm(b)){ a1+=ca; return; } if(ca<1) return; n0++; a+=ca; if(b.f){ if(WL[b.f-1]&&WL[b.f-1].t==='s') as+=ca; else aw+=ca; } if(isCut(b)) cut++; });   /* 数量は切った後の面積。全部が壁の向こうの板は数えない */
-  var t=n0?('断熱材 '+n0+'枚（うち切り物'+cut+'）・'+(a/1e6).toFixed(2)+'㎡'+((aw||as)?'（床'+((a-aw-as)/1e6).toFixed(2)+(aw?'／立上り'+(aw/1e6).toFixed(2):'')+(as?'／踏面'+(as/1e6).toFixed(2):'')+'）':'')):'';
+  var t=n0?('断熱材 '+n0+'枚（うち切り物'+cut+'）・'+(a/1e6).toFixed(2)+'㎡'+((aw||as)?'（'+[a-aw-as>1?'床'+((a-aw-as)/1e6).toFixed(2):'',aw?'立上り'+(aw/1e6).toFixed(2):'',as?'踏面'+(as/1e6).toFixed(2):''].filter(Boolean).join('／')+'）':'')):'';
   if(a1) t+=(t?'　':'')+'防水層 '+(a1/1e6).toFixed(2)+'㎡';
   document.getElementById('info').textContent=t||'まだ0枚';
   document.getElementById('bRot').disabled=document.getElementById('bDel').disabled=(sel<0);
@@ -284,7 +293,7 @@ function faces(){ var h='<button class="fc'+(cf===0&&!addW?' on':'')+'" data-f="
     +'<button class="bt y" id="bNext" style="height:26px">'+(st?'＋奥に蹴上げ':'＋上に踏面')+'</button><button class="bt r" id="bWdel" style="height:26px">この面を消す</button>'; }
   document.getElementById('faces').innerHTML=h;
   document.getElementById('h1m').textContent=cm?'防水層：シート 幅1000mm（仮の寸法）。下に断熱材があればその上に載ります。':'ギルフォーム 900×1200mm・厚さ50mm。';
-  document.getElementById('h2').textContent=addW?('立上りの根元（床との境目）を2か所押してください（'+(addW.length+1)+'か所目）'):(cf?(WL[cf-1].t==='s'?'踏面を押すとそこに1枚置きます。奥行より大きい分は切ります。':'立上りを押すとそこに1枚置きます。高さより大きい分は切ります。'):'床を押すとそこに1枚置きます。'); }
+  document.getElementById('h2').textContent=mk?'手前にある物（手すり・配管など）のふちを順に押して囲みます。最初の白い点を押すか「囲み終わり」で閉じます。':addW?('立上りの根元（床との境目）を2か所押してください（'+(addW.length+1)+'か所目）'):(cf?(WL[cf-1].t==='s'?'踏面を押すとそこに1枚置きます。奥行より大きい分は切ります。':'立上りを押すとそこに1枚置きます。高さより大きい分は切ります。'):'床を押すとそこに1枚置きます。'); }
 document.getElementById('faces').addEventListener('click',function(e){ var t=e.target.closest('.fc'); if(t){ var v=t.getAttribute('data-f'); if(v==='add'){ addW=addW?null:[]; } else { addW=null; cf=+v; } sel=-1; faces(); draw(); return; }
   if(e.target.id==='bNext'&&cf>0){ if(WL[cf-1].t==='s') addRise(cf); else addStep(cf); sel=-1; faces(); draw(); return; }
   if(e.target.id==='bWdel'&&cf>0){ var k=cf; BO=BO.filter(function(o){ return bf(o)!==k; }); BO.forEach(function(o){ if(bf(o)>k) o.f--; }); WL.splice(k-1,1); cf=0; sel=-1; faces(); draw(); } });
@@ -297,6 +306,8 @@ function pos(e){ var r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.cl
 cv.addEventListener('pointerdown',function(e){ if(!IW) return; var s=pos(e), ip=I(s[0],s[1]); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
   if(mode===1){ var bi=-1,bd=34; PT.forEach(function(p,i){ var q=S(p),d=Math.hypot(q[0]-s[0],q[1]-s[1]); if(d<bd){ bd=d; bi=i; } });
     if(bi>=0){ var q=S(PT[bi]); drag={k:'pt',i:bi,dx:q[0]-s[0],dy:q[1]-s[1]}; loupe={sx:q[0],sy:q[1],ix:PT[bi][0],iy:PT[bi][1]}; draw(); } return; }
+  if(!mk) selM=-1;
+  if(mk){ drag={k:'mk'}; mkT=[Math.min(Math.max(ip[0],0),IW),Math.min(Math.max(ip[1],0),IH)]; loupe={sx:s[0],sy:s[1],ix:mkT[0],iy:mkT[1]}; draw(); return; }   /* 囲む：指を置いている間は虫めがねで合わせ、離した所に点を打つ */
   if(!CAM) return;
   if(addW){ var wf=unproj(ip[0],ip[1]); if(wf){ addW.push(snapW(wf)); if(addW.length===2){ var a2=addW; addW=null; addWall(a2[0],a2[1],300); } faces(); draw(); } return; }
   var h=hit(ip);
@@ -304,18 +315,26 @@ cv.addEventListener('pointerdown',function(e){ if(!IW) return; var s=pos(e), ip=
   else { var w2=rayHit(frame(cf),ip[0],ip[1]); if(w2&&(wide||ip[0]>=0&&ip[1]>=0&&ip[0]<=IW&&ip[1]<=IH)&&(!cf||w2[1]>-150)){ if(!addAt(w2[0],w2[1])) sel=-1; } else sel=-1; }
   draw(); });
 cv.addEventListener('pointermove',function(e){ if(!drag) return; var s=pos(e);
+  if(drag.k==='mk'){ var im=I(s[0],s[1]); mkT=[Math.min(Math.max(im[0],0),IW),Math.min(Math.max(im[1],0),IH)]; loupe={sx:s[0],sy:s[1],ix:mkT[0],iy:mkT[1]}; draw(); return; }
   if(drag.k==='pt'){ var ip=I(s[0]+drag.dx,s[1]+drag.dy); ip[0]=Math.min(Math.max(ip[0],0),IW); ip[1]=Math.min(Math.max(ip[1],0),IH); PT[drag.i]=ip; var q=S(ip); loupe={sx:q[0],sy:q[1],ix:ip[0],iy:ip[1]}; solve(); draw(); return; }
   var ip2=I(s[0],s[1]), w=rayHit(frame(bf(BO[drag.i])),ip2[0],ip2[1]); if(!w) return; var b=BO[drag.i], px=b.x, py=b.y; b.x=w[0]+drag.ox; b.y=w[1]+drag.oy; snap(b,drag.i);
   if(overlap(b,drag.i)){ b.x=px; b.y=py; } draw(); });
-function up(){ drag=null; loupe=null; draw(); }
+function up(){ if(drag&&drag.k==='mk'&&mk&&mkT){ var f0=mk[0]&&S(mk[0]), q=S(mkT);
+    if(mk.length>=3&&Math.hypot(q[0]-f0[0],q[1]-f0[1])<18){ drag=null; loupe=null; mkClose(); return; }                 /* 最初の点の近くで離したら閉じる */
+    mk.push(mkT); mkT=null; drag=null; loupe=null; mkUi(); return; }
+  drag=null; loupe=null; draw(); }
 cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
 
 /* ---------- ボタン ---------- */
 function setMode(m){ mode=m; document.getElementById('t1').className=m===1?'on':''; document.getElementById('t2').className=m===2?'on':'';
-  document.getElementById('p1').hidden=m!==1; document.getElementById('p2').hidden=m!==2; addW=null; faces(); requestAnimationFrame(fit); }
+  document.getElementById('p1').hidden=m!==1; document.getElementById('p2').hidden=m!==2; addW=null; mk=null; mkT=null; document.getElementById('bMask').textContent='手前の物を囲む'; document.getElementById('bMask').className='bt'; faces(); requestAnimationFrame(fit); }
 document.getElementById('t1').onclick=function(){ setMode(1); }; document.getElementById('t2').onclick=document.getElementById('bGo').onclick=function(){ if(CAM) setMode(2); };
 function dims(){ RW=Math.max(0,+document.getElementById('iW').value||0); RD=Math.max(0,+document.getElementById('iD').value||0); solve(); draw(); }
 document.getElementById('iW').oninput=dims; document.getElementById('iD').oninput=dims;
+function mkUi(){ document.getElementById('bMask').textContent=mk?'囲み終わり':'手前の物を囲む'; document.getElementById('bMask').className='bt'+(mk?' y':''); document.getElementById('bMaskU').hidden=!(MK.length||(mk&&mk.length)); faces(); draw(); }
+function mkClose(){ if(mk&&mk.length>=3){ MK.push(mk); selM=MK.length-1; } mk=null; mkT=null; mkUi(); }
+document.getElementById('bMask').onclick=function(){ if(mk) mkClose(); else { mk=[]; addW=null; sel=-1; selM=-1; mkUi(); } };
+document.getElementById('bMaskU').onclick=function(){ if(mk&&mk.length) mk.pop(); else if(MK.length){ MK.pop(); selM=-1; } mkUi(); };   /* 囲んでいる途中は1点戻す／そうでなければ最後の囲みを消す */
 document.getElementById('bWide').onclick=function(){ wide=!wide; this.textContent=wide?'元の大きさ':'引いて見る'; fit(); };
 document.getElementById('iA').oninput=function(){ alpha=AL[cm]=1-(+this.value)/100; document.getElementById('vA').textContent=this.value+'%'; draw(); };
 document.getElementById('bAdd').onclick=function(){ addNext(); draw(); };
@@ -330,7 +349,7 @@ document.getElementById('fPick').onchange=function(){ var f=this.files&&this.fil
 function load(src,pts,dim,bo,wl){ var im=new Image(); im.onload=function(){ var mx=2000, k=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight));
     /* 大きな写真は小さくして持つ（スマホの写真は4000pxあり、そのままだと重い） */
     var c=document.createElement('canvas'); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    img=c; IW=c.width; IH=c.height; BO=bo||[]; WL=wl||[]; cf=0; addW=null; sel=-1;
+    img=c; IW=c.width; IH=c.height; BO=bo||[]; WL=wl||[]; cf=0; addW=null; sel=-1; MK=[]; mk=null; mkT=null; selM=-1; document.getElementById('bMask').textContent='手前の物を囲む'; document.getElementById('bMaskU').hidden=true;
     if(dim){ RW=dim[0]; RD=dim[1]; document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; }
     PT=pts?pts.map(function(p){ return [p[0]*IW,p[1]*IH]; }):[[IW*.25,IH*.8],[IW*.75,IH*.8],[IW*.65,IH*.5],[IW*.35,IH*.5]];
     solve(); setMode(1); fit(); window.nnGijiReady=true; };

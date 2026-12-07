@@ -117,5 +117,26 @@ ok(k6.x<-200&&k6.area===(900+k6.x)*1200&&!(Math.abs(k6.px[0]-63)<4&&Math.abs(k6.
 await p.click('#bClr'); await p.click('#faces .fc[data-f="1"]'); await p.click('#bAdd');
 const k7=await p.evaluate(()=>{const G=nnGiji,b=G.boards[0];b.x=900;G.redraw();return {area:Math.round(G.cutArea(0)),info:document.getElementById('info').textContent};});
 ok(k7.area===300*300&&/立上り0\.09/.test(k7.info),'㊲立上りの板は面の端で切れる（300×300＝0.09㎡）',k7);
+/* §1858 手前の物を囲む：床の板の上で四角く囲む → 囲みの中は写真（板を消して読んだ色）、外は板の色のまま */
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo'); await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));   /* 欄の高さが変わって写真の位置が決まり直すのを待つ */
+const mq=await p.evaluate(()=>{const G=nnGiji,v=G.view(),f=q=>{const t=G.proj(q[0],q[1],50);return [t[0]*v.s+v.ox,t[1]*v.s+v.oy];};return {c:f([300,250]),o:f([700,250]),dpr:v.dpr};});
+const pxAt=async q=>p.evaluate(a=>{const d=document.getElementById('cv').getContext('2d').getImageData(Math.round(a[0]*a[2]),Math.round(a[1]*a[2]),1,1).data;return [d[0],d[1],d[2]];},[q[0],q[1],mq.dpr]);
+const isBoard=c=>Math.abs(c[0]-63)<4&&Math.abs(c[1]-63)<4&&Math.abs(c[2]-66)<4, same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=3);
+const b0=await pxAt(mq.c);
+await p.click('#bMask');
+const sq=[[-30,-30],[30,-30],[30,30],[-30,30]];
+for(const d of sq) await p.mouse.click(r.x+mq.c[0]+d[0],r.y+mq.c[1]+d[1]);
+const m1=await p.evaluate(()=>({n:nnGiji.mk&&nnGiji.mk.length,t:document.getElementById('bMask').textContent,done:nnGiji.masks.length}));
+ok(m1.n===4&&m1.t==='囲み終わり'&&m1.done===0,'㊳「手前の物を囲む」→ ふちを4か所押すと点が4つ打たれる',m1);
+await p.mouse.click(r.x+mq.c[0]+sq[0][0]+3,r.y+mq.c[1]+sq[0][1]+3);
+const m2=await p.evaluate(()=>({mk:nnGiji.mk,n:nnGiji.masks.length,pts:nnGiji.masks[0]&&nnGiji.masks[0].length,u:document.getElementById('bMaskU').hidden,nb:nnGiji.boards.length}));
+ok(m2.mk===null&&m2.n===1&&m2.pts===4&&m2.u===false&&m2.nb===2,'㊴最初の点を押すと囲みが閉じる（板は増えない・「囲みを戻す」が出る）',m2);
+await p.mouse.click(r.x+5,r.y+5);                                                         /* 点線の表示を消す */
+const cIn=await pxAt(mq.c), cOut=await pxAt(mq.o);
+await p.evaluate(()=>{window._sv=nnGiji.boards.splice(0);nnGiji.redraw();}); const photo=await pxAt(mq.c);
+await p.evaluate(()=>{window._sv.forEach(b=>nnGiji.boards.push(b));nnGiji.redraw();});
+ok(isBoard(b0)&&!isBoard(cIn)&&same(cIn,photo)&&isBoard(cOut),'㊵囲みの中は写真が板より手前に出る／囲みの外は板のまま（中 '+cIn+'・写真 '+photo+'・外 '+cOut+'）');
+await p.click('#bMaskU'); const cBack=await pxAt(mq.c);
+ok(isBoard(cBack)&&await p.evaluate(()=>nnGiji.masks.length===0&&document.getElementById('bMaskU').hidden),'㊶「囲みを戻す」で囲みが消え、板が見える',cBack);
 ok(errs.length===0,'⑪ページのエラーなし',errs.slice(0,2));
 await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();
