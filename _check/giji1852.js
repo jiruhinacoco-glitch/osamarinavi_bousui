@@ -68,5 +68,28 @@ const tp=await p.evaluate(()=>{const G=nnGiji,v=G.view();return [[100,20],[400,-
 await p.mouse.click(r.x+tp[0][0],r.y+tp[0][1]); await p.mouse.click(r.x+tp[1][0],r.y+tp[1][1]);
 const w4=await p.evaluate(()=>{const G=nnGiji,n=G.walls.length,W=G.walls[n-1];return W?{a:W.a,b:W.b,N:G.frame(n).N,cf:G.cf,n:n,chips:document.querySelectorAll('#faces .fc').length}:null;});
 ok(w4&&w4.a.join()==='100,0'&&w4.b.join()==='400,0'&&w4.N[1]===1&&w4.n===6&&w4.cf===6&&w4.chips===8,'㉑「＋立上り」→境目を2か所押す：枠の辺に寄って立上りができ、その面が選ばれる',w4);
+/* §1856 重ね貼り：見本（床に断熱材2枚）で、材料を防水層にして「全面に並べる」→ 断熱材の上をちょうど覆い、断熱材の厚み50mmぶん上に載る */
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo');
+await p.click('#mats .fc[data-m="1"]'); await p.click('#bFill');
+const L=await p.evaluate(()=>{const G=nnGiji,B=G.boards,v=G.view(),t=G.proj(300,300,53),c=document.getElementById('cv'),d=c.getContext('2d').getImageData(Math.round((t[0]*v.s+v.ox)*v.dpr),Math.round((t[1]*v.s+v.oy)*v.dpr),1,1).data;
+  return {B:B.map(b=>[b.m||0,b.x,b.y,b.w,b.d].join()),base:[G.baseN(2),G.baseN(3),G.baseN(0)],px:[d[0],d[1],d[2]],info:document.getElementById('info').textContent,sx:t[0]*v.s+v.ox,sy:t[1]*v.s+v.oy};});
+ok(L.B.join('|')==='0,0,0,900,1200|0,900,0,900,1200|1,0,0,1800,1000|1,0,1000,1800,200','㉒防水層を「全面に並べる」：断熱材（1800×1200）の上を幅1000の帯で覆う・断熱材は残る',L.B);
+ok(L.base.join()==='50,50,0','㉓防水層は断熱材の厚み50mmぶん上に載る（断熱材は床の上）',L.base);
+ok(Math.abs(L.px[0]-159)<4&&Math.abs(L.px[1]-182)<4&&Math.abs(L.px[2]-191)<4,'㉔重なった所は防水層の色が見える（上に描かれる）',L.px);
+ok(/断熱材 2枚/.test(L.info)&&/防水層 2\.16㎡/.test(L.info),'㉕表示：断熱材2枚と防水層2.16㎡',L.info);
+await p.mouse.move(r.x+L.sx,r.y+L.sy);await p.mouse.down();await p.mouse.move(r.x+L.sx-25,r.y+L.sy+8,{steps:5});await p.mouse.up();
+const L2=await p.evaluate(()=>({sel:nnGiji.sel,b:{...nnGiji.boards[2]}}));
+ok(L2.sel===2&&L2.b.x!==0,'㉖重なった所を押すと上の防水層がつかめて、断熱材の上を動かせる',L2);
+const L3=await p.evaluate(()=>{nnGiji.boards.splice(0,2);return nnGiji.baseN(0);});
+ok(L3===0,'㉗下の断熱材が無くなれば、防水層は面にじかに載る',L3);
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo'); await p.click('#mats .fc[data-m="1"]'); await p.click('#bFill');
+await p.evaluate(()=>{const e=document.getElementById('iA');e.value=80;e.dispatchEvent(new Event('input'));});
+const L5=await p.evaluate(()=>{const G=nnGiji,v=G.view(),t=G.proj(300,300,53),d=document.getElementById('cv').getContext('2d').getImageData(Math.round((t[0]*v.s+v.ox)*v.dpr),Math.round((t[1]*v.s+v.oy)*v.dpr),1,1).data;return {px:[d[0],d[1],d[2]],AL:G.AL.join()};});
+const mx5=[63,63,66].map((v,i)=>Math.round(v*0.8+[159,182,191][i]*0.2));
+ok(L5.AL==='1,0.19999999999999996'||L5.AL==='1,0.2','㉙「透かす」は選んでいる材料だけに効く（防水層80%・断熱材は0%のまま）',L5.AL);
+ok(L5.px.every((v,i)=>Math.abs(v-mx5[i])<=6),'㉚防水層を80%透かすと、下の断熱材の色が8割見える（実測 '+L5.px+'／計算 '+mx5+'）');
+await p.click('#faces .fc[data-f="1"]'); await p.click('#bAdd');
+const L4=await p.evaluate(()=>{const B=nnGiji.boards,b=B[B.length-1];return [b.f,b.m,b.w,b.d].join();});
+ok(L4==='1,1,2000,300','㉘立上りにも防水層を貼れる（幅は立上りの高さ300に切る）',L4);
 ok(errs.length===0,'⑪ページのエラーなし',errs.slice(0,2));
 await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();

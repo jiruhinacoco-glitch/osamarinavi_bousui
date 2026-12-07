@@ -33,13 +33,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
 .row label{font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:3px;}
 .row input[type=range]{width:96px;height:28px;border:0;background:none;padding:0;accent-color:#ff9124;}
 #faces{margin-bottom:4px;gap:4px;}
-#faces .fc{font:inherit;font-weight:900;font-size:12.5px;height:26px;padding:0 9px;border:1.5px solid #124a28;background:#fff;color:#1c6b3c;border-radius:3px;white-space:nowrap;}
+#mats{display:inline-flex;gap:2px;margin-right:2px;}
+#faces .fc,#mats .fc{font:inherit;font-weight:900;font-size:12.5px;height:26px;padding:0 9px;border:1.5px solid #124a28;background:#fff;color:#1c6b3c;border-radius:3px;white-space:nowrap;}
+#mats .fc.on{background:#0a3fbf;color:#fff;border-color:#06246e;}
 #faces .fc.on{background:#ff9124;color:#fff;border-color:#8a4300;}
 #faces .fc.add{border-style:dashed;}
 #vA{min-width:34px;color:#0a3fbf;}
 .row input:not([type=range]){font:inherit;font-weight:800;font-size:15px;width:74px;height:28px;border:2px solid #ffd000;background:#fff;color:#0a3fbf;text-align:right;padding:0 4px;border-radius:3px;}
 #hint{font-size:11.5px;color:#5c6662;margin-top:3px;line-height:1.35;}
-#info{font-size:12.5px;font-weight:800;color:#0a3fbf;margin-left:auto;white-space:nowrap;}
+#info{font-size:12.5px;font-weight:800;color:#0a3fbf;margin-left:auto;text-align:right;line-height:1.3;}
 #warn{color:#a01818;font-weight:800;}
 @media (max-height:480px){ #hint{display:none;} #hd{height:32px;} #tabs button{height:24px;} #tabs{margin-bottom:3px;} }   /* スマホ横向き：説明を出さず写真を広く */
 </style>
@@ -60,11 +62,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
     </div>
     <div id="p2" hidden>
       <div class="row" id="faces"></div>
-      <div class="row"><button class="bt y" id="bAdd">＋1枚</button><button class="bt" id="bFill">全面に並べる</button>
+      <div class="row"><span id="mats"><button class="fc on" data-m="0">断熱材</button><button class="fc" data-m="1">防水層</button></span><button class="bt y" id="bAdd">＋1枚</button><button class="bt" id="bFill">全面に並べる</button>
         <button class="bt" id="bRot" disabled>回す</button><button class="bt r" id="bDel" disabled>消す</button><button class="bt r" id="bClr">全部消す</button><button class="bt" id="bWide">引いて見る</button>
-        <label>透かす<input id="iA" type="range" min="0" max="80" step="5" value="0"><b id="vA">0%</b></label>
+        <label><span id="lA">透かす</span><input id="iA" type="range" min="0" max="80" step="5" value="0"><b id="vA">0%</b></label>
         <span id="info"></span></div>
-      <div id="hint" class="h2">ギルフォーム 900×1200mm・厚さ50mm。板は指で動かせます（となりの板や枠の端に吸い付きます）。<span id="h2">床を押すとそこに1枚置きます。</span></div>
+      <div id="hint" class="h2"><span id="h1m">ギルフォーム 900×1200mm・厚さ50mm。</span>板は指で動かせます（となりの板や枠の端に吸い付きます）。<span id="h2">床を押すとそこに1枚置きます。</span></div>
     </div>
   </div>
 </div>
@@ -82,7 +84,13 @@ var RW=900, RD=600;                              /* 4点で囲んだ長方形の
 var CAM=null;                                      /* 計算した写し方（下の solve が作る） */
 var BO=[];                                         /* 置いた板 {f:面の番号,x,y,w,d}（その面の上のmm。床＝0） */
 var WL=[];                                         /* 立上り {a:[X,Y],b:[X,Y],h}：床との境目の2点（床のmm）と高さ。面の番号は 1から */
+/* §1856 材料：0＝断熱材（ギルフォーム 900×1200・厚50）／1＝防水層（シート 幅1000・長さ2000を1枚・厚3）。板は {m:材料} を持つ。
+   防水層は、同じ面で下に断熱材が重なっていれば、その上（断熱材の厚みぶん上）に載る＝重ね貼り。 */
+var MT=[{w:BW,d:BD,t:BH,top:'#3f3f42',top2:'#4a4a4e',s1:'#e9d064',s2:'#fbe98a',ln:'#8f7a1e',tl:'#19191b'},
+        {w:2000,d:1000,t:3,top:'#9fb6bf',top2:'#abc0c8',s1:'#5f6f76',s2:'#6c7d85',ln:'#3c484d',tl:'#3c484d'}];
+var cm=0;                                          /* いま貼る材料 */
 var cf=0, addW=null;                               /* いま貼る面／立上りを足している途中（押した点） */
+var AL=[1,1];   /* 材料ごとの濃さ（§1856：防水層だけ透かして下の断熱材を見る、ができる） */
 var alpha=1;                                        /* 板の濃さ（1＝透けない／0.2＝ほとんど透ける）。§1853 */
 var sel=-1, drag=null, loupe=null, wide=false;   /* wide＝引いて見る（写真の外にはみ出した板も見える） */
 
@@ -152,7 +160,7 @@ function addRise(k){ var w=WL[k-1]; if(!w||w.t!=='s') return -1; var h=175,i; fo
   WL.push({a:[w.a[0]+w.bk[0]*w.d,w.a[1]+w.bk[1]*w.d],b:[w.b[0]+w.bk[0]*w.d,w.b[1]+w.bk[1]*w.d],z:w.z,h:h}); cf=WL.length; return cf; }
 function addWall(a,b,h){ if(Math.hypot(b[0]-a[0],b[1]-a[1])<50) return -1; WL.push({a:a,b:b,h:h||300}); cf=WL.length; return cf; }
 window.nnGiji={ get walls(){return WL;}, get cf(){return cf;}, set cf(v){cf=v;faces();draw();}, addWall:function(a,b,h){var r=addWall(a,b,h);faces();draw();return r;}, addStep:function(k){var r=addStep(k);faces();draw();return r;}, addRise:function(k){var r=addRise(k);faces();draw();return r;}, frame:function(i){return frame(i);},
-  P3:function(fi,u,v,n){return CAM?P3(frame(fi),u,v,n):null;}, get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, get alpha(){return alpha;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
+  P3:function(fi,u,v,n){return CAM?P3(frame(fi),u,v,n):null;}, get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, baseN:function(i){return baseN(BO[i]);}, get cm(){return cm;}, get alpha(){return alpha;}, get AL(){return AL;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
   setPts:function(p){PT=p;solve();draw();}, view:function(){return V;}, B:[BW,BD,BH] };
 
 /* ---------- 画面 ---------- */
@@ -164,15 +172,17 @@ function I(x,y){ return [(x-V.ox)/V.s,(y-V.oy)/V.s]; }               /* 画面�
 function poly(ps,fill,stroke,lw){ g.beginPath(); for(var i=0;i<ps.length;i++){ var q=S(ps[i]); if(i) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); } g.closePath();
   if(fill){ g.fillStyle=fill; g.fill(); } if(stroke){ g.strokeStyle=stroke; g.lineWidth=lw||1; g.lineJoin='round'; g.stroke(); } }
 function line(a,b,col,lw){ if(!a||!b) return; a=S(a); b=S(b); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.strokeStyle=col; g.lineWidth=lw; g.stroke(); }
-function boardFaces(b){ var fr=frame(b.f||0), x0=b.x,y0=b.y,x1=b.x+b.w,y1=b.y+b.d,C=camL(fr), P=function(x,y,z){ return P3(fr,x,y,z); };
-  var top=[P(x0,y0,BH),P(x1,y0,BH),P(x1,y1,BH),P(x0,y1,BH)], F=[];
-  if(C[0]<x0) F.push({p:[P(x0,y0,0),P(x0,y1,0),P(x0,y1,BH),P(x0,y0,BH)],c:'#e9d064'});
-  if(C[0]>x1) F.push({p:[P(x1,y0,0),P(x1,y1,0),P(x1,y1,BH),P(x1,y0,BH)],c:'#e9d064'});
-  if(C[1]<y0) F.push({p:[P(x0,y0,0),P(x1,y0,0),P(x1,y0,BH),P(x0,y0,BH)],c:'#fbe98a'});
-  if(C[1]>y1) F.push({p:[P(x0,y1,0),P(x1,y1,0),P(x1,y1,BH),P(x0,y1,BH)],c:'#fbe98a'});
-  if(C[2]>BH) F.push({p:top,c:b.f?'#4a4a4e':'#3f3f42',top:1}); return F; }   /* 立上りの板は少し明るく（床と見分ける） */
+function bm(b){ return b.m||0; }
+function baseN(b){ if(!bm(b)) return 0; for(var i=0;i<BO.length;i++){ var o=BO[i]; if(bm(o)||bf(o)!==bf(b)) continue; if(b.x<o.x+o.w-1&&o.x<b.x+b.w-1&&b.y<o.y+o.d-1&&o.y<b.y+b.d-1) return MT[0].t; } return 0; }
+function boardFaces(b){ var fr=frame(b.f||0), M=MT[bm(b)], n0=baseN(b), n1=n0+M.t, x0=b.x,y0=b.y,x1=b.x+b.w,y1=b.y+b.d,C=camL(fr), P=function(x,y,z){ return P3(fr,x,y,z); };
+  var top=[P(x0,y0,n1),P(x1,y0,n1),P(x1,y1,n1),P(x0,y1,n1)], F=[];
+  if(C[0]<x0) F.push({p:[P(x0,y0,n0),P(x0,y1,n0),P(x0,y1,n1),P(x0,y0,n1)],c:M.s1,l:M.ln});
+  if(C[0]>x1) F.push({p:[P(x1,y0,n0),P(x1,y1,n0),P(x1,y1,n1),P(x1,y0,n1)],c:M.s1,l:M.ln});
+  if(C[1]<y0) F.push({p:[P(x0,y0,n0),P(x1,y0,n0),P(x1,y0,n1),P(x0,y0,n1)],c:M.s2,l:M.ln});
+  if(C[1]>y1) F.push({p:[P(x0,y1,n0),P(x1,y1,n0),P(x1,y1,n1),P(x0,y1,n1)],c:M.s2,l:M.ln});
+  if(C[2]>n1) F.push({p:top,c:b.f?M.top2:M.top,l:M.tl,top:1}); return F; }   /* 床以外の面は少し明るく（床と見分ける） */
 function ok4(ps){ for(var i=0;i<ps.length;i++) if(!ps[i]) return false; return true; }
-function order(){ return BO.map(function(b,i){ var c=camL(frame(b.f||0)), dx=b.x+b.w/2-c[0], dy=b.y+b.d/2-c[1], dz=BH/2-c[2]; return {i:i,d:dx*dx+dy*dy+dz*dz}; }).sort(function(a,b){return b.d-a.d;}); }
+function order(){ return BO.map(function(b,i){ var c=camL(frame(b.f||0)), dx=b.x+b.w/2-c[0], dy=b.y+b.d/2-c[1], dz=BH/2-c[2]; return {i:i,d:dx*dx+dy*dy+dz*dz,m:bm(b)}; }).sort(function(a,b){return (a.m-b.m)||(b.d-a.d);}); }   /* 断熱材を全部描いてから防水層（上に載る物をあとに） */
 function draw(){
   g.setTransform(V.dpr,0,0,V.dpr,0,0); g.clearRect(0,0,V.w,V.h); if(!IW) return;
   g.drawImage(img,V.ox,V.oy,IW*V.s,IH*V.s);
@@ -186,7 +196,7 @@ function draw(){
   }
   if(CAM&&mode===2){ var od=order();   /* 面を合わせている間は板を出さない（床とマス目が見えないと合わせられない） */
     for(i=0;i<od.length;i++){ var b=BO[od[i].i], F=boardFaces(b);
-      for(var k=0;k<F.length;k++){ if(!ok4(F[k].p)) continue; g.globalAlpha=alpha; poly(F[k].p,F[k].c,null); g.globalAlpha=1; poly(F[k].p,null,F[k].top?'#19191b':'#8f7a1e',F[k].top?1.2:1); }   /* 面だけ透かす。ふちの線は透かさない（透けても板の形と継ぎ目が読める） */
+      for(var k=0;k<F.length;k++){ if(!ok4(F[k].p)) continue; g.globalAlpha=AL[bm(b)]; poly(F[k].p,F[k].c,null); g.globalAlpha=1; poly(F[k].p,null,F[k].l,F[k].top?1.2:1); }   /* 面だけ透かす。ふちの線は透かさない（透けても板の形と継ぎ目が読める） */
       if(od[i].i===sel&&F.length&&ok4(F[F.length-1].p)) poly(F[F.length-1].p,'rgba(255,145,36,.28)','#ff9124',2.5);
     }
   }
@@ -209,9 +219,11 @@ function draw(){
     g.beginPath(); g.moveTo(lx-10,ly); g.lineTo(lx+10,ly); g.moveTo(lx,ly-10); g.lineTo(lx,ly+10); g.stroke(); }
   info();
 }
-function isCut(b){ return !((b.w===BW&&b.d===BD)||(b.w===BD&&b.d===BW)); }
-function info(){ var a=0,aw=0,as=0,cut=0; BO.forEach(function(b){ a+=b.w*b.d; if(b.f){ if(WL[b.f-1]&&WL[b.f-1].t==='s') as+=b.w*b.d; else aw+=b.w*b.d; } if(isCut(b)) cut++; });
-  document.getElementById('info').textContent=BO.length?(BO.length+'枚（うち切り物'+cut+'）・'+(a/1e6).toFixed(2)+'㎡'+((aw||as)?'（床'+((a-aw-as)/1e6).toFixed(2)+(aw?'／立上り'+(aw/1e6).toFixed(2):'')+(as?'／踏面'+(as/1e6).toFixed(2):'')+'）':'')):'まだ0枚';
+function isCut(b){ return !bm(b)&&!((b.w===BW&&b.d===BD)||(b.w===BD&&b.d===BW)); }
+function info(){ var a=0,aw=0,as=0,cut=0,n0=0,a1=0; BO.forEach(function(b){ if(bm(b)){ a1+=b.w*b.d; return; } n0++; a+=b.w*b.d; if(b.f){ if(WL[b.f-1]&&WL[b.f-1].t==='s') as+=b.w*b.d; else aw+=b.w*b.d; } if(isCut(b)) cut++; });
+  var t=n0?('断熱材 '+n0+'枚（うち切り物'+cut+'）・'+(a/1e6).toFixed(2)+'㎡'+((aw||as)?'（床'+((a-aw-as)/1e6).toFixed(2)+(aw?'／立上り'+(aw/1e6).toFixed(2):'')+(as?'／踏面'+(as/1e6).toFixed(2):'')+'）':'')):'';
+  if(a1) t+=(t?'　':'')+'防水層 '+(a1/1e6).toFixed(2)+'㎡';
+  document.getElementById('info').textContent=t||'まだ0枚';
   document.getElementById('bRot').disabled=document.getElementById('bDel').disabled=(sel<0);
   document.getElementById('warn').textContent=!CAM?'　★角の並びが長方形になっていません':(CAM.guess?'　★奥行きの向きを読み取りにくい撮り方です（目安で表示）':''); }
 
@@ -221,18 +233,22 @@ function hit(ip){ if(!CAM) return -1; var od=order(); for(var i=od.length-1;i>=0
 function bf(b){ return b.f||0; }
 /* 吸い付き：枠の端（0・幅・奥行）と、ほかの板の端。60mm以内でいちばん近い所へ。無ければ10mm刻み */
 function snap1(v,size,cands){ var best=null,bd=60; cands.forEach(function(c){ [c-v, c-(v+size)].forEach(function(d){ if(Math.abs(d)<bd){ bd=Math.abs(d); best=v+d; } }); }); return best===null?Math.round(v/10)*10:best; }
-function snap(b,skip){ var fr=frame(bf(b)), xs=[0,fr.L], ys=[0,fr.H]; BO.forEach(function(o,i){ if(i===skip||bf(o)!==bf(b)) return; xs.push(o.x,o.x+o.w); ys.push(o.y,o.y+o.d); });
+function snap(b,skip){ var fr=frame(bf(b)), xs=[0,fr.L], ys=[0,fr.H]; BO.forEach(function(o,i){ if(i===skip||bf(o)!==bf(b)) return; xs.push(o.x,o.x+o.w); ys.push(o.y,o.y+o.d); });   /* 端への吸い付きは材料をまたいでよい（防水層を断熱材の端にそろえられる） */
   b.x=snap1(b.x,b.w,xs); b.y=snap1(b.y,b.d,ys); if(bf(b)&&b.y<0) b.y=0; }                 /* 立上りの板は床より下へは行かない */
-function overlap(b,skip){ for(var i=0;i<BO.length;i++){ if(i===skip||bf(BO[i])!==bf(b)) continue; var o=BO[i]; if(b.x<o.x+o.w-1&&o.x<b.x+b.w-1&&b.y<o.y+o.d-1&&o.y<b.y+b.d-1) return true; } return false; }
+function overlap(b,skip){ for(var i=0;i<BO.length;i++){ if(i===skip||bf(BO[i])!==bf(b)||bm(BO[i])!==bm(b)) continue; var o=BO[i];   /* 重なりを断るのは同じ材料どうしだけ（違う材料は重ね貼り） */ if(b.x<o.x+o.w-1&&o.x<b.x+b.w-1&&b.y<o.y+o.d-1&&o.y<b.y+b.d-1) return true; } return false; }
 /* 立上りは板を横長（1200が横）に置く。高さより大きい分は切る */
-function newB(fi,x,y){ if(!fi) return {f:0,x:x,y:y,w:BW,d:BD}; var H=frame(fi).H; return {f:fi,x:x,y:y,w:BD,d:Math.min(BW,H)}; }
+function newB(fi,x,y){ var M=MT[cm]; if(!fi) return {f:0,m:cm,x:x,y:y,w:M.w,d:M.d}; var H=frame(fi).H; return {f:fi,m:cm,x:x,y:y,w:Math.max(M.w,M.d),d:Math.min(Math.min(M.w,M.d),H)}; }
 function addAt(X,Y){ var b=newB(cf,0,0); b.x=X-b.w/2; b.y=Y-b.d/2; snap(b,-1); if(overlap(b,-1)) return false; BO.push(b); sel=BO.length-1; return true; }
 function addNext(){ /* いまの面の枠の中で、空いている最初の場所に1枚 */
   var fr=frame(cf), t=newB(cf,0,0);
   for(var y=0;y<fr.H+1;y+=50) for(var x=0;x<fr.L+1;x+=50){ var b=newB(cf,x,y); if(x+t.w<=fr.L+1&&y+t.d<=fr.H+1&&!overlap(b,-1)){ BO.push(b); sel=BO.length-1; return; } }
-  var mx=0; BO.forEach(function(o){ if(bf(o)===cf) mx=Math.max(mx,o.x+o.w); }); BO.push(newB(cf,mx,0)); sel=BO.length-1; }
-function fill(){ var fr=frame(cf), t=newB(cf,0,0); BO=BO.filter(function(o){ return bf(o)!==cf; }); sel=-1;
-  for(var y=0;y<fr.H-1;y+=t.d) for(var x=0;x<fr.L-1;x+=t.w) BO.push({f:cf,x:x,y:y,w:Math.round(Math.min(t.w,fr.L-x)),d:Math.round(Math.min(t.d,fr.H-y))}); }
+  var mx=0; BO.forEach(function(o){ if(bf(o)===cf&&bm(o)===cm) mx=Math.max(mx,o.x+o.w); }); BO.push(newB(cf,mx,0)); sel=BO.length-1; }
+/* 並べる範囲：その面の枠。ただし防水層で、その面に断熱材があるときは「断熱材が載っている範囲」（断熱材の上をちょうど覆う） */
+function area(){ var fr=frame(cf), r={x0:0,y0:0,x1:fr.L,y1:fr.H}; if(cm){ var k=0,q={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};
+    BO.forEach(function(o){ if(bm(o)||bf(o)!==cf) return; k++; q.x0=Math.min(q.x0,o.x); q.y0=Math.min(q.y0,o.y); q.x1=Math.max(q.x1,o.x+o.w); q.y1=Math.max(q.y1,o.y+o.d); }); if(k) r=q; } return r; }
+function fill(){ var r=area(), t=newB(cf,0,0), tw=cm?(r.x1-r.x0):t.w;                      /* 防水層は長さ方向を通しで1枚（幅1000ずつの帯） */
+  BO=BO.filter(function(o){ return bf(o)!==cf||bm(o)!==cm; }); sel=-1;
+  for(var y=r.y0;y<r.y1-1;y+=t.d) for(var x=r.x0;x<r.x1-1;x+=tw) BO.push({f:cf,m:cm,x:x,y:y,w:Math.round(Math.min(tw,r.x1-x)),d:Math.round(Math.min(t.d,r.y1-y))}); }
 /* 立上りを足す：床との境目を2か所押す。枠の辺・角の近く（80mm以内）は辺の上へ寄せる（枠を入隅に合わせてあれば、境目はたいてい枠の辺の延長） */
 function snapW(w){ var x=w[0],y=w[1]; if(Math.abs(x)<80) x=0; else if(Math.abs(x-RW)<80) x=RW; if(Math.abs(y)<80) y=0; else if(Math.abs(y-RD)<80) y=RD; return [Math.round(x/10)*10,Math.round(y/10)*10]; }
 function faces(){ var h='<button class="fc'+(cf===0&&!addW?' on':'')+'" data-f="0">床</button>'; var nw=0,ns=0; WL.forEach(function(w,i){ h+='<button class="fc'+(cf===i+1&&!addW?' on':'')+'" data-f="'+(i+1)+'">'+(w.t==='s'?'踏面'+(++ns):'立上り'+(++nw))+'</button>'; });
@@ -240,10 +256,14 @@ function faces(){ var h='<button class="fc'+(cf===0&&!addW?' on':'')+'" data-f="
   if(cf>0&&!addW){ var st=WL[cf-1].t==='s'; h+='<label>'+(st?'奥行':'高さ')+'<input id="iH" type="number" inputmode="numeric" value="'+(st?WL[cf-1].d:WL[cf-1].h)+'">mm</label>'
     +'<button class="bt y" id="bNext" style="height:26px">'+(st?'＋奥に蹴上げ':'＋上に踏面')+'</button><button class="bt r" id="bWdel" style="height:26px">この面を消す</button>'; }
   document.getElementById('faces').innerHTML=h;
+  document.getElementById('h1m').textContent=cm?'防水層：シート 幅1000mm（仮の寸法）。下に断熱材があればその上に載ります。':'ギルフォーム 900×1200mm・厚さ50mm。';
   document.getElementById('h2').textContent=addW?('立上りの根元（床との境目）を2か所押してください（'+(addW.length+1)+'か所目）'):(cf?(WL[cf-1].t==='s'?'踏面を押すとそこに1枚置きます。奥行より大きい分は切ります。':'立上りを押すとそこに1枚置きます。高さより大きい分は切ります。'):'床を押すとそこに1枚置きます。'); }
 document.getElementById('faces').addEventListener('click',function(e){ var t=e.target.closest('.fc'); if(t){ var v=t.getAttribute('data-f'); if(v==='add'){ addW=addW?null:[]; } else { addW=null; cf=+v; } sel=-1; faces(); draw(); return; }
   if(e.target.id==='bNext'&&cf>0){ if(WL[cf-1].t==='s') addRise(cf); else addStep(cf); sel=-1; faces(); draw(); return; }
   if(e.target.id==='bWdel'&&cf>0){ var k=cf; BO=BO.filter(function(o){ return bf(o)!==k; }); BO.forEach(function(o){ if(bf(o)>k) o.f--; }); WL.splice(k-1,1); cf=0; sel=-1; faces(); draw(); } });
+document.getElementById('mats').addEventListener('click',function(e){ var t=e.target.closest('.fc'); if(!t) return; cm=+t.getAttribute('data-m'); sel=-1;
+  [].forEach.call(this.children,function(c){ c.className='fc'+(+c.getAttribute('data-m')===cm?' on':''); });
+  var ia=document.getElementById('iA'); ia.value=Math.round((1-AL[cm])*100); document.getElementById('vA').textContent=ia.value+'%'; alpha=AL[cm];   /* つまみは、いま選んでいる材料の透け具合 */ faces(); draw(); });
 document.getElementById('faces').addEventListener('input',function(e){ if(e.target.id==='iH'&&cf>0){ var v=Math.max(50,+e.target.value||0); if(WL[cf-1].t==='s') WL[cf-1].d=v; else WL[cf-1].h=v; draw(); } });
 
 function pos(e){ var r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; }
@@ -270,7 +290,7 @@ document.getElementById('t1').onclick=function(){ setMode(1); }; document.getEle
 function dims(){ RW=Math.max(0,+document.getElementById('iW').value||0); RD=Math.max(0,+document.getElementById('iD').value||0); solve(); draw(); }
 document.getElementById('iW').oninput=dims; document.getElementById('iD').oninput=dims;
 document.getElementById('bWide').onclick=function(){ wide=!wide; this.textContent=wide?'元の大きさ':'引いて見る'; fit(); };
-document.getElementById('iA').oninput=function(){ alpha=1-(+this.value)/100; document.getElementById('vA').textContent=this.value+'%'; draw(); };
+document.getElementById('iA').oninput=function(){ alpha=AL[cm]=1-(+this.value)/100; document.getElementById('vA').textContent=this.value+'%'; draw(); };
 document.getElementById('bAdd').onclick=function(){ addNext(); draw(); };
 document.getElementById('bFill').onclick=function(){ fill(); draw(); };
 document.getElementById('bClr').onclick=function(){ BO=[]; sel=-1; draw(); };   /* 板だけ消す（立上りの面は残す） */
@@ -292,7 +312,7 @@ addEventListener('resize',fit); addEventListener('orientationchange',function(){
 /* 見本：階段の踊り場。角は「いちばん下の蹴上げの根元」と「壁の根元」に沿わせてある（写真の幅・高さに対する割合） */
 /* §1855 見本の合わせ直し：階段の段（蹴上げ175・踏面305と見て、段鼻の角2つ）に合うように向きを解いた。合わせる長方形は角から 500×500mm。
    立上り1＝右の壁の根元・高さ300／立上り2＝いちばん下の蹴上げ（高さ175）／踏面1＝その上（奥行305） */
-load('./shisaku_kaidan.jpg?v=1',[[0.6916,0.6446],[0.5404,0.7598],[0.6976,0.9746],[0.8526,0.8176]],[500,500],[{f:0,x:0,y:0,w:BW,d:BD},{f:0,x:BW,y:0,w:BW,d:BD}],
+load('./shisaku_kaidan.jpg?v=1',[[0.6916,0.6446],[0.5404,0.7598],[0.6976,0.9746],[0.8526,0.8176]],[500,500],[{f:0,m:0,x:0,y:0,w:BW,d:BD},{f:0,m:0,x:BW,y:0,w:BW,d:BD}],
   [{a:[0,0],b:[0,1200],h:300},{a:[0,0],b:[1800,0],h:175},{t:'s',a:[0,0],b:[1800,0],z:175,d:305,bk:[0,-1]}]);
 })();
 </script>
