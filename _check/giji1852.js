@@ -1,0 +1,31 @@
+/* §1852 擬似施工の試作（shisaku_sekou.html）：写真の床に合わせた4点から、実寸の板（900×1200・厚50）が正しく写真の中に描けるか。
+   検算は当のページの計算を使わず、写真で読み取った「蹴上げの縦の辺」（角 1107,773 → 上 1123,713・およそ170mm）と突き合わせる。
+   使い方: node _check/giji1852.js   ※新しいページなので「直す前の版」は無い */
+const {chromium}=require('/opt/node22/lib/node_modules/playwright'); let ng=0;
+const ok=(c,t,x)=>{ if(!c)ng++; console.log((c?'○ ':'★NG ')+t+(x!==undefined?'  '+JSON.stringify(x):'')); };
+(async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const c=await b.newContext({viewport:{width:1100,height:900}});const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto('http://localhost:8899/shisaku_sekou.html');await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000});
+const m=await p.evaluate(()=>{const G=nnGiji,c=G.cam;return {f:c&&c.f,guess:c&&c.guess,Cz:c&&c.C[2],pts:G.pts,c0:G.proj(0,0,0),c1:G.proj(900,0,0),c2:G.proj(900,400,0),up:G.proj(0,0,50),up170:G.proj(0,0,170),n:G.boards.length};});
+ok(m.f>800&&m.f<1800&&!m.guess,'①撮った位置が計算できる（画角の値 '+Math.round(m.f)+'・スマホの標準はおよそ1200）');
+ok(m.Cz>500&&m.Cz<3000,'②カメラの高さが床から 0.5〜3m（'+Math.round(m.Cz)+'mm）');
+const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ok(d(m.c0,m.pts[0])<0.5&&d(m.c1,m.pts[1])<0.5&&d(m.c2,m.pts[2])<0.5,'③長方形の角が4つの丸にぴったり重なる');
+const ang=Math.atan2(m.up[1]-m.c0[1],m.up[0]-m.c0[0])*180/Math.PI, ref=Math.atan2(713-773,1123-1107)*180/Math.PI, L=d(m.up,m.c0), Lref=Math.hypot(60,16)*50/170;
+ok(Math.abs(ang-ref)<6,'④板の厚みの向きが、写真の蹴上げの縦の辺と同じ向き（'+ang.toFixed(1)+'°／写真 '+ref.toFixed(1)+'°）');
+ok(L>Lref*0.7&&L<Lref*1.4,'⑤厚み50mmの見かけの長さが写真の縮尺に合う（'+L.toFixed(1)+'px／目安 '+Lref.toFixed(1)+'px）');
+ok(m.n===2,'⑥見本は角から2枚置いてある',m.n);
+await p.click('#bGo'); await p.click('#bClr'); await p.click('#bAdd');
+const q=await p.evaluate(()=>{const G=nnGiji,b=G.boards[0],v=G.view();const t=G.proj(b.x+300,b.y+200,50);return {b:{...b},sx:t[0]*v.s+v.ox,sy:t[1]*v.s+v.oy};});
+ok(q.b.w===900&&q.b.d===1200&&q.b.x===0&&q.b.y===0,'⑦「＋1枚」で 900×1200 の板が角に置かれる',q.b);
+const r=await p.locator('#cv').boundingBox();
+await p.mouse.move(r.x+q.sx,r.y+q.sy);await p.mouse.down();await p.mouse.move(r.x+q.sx-60,r.y+q.sy+25,{steps:6});await p.mouse.up();
+const q2=await p.evaluate(()=>({b:{...nnGiji.boards[0]},sel:nnGiji.sel}));
+ok((q2.b.x!==0||q2.b.y!==0)&&q2.b.x%10===0&&q2.b.y%10===0&&q2.sel===0,'⑧板を指で動かせる（10mm刻み・選んだ板になる）',q2.b);
+await p.click('#bRot'); const q3=await p.evaluate(()=>({...nnGiji.boards[0]}));
+ok(q3.w===1200&&q3.d===900,'⑨「回す」で向きが変わる',[q3.w,q3.d]);
+await p.click('#t1'); await p.fill('#iW','1800'); await p.fill('#iD','1200'); await p.click('#bGo'); await p.click('#bFill');
+const q4=await p.evaluate(()=>{const B=nnGiji.boards;let ov=0;for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],o=B[j];if(a.x<o.x+o.w-1&&o.x<a.x+a.w-1&&a.y<o.y+o.d-1&&o.y<a.y+a.d-1)ov++;}return {n:B.length,ov,area:B.reduce((s,x)=>s+x.w*x.d,0),info:document.getElementById('info').textContent};});
+ok(q4.n===2&&q4.ov===0&&q4.area===1800*1200&&/2枚/.test(q4.info)&&/2\.16㎡/.test(q4.info),'⑩「全面に並べる」：1800×1200 に2枚・重なりなし・表示 2.16㎡',q4);
+ok(errs.length===0,'⑪ページのエラーなし',errs.slice(0,2));
+await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();

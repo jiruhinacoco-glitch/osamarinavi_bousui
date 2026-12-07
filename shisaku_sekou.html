@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>擬似施工（試作）｜納まりナビ</title>
+<!-- ★§1852 試作：写真の中で断熱材を貼る「擬似施工」。本体（camera.html の納まり資料作成）に組み込む前に、仕組みだけを確かめるためのページ。
+     メニューにはまだ載せていない。仕組み：床の上の長方形の4つの角＋その実寸 → 撮った位置と向きを計算 → 実寸の板（厚みつき）を写真の中に描く。 -->
+<style>
+@font-face{font-family:'NNBlack';src:url('./fonts/notosansjp-black.woff2') format('woff2');font-display:swap;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;font-family:'Zen Kaku Gothic New','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;-webkit-user-select:none;user-select:none;}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+#hd{flex:none;height:38px;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:2px solid #124a28;
+  background:linear-gradient(#48c274,#2e9e58 55%,#1c6b3c);color:#fff;}
+#hd b{font-family:'NNBlack',sans-serif;font-size:16px;text-shadow:0 2px 0 #124a28;white-space:nowrap;}
+#hd small{font-size:10.5px;background:#ffc800;color:#3a2400;font-weight:900;padding:1px 6px;border:1px solid #7a5200;}
+#hd .sp{flex:1;}
+.bt{font:inherit;font-weight:800;font-size:13px;height:28px;padding:0 9px;border:1.5px solid #124a28;border-radius:4px;color:#1c6b3c;
+  background:linear-gradient(#fff,#e2f6e9);box-shadow:0 2px 0 #124a28;white-space:nowrap;}
+.bt:active{transform:translateY(2px);box-shadow:none;}
+.bt.y{background:linear-gradient(#fff06a,#ffc800);color:#3a2400;border-color:#7a5200;box-shadow:0 2px 0 #7a5200;}
+.bt.r{color:#a01818;border-color:#7a1010;box-shadow:0 2px 0 #7a1010;}
+.bt:disabled{opacity:.4;}
+#stage{flex:1;min-height:0;position:relative;background:#0b1f14;}
+#cv{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;display:block;}
+#pn{flex:none;background:#f3efdd;border-top:2px solid #124a28;padding:5px 8px 6px;}
+#tabs{display:flex;gap:4px;margin-bottom:5px;}
+#tabs button{flex:1;font:inherit;font-weight:900;font-size:13.5px;height:28px;border:1.5px solid #124a28;background:#fff;color:#1c6b3c;border-radius:4px 4px 0 0;}
+#tabs button.on{background:#ff9124;color:#fff;border-color:#8a4300;}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:30px;}
+.row label{font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:3px;}
+.row input{font:inherit;font-weight:800;font-size:15px;width:74px;height:28px;border:2px solid #ffd000;background:#fff;color:#0a3fbf;text-align:right;padding:0 4px;border-radius:3px;}
+#hint{font-size:11.5px;color:#5c6662;margin-top:3px;line-height:1.35;}
+#info{font-size:12.5px;font-weight:800;color:#0a3fbf;margin-left:auto;white-space:nowrap;}
+#warn{color:#a01818;font-weight:800;}
+@media (max-height:480px){ #hint{display:none;} #hd{height:32px;} #tabs button{height:24px;} #tabs{margin-bottom:3px;} }   /* スマホ横向き：説明を出さず写真を広く */
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hd"><b>擬似施工</b><small>試作</small><span class="sp"></span>
+    <button class="bt" id="bPick">写真を選ぶ</button><button class="bt" id="bHome" onclick="location.href='./index.html'">ホーム</button>
+    <input type="file" id="fPick" accept="image/*" hidden></div>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="pn">
+    <div id="tabs"><button id="t1" class="on">① 面を合わせる</button><button id="t2">② 貼る</button></div>
+    <div id="p1">
+      <div class="row"><label>幅<input id="iW" type="number" inputmode="numeric" value="900">mm</label>
+        <label>奥行<input id="iD" type="number" inputmode="numeric" value="600">mm</label>
+        <button class="bt y" id="bGo" style="margin-left:auto">貼るへ ▶</button></div>
+      <div id="hint">4つの丸を、床の上の「長方形」の角に合わせ、その実際の寸法を入れます。水色のマス目（1マス300mm）が床にぴったり寝れば合っています。<span id="warn"></span></div>
+    </div>
+    <div id="p2" hidden>
+      <div class="row"><button class="bt y" id="bAdd">＋1枚</button><button class="bt" id="bFill">全面に並べる</button>
+        <button class="bt" id="bRot" disabled>回す</button><button class="bt r" id="bDel" disabled>消す</button><button class="bt r" id="bClr">全部消す</button><button class="bt" id="bWide">引いて見る</button>
+        <span id="info"></span></div>
+      <div id="hint">ギルフォーム 900×1200mm・厚さ50mm。板は指で動かせます（となりの板や枠の端に吸い付きます）。床を押すとそこに1枚置きます。</div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+var BW=900, BD=1200, BH=50;                       /* ギルフォームの板：幅・奥行・厚み（mm） */
+var cv=document.getElementById('cv'), g=cv.getContext('2d'), stage=document.getElementById('stage');
+var img=new Image(), IW=0, IH=0;                  /* 写真と、その元の大きさ */
+var V={s:1,ox:0,oy:0,w:0,h:0,dpr:1};              /* 写真を画面に納める倍率と位置（CSSのpx） */
+var mode=1;
+/* 4つの角（写真の中のpx）。順番：手前左→手前右→奥右→奥左 ではなく「幅の辺→奥行の辺」の順に 0→1 が幅、1→2 が奥行 */
+var PT=[];
+var RW=900, RD=600;                              /* 4点で囲んだ長方形の実寸（mm） */
+var CAM=null;                                      /* 計算した写し方（下の solve が作る） */
+var BO=[];                                         /* 置いた板 {x,y,w,d}（床の上のmm） */
+var sel=-1, drag=null, loupe=null, wide=false;   /* wide＝引いて見る（写真の外にはみ出した板も見える） */
+
+/* ---------- 計算 ---------- */
+/* 8元の連立方程式（ガウスの消去法） */
+function gauss(A,b){ var n=b.length,i,j,k; for(i=0;i<n;i++){ var m=i; for(j=i+1;j<n;j++) if(Math.abs(A[j][i])>Math.abs(A[m][i])) m=j;
+    var t=A[i];A[i]=A[m];A[m]=t; t=b[i];b[i]=b[m];b[m]=t; if(Math.abs(A[i][i])<1e-12) return null;
+    for(j=i+1;j<n;j++){ var f=A[j][i]/A[i][i]; for(k=i;k<n;k++) A[j][k]-=f*A[i][k]; b[j]-=f*b[i]; } }
+  var x=new Array(n); for(i=n-1;i>=0;i--){ var s=b[i]; for(k=i+1;k<n;k++) s-=A[i][k]*x[k]; x[i]=s/A[i][i]; } return x; }
+/* 床の(X,Y)mm → 写真の(u,v)（写真の中心を原点にしたpx）への対応を、4組の点から求める */
+function homog(src,dst){ var A=[],b=[],i; for(i=0;i<4;i++){ var X=src[i][0],Y=src[i][1],u=dst[i][0],v=dst[i][1];
+    A.push([X,Y,1,0,0,0,-u*X,-u*Y]); b.push(u); A.push([0,0,0,X,Y,1,-v*X,-v*Y]); b.push(v); }
+  var h=gauss(A,b); return h?[[h[0],h[1],h[2]],[h[3],h[4],h[5]],[h[6],h[7],1]]:null; }
+function cross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+function len(a){ return Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]); }
+function inv3(m){ var a=m[0][0],b=m[0][1],c=m[0][2],d=m[1][0],e=m[1][1],f=m[1][2],g0=m[2][0],h=m[2][1],i=m[2][2];
+  var A=e*i-f*h,B=-(d*i-f*g0),C=d*h-e*g0, det=a*A+b*B+c*C; if(Math.abs(det)<1e-18) return null;
+  return [[A/det,(c*h-b*i)/det,(b*f-c*e)/det],[B/det,(a*i-c*g0)/det,(c*d-a*f)/det],[C/det,(b*g0-a*h)/det,(a*e-b*d)/det]]; }
+/* 4点と実寸から「撮った位置と向き」を割り出す。
+   床の長方形は直角・縦横の比が分かっているので、そこからレンズの画角（f）が決まり、板の厚み（床から上の向き）を正しく描ける。 */
+function solve(){
+  CAM=null; if(PT.length<4||!(RW>0)||!(RD>0)) return;
+  var cx=IW/2, cy=IH/2, d=PT.map(function(p){ return [p[0]-cx,p[1]-cy]; });
+  var H=homog([[0,0],[RW,0],[RW,RD],[0,RD]],d); if(!H) return;
+  var h1=[H[0][0],H[1][0],H[2][0]], h2=[H[0][1],H[1][1],H[2][1]], h3=[H[0][2],H[1][2],H[2][2]];
+  var fd=Math.max(IW,IH)*0.75, f2=NaN, den=h1[2]*h2[2], guess=false;
+  if(Math.abs(den)>1e-14) f2=-(h1[0]*h2[0]+h1[1]*h2[1])/den;                         /* 2辺が直角、から */
+  if(!(f2>0)){ var dn=h2[2]*h2[2]-h1[2]*h1[2]; if(Math.abs(dn)>1e-14) f2=(h1[0]*h1[0]+h1[1]*h1[1]-h2[0]*h2[0]-h2[1]*h2[1])/dn; }   /* 2辺の長さの比、から */
+  var f=Math.sqrt(f2);
+  if(!(f>fd*0.35&&f<fd*4)){ f=fd; guess=true; }                                        /* 決まらない（真正面から撮った等）ときはスマホの標準の画角で代用 */
+  var a1=[h1[0]/f,h1[1]/f,h1[2]], a2=[h2[0]/f,h2[1]/f,h2[2]], a3=[h3[0]/f,h3[1]/f,h3[2]];
+  var k=1/Math.sqrt(len(a1)*len(a2)); if(a3[2]*k<0) k=-k;                              /* 床はカメラの前にある */
+  var r1=a1.map(function(v){return v*k;}), r2=a2.map(function(v){return v*k;}), t=a3.map(function(v){return v*k;});
+  var r3=cross(r1,r2), n=len(r3); r3=r3.map(function(v){return v/n;});
+  if(r3[0]*-t[0]+r3[1]*-t[1]+r3[2]*-t[2]<0) r3=r3.map(function(v){return -v;});        /* 「上」＝カメラのある側 */
+  var M=[[r1[0],r2[0],r3[0]],[r1[1],r2[1],r3[1]],[r1[2],r2[2],r3[2]]], Mi=inv3(M); if(!Mi) return;
+  var C=[-(Mi[0][0]*t[0]+Mi[0][1]*t[1]+Mi[0][2]*t[2]), -(Mi[1][0]*t[0]+Mi[1][1]*t[1]+Mi[1][2]*t[2]), -(Mi[2][0]*t[0]+Mi[2][1]*t[1]+Mi[2][2]*t[2])];
+  var G=inv3([[f*r1[0],f*r2[0],f*t[0]],[f*r1[1],f*r2[1],f*t[1]],[r1[2],r2[2],t[2]]]);  /* 写真→床 の逆向き */
+  CAM={f:f,r1:r1,r2:r2,r3:r3,t:t,C:C,G:G,cx:cx,cy:cy,guess:guess};
+}
+/* 床の上のmm（X,Y,高さZ）→ 写真のpx */
+function proj(X,Y,Z){ var c=CAM, x=c.r1[0]*X+c.r2[0]*Y+c.r3[0]*Z+c.t[0], y=c.r1[1]*X+c.r2[1]*Y+c.r3[1]*Z+c.t[1], z=c.r1[2]*X+c.r2[2]*Y+c.r3[2]*Z+c.t[2];
+  if(z<1e-9) return null; return [c.f*x/z+c.cx, c.f*y/z+c.cy]; }
+/* 写真のpx → 床の上のmm（高さ0の面） */
+function unproj(px,py){ var G=CAM.G, u=px-CAM.cx, v=py-CAM.cy, w=G[2][0]*u+G[2][1]*v+G[2][2]; if(Math.abs(w)<1e-12) return null;
+  var X=(G[0][0]*u+G[0][1]*v+G[0][2])/w, Y=(G[1][0]*u+G[1][1]*v+G[1][2])/w;
+  /* 地平線より上を押したら床には当たらない */
+  var c=CAM, z=c.r1[2]*X+c.r2[2]*Y+c.t[2]; return z>0?[X,Y]:null; }
+window.nnGiji={ get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
+  setPts:function(p){PT=p;solve();draw();}, view:function(){return V;}, B:[BW,BD,BH] };
+
+/* ---------- 画面 ---------- */
+function fit(){ var w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(window.devicePixelRatio||1,3);
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); V.dpr=dpr; V.w=w; V.h=h;
+  if(IW){ V.s=Math.min(w/IW,h/IH)*(wide?0.6:1); V.ox=(w-IW*V.s)/2; V.oy=wide?Math.min(10,(h-IH*V.s)/2):(h-IH*V.s)/2; }   /* 引いて見るときは写真を上へ寄せる（板は手前＝下へはみ出すことが多い） */ draw(); }
+function S(p){ return [p[0]*V.s+V.ox, p[1]*V.s+V.oy]; }             /* 写真のpx → 画面のpx */
+function I(x,y){ return [(x-V.ox)/V.s,(y-V.oy)/V.s]; }               /* 画面のpx → 写真のpx */
+function poly(ps,fill,stroke,lw){ g.beginPath(); for(var i=0;i<ps.length;i++){ var q=S(ps[i]); if(i) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); } g.closePath();
+  if(fill){ g.fillStyle=fill; g.fill(); } if(stroke){ g.strokeStyle=stroke; g.lineWidth=lw||1; g.lineJoin='round'; g.stroke(); } }
+function line(a,b,col,lw){ if(!a||!b) return; a=S(a); b=S(b); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.strokeStyle=col; g.lineWidth=lw; g.stroke(); }
+function boardFaces(b){ var x0=b.x,y0=b.y,x1=b.x+b.w,y1=b.y+b.d,C=CAM.C, P=function(x,y,z){ return proj(x,y,z); };
+  var top=[P(x0,y0,BH),P(x1,y0,BH),P(x1,y1,BH),P(x0,y1,BH)], F=[];
+  if(C[0]<x0) F.push({p:[P(x0,y0,0),P(x0,y1,0),P(x0,y1,BH),P(x0,y0,BH)],c:'#e9d064'});
+  if(C[0]>x1) F.push({p:[P(x1,y0,0),P(x1,y1,0),P(x1,y1,BH),P(x1,y0,BH)],c:'#e9d064'});
+  if(C[1]<y0) F.push({p:[P(x0,y0,0),P(x1,y0,0),P(x1,y0,BH),P(x0,y0,BH)],c:'#fbe98a'});
+  if(C[1]>y1) F.push({p:[P(x0,y1,0),P(x1,y1,0),P(x1,y1,BH),P(x0,y1,BH)],c:'#fbe98a'});
+  F.push({p:top,c:'#3f3f42',top:1}); return F; }
+function ok4(ps){ for(var i=0;i<ps.length;i++) if(!ps[i]) return false; return true; }
+function order(){ var C=CAM.C; return BO.map(function(b,i){ var dx=b.x+b.w/2-C[0], dy=b.y+b.d/2-C[1]; return {i:i,d:dx*dx+dy*dy}; }).sort(function(a,b){return b.d-a.d;}); }
+function draw(){
+  g.setTransform(V.dpr,0,0,V.dpr,0,0); g.clearRect(0,0,V.w,V.h); if(!IW) return;
+  g.drawImage(img,V.ox,V.oy,IW*V.s,IH*V.s);
+  var i;
+  g.save(); if(!wide){ g.beginPath(); g.rect(V.ox,V.oy,IW*V.s,IH*V.s); g.clip(); }   /* ふだんは写真の中だけに描く */
+  if(CAM&&mode===1){                                                   /* 床のマス目（300mmごと）と、高さ50mmの目安の柱 */
+    for(var x=0;x<=RW+1;x+=300) line(proj(x,0,0),proj(x,RD,0),'rgba(60,220,255,.75)',1);
+    for(var y=0;y<=RD+1;y+=300) line(proj(0,y,0),proj(RW,y,0),'rgba(60,220,255,.75)',1);
+    if(RW%300) line(proj(RW,0,0),proj(RW,RD,0),'rgba(60,220,255,.75)',1);
+    if(RD%300) line(proj(0,RD,0),proj(RW,RD,0),'rgba(60,220,255,.75)',1);
+  }
+  if(CAM&&mode===2){ var od=order();   /* 面を合わせている間は板を出さない（床とマス目が見えないと合わせられない） */
+    for(i=0;i<od.length;i++){ var b=BO[od[i].i], F=boardFaces(b);
+      for(var k=0;k<F.length;k++){ if(!ok4(F[k].p)) continue; poly(F[k].p,F[k].c,F[k].top?'#19191b':'#8f7a1e',F[k].top?1.2:1); }
+      if(od[i].i===sel&&ok4(F[F.length-1].p)) poly(F[F.length-1].p,'rgba(255,145,36,.28)','#ff9124',2.5);
+    }
+  }
+  g.restore();
+  if(mode===1){
+    if(PT.length===4){ poly(PT,null,'#fff',3.5); poly(PT,null,'#0a6fd6',2);
+      var mid=function(a,b){ return S([(a[0]+b[0])/2,(a[1]+b[1])/2]); }, tag=function(q,t){ g.font='900 12px sans-serif'; var w=g.measureText(t).width+8;
+        g.fillStyle='#0a3fbf'; g.fillRect(q[0]-w/2,q[1]-9,w,18); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,q[0],q[1]+1); };
+      tag(mid(PT[0],PT[1]),'幅 '+RW); tag(mid(PT[1],PT[2]),'奥行 '+RD); }
+    for(i=0;i<PT.length;i++){ var q=S(PT[i]); g.beginPath(); g.arc(q[0],q[1],13,0,6.3); g.fillStyle='rgba(255,208,0,.35)'; g.fill(); g.lineWidth=3; g.strokeStyle='#fff'; g.stroke();
+      g.lineWidth=1.5; g.strokeStyle='#7a5200'; g.stroke(); g.beginPath(); g.arc(q[0],q[1],2.2,0,6.3); g.fillStyle='#d00'; g.fill(); }
+  }
+  if(loupe){ var R=52, Z=3, lx=Math.min(Math.max(loupe.sx,R+4),V.w-R-4), ly=loupe.sy-R-46; if(ly<R+4) ly=loupe.sy+R+46;
+    g.save(); g.beginPath(); g.arc(lx,ly,R,0,6.3); g.clip(); var sw=2*R/(Z*V.s);
+    g.fillStyle='#000'; g.fillRect(lx-R,ly-R,2*R,2*R); g.drawImage(img,loupe.ix-sw/2,loupe.iy-sw/2,sw,sw,lx-R,ly-R,2*R,2*R); g.restore();
+    g.beginPath(); g.arc(lx,ly,R,0,6.3); g.lineWidth=3; g.strokeStyle='#fff'; g.stroke(); g.lineWidth=1; g.strokeStyle='#d00';
+    g.beginPath(); g.moveTo(lx-10,ly); g.lineTo(lx+10,ly); g.moveTo(lx,ly-10); g.lineTo(lx,ly+10); g.stroke(); }
+  info();
+}
+function info(){ var a=0,cut=0; BO.forEach(function(b){ a+=b.w*b.d; if(b.w<BW-1&&b.w<BD-1||b.d<BW-1||(b.w<BD-1&&b.d<BD-1)) cut++; });
+  document.getElementById('info').textContent=BO.length?(BO.length+'枚（うち切り物'+cut+'）・'+(a/1e6).toFixed(2)+'㎡'):'まだ0枚';
+  document.getElementById('bRot').disabled=document.getElementById('bDel').disabled=(sel<0);
+  document.getElementById('warn').textContent=!CAM?'　★角の並びが長方形になっていません':(CAM.guess?'　★奥行きの向きを読み取りにくい撮り方です（目安で表示）':''); }
+
+/* ---------- 板を置く・動かす ---------- */
+function inPoly(p,ps){ var c=false; for(var i=0,j=ps.length-1;i<ps.length;j=i++){ var a=ps[i],b=ps[j]; if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]) c=!c; } return c; }
+function hit(ip){ if(!CAM) return -1; var od=order(); for(var i=od.length-1;i>=0;i--){ var F=boardFaces(BO[od[i].i]); for(var k=0;k<F.length;k++) if(ok4(F[k].p)&&inPoly(ip,F[k].p)) return od[i].i; } return -1; }
+/* 吸い付き：枠の端（0・幅・奥行）と、ほかの板の端。60mm以内でいちばん近い所へ。無ければ10mm刻み */
+function snap1(v,size,cands){ var best=null,bd=60; cands.forEach(function(c){ [c-v, c-(v+size)].forEach(function(d){ if(Math.abs(d)<bd){ bd=Math.abs(d); best=v+d; } }); }); return best===null?Math.round(v/10)*10:best; }
+function snap(b,skip){ var xs=[0,RW], ys=[0,RD]; BO.forEach(function(o,i){ if(i===skip) return; xs.push(o.x,o.x+o.w); ys.push(o.y,o.y+o.d); });
+  b.x=snap1(b.x,b.w,xs); b.y=snap1(b.y,b.d,ys); }
+function overlap(b,skip){ for(var i=0;i<BO.length;i++){ if(i===skip) continue; var o=BO[i]; if(b.x<o.x+o.w-1&&o.x<b.x+b.w-1&&b.y<o.y+o.d-1&&o.y<b.y+b.d-1) return true; } return false; }
+function addAt(X,Y){ var b={x:X-BW/2,y:Y-BD/2,w:BW,d:BD}; snap(b,-1); if(overlap(b,-1)) return false; BO.push(b); sel=BO.length-1; return true; }
+function addNext(){ /* 枠の中で、空いている最初の場所に1枚 */
+  for(var y=0;y<RD+1;y+=50) for(var x=0;x<RW+1;x+=50){ var b={x:x,y:y,w:BW,d:BD}; if(x+BW<=RW+1&&y+BD<=RD+1&&!overlap(b,-1)){ BO.push(b); sel=BO.length-1; return; } }
+  var mx=0; BO.forEach(function(o){ mx=Math.max(mx,o.x+o.w); }); BO.push({x:mx,y:0,w:BW,d:BD}); sel=BO.length-1; }
+function fill(){ BO=[]; sel=-1; for(var y=0;y<RD-1;y+=BD) for(var x=0;x<RW-1;x+=BW) BO.push({x:x,y:y,w:Math.min(BW,RW-x),d:Math.min(BD,RD-y)}); }
+
+function pos(e){ var r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; }
+cv.addEventListener('pointerdown',function(e){ if(!IW) return; var s=pos(e), ip=I(s[0],s[1]); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  if(mode===1){ var bi=-1,bd=34; PT.forEach(function(p,i){ var q=S(p),d=Math.hypot(q[0]-s[0],q[1]-s[1]); if(d<bd){ bd=d; bi=i; } });
+    if(bi>=0){ var q=S(PT[bi]); drag={k:'pt',i:bi,dx:q[0]-s[0],dy:q[1]-s[1]}; loupe={sx:q[0],sy:q[1],ix:PT[bi][0],iy:PT[bi][1]}; draw(); } return; }
+  if(!CAM) return; var h=hit(ip);
+  if(h>=0){ sel=h; var w=unproj(ip[0],ip[1]); drag=w?{k:'bo',i:h,ox:BO[h].x-w[0],oy:BO[h].y-w[1],bx:BO[h].x,by:BO[h].y}:null; }
+  else { var w2=unproj(ip[0],ip[1]); if(w2&&(wide||ip[0]>=0&&ip[1]>=0&&ip[0]<=IW&&ip[1]<=IH)){ if(!addAt(w2[0],w2[1])) sel=-1; } else sel=-1; }
+  draw(); });
+cv.addEventListener('pointermove',function(e){ if(!drag) return; var s=pos(e);
+  if(drag.k==='pt'){ var ip=I(s[0]+drag.dx,s[1]+drag.dy); ip[0]=Math.min(Math.max(ip[0],0),IW); ip[1]=Math.min(Math.max(ip[1],0),IH); PT[drag.i]=ip; var q=S(ip); loupe={sx:q[0],sy:q[1],ix:ip[0],iy:ip[1]}; solve(); draw(); return; }
+  var ip2=I(s[0],s[1]), w=unproj(ip2[0],ip2[1]); if(!w) return; var b=BO[drag.i], px=b.x, py=b.y; b.x=w[0]+drag.ox; b.y=w[1]+drag.oy; snap(b,drag.i);
+  if(overlap(b,drag.i)){ b.x=px; b.y=py; } draw(); });
+function up(){ drag=null; loupe=null; draw(); }
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+
+/* ---------- ボタン ---------- */
+function setMode(m){ mode=m; document.getElementById('t1').className=m===1?'on':''; document.getElementById('t2').className=m===2?'on':'';
+  document.getElementById('p1').hidden=m!==1; document.getElementById('p2').hidden=m!==2; requestAnimationFrame(fit); }
+document.getElementById('t1').onclick=function(){ setMode(1); }; document.getElementById('t2').onclick=document.getElementById('bGo').onclick=function(){ if(CAM) setMode(2); };
+function dims(){ RW=Math.max(0,+document.getElementById('iW').value||0); RD=Math.max(0,+document.getElementById('iD').value||0); solve(); draw(); }
+document.getElementById('iW').oninput=dims; document.getElementById('iD').oninput=dims;
+document.getElementById('bWide').onclick=function(){ wide=!wide; this.textContent=wide?'元の大きさ':'引いて見る'; fit(); };
+document.getElementById('bAdd').onclick=function(){ addNext(); draw(); };
+document.getElementById('bFill').onclick=function(){ fill(); draw(); };
+document.getElementById('bClr').onclick=function(){ BO=[]; sel=-1; draw(); };
+document.getElementById('bDel').onclick=function(){ if(sel>=0){ BO.splice(sel,1); sel=-1; draw(); } };
+document.getElementById('bRot').onclick=function(){ if(sel<0) return; var b=BO[sel], o={x:b.x,y:b.y,w:b.w,d:b.d}; b.w=o.d; b.d=o.w; snap(b,sel); if(overlap(b,sel)){ b.x=o.x; b.y=o.y; b.w=o.w; b.d=o.d; } draw(); };
+document.getElementById('bPick').onclick=function(){ document.getElementById('fPick').click(); };
+document.getElementById('fPick').onchange=function(){ var f=this.files&&this.files[0]; if(!f) return; var u=URL.createObjectURL(f); load(u,null,null,null); this.value=''; };
+
+/* 写真を入れる。pts＝4つの角の最初の位置（無ければ写真のまん中あたりに台形で置く） */
+function load(src,pts,dim,bo){ var im=new Image(); im.onload=function(){ var mx=2000, k=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight));
+    /* 大きな写真は小さくして持つ（スマホの写真は4000pxあり、そのままだと重い） */
+    var c=document.createElement('canvas'); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    img=c; IW=c.width; IH=c.height; BO=bo||[]; sel=-1;
+    if(dim){ RW=dim[0]; RD=dim[1]; document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; }
+    PT=pts?pts.map(function(p){ return [p[0]*IW,p[1]*IH]; }):[[IW*.25,IH*.8],[IW*.75,IH*.8],[IW*.65,IH*.5],[IW*.35,IH*.5]];
+    solve(); setMode(1); fit(); window.nnGijiReady=true; };
+  im.src=src; }
+addEventListener('resize',fit); addEventListener('orientationchange',function(){ setTimeout(fit,300); });
+/* 見本：階段の踊り場。角は「いちばん下の蹴上げの根元」と「壁の根元」に沿わせてある（写真の幅・高さに対する割合） */
+/* 写真に写っている床は奥行き500mmほどしか無いので、合わせる長方形は 900×400mm。板は本人の見本どおり、角から2枚（写真の外へはみ出す） */
+load('./shisaku_kaidan.jpg?v=1',[[0.6918,0.6445],[0.4651,0.8172],[0.5564,0.9744],[0.7915,0.7516]],[900,400],[{x:0,y:0,w:BW,d:BD},{x:BW,y:0,w:BW,d:BD}]);
+})();
+</script>
+</body>
+</html>
