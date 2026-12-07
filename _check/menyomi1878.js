@@ -50,6 +50,11 @@ function homog(src,dst){ const A=[],b=[]; for(let i=0;i<4;i++){ const [X,Y]=src[
     const cs=[[-1,-1],[1,-1],[1,1],[-1,1]].map(k=>[C[0]+ax[0]*k[0]*bw/2+ay[0]*k[1]*bd/2,C[1]+ax[1]*k[0]*bw/2+ay[1]*k[1]*bd/2]).sort((p,q)=>Math.hypot(p[0],p[1])-Math.hypot(q[0],q[1]))[0], P=toC(cs[0],cs[1],0), tr=[(f*P[0]/P[2]+cx)/W,(f*P[1]/P[2]+cy)/H];
     const hm=homog([[0,0],[s.floor.RW,0],[s.floor.RW,s.floor.RD],[0,s.floor.RD]],s.floor.pts), pc=hm(cp), er=Math.hypot(pc[0]-tr[0],pc[1]-tr[1]); ok(er<0.025,'箱 ⑮角の位置が写真の上で合う（ずれ 写真の2.5％以内）',+er.toFixed(4));
     let inb=0,out=0; for(let i=0;i<W*H;i++) if(s.fmask&&s.fmask[i]){ /* 面の地図の画素は、箱（床より近い所）の中 */ const u=i%W,v=(i-u)/W,r=[(u+0.5-cx)/f,(v+0.5-cy)/f,1],ru=dot(r,up),tf=ru<-1e-6?-1400/ru:Infinity; if(d[i]>1/tf*1.0005) inb++; else out++; }
-    ok(inb>300&&out<=inb*0.02,'箱 ⑯面の地図（塗る範囲）は箱の面の中だけ（はみ出し2％以下）',{in:inb,out:out}); } }
+    ok(inb>300&&out<=inb*0.02,'箱 ⑯面の地図（塗る範囲）は箱の面の中だけ（はみ出し2％以下）',{in:inb,out:out});
+    /* §1882 面の4すみ（写真の上の位置 q）が、箱の本当の角に合う。根元は1％以内・上は1.5％以内。q は「写真の上で決めた面」だけが持つ */
+    const all=[[-1,-1],[1,-1],[1,1],[-1,1]].map(k=>[C[0]+ax[0]*k[0]*bw/2+ay[0]*k[1]*bd/2,C[1]+ax[1]*k[0]*bw/2+ay[1]*k[1]*bd/2]), pj2=(c,z)=>{ const P=toC(c[0],c[1],z); return [(f*P[0]/P[2]+cx)/W,(f*P[1]/P[2]+cy)/H]; };
+    const near=(q,z)=>Math.min.apply(null,all.map(c=>{ const t=pj2(c,z); return Math.hypot(q[0]-t[0],q[1]-t[1]); })); let eb=0, et=0, has=ws.every(w=>w.q&&w.q.length===4);
+    if(has) ws.forEach(w=>{ eb=Math.max(eb,near(w.q[0],0),near(w.q[1],0)); et=Math.max(et,near(w.q[2],bh),near(w.q[3],bh)); });
+    ok(has&&eb<0.01&&et<0.015,'箱 ⑰面の4すみが箱の本当の角に合う（根元1％・上1.5％以内）',has?{根元:+eb.toFixed(4),上:+et.toFixed(4)}:'q なし'); } }
 { const W=518,H=392,d=new Float32Array(W*H).fill(0.5), s=M.scene(d,W,H); ok(!s.ok,'⑥のっぺりした写真（面が無い）では「読めない」と返す＝でたらめな床を作らない',{ok:s.ok,why:s.why}); }
 console.log(ng?('★NG '+ng+'件'):'全部○'); process.exit(ng?1:0);
