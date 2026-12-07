@@ -80,6 +80,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
   #info{margin-left:0;text-align:left;flex:1 1 100%;font-size:12px;}
   #mp select{min-width:0;}
   #mp .nt{flex:1 1 100%;}
+  /* §1867 カメラの間だけ右の欄を細くする（ボタンは「撮る」「見本で試す」の2つだけなのに幅284pxを取り、映像が小さかった）。ボタンは縦に並べる */
+  #app.cam{grid-template-columns:minmax(0,1fr) 112px;}
+  #app.cam #p0 .row{flex-direction:column;align-items:stretch;gap:8px;}
+  #app.cam #bShot{height:64px;padding:0;font-size:17px;}
+  #app.cam #bSample{height:34px;padding:0;}
+  #app.cam #camMsg{min-width:0;flex:none;}
 }
 </style>
 </head>
@@ -493,12 +499,14 @@ addEventListener('resize',fit); addEventListener('orientationchange',function(){
 var CS=null, CAMON=false;
 function camMsg(t){ document.getElementById('camMsg').textContent=t||''; }
 function camStop(){ if(CS){ try{ CS.getTracks().forEach(function(t){ t.stop(); }); }catch(_){ } CS=null; } var v=document.getElementById('vd'); try{ v.srcObject=null; }catch(_){ } v.hidden=true; document.getElementById('bShot').disabled=true; }
-function camUI(on){ CAMON=on; document.getElementById('p0').hidden=!on; document.getElementById('tabs').hidden=on; document.getElementById('mp').hidden=true;
+function camUI(on){ CAMON=on; document.getElementById('app').classList.toggle('cam',on); document.getElementById('p0').hidden=!on; document.getElementById('tabs').hidden=on; document.getElementById('mp').hidden=true;
   document.getElementById('p1').hidden=on||mode!==1; document.getElementById('p2').hidden=on||mode!==2; cv.style.visibility=on?'hidden':''; document.getElementById('bCam').hidden=on; guide(); requestAnimationFrame(fit); }
 function camOff(){ if(!CAMON&&!CS) return; camStop(); camUI(false); }
 function camStart(){ camStop(); camUI(true); camMsg('カメラを起動しています…');
   var md=navigator.mediaDevices; if(!md||!md.getUserMedia){ camMsg('この端末では、ここにカメラを出せません。「写真を選ぶ」から入れてください。'); window.nnGijiReady=true; return; }
-  md.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false}).then(function(st){
+  /* §1867 スマホ横向きは横長（16:9）で受け取る。4:3 だと高さで頭打ちになり、左右が余って映像が小さい */
+  var wide=matchMedia('(orientation:landscape) and (max-height:480px)').matches;
+  md.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:wide?1080:1440}},audio:false}).then(function(st){
     if(!CAMON){ try{ st.getTracks().forEach(function(t){ t.stop(); }); }catch(_){ } return; }          /* 待っている間に写真を選んだ */
     CS=st; var v=document.getElementById('vd'); v.srcObject=st; v.hidden=false; var p=v.play(); if(p&&p.catch) p.catch(function(){});
     v.onloadedmetadata=function(){ document.getElementById('bShot').disabled=false; camMsg(''); window.nnGijiReady=true; };
