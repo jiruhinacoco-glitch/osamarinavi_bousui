@@ -31,7 +31,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
 #tabs button.on{background:#ff9124;color:#fff;border-color:#8a4300;}
 .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:30px;}
 .row label{font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:3px;}
-.row input{font:inherit;font-weight:800;font-size:15px;width:74px;height:28px;border:2px solid #ffd000;background:#fff;color:#0a3fbf;text-align:right;padding:0 4px;border-radius:3px;}
+.row input[type=range]{width:96px;height:28px;border:0;background:none;padding:0;accent-color:#ff9124;}
+#vA{min-width:34px;color:#0a3fbf;}
+.row input:not([type=range]){font:inherit;font-weight:800;font-size:15px;width:74px;height:28px;border:2px solid #ffd000;background:#fff;color:#0a3fbf;text-align:right;padding:0 4px;border-radius:3px;}
 #hint{font-size:11.5px;color:#5c6662;margin-top:3px;line-height:1.35;}
 #info{font-size:12.5px;font-weight:800;color:#0a3fbf;margin-left:auto;white-space:nowrap;}
 #warn{color:#a01818;font-weight:800;}
@@ -55,6 +57,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
     <div id="p2" hidden>
       <div class="row"><button class="bt y" id="bAdd">＋1枚</button><button class="bt" id="bFill">全面に並べる</button>
         <button class="bt" id="bRot" disabled>回す</button><button class="bt r" id="bDel" disabled>消す</button><button class="bt r" id="bClr">全部消す</button><button class="bt" id="bWide">引いて見る</button>
+        <label>透かす<input id="iA" type="range" min="0" max="80" step="5" value="0"><b id="vA">0%</b></label>
         <span id="info"></span></div>
       <div id="hint">ギルフォーム 900×1200mm・厚さ50mm。板は指で動かせます（となりの板や枠の端に吸い付きます）。床を押すとそこに1枚置きます。</div>
     </div>
@@ -73,6 +76,7 @@ var PT=[];
 var RW=900, RD=600;                              /* 4点で囲んだ長方形の実寸（mm） */
 var CAM=null;                                      /* 計算した写し方（下の solve が作る） */
 var BO=[];                                         /* 置いた板 {x,y,w,d}（床の上のmm） */
+var alpha=1;                                        /* 板の濃さ（1＝透けない／0.2＝ほとんど透ける）。§1853 */
 var sel=-1, drag=null, loupe=null, wide=false;   /* wide＝引いて見る（写真の外にはみ出した板も見える） */
 
 /* ---------- 計算 ---------- */
@@ -120,7 +124,7 @@ function unproj(px,py){ var G=CAM.G, u=px-CAM.cx, v=py-CAM.cy, w=G[2][0]*u+G[2][
   var X=(G[0][0]*u+G[0][1]*v+G[0][2])/w, Y=(G[1][0]*u+G[1][1]*v+G[1][2])/w;
   /* 地平線より上を押したら床には当たらない */
   var c=CAM, z=c.r1[2]*X+c.r2[2]*Y+c.t[2]; return z>0?[X,Y]:null; }
-window.nnGiji={ get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
+window.nnGiji={ get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, get alpha(){return alpha;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
   setPts:function(p){PT=p;solve();draw();}, view:function(){return V;}, B:[BW,BD,BH] };
 
 /* ---------- 画面 ---------- */
@@ -154,7 +158,7 @@ function draw(){
   }
   if(CAM&&mode===2){ var od=order();   /* 面を合わせている間は板を出さない（床とマス目が見えないと合わせられない） */
     for(i=0;i<od.length;i++){ var b=BO[od[i].i], F=boardFaces(b);
-      for(var k=0;k<F.length;k++){ if(!ok4(F[k].p)) continue; poly(F[k].p,F[k].c,F[k].top?'#19191b':'#8f7a1e',F[k].top?1.2:1); }
+      for(var k=0;k<F.length;k++){ if(!ok4(F[k].p)) continue; g.globalAlpha=alpha; poly(F[k].p,F[k].c,null); g.globalAlpha=1; poly(F[k].p,null,F[k].top?'#19191b':'#8f7a1e',F[k].top?1.2:1); }   /* 面だけ透かす。ふちの線は透かさない（透けても板の形と継ぎ目が読める） */
       if(od[i].i===sel&&ok4(F[F.length-1].p)) poly(F[F.length-1].p,'rgba(255,145,36,.28)','#ff9124',2.5);
     }
   }
@@ -215,6 +219,7 @@ document.getElementById('t1').onclick=function(){ setMode(1); }; document.getEle
 function dims(){ RW=Math.max(0,+document.getElementById('iW').value||0); RD=Math.max(0,+document.getElementById('iD').value||0); solve(); draw(); }
 document.getElementById('iW').oninput=dims; document.getElementById('iD').oninput=dims;
 document.getElementById('bWide').onclick=function(){ wide=!wide; this.textContent=wide?'元の大きさ':'引いて見る'; fit(); };
+document.getElementById('iA').oninput=function(){ alpha=1-(+this.value)/100; document.getElementById('vA').textContent=this.value+'%'; draw(); };
 document.getElementById('bAdd').onclick=function(){ addNext(); draw(); };
 document.getElementById('bFill').onclick=function(){ fill(); draw(); };
 document.getElementById('bClr').onclick=function(){ BO=[]; sel=-1; draw(); };

@@ -27,5 +27,15 @@ ok(q3.w===1200&&q3.d===900,'⑨「回す」で向きが変わる',[q3.w,q3.d]);
 await p.click('#t1'); await p.fill('#iW','1800'); await p.fill('#iD','1200'); await p.click('#bGo'); await p.click('#bFill');
 const q4=await p.evaluate(()=>{const B=nnGiji.boards;let ov=0;for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],o=B[j];if(a.x<o.x+o.w-1&&o.x<a.x+a.w-1&&a.y<o.y+o.d-1&&o.y<a.y+a.d-1)ov++;}return {n:B.length,ov,area:B.reduce((s,x)=>s+x.w*x.d,0),info:document.getElementById('info').textContent};});
 ok(q4.n===2&&q4.ov===0&&q4.area===1800*1200&&/2枚/.test(q4.info)&&/2\.16㎡/.test(q4.info),'⑩「全面に並べる」：1800×1200 に2枚・重なりなし・表示 2.16㎡',q4);
+/* §1853 透かす：板の上面のまん中の色が、透かす前は板の色、60%にすると下の写真の色に近づく（写真そのものの色は板を消して読む） */
+const px=async()=>p.evaluate(()=>{const G=nnGiji,b=G.boards[0],v=G.view(),t=G.proj(b.x+150,b.y+120,50),c=document.getElementById('cv'),d=c.getContext('2d').getImageData(Math.round((t[0]*v.s+v.ox)*v.dpr),Math.round((t[1]*v.s+v.oy)*v.dpr),1,1).data;return [d[0],d[1],d[2]];});
+const setA=async v=>p.evaluate(v=>{const e=document.getElementById('iA');e.value=v;e.dispatchEvent(new Event('input'));},v);
+const c0=await px(); await setA(60); const c60=await px();
+const sv=await p.evaluate(()=>nnGiji.boards.map(b=>({...b}))); const pt=await p.evaluate(()=>{const G=nnGiji,b=G.boards[0],v=G.view(),t=G.proj(b.x+150,b.y+120,50);return [Math.round((t[0]*v.s+v.ox)*v.dpr),Math.round((t[1]*v.s+v.oy)*v.dpr)];});
+await p.click('#bClr'); const cp=await p.evaluate(q=>{const d=document.getElementById('cv').getContext('2d').getImageData(q[0],q[1],1,1).data;return [d[0],d[1],d[2]];},pt);
+const mix=cp.map((v,i)=>Math.round(v*0.6+[63,63,66][i]*0.4)), near=(a,b,t)=>a.every((v,i)=>Math.abs(v-b[i])<=t);
+ok(near(c0,[63,63,66],3),'⑫透かす0%：板の色そのまま',c0);
+ok(near(c60,mix,6)&&!near(c60,[63,63,66],3),'⑬透かす60%：下の写真が6割見える（実測 '+c60+'／計算 '+mix+'）');
+ok(await p.evaluate(()=>document.getElementById('vA').textContent)==='60%','⑭表示が 60%');
 ok(errs.length===0,'⑪ページのエラーなし',errs.slice(0,2));
 await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();
