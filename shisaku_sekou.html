@@ -17,6 +17,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
 #hd b{font-family:'NNBlack',sans-serif;font-size:16px;text-shadow:0 2px 0 #124a28;white-space:nowrap;}
 #hd small{font-size:10.5px;background:#ffc800;color:#3a2400;font-weight:900;padding:1px 6px;border:1px solid #7a5200;}
 #hd .sp{flex:1;}
+#hd{position:relative;} #gv{position:absolute;left:8px;bottom:0;font-size:8px;line-height:9px;font-weight:700;color:#d9f5e3;white-space:nowrap;pointer-events:none;}   /* §1877 いま開いている版（古い版が残っていないか本人が見分けられる） */
 .bt{font:inherit;font-weight:800;font-size:13px;height:28px;padding:0 9px;border:1.5px solid #124a28;border-radius:4px;color:#1c6b3c;
   background:linear-gradient(#fff,#e2f6e9);box-shadow:0 2px 0 #124a28;white-space:nowrap;}
 .bt:active{transform:translateY(2px);box-shadow:none;}
@@ -99,8 +100,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
 </head>
 <body>
 <div id="app">
-  <div id="hd"><b>納まり資料作成</b><span class="sp"></span>
-    <button class="bt" id="bCam">カメラ</button><button class="bt" id="bPick">写真を選ぶ</button><button class="bt" id="bHome" onclick="location.href='./camera.html'">◀ 戻る</button>
+  <div id="hd"><b>納まり資料作成</b><span id="gv"></span><span class="sp"></span>
+    <button class="bt" id="bCam">カメラ</button><button class="bt" id="bPick">写真を選ぶ</button><button class="bt" id="bHome">◀ 戻る</button>
     <input type="file" id="fPick" accept="image/*" hidden></div>
   <div id="stage"><canvas id="cv"></canvas><video id="vd" playsinline muted autoplay hidden></video><div id="gd" hidden></div><div id="ex" hidden>見本：四すみを押す<svg viewBox="0 0 112 70"><rect width="112" height="70" fill="#cfd6d2"/><polygon points="0,26 112,26 112,70 0,70" fill="#b9a98f"/><polygon points="34,34 80,34 98,62 16,62" fill="#ffe9a8" stroke="#0a3fbf" stroke-width="2"/><g fill="#ffd000" stroke="#7a5200" stroke-width="1.5"><circle cx="34" cy="34" r="5"/><circle cx="80" cy="34" r="5"/><circle cx="98" cy="62" r="5"/><circle cx="16" cy="62" r="5"/></g></svg></div></div>
   <div id="pn">
@@ -430,16 +431,20 @@ function aimOff(s){ var fx=Math.min(1,Math.max(0,(s[0]-Math.max(0,V.ox))/(2*AIM_
 function pos(e){ var r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; }
 /* §1875 つまむ（2本指）：1本目が置かれた時点の中身を控えておき、2本目が来たら「1本目がしたこと（角を置いた・板を置いた）」を取り消して拡大に切り替える。
    ただし1本目が置いてある角（丸）をつまんでいるときは、つまむ操作にしない（本人「打点場所以外をつまむと」）。指が全部離れるまで、残った指では何も置かない。 */
-var TP={}, PZ=null, PZWAIT=false, SNAP=null;
-function tpN(){ var n=0,k; for(k in TP) n++; return n; }
-function tpMid(){ var a=[],k; for(k in TP) a.push(TP[k]); return {x:(a[0][0]+a[1][0])/2,y:(a[0][1]+a[1][1])/2,d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1}; }
+/* §1877 本人「つまんでるのに拡大縮小できない」（実機）：2本指を「ポインターの数」で数えるのをやめ、iPhone でいちばん確実な**タッチの合図**（touchstart/touchmove の touches）で受ける。
+   角を置く・動かすのは今までどおりポインター（1本目＝isPrimary だけを見る。2本目以降のポインターは何もしない）。 */
+var PZ=null, PZWAIT=false, SNAP=null;
+function tcMid(e){ var r=cv.getBoundingClientRect(), a=e.touches[0], b=e.touches[1], ax=a.clientX-r.left, ay=a.clientY-r.top, bx=b.clientX-r.left, by=b.clientY-r.top; return {x:(ax+bx)/2,y:(ay+by)/2,d:Math.hypot(ax-bx,ay-by)||1}; }
+cv.addEventListener('touchstart',function(e){ if(!IW||CAMON) return; if(e.touches.length>=2){ if(!PZ&&!(drag&&drag.k==='pt'&&!drag.nw)){ snapBack(); var m0=tcMid(e), i0=I(m0.x,m0.y); PZ={d:m0.d,z:ZM,ix:i0[0],iy:i0[1]}; PZWAIT=true; draw(); } if(e.cancelable) e.preventDefault(); } },{passive:false});
+cv.addEventListener('touchmove',function(e){ if(PZ&&e.touches.length>=2){ var m=tcMid(e); ZM=Math.min(6,Math.max(1,PZ.z*m.d/PZ.d)); ZX=0; ZY=0; place(); ZX=m.x-(PZ.ix*V.s+V.ox); ZY=m.y-(PZ.iy*V.s+V.oy); place(); draw(); } if((PZ||PZWAIT)&&e.cancelable) e.preventDefault(); },{passive:false});
+function tcEnd(e){ if(!(PZ||PZWAIT)) return; if(e.touches.length<2) PZ=null; if(!e.touches.length) PZWAIT=false; drag=null; loupe=null; PRE=null; draw(); }
+cv.addEventListener('touchend',tcEnd); cv.addEventListener('touchcancel',tcEnd);
+['gesturestart','gesturechange'].forEach(function(t){ document.addEventListener(t,function(e){ e.preventDefault(); },{passive:false}); });   /* iPhone がページごと拡大しようとするのを止める */
 function snapTake(){ SNAP={PT:JSON.stringify(PT),BO:JSON.stringify(BO),WL:JSON.stringify(WL),sel:sel,cf:cf,addW:addW?JSON.stringify(addW):null,AUTOF:AUTOF}; }
 function snapBack(){ if(!SNAP) return; PT=JSON.parse(SNAP.PT); BO=JSON.parse(SNAP.BO); WL=JSON.parse(SNAP.WL); sel=SNAP.sel; cf=SNAP.cf; addW=SNAP.addW?JSON.parse(SNAP.addW):null; AUTOF=SNAP.AUTOF; mkT=null; drag=null; loupe=null; solve(); faces(); }
 cv.addEventListener('pointerdown',function(e){ if(!IW) return; var s=pos(e), ip=I(s[0],s[1]); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-  if(e.pointerType==='touch'){ TP[e.pointerId]=s; var tn=tpN();
-    if(tn===1){ PZWAIT=false; snapTake(); }
-    else { if(tn===2&&!PZ&&!(drag&&drag.k==='pt'&&!drag.nw)){ snapBack(); var m0=tpMid(), i0=I(m0.x,m0.y); PZ={d:m0.d,z:ZM,ix:i0[0],iy:i0[1]}; PZWAIT=true; draw(); } return; }
-    if(PZWAIT) return; }
+  if(e.isPrimary===false||PZ||PZWAIT) return;   /* 2本目以降の指・つまんでいる間は、何も置かない */
+  PRE=ser(); snapTake();
   /* §1871 本人「打点するところが指の位置で見えない。ずらす位置は寸法写真作成と同じに」：指・ペン（マウス以外）は、指から「右へ36px・上へ52px」の所に角を置く
      （camera.html の DAIM_DX/DAIM_DY と同じ値）。置いてある角は、打点の位置でも指の位置でもつまめる。つまんだ瞬間の「角と指の差」を保つので点は跳ばない。 */
   if(mode===1){ var fg=e.pointerType&&e.pointerType!=='mouse', ao=fg?aimOff(s):[0,0], ax=ao[0], ay=ao[1], sa=[s[0]+ax,s[1]+ay], bi=-1,bd=34;
@@ -460,9 +465,7 @@ cv.addEventListener('pointerdown',function(e){ if(!IW) return; var s=pos(e), ip=
   else { var w2=rayHit(frame(cf),ip[0],ip[1]); if(w2&&(wide||ip[0]>=0&&ip[1]>=0&&ip[0]<=IW&&ip[1]<=IH)&&(!cf||w2[1]>-150)){ if(!addAt(w2[0],w2[1])) sel=-1; } else sel=-1; }
   draw(); });
 cv.addEventListener('pointermove',function(e){ var s=pos(e);
-  if(e.pointerType==='touch'&&TP[e.pointerId]) TP[e.pointerId]=s;
-  if(PZ){ if(tpN()>=2){ var m=tpMid(); ZM=Math.min(6,Math.max(1,PZ.z*m.d/PZ.d)); ZX=0; ZY=0; place(); ZX=m.x-(PZ.ix*V.s+V.ox); ZY=m.y-(PZ.iy*V.s+V.oy); place(); draw(); } return; }
-  if(!drag||PZWAIT) return;
+  if(e.isPrimary===false||PZ||PZWAIT||!drag) return;
   if(drag.k==='mk'){ var im=I(s[0],s[1]); mkT=[Math.min(Math.max(im[0],0),IW),Math.min(Math.max(im[1],0),IH)]; loupe={sx:s[0],sy:s[1],ix:mkT[0],iy:mkT[1]}; draw(); return; }
   if(drag.k==='pt'){ var ip=I(s[0]+drag.dx,s[1]+drag.dy); ip[0]=Math.min(Math.max(ip[0],0),IW); ip[1]=Math.min(Math.max(ip[1],0),IH); PT[drag.i]=ip; var q=S(ip); loupe={sx:q[0],sy:q[1],ix:ip[0],iy:ip[1]}; solve(); draw(); return; }
   var ip2=I(s[0],s[1]), w=rayHit(frame(bf(BO[drag.i])),ip2[0],ip2[1]); if(!w) return; var b=BO[drag.i], px=b.x, py=b.y; b.x=w[0]+drag.ox; b.y=w[1]+drag.oy; snap(b,drag.i);
@@ -476,7 +479,19 @@ function up(){ if(drag&&drag.k==='mk'&&mk&&mkT){ var f0=mk[0]&&S(mk[0]), q=S(mkT
 function orderPts(){ var cx=0,cy=0,i; PT.forEach(function(p){ cx+=p[0]/4; cy+=p[1]/4; }); PT.sort(function(a,b){ return Math.atan2(b[1]-cy,b[0]-cx)-Math.atan2(a[1]-cy,a[0]-cx); });
   var bi=0,by=-1e9; for(i=0;i<4;i++){ var m=(PT[i][1]+PT[(i+1)%4][1])/2; if(m>by+1e-6){ by=m; bi=i; } } PT=PT.slice(bi).concat(PT.slice(0,bi)); }
 function segDist(s,a,b){ var dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((s[0]-a[0])*dx+(s[1]-a[1])*dy)/L)); return Math.hypot(s[0]-a[0]-t*dx,s[1]-a[1]-t*dy); }
-function upE(e){ if(e.pointerType==='touch'){ delete TP[e.pointerId]; if(PZ||PZWAIT){ PZ=null; drag=null; loupe=null; if(!tpN()) PZWAIT=false; draw(); return; } } up(); }
+function upE(e){ if(e.isPrimary===false) return; if(PZ||PZWAIT){ drag=null; loupe=null; PRE=null; draw(); return; } up(); unCommit(); }
+/* §1876 本人「戻るを押すと1ターン戻るにして」：題名の横の「◀ 戻る」は、直前の1手（角を置く・角を動かす・次へ・材料を貼る・立上り・寸法…）を戻す。
+   控えの取り方は入口2つだけ：①写真の上の指・マウス（置いたとき控え、離したとき中身が変わっていれば1手）②下の欄のボタン・入力（押す前に控え、処理のあと変わっていれば1手）。
+   選んだだけ・拡大しただけ（中身が同じ）は1手に数えない。戻す物が無いとき：撮った写真ならカメラへ戻り、それ以外は前の画面（camera.html）へ。 */
+var UN=[], PRE=null, FROMCAM=false;
+function ser(){ return JSON.stringify({PT:PT,BO:BO,WL:WL,MK:MK,cf:cf,cm:cm,mode:mode,AUTOF:AUTOF,RW:RW,RD:RD}); }
+function unCommit(){ if(PRE===null||!IW||CAMON) { PRE=null; return; } if(PRE!==ser()){ UN.push(PRE); if(UN.length>80) UN.shift(); } PRE=null; }
+function unBack(){ var t=UN.pop(); if(!t) return false; var o=JSON.parse(t); PT=o.PT; BO=o.BO; WL=o.WL; MK=o.MK; cf=o.cf; cm=o.cm; AUTOF=o.AUTOF; RW=o.RW; RD=o.RD; sel=-1; selM=-1; drag=null; loupe=null;
+  document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; matUi(); solve(); document.getElementById('mp').hidden=true; setMode(o.mode); document.getElementById('bMaskU').hidden=!MK.length; draw(); return true; }
+(function(){ var pn=document.getElementById('pn'); ['click','focusin'].forEach(function(t){ pn.addEventListener(t,function(){ if(PRE===null) PRE=ser(); },true); });
+  ['click','change','focusout'].forEach(function(t){ document.addEventListener(t,function(e){ if(pn.contains(e.target)) unCommit(); }); }); })();
+document.getElementById('bHome').onclick=function(){ if(CAMON){ location.href='./camera.html'; return; } if(unBack()) return; if(FROMCAM){ FROMCAM=false; camStart(); return; } location.href='./camera.html'; };
+window.nnGiji.undoN=function(){ return UN.length; };
 cv.addEventListener('pointerup',upE); cv.addEventListener('pointercancel',upE);
 window.nnGiji.zoom=function(){ return ZM; };
 
@@ -516,13 +531,13 @@ document.getElementById('bClr').onclick=function(){ BO=[]; sel=-1; draw(); };   
 document.getElementById('bDel').onclick=function(){ if(sel>=0){ BO.splice(sel,1); sel=-1; draw(); } };
 document.getElementById('bRot').onclick=function(){ if(sel<0) return; var b=BO[sel], o={x:b.x,y:b.y,w:b.w,d:b.d}; b.w=o.d; b.d=o.w; snap(b,sel); if(overlap(b,sel)){ b.x=o.x; b.y=o.y; b.w=o.w; b.d=o.d; } draw(); };
 document.getElementById('bPick').onclick=function(){ document.getElementById('fPick').click(); };
-document.getElementById('fPick').onchange=function(){ var f=this.files&&this.files[0]; if(!f) return; var u=URL.createObjectURL(f); load(u,null,null,null,null); this.value=''; };
+document.getElementById('fPick').onchange=function(){ var f=this.files&&this.files[0]; if(!f) return; FROMCAM=false; var u=URL.createObjectURL(f); load(u,null,null,null,null); this.value=''; };
 
 /* 写真を入れる。pts＝4つの角の最初の位置（無ければ写真のまん中あたりに台形で置く） */
 function load(src,pts,dim,bo,wl){ var im=new Image(); im.onload=function(){ camOff(); var mx=2000, k=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight));
     /* 大きな写真は小さくして持つ（スマホの写真は4000pxあり、そのままだと重い） */
     var c=document.createElement('canvas'); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    img=c; IW=c.width; IH=c.height; ZM=1; ZX=0; ZY=0; BO=bo||[]; WL=wl||[]; cm=BO.length?0:-1; matUi();   /* §1869 新しい写真は、材料をまだ選んでいない（勝手に断熱材にしない） */
+    img=c; IW=c.width; IH=c.height; ZM=1; ZX=0; ZY=0; UN=[]; PRE=null; BO=bo||[]; WL=wl||[]; cm=BO.length?0:-1; matUi();   /* §1869 新しい写真は、材料をまだ選んでいない（勝手に断熱材にしない） */
     cf=0; addW=null; sel=-1; MK=[]; mk=null; mkT=null; selM=-1; document.getElementById('bMask').textContent='手前の物を囲む'; document.getElementById('bMaskU').hidden=true;
     if(dim){ RW=dim[0]; RD=dim[1]; document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; }
     PT=pts?pts.map(function(p){ return [p[0]*IW,p[1]*IH]; }):[]; AUTOF=!pts;   /* §1865 新しい写真は丸を置かない＝角を4つ押してもらう */
@@ -563,7 +578,7 @@ window.nnGiji.shutN=function(){ return SHN; };
 function camShot(){ var v=document.getElementById('vd'); if(!CS||!v.videoWidth) return false; shutter(); /* §1874 映像は枠いっぱい（cover）に出しているので、はみ出して見えていない分は写真に入れない＝見えているとおりに撮れる */
   var vw=v.videoWidth, vh=v.videoHeight, bw=v.clientWidth||vw, bh=v.clientHeight||vh, k=Math.max(bw/vw,bh/vh), sw=Math.min(vw,Math.round(bw/k)), sh=Math.min(vh,Math.round(bh/k));
   var c=document.createElement('canvas'); c.width=sw; c.height=sh; c.getContext('2d').drawImage(v,Math.round((vw-sw)/2),Math.round((vh-sh)/2),sw,sh,0,0,sw,sh);
-  var u=c.toDataURL('image/jpeg',0.92); camStop(); camMsg('写しました…'); load(u,null,null,null,null); return true; }
+  var u=c.toDataURL('image/jpeg',0.92); camStop(); camMsg('写しました…'); load(u,null,null,null,null); FROMCAM=true; return true; }
 document.getElementById('bShot').onclick=camShot;
 document.getElementById('bCam').onclick=camStart;
 document.getElementById('bSample').onclick=loadSample;
@@ -571,6 +586,13 @@ addEventListener('pagehide',camStop);
 window.nnGiji.camOn=function(){ return !!CS; }; window.nnGiji.camUI=function(){ return CAMON; };
 function loadSample(){ load('./shisaku_kaidan.jpg?v=1',[[0.6916,0.6446],[0.5404,0.7598],[0.6976,0.9746],[0.8526,0.8176]],[500,500],[{f:0,m:0,x:0,y:0,w:BW,d:BD},{f:0,m:0,x:BW,y:0,w:BW,d:BD}],
   [{a:[0,0],b:[0,1200],h:300},{a:[0,0],b:[1800,0],h:175},{t:'s',a:[0,0],b:[1800,0],z:175,d:305,bk:[0,-1]}]); }
+/* §1877 このページには他の11ページのような「版が変わったら読み直す」仕組みが無く、iPhone が古いページを覚えたままになり得た。
+   開いたときに ver.txt（覚えさせない）を読み、URL の v= と違えば v= を付け替えて開き直す（URLが変わるので必ず新しいページが来る）。題名の横に版を出す。
+   検査用（localhost）では開き直さない（途中で読み直すと検査がこける）。?vchk=1 を付けたときだけ localhost でも動かす。 */
+(function(){ var m=location.search.match(/[?&]v=([^&]*)/), cur=m?decodeURIComponent(m[1]):''; document.getElementById('gv').textContent=cur?'v'+cur.replace(/^\d{4}-/,''):'';
+  if(/^(localhost|127\.)/.test(location.hostname)&&!/[?&]vchk=1/.test(location.search)) return;
+  try{ fetch('./ver.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(t){ t=(t||'').trim(); if(!/^[\w.-]{4,40}$/.test(t)||t===cur) return;
+      var q=location.search.replace(/([?&])v=[^&]*&?/,'$1').replace(/[?&]$/,''); location.replace(location.pathname+q+(q?'&':'?')+'v='+encodeURIComponent(t)); }).catch(function(){}); }catch(_){ } })();
 if(/[?&]cam=1/.test(location.search)) camStart(); else loadSample();
 })();
 </script>
