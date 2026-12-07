@@ -66,7 +66,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
     <div id="mp" hidden>
       <div class="mr"><span class="mn">断熱材</span><select id="sM0"></select><span class="rs" id="mr0"></span></div>
       <div class="mr"><span class="mn">防水層</span><select id="sM1"></select><span class="rs" id="mr1"></span></div>
-      <div class="mr" style="margin-bottom:0"><span id="mt"></span><span class="nt" id="mnt"></span><button class="bt" id="bReg" onclick="location.href='./zairyo_toroku.html'">材料登録へ</button><button class="bt y" id="bMpX">とじる</button></div>
+      <div class="mr" style="margin-bottom:0"><span id="mt"></span><span class="nt" id="mnt"></span><button class="bt y" id="bSend">積算へ送る</button><button class="bt" id="bReg" onclick="location.href='./zairyo_toroku.html'">材料登録へ</button><button class="bt y" id="bMpX">とじる</button></div>
     </div>
     <div id="tabs"><button id="t1" class="on">① 面を合わせる</button><button id="t2">② 貼る</button></div>
     <div id="p1">
@@ -144,7 +144,17 @@ function matRes(){ var C=cost(); C.rows.forEach(function(r){ var e=document.getE
     if(!(r.need>0)) t='まだ貼っていません'; else { t=(r.m?'':r.pcs+'枚・')+r.need.toFixed(2)+'㎡'; if(r.qty!==null) t+=' → '+r.qty+r.ou; if(r.cost!==null) t+=' × '+yen(r.price)+' ＝ '+yen(r.cost); if(r.why) t+='　'+r.why; }
     e.textContent=t; e.className='rs'+(r.why&&MS[r.m]?' ng':''); });
   document.getElementById('mt').textContent='材料費 '+yen(C.total)+(C.miss?'（数えていない材料あり）':'');
-  document.getElementById('mnt').textContent='切り物も1枚。重ね代は含みません。'; }
+  var sent=!!SENT&&SENT===JSON.stringify(sendRows());
+  document.getElementById('bSend').textContent=sent?'図面・積算を開く':'積算へ送る';
+  document.getElementById('mnt').textContent=sent?'送りました。図面・積算の「見積書」→「材料費の目安」に出ます。':'切り物も1枚。重ね代は含みません。'; }
+/* §1860 図面・積算へ数量を送る。置き場 nn_giji_send_v1（図面・積算の nnMkCost が読んで、図面の分と足す）。金額は送らない＝向こうで材料登録の単価から計算し直す。
+   枚売りの板は「貼った枚数」を荷姿の数として送る（byOu）。それ以外は㎡。材料を選んでいない分も送る（向こうで「材料が選ばれていない」と出る＝だまって消さない）。 */
+var SENT='';
+function sendRows(){ var C=cost(), a=[]; C.rows.forEach(function(r){ if(!(r.need>0)) return; var it=MS[r.m], by=!r.m&&!!it&&/^(枚|個)$/.test(String(it.ou||''))&&r.qty!==null;
+    a.push({w:(r.m?'防水層':'断熱材')+(r.name?'　'+r.name:''), matId:it?it.id:'', need:by?r.pcs:Math.round(r.need*1e4)/1e4, un:by?String(it.ou):'㎡', byOu:by}); }); return a; }
+function sendQty(){ var rows=sendRows(); if(!rows.length){ document.getElementById('mnt').textContent='まだ貼っていないので送る数量がありません。'; return false; }
+  try{ localStorage.setItem('nn_giji_send_v1',JSON.stringify({v:1,at:Date.now(),rows:rows})); }catch(_){ document.getElementById('mnt').textContent='保存できず、送れませんでした。'; return false; }
+  SENT=JSON.stringify(rows); matRes(); return true; }
 function matPanel(on){ var mp=document.getElementById('mp'), was=mp.hidden===!on; mp.hidden=!on; document.getElementById('tabs').hidden=on; document.getElementById('p2').hidden=on||mode!==2; if(!was) requestAnimationFrame(fit); if(!on) return;
   [0,1].forEach(function(m){ var h='<option value="">仮の材料（'+DEFN[m]+'）</option>'; matOpts(m).forEach(function(it){ var o=document.createElement('option'); o.value=it.id; o.textContent=String(it.n||'')+(it.sp?'　'+String(it.sp).slice(0,26):'')+(+it.price>0?'':'　※単価なし'); if(MS[m]&&MS[m].id===it.id) o.setAttribute('selected',''); h+=o.outerHTML; });
     document.getElementById('sM'+m).innerHTML=h; });
@@ -225,7 +235,7 @@ function addRise(k){ var w=WL[k-1]; if(!w||w.t!=='s') return -1; var h=175,i; fo
 function addWall(a,b,h){ if(Math.hypot(b[0]-a[0],b[1]-a[1])<50) return -1; WL.push({a:a,b:b,h:h||300}); cf=WL.length; return cf; }
 window.nnGiji={ get walls(){return WL;}, get cf(){return cf;}, set cf(v){cf=v;faces();draw();}, addWall:function(a,b,h){var r=addWall(a,b,h);faces();draw();return r;}, addStep:function(k){var r=addStep(k);faces();draw();return r;}, addRise:function(k){var r=addRise(k);faces();draw();return r;}, frame:function(i){return frame(i);},
   P3:function(fi,u,v,n){return CAM?P3(frame(fi),u,v,n):null;}, get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, get masks(){return MK;}, get mk(){return mk;}, pieces:function(i){return pieces(BO[i]);}, cutArea:function(i){return cutArea(BO[i]);}, redraw:function(){draw();}, baseN:function(i){return baseN(BO[i]);}, get cm(){return cm;}, get alpha(){return alpha;}, get AL(){return AL;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
-  setPts:function(p){PT=p;solve();draw();}, view:function(){return V;}, B:[BW,BD,BH], MT:MT, setMat:function(m,id){ var r=setMat(m,id); faces(); draw(); return r; }, cost:cost, parseSp:parseSp, mats:function(){return MS;} };
+  setPts:function(p){PT=p;solve();draw();}, view:function(){return V;}, B:[BW,BD,BH], MT:MT, setMat:function(m,id){ var r=setMat(m,id); faces(); draw(); return r; }, cost:cost, sendRows:sendRows, parseSp:parseSp, mats:function(){return MS;} };
 
 /* ---------- 画面 ---------- */
 function fit(){ var w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(window.devicePixelRatio||1,3);
@@ -403,6 +413,7 @@ document.getElementById('iA').oninput=function(){ alpha=AL[cm]=1-(+this.value)/1
 document.getElementById('bAdd').onclick=function(){ addNext(); draw(); };
 document.getElementById('bMat').onclick=function(){ matPanel(document.getElementById('mp').hidden); };
 document.getElementById('bMpX').onclick=function(){ matPanel(false); };
+document.getElementById('bSend').onclick=function(){ if(SENT&&SENT===JSON.stringify(sendRows())){ location.href='./zumen_sekisan.html'; return; } sendQty(); };
 [0,1].forEach(function(m){ document.getElementById('sM'+m).onchange=function(){ setMat(m,this.value); sel=-1; faces(); draw(); matPanel(true); }; });
 document.getElementById('bFill').onclick=function(){ fill(); draw(); };
 document.getElementById('bClr').onclick=function(){ BO=[]; sel=-1; draw(); };   /* 板だけ消す（立上りの面は残す） */
