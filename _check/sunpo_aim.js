@@ -1,5 +1,5 @@
-/* ★§1752 寸法写真作成：指（タッチ）で線を引くと、打点は指の位置から「右へ36px・上へ52px」（図面作成のスマホと同じ）
-   ①（§1759）指は2回：1回目を離す＝始点・2回目を離す＝終点。どちらも指の右上36/52pxの所 ②引いた線の端を指の位置でつまんで動かしても点が跳ばない（動かした分だけ動く）
+/* ★§1752 寸法写真作成：指（タッチ）で線を引くと、打点は指の位置から「右へ24px・上へ36px」（§1873 納まり資料作成と同じ。前は 36/52）
+   ①（§1759）指は2回：1回目を離す＝始点・2回目を離す＝終点。どちらも指の右上24/36pxの所 ②引いた線の端を指の位置でつまんで動かしても点が跳ばない（動かした分だけ動く）
    ③マウスは今までどおり（ずらさない） 使い方: node _check/sunpo_aim.js [camera.html の代わり]  SHOT=/path/x.png */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const FILE=process.argv[2]||'camera.html', SHOT=process.env.SHOT||'';
@@ -21,13 +21,13 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   /* ★§1759 指は2回：1回目（置いて動かして離す）＝始点だけ決まる・照準が出る／2回目＝終点 */
   const t1=await p.evaluate(([x,y])=>{ const cv=document.getElementById('osCv'); const f=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:x,clientY:y,buttons:1}));
     f('pointerdown',x-30,y+20); f('pointermove',x,y); const aim=nnOsState().dAim&&{...nnOsState().dAim}; f('pointerup',x,y); return {aim, pend:nnOsState().dPend&&{...nnOsState().dPend}, n:nnOsState().dims.length}; },[X0,Y]);
-  const ep=await toI(X0+36,Y-52);
+  const ep=await toI(X0+24,Y-36);
   ok('①a 1回目：指の右上に照準が出て、離すと始点だけ決まる（線はまだ無い）', t1.aim&&t1.pend&&t1.n===0&&Math.hypot(t1.pend.x-ep.x,t1.pend.y-ep.y)<2.5, {t1,ep});
   await touch([[X1-60,Y+30],[X1-20,Y],[X1,Y]]); await p.waitForTimeout(150);
   const L=await p.evaluate(()=>nnOsState().dims.map(d=>({a:d.a,b:d.b})));
-  const ea=await toI(X0+36,Y-52), eb=await toI(X1+36,Y-52);
+  const ea=await toI(X0+24,Y-36), eb=await toI(X1+24,Y-36);
   const d1=L.length?Math.max(Math.hypot(L[0].a.x-ea.x,L[0].a.y-ea.y),Math.hypot(L[0].b.x-eb.x,L[0].b.y-eb.y)):999;
-  ok('①b 2回目を離すと終点＝線の両はしが指の右上（右36px・上52px）', L.length===1&&d1<2.5, {L,ea,eb,d1});
+  ok('①b 2回目を離すと終点＝線の両はしが指の右上（右24px・上36px）', L.length===1&&d1<2.5, {L,ea,eb,d1});
   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_1.png')});
   /* 窓を閉じる */
   await p.evaluate(()=>{ document.getElementById('osDimV').value='900'; document.getElementById('osDimOk').click(); }); await p.waitForTimeout(150);

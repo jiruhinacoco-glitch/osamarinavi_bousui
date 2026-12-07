@@ -35,5 +35,5 @@ for(const vp of [{n:'縦 ',w:390,h:760},{n:'横 ',w:844,h:390}]){
   ok(R6.length===3&&R6.every(v=>Math.abs(v[0])<1.6&&Math.abs(v[1])<1.6),n+'⑥写真の左下の角・左はし・下はしにも、指で押して置ける',R6);
   ok(errs.length===0,n+'⑦ページのエラーなし',errs.slice(0,2)); await c.close(); }
 const cam=fs.readFileSync('camera.html','utf8').match(/var DAIM_DX=(-?\d+), DAIM_DY=(-?\d+);/), me=fs.readFileSync(P,'utf8').match(/var AIM_DX=(-?\d+), AIM_DY=(-?\d+);/);
-ok(!!cam&&!!me&&+me[1]===DX&&+me[2]===DY&&+me[1]<+cam[1]&&-me[2]<-cam[2],'⑧ずらしは 右24・上36（寸法写真作成の 右36・上52 より指に近い）',[cam&&cam.slice(1),me&&me.slice(1)]);
+ok(!!cam&&!!me&&+me[1]===DX&&+me[2]===DY&&me[1]===cam[1]&&me[2]===cam[2],'⑧ずらしは 右24・上36（§1873 寸法写真作成 camera.html も同じ値）',[cam&&cam.slice(1),me&&me.slice(1)]);
 await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();
