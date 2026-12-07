@@ -66,7 +66,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
         <button class="bt" id="bRot" disabled>回す</button><button class="bt r" id="bDel" disabled>消す</button><button class="bt r" id="bClr">全部消す</button><button class="bt" id="bWide">引いて見る</button>
         <label><span id="lA">透かす</span><input id="iA" type="range" min="0" max="80" step="5" value="0"><b id="vA">0%</b></label>
         <span id="info"></span></div>
-      <div id="hint" class="h2"><span id="h1m">ギルフォーム 900×1200mm・厚さ50mm。</span>板は指で動かせます（となりの板や枠の端に吸い付きます）。<span id="h2">床を押すとそこに1枚置きます。</span></div>
+      <div id="hint" class="h2"><span id="h1m">ギルフォーム 900×1200mm・厚さ50mm。</span>板は指で動かせます（となりの板や枠の端に吸い付き、壁の向こうへ出た分は切れます）。<span id="h2">床を押すとそこに1枚置きます。</span></div>
     </div>
   </div>
 </div>
@@ -160,7 +160,7 @@ function addRise(k){ var w=WL[k-1]; if(!w||w.t!=='s') return -1; var h=175,i; fo
   WL.push({a:[w.a[0]+w.bk[0]*w.d,w.a[1]+w.bk[1]*w.d],b:[w.b[0]+w.bk[0]*w.d,w.b[1]+w.bk[1]*w.d],z:w.z,h:h}); cf=WL.length; return cf; }
 function addWall(a,b,h){ if(Math.hypot(b[0]-a[0],b[1]-a[1])<50) return -1; WL.push({a:a,b:b,h:h||300}); cf=WL.length; return cf; }
 window.nnGiji={ get walls(){return WL;}, get cf(){return cf;}, set cf(v){cf=v;faces();draw();}, addWall:function(a,b,h){var r=addWall(a,b,h);faces();draw();return r;}, addStep:function(k){var r=addStep(k);faces();draw();return r;}, addRise:function(k){var r=addRise(k);faces();draw();return r;}, frame:function(i){return frame(i);},
-  P3:function(fi,u,v,n){return CAM?P3(frame(fi),u,v,n):null;}, get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, baseN:function(i){return baseN(BO[i]);}, get cm(){return cm;}, get alpha(){return alpha;}, get AL(){return AL;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
+  P3:function(fi,u,v,n){return CAM?P3(frame(fi),u,v,n):null;}, get cam(){return CAM;}, get boards(){return BO;}, get sel(){return sel;}, pieces:function(i){return pieces(BO[i]);}, cutArea:function(i){return cutArea(BO[i]);}, redraw:function(){draw();}, baseN:function(i){return baseN(BO[i]);}, get cm(){return cm;}, get alpha(){return alpha;}, get AL(){return AL;}, get pts(){return PT;}, proj:function(x,y,z){return CAM?proj(x,y,z):null;}, unproj:function(x,y){return CAM?unproj(x,y):null;},
   setPts:function(p){PT=p;solve();draw();}, view:function(){return V;}, B:[BW,BD,BH] };
 
 /* ---------- 画面 ---------- */
@@ -174,13 +174,39 @@ function poly(ps,fill,stroke,lw){ g.beginPath(); for(var i=0;i<ps.length;i++){ v
 function line(a,b,col,lw){ if(!a||!b) return; a=S(a); b=S(b); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.strokeStyle=col; g.lineWidth=lw; g.stroke(); }
 function bm(b){ return b.m||0; }
 function baseN(b){ if(!bm(b)) return 0; for(var i=0;i<BO.length;i++){ var o=BO[i]; if(bm(o)||bf(o)!==bf(b)) continue; if(b.x<o.x+o.w-1&&o.x<b.x+b.w-1&&b.y<o.y+o.d-1&&o.y<b.y+b.d-1) return MT[0].t; } return 0; }
-function boardFaces(b){ var fr=frame(b.f||0), M=MT[bm(b)], n0=baseN(b), n1=n0+M.t, x0=b.x,y0=b.y,x1=b.x+b.w,y1=b.y+b.d,C=camL(fr), P=function(x,y,z){ return P3(fr,x,y,z); };
-  var top=[P(x0,y0,n1),P(x1,y0,n1),P(x1,y1,n1),P(x0,y1,n1)], F=[];
-  if(C[0]<x0) F.push({p:[P(x0,y0,n0),P(x0,y1,n0),P(x0,y1,n1),P(x0,y0,n1)],c:M.s1,l:M.ln});
-  if(C[0]>x1) F.push({p:[P(x1,y0,n0),P(x1,y1,n0),P(x1,y1,n1),P(x1,y0,n1)],c:M.s1,l:M.ln});
-  if(C[1]<y0) F.push({p:[P(x0,y0,n0),P(x1,y0,n0),P(x1,y0,n1),P(x0,y0,n1)],c:M.s2,l:M.ln});
-  if(C[1]>y1) F.push({p:[P(x0,y1,n0),P(x1,y1,n0),P(x1,y1,n1),P(x0,y1,n1)],c:M.s2,l:M.ln});
-  if(C[2]>n1) F.push({p:top,c:b.f?M.top2:M.top,l:M.tl,top:1}); return F; }   /* 床以外の面は少し明るく（床と見分ける） */
+/* §1857 壁際で切る。板そのもの（x,y,w,d）は変えず、描くときと数えるときだけ「切った後の形」を作る（壁から離せば元に戻る）。
+   ・床の板：床に立っている立上りの「向こう側」へ出た分を落とす。向こう側＝カメラのある側（部屋の側）の反対。
+     ★壁は長さのある線分なので、壁の長さの中（0〜L）だけで切る（無限の線で切ると、壁の端より先に置いた板まで消える＝罠6）。
+       そのため板を「壁の手前の端より前／壁の幅の中／奥の端より先」の3つに割り、まん中だけを壁の線で切る。割った線（'i'）は見せない。
+   ・床以外の板：その面の端（横0〜L・縦0〜H）で切る。
+   形は凸の多角形の集まり。頂点は [x,y,その頂点から出る辺の印]（印：'e'＝板のもとの辺／'c'＝切り口／'i'＝割っただけの見せない線）。 */
+function clipP(ps,fn,tag){ var out=[],n=ps.length,i; for(i=0;i<n;i++){ var p=ps[i],q=ps[(i+1)%n],dp=fn(p),dq=fn(q);
+    if(dp>=0) out.push([p[0],p[1],p[2]]);
+    if((dp>=0)!==(dq>=0)){ var t=dp/(dp-dq); out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,dp>=0?tag:p[2]]); } }
+  return out.length>=3?out:null; }
+function areaP(ps){ var a=0; for(var i=0;i<ps.length;i++){ var p=ps[i],q=ps[(i+1)%ps.length]; a+=p[0]*q[1]-q[0]*p[1]; } return Math.abs(a)/2; }
+function pieces(b){ var x0=b.x,y0=b.y,x1=b.x+b.w,y1=b.y+b.d, P=[[[x0,y0,'e'],[x1,y0,'e'],[x1,y1,'e'],[x0,y1,'e']]], fi=bf(b), k;
+  if(fi){ var fr=frame(fi); [function(p){return p[0];},function(p){return fr.L-p[0];},function(p){return p[1];},function(p){return fr.H-p[1];}].forEach(function(fn){ P=P.map(function(q){ return q&&clipP(q,fn,'c'); }).filter(Boolean); }); }
+  else for(k=0;k<WL.length;k++){ var w=WL[k]; if(w.t==='s'||(w.z||0)!==0) continue; (function(fw){ var O=fw.O,U=fw.U,N=fw.N,L=fw.L, out=[];
+      var u=function(p){ return (p[0]-O[0])*U[0]+(p[1]-O[1])*U[1]; }, nn=function(p){ return (p[0]-O[0])*N[0]+(p[1]-O[1])*N[1]; };
+      P.forEach(function(q){ var a=clipP(q,function(p){return -u(p);},'i'), c=clipP(q,function(p){return u(p)-L;},'i'), m=clipP(q,u,'i'); m=m&&clipP(m,function(p){return L-u(p);},'i'); m=m&&clipP(m,nn,'c');
+        if(a) out.push(a); if(m) out.push(m); if(c) out.push(c); }); P=out; })(frame(k+1)); }
+  /* 入隅の角：端がつながっている2枚の壁（20mm以内）の、両方の裏にある切れ端も落とす（どちらの壁の幅の中でもないので、上の処理だけだと角の裏に小さく残る） */
+  if(!fi){ var FW=[]; for(k=0;k<WL.length;k++) if(WL[k].t!=='s'&&(WL[k].z||0)===0) FW.push({w:WL[k],fr:frame(k+1)});
+    var near=function(p,q){ return Math.hypot(p[0]-q[0],p[1]-q[1])<20; }, beh=function(fw,c){ return (c[0]-fw.fr.O[0])*fw.fr.N[0]+(c[1]-fw.fr.O[1])*fw.fr.N[1]<-0.5; };
+    P=P.filter(function(q){ var c=[0,0],i,j; q.forEach(function(v){ c[0]+=v[0]/q.length; c[1]+=v[1]/q.length; });
+      for(i=0;i<FW.length;i++) for(j=i+1;j<FW.length;j++){ var A=FW[i].w,B=FW[j].w; if((near(A.a,B.a)||near(A.a,B.b)||near(A.b,B.a)||near(A.b,B.b))&&beh(FW[i],c)&&beh(FW[j],c)) return false; } return true; }); }
+  return P.filter(function(q){ return areaP(q)>1; }); }
+function cutArea(b){ var a=0; pieces(b).forEach(function(q){ a+=areaP(q); }); return a; }
+/* 板を面のあつまりにする：側面（カメラから見える外向きの辺だけ。'i' の辺は側面を作らない）→ 上面（top:1。e＝各辺を線で描くかどうか） */
+function boardFaces(b){ var fr=frame(b.f||0), M=MT[bm(b)], n0=baseN(b), n1=n0+M.t, C=camL(fr), P=function(x,y,z){ return P3(fr,x,y,z); }, F=[], T=[];
+  pieces(b).forEach(function(q){ var n=q.length, cx=0, cy=0, i; for(i=0;i<n;i++){ cx+=q[i][0]/n; cy+=q[i][1]/n; }
+    for(i=0;i<n;i++){ var p=q[i], r=q[(i+1)%n]; if(p[2]==='i') continue; var ex=r[0]-p[0], ey=r[1]-p[1], nx=ey, ny=-ex, mx=(p[0]+r[0])/2, my=(p[1]+r[1])/2;
+      if(nx*(mx-cx)+ny*(my-cy)<0){ nx=-nx; ny=-ny; }                                   /* 外向き */
+      if(nx*(C[0]-mx)+ny*(C[1]-my)<=0) continue;                                        /* カメラから見えない側面は描かない */
+      F.push({p:[P(p[0],p[1],n0),P(r[0],r[1],n0),P(r[0],r[1],n1),P(p[0],p[1],n1)],c:Math.abs(nx)>Math.abs(ny)?M.s1:M.s2,l:M.ln}); }
+    if(C[2]>n1) T.push({p:q.map(function(v){ return P(v[0],v[1],n1); }),c:b.f?M.top2:M.top,l:M.tl,top:1,e:q.map(function(v){ return v[2]!=='i'; })}); });
+  return F.concat(T); }
 function ok4(ps){ for(var i=0;i<ps.length;i++) if(!ps[i]) return false; return true; }
 function order(){ return BO.map(function(b,i){ var c=camL(frame(b.f||0)), dx=b.x+b.w/2-c[0], dy=b.y+b.d/2-c[1], dz=BH/2-c[2]; return {i:i,d:dx*dx+dy*dy+dz*dz,m:bm(b)}; }).sort(function(a,b){return (a.m-b.m)||(b.d-a.d);}); }   /* 断熱材を全部描いてから防水層（上に載る物をあとに） */
 function draw(){
@@ -196,8 +222,9 @@ function draw(){
   }
   if(CAM&&mode===2){ var od=order();   /* 面を合わせている間は板を出さない（床とマス目が見えないと合わせられない） */
     for(i=0;i<od.length;i++){ var b=BO[od[i].i], F=boardFaces(b);
-      for(var k=0;k<F.length;k++){ if(!ok4(F[k].p)) continue; g.globalAlpha=AL[bm(b)]; poly(F[k].p,F[k].c,null); g.globalAlpha=1; poly(F[k].p,null,F[k].l,F[k].top?1.2:1); }   /* 面だけ透かす。ふちの線は透かさない（透けても板の形と継ぎ目が読める） */
-      if(od[i].i===sel&&F.length&&ok4(F[F.length-1].p)) poly(F[F.length-1].p,'rgba(255,145,36,.28)','#ff9124',2.5);
+      for(var k=0;k<F.length;k++){ var fc=F[k]; if(!ok4(fc.p)) continue; g.globalAlpha=AL[bm(b)]; poly(fc.p,fc.c,null); g.globalAlpha=1;   /* 面だけ透かす。ふちの線は透かさない（透けても板の形と継ぎ目が読める） */
+        if(!fc.top) poly(fc.p,null,fc.l,1); else { if(od[i].i===sel) poly(fc.p,'rgba(255,145,36,.28)',null);
+          for(var e=0;e<fc.p.length;e++) if(fc.e[e]) line(fc.p[e],fc.p[(e+1)%fc.p.length],od[i].i===sel?'#ff9124':fc.l,od[i].i===sel?2.5:1.2); } }   /* 上面は「割っただけの線」を描かない */
     }
   }
   if(CAM&&mode===2){ for(i=1;i<=WL.length;i++){ var fw=frame(i), q4=[P3(fw,0,0,0),P3(fw,fw.L,0,0),P3(fw,fw.L,fw.H,0),P3(fw,0,fw.H,0)]; if(!ok4(q4)) continue;
@@ -219,8 +246,8 @@ function draw(){
     g.beginPath(); g.moveTo(lx-10,ly); g.lineTo(lx+10,ly); g.moveTo(lx,ly-10); g.lineTo(lx,ly+10); g.stroke(); }
   info();
 }
-function isCut(b){ return !bm(b)&&!((b.w===BW&&b.d===BD)||(b.w===BD&&b.d===BW)); }
-function info(){ var a=0,aw=0,as=0,cut=0,n0=0,a1=0; BO.forEach(function(b){ if(bm(b)){ a1+=b.w*b.d; return; } n0++; a+=b.w*b.d; if(b.f){ if(WL[b.f-1]&&WL[b.f-1].t==='s') as+=b.w*b.d; else aw+=b.w*b.d; } if(isCut(b)) cut++; });
+function isCut(b){ return !bm(b)&&(!((b.w===BW&&b.d===BD)||(b.w===BD&&b.d===BW))||cutArea(b)<b.w*b.d-1); }
+function info(){ var a=0,aw=0,as=0,cut=0,n0=0,a1=0; BO.forEach(function(b){ var ca=cutArea(b); if(bm(b)){ a1+=ca; return; } if(ca<1) return; n0++; a+=ca; if(b.f){ if(WL[b.f-1]&&WL[b.f-1].t==='s') as+=ca; else aw+=ca; } if(isCut(b)) cut++; });   /* 数量は切った後の面積。全部が壁の向こうの板は数えない */
   var t=n0?('断熱材 '+n0+'枚（うち切り物'+cut+'）・'+(a/1e6).toFixed(2)+'㎡'+((aw||as)?'（床'+((a-aw-as)/1e6).toFixed(2)+(aw?'／立上り'+(aw/1e6).toFixed(2):'')+(as?'／踏面'+(as/1e6).toFixed(2):'')+'）':'')):'';
   if(a1) t+=(t?'　':'')+'防水層 '+(a1/1e6).toFixed(2)+'㎡';
   document.getElementById('info').textContent=t||'まだ0枚';

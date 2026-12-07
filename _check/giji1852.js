@@ -91,5 +91,31 @@ ok(L5.px.every((v,i)=>Math.abs(v-mx5[i])<=6),'㉚防水層を80%透かすと、�
 await p.click('#faces .fc[data-f="1"]'); await p.click('#bAdd');
 const L4=await p.evaluate(()=>{const B=nnGiji.boards,b=B[B.length-1];return [b.f,b.m,b.w,b.d].join();});
 ok(L4==='1,1,2000,300','㉘立上りにも防水層を貼れる（幅は立上りの高さ300に切る）',L4);
+/* §1857 壁際で切る。見本の立上り1＝右の壁（床の x=0 の線・y 0〜1200。部屋は x>0 の側）。面積は手で計算した値と突き合わせる */
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo');
+const cutAt=async(x,y)=>p.evaluate(a=>{const G=nnGiji,B=G.boards;B.length=1;B[0].x=a[0];B[0].y=a[1];G.redraw();const P=G.pieces(0);let x0=1e9,x1=-1e9;P.forEach(q=>q.forEach(v=>{x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);}));
+  return {area:Math.round(G.cutArea(0)),n:P.length,x0:Math.round(x0),x1:Math.round(x1),w:B[0].w,d:B[0].d,info:document.getElementById('info').textContent};},[x,y]);
+const k1=await cutAt(-300,0);
+ok(k1.area===600*1200&&k1.x0===0&&k1.x1===600&&k1.w===900&&/切り物1/.test(k1.info)&&/0\.72㎡/.test(k1.info),'㉛壁の向こうへ300mm出た板は壁の線で切れる（600×1200＝0.72㎡・切り物1。板の元の寸法900は変わらない）',k1);
+const k2=await cutAt(-300,1500);
+ok(k2.area===900*1200&&k2.x0===-300&&/切り物0/.test(k2.info),'㉜壁の端（1200）より先に置いた板は切れない（壁は線分。無限の線で切らない）',k2);
+const k3=await cutAt(-300,600);
+ok(k3.area===600*600+900*600&&k3.x0===-300,'㉝壁の端をまたぐ板：壁の幅の中だけ切れる（600×600＋900×600＝0.90㎡）',k3);
+const k3b=await cutAt(-350,-150);
+ok(k3b.area===550*1050,'㉝b 入隅の角（右の壁と蹴上げがつながる所）：両方の壁で切れ、角の裏に切れ端が残らない（550×1050＝0.58㎡）',k3b);
+const k4=await cutAt(200,0);
+ok(k4.area===900*1200&&k4.n===1&&/切り物0/.test(k4.info),'㉞壁から離せば元の大きさに戻る',k4);
+const k5=await cutAt(-1000,0);
+ok(k5.area===0&&/まだ0枚/.test(k5.info),'㉟全部が壁の向こうの板は描かれず、数えない',k5);
+/* 出来上がり：指で壁のほうへ引きずる → 切れた形になり、壁の向こうだった所には板の色が無い */
+await cutAt(0,0);
+const dr=await p.evaluate(()=>{const G=nnGiji,v=G.view(),f=q=>{const t=G.proj(q[0],q[1],50);return [t[0]*v.s+v.ox,t[1]*v.s+v.oy];};return {a:f([300,300]),b:f([-100,300]),c:f([-200,300]),dpr:v.dpr};});
+await p.mouse.move(r.x+dr.a[0],r.y+dr.a[1]);await p.mouse.down();await p.mouse.move(r.x+dr.b[0],r.y+dr.b[1],{steps:8});await p.mouse.up();
+const k6=await p.evaluate(q=>{const G=nnGiji,b=G.boards[0],d=document.getElementById('cv').getContext('2d').getImageData(Math.round(q.c[0]*q.dpr),Math.round(q.c[1]*q.dpr),1,1).data;return {x:b.x,area:Math.round(G.cutArea(0)),px:[d[0],d[1],d[2]]};},dr);
+ok(k6.x<-200&&k6.area===(900+k6.x)*1200&&!(Math.abs(k6.px[0]-63)<4&&Math.abs(k6.px[1]-63)<4&&Math.abs(k6.px[2]-66)<4),'㊱指で壁へ引きずると切れた形になる（壁の向こうだった所に板の色が無い）',k6);
+/* 床以外：立上り1（長さ1200・高さ300）で、横へはみ出した分は面の端で切れる */
+await p.click('#bClr'); await p.click('#faces .fc[data-f="1"]'); await p.click('#bAdd');
+const k7=await p.evaluate(()=>{const G=nnGiji,b=G.boards[0];b.x=900;G.redraw();return {area:Math.round(G.cutArea(0)),info:document.getElementById('info').textContent};});
+ok(k7.area===300*300&&/立上り0\.09/.test(k7.info),'㊲立上りの板は面の端で切れる（300×300＝0.09㎡）',k7);
 ok(errs.length===0,'⑪ページのエラーなし',errs.slice(0,2));
 await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();
