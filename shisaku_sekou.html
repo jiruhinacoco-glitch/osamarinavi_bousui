@@ -509,9 +509,10 @@ window.nnGiji.adv=advSet;
 function guide(){ var t='';
   if(CAMON) t='貼りたい場所を写して「● 撮る」を押す';
   else if(!IW) t='';
-  else if(mode===1){ if(PT.length<4) t='① 貼る面の角を 4つ 押す（床など四角い面の四すみ・あと '+(4-PT.length)+' か所）'; else if(!CAM) t='形が合いません。丸をつまんで、面の角に合わせ直してください'; else t='② 青い枠の「幅」「奥行」の長さ(mm)を下に入れて「次へ ▶」（丸はつまんで直せます）'; }
+  else if(MEN.st==='busy') t=MEN.msg;
+  else if(mode===1){ if(PT.length<4) t=MEN.st==='ng'?MEN.msg:'① 貼る面の角を 4つ 押す（床など四角い面の四すみ・あと '+(4-PT.length)+' か所）'; else if(!CAM) t='形が合いません。丸をつまんで、面の角に合わせ直してください'; else t='② 青い枠の「幅」「奥行」の長さ(mm)を下に入れて「次へ ▶」（丸はつまんで直せます）'; }
   else t=document.getElementById('h2').textContent;
-  var p1=document.getElementById('p1'), w4=PT.length>=4; if(p1.classList.contains('w4')!==w4){ p1.classList.toggle('w4',w4); requestAnimationFrame(fit); }   /* 欄の高さが変わるので写真を納め直す */ document.getElementById('ex').hidden=!(IW&&!CAMON&&mode===1&&PT.length<4);
+  var p1=document.getElementById('p1'), w4=PT.length>=4; if(p1.classList.contains('w4')!==w4){ p1.classList.toggle('w4',w4); requestAnimationFrame(fit); }   /* 欄の高さが変わるので写真を納め直す */ document.getElementById('ex').hidden=!(IW&&!CAMON&&mode===1&&PT.length<4&&MEN.st!=='busy');
   var e=document.getElementById('gd'); e.textContent=t; e.hidden=!t; }
 function dims(){ RW=Math.max(0,+document.getElementById('iW').value||0); RD=Math.max(0,+document.getElementById('iD').value||0); solve(); draw(); }
 document.getElementById('iW').oninput=dims; document.getElementById('iD').oninput=dims;
@@ -541,9 +542,38 @@ function load(src,pts,dim,bo,wl){ var im=new Image(); im.onload=function(){ camO
     cf=0; addW=null; sel=-1; MK=[]; mk=null; mkT=null; selM=-1; document.getElementById('bMask').textContent='手前の物を囲む'; document.getElementById('bMaskU').hidden=true;
     if(dim){ RW=dim[0]; RD=dim[1]; document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; }
     PT=pts?pts.map(function(p){ return [p[0]*IW,p[1]*IH]; }):[]; AUTOF=!pts;   /* §1865 新しい写真は丸を置かない＝角を4つ押してもらう */
-    solve(); setMode(1); fit(); window.nnGijiReady=true; };
+    solve(); setMode(1); fit(); window.nnGijiReady=true; if(!pts&&MENON) autoMen(); };
   im.src=src; }
 addEventListener('resize',fit); addEventListener('orientationchange',function(){ setTimeout(fit,300); });
+/* §1878 面の自動読み取り：写真が入ったら、AI（奥行きを読む小さなモデル・ai/men_depth.onnx）で床と立上りを割り出し、角を押す手順を飛ばす。
+   ・部品（ai/ の3つ）は最初の1回だけ取りに行く。読めなかったとき・部品が取れないときは、今までどおり「角を4つ押す」へ戻る（だまって止まらない）。
+   ・?men=0 で止められる。自動の検査のブラウザ（navigator.webdriver）では ?men=1 を付けたときだけ動く（前からある検査は「手で角を置く流れ」を確かめ続ける）。
+   ・読み取りの大きさ：指で使う機械（スマホ）は長辺392、ほかは518（スマホの記憶と待ち時間を抑える）。 */
+var MENON=/[?&]men=1(&|$)/.test(location.search)||(!navigator.webdriver&&!/[?&]men=0(&|$)/.test(location.search)), MEN={p:null,s:null,st:'idle',msg:'',n:0,last:null};
+function lds(src){ return new Promise(function(ok,ng){ var e=document.createElement('script'); e.src=src; e.onload=ok; e.onerror=function(){ ng(new Error('読み込めません '+src)); }; document.head.appendChild(e); }); }
+function menReady(){ if(MEN.p) return MEN.p; var q='?v='+encodeURIComponent((/[?&]v=([^&]*)/.exec(location.search)||[])[1]||'1');
+  MEN.p=lds('./ai/men_yomi.js'+q).then(function(){ return lds('./ai/ort.wasm.min.js?v=1'); }).then(function(){ ort.env.wasm.wasmPaths=new URL('./ai/',location.href).href; ort.env.wasm.numThreads=1;
+    return ort.InferenceSession.create('./ai/men_depth.onnx',{executionProviders:['wasm']}); }).then(function(s){ MEN.s=s; return s; });
+  MEN.p.catch(function(){ MEN.p=null; }); return MEN.p; }
+function menDepth(){ var L=MEN.size||((window.matchMedia&&matchMedia('(pointer:coarse)').matches)?392:518), k=L/Math.max(IW,IH), W=Math.max(14,Math.round(IW*k/14)*14), H=Math.max(14,Math.round(IH*k/14)*14);
+  var c=document.createElement('canvas'); c.width=W; c.height=H; var x=c.getContext('2d'); x.drawImage(img,0,0,W,H); var px=x.getImageData(0,0,W,H).data, n=W*H, t=new Float32Array(3*n), i;
+  for(i=0;i<n;i++){ t[i]=(px[i*4]/255-0.485)/0.229; t[n+i]=(px[i*4+1]/255-0.456)/0.224; t[2*n+i]=(px[i*4+2]/255-0.406)/0.225; }
+  var f={}; f[MEN.s.inputNames[0]]=new ort.Tensor('float32',t,[1,3,H,W]);
+  return MEN.s.run(f).then(function(o){ var r=o[MEN.s.outputNames[0]]; return {d:r.data,W:r.dims[r.dims.length-1],H:r.dims[r.dims.length-2]}; }); }
+/* 読み取った結果を今の仕組み（床の4点＋実寸＋立上り）に入れる。入口はここ1つ */
+function applyScene(sc){ if(!sc||!sc.ok||!sc.floor) return false; var keep={PT:PT,RW:RW,RD:RD,WL:WL};
+  PT=sc.floor.pts.map(function(p){ return [p[0]*IW,p[1]*IH]; }); RW=sc.floor.RW; RD=sc.floor.RD; WL=sc.walls.map(function(w){ return {a:w.a.slice(),b:w.b.slice(),h:w.h}; }); solve();
+  if(!CAM){ PT=keep.PT; RW=keep.RW; RD=keep.RD; WL=keep.WL; solve(); return false; }
+  document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; AUTOF=false; cf=0; sel=-1; setMode(2); draw(); return true; }
+function menMsg(st,t){ MEN.st=st; MEN.msg=t||''; guide(); }
+function autoMen(){ var my=++MEN.n, t0=Date.now(); menMsg('busy','面を読み取っています…（はじめての時は少し待ちます）');
+  return new Promise(function(r){ requestAnimationFrame(function(){ setTimeout(r,30); }); }).then(menReady).then(function(){ if(my!==MEN.n) return null; return menDepth(); })
+    .then(function(D){ if(!D||my!==MEN.n) return; var sc=NNMEN.scene(D.d,D.W,D.H); MEN.last=sc; MEN.ms=Date.now()-t0;
+      if(PT.length||BO.length){ menMsg('idle',''); return; }                                   /* 待っている間に本人が角を押し始めたら、上書きしない */
+      if(applyScene(sc)) menMsg('ok',''); else menMsg('ng','自動で面を読めませんでした。貼る面の角を 4つ 押してください'); })
+    .catch(function(e){ if(my!==MEN.n) return; MEN.err=String(e&&e.message||e); menMsg('ng','自動で面を読めませんでした。貼る面の角を 4つ 押してください'); }); }
+window.nnGiji.men=function(){ return {st:MEN.st,msg:MEN.msg,ms:MEN.ms,err:MEN.err,last:MEN.last}; }; window.nnGiji.applyScene=applyScene; window.nnGiji.autoMen=autoMen; window.nnGiji.menSize=function(v){ MEN.size=v; };
+window.nnGiji.loadUrl=function(u){ window.nnGijiReady=false; load(u,null,null,null,null); }; window.nnGiji.fillAll=function(m){ cm=m; matUi(); for(var i=0;i<=WL.length;i++){ cf=i; fill(); } cf=0; faces(); draw(); return BO.length; };
 /* 見本：階段の踊り場。角は「いちばん下の蹴上げの根元」と「壁の根元」に沿わせてある（写真の幅・高さに対する割合） */
 /* §1855 見本の合わせ直し：階段の段（蹴上げ175・踏面305と見て、段鼻の角2つ）に合うように向きを解いた。合わせる長方形は角から 500×500mm。
    立上り1＝右の壁の根元・高さ300／立上り2＝いちばん下の蹴上げ（高さ175）／踏面1＝その上（奥行305） */

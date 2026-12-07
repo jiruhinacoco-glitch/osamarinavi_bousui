@@ -1,0 +1,28 @@
+/* §1878 面の自動読み取り（計算の部分）：答えの分かっている場面を自分で作り、ai/men_yomi.js が床と立上りを正しく返すか。
+   場面：カメラは床から1400mm・下向き。正面に 幅3000・高さ600 の立上り（少し斜め）。奥行きの地図は検査の側で視線ごとに計算する（当の部品は使わない）。
+   使い方： node _check/menyomi1878.js [men_yomi.js の場所] */
+const path=require('path'); const M=require(path.resolve(process.argv[2]||'ai/men_yomi.js'));
+let ng=0; const ok=(c,m,d)=>{ console.log((c?'○ ':'★NG ')+m+'  '+JSON.stringify(d)); if(!c) ng++; };
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function make(W,H,pitch,yaw,dist,wl,wh){ const f=0.75*Math.max(W,H), cx=W/2, cy=H/2, th=pitch*Math.PI/180, up=[0,-Math.cos(th),-Math.sin(th)], fw=[0,-Math.sin(th),Math.cos(th)], rt=[1,0,0];
+  const ya=yaw*Math.PI/180, nw=[ -Math.sin(ya)*rt[0]-Math.cos(ya)*fw[0], -Math.sin(ya)*rt[1]-Math.cos(ya)*fw[1], -Math.sin(ya)*rt[2]-Math.cos(ya)*fw[2] ], tw=cross(up,nw);
+  const foot=[up[0]*-1400,up[1]*-1400,up[2]*-1400], Pw=[foot[0]+fw[0]*dist,foot[1]+fw[1]*dist,foot[2]+fw[2]*dist], d=new Float32Array(W*H);
+  for(let v=0;v<H;v++) for(let u=0;u<W;u++){ const r=[(u+0.5-cx)/f,(v+0.5-cy)/f,1]; let t=Infinity; const ru=dot(r,up); if(ru<-1e-6) t=-1400/ru;
+    const dn=dot(r,nw); if(Math.abs(dn)>1e-9){ const tt=dot(Pw,nw)/dn; if(tt>0&&tt<t){ const e=[r[0]*tt-Pw[0],r[1]*tt-Pw[1],r[2]*tt-Pw[2]], s=dot(e,tw), h=dot(e,up); if(Math.abs(s)<=wl/2&&h>=0&&h<=wh) t=tt; } }
+    d[v*W+u]=isFinite(t)?1/t:0; }
+  const pj=P=>[(f*P[0]/P[2]+cx)/W,(f*P[1]/P[2]+cy)/H], A=[Pw[0]-tw[0]*wl/2,Pw[1]-tw[1]*wl/2,Pw[2]-tw[2]*wl/2], B=[Pw[0]+tw[0]*wl/2,Pw[1]+tw[1]*wl/2,Pw[2]+tw[2]*wl/2];
+  return {d,ends:[pj(A),pj(B)]}; }
+function gauss(A,b){ const n=b.length; for(let i=0;i<n;i++){ let m=i; for(let j=i+1;j<n;j++) if(Math.abs(A[j][i])>Math.abs(A[m][i])) m=j; [A[i],A[m]]=[A[m],A[i]]; [b[i],b[m]]=[b[m],b[i]];
+    for(let j=i+1;j<n;j++){ const k=A[j][i]/A[i][i]; for(let c=i;c<n;c++) A[j][c]-=k*A[i][c]; b[j]-=k*b[i]; } }
+  const x=new Array(n).fill(0); for(let i=n-1;i>=0;i--){ let s=b[i]; for(let c=i+1;c<n;c++) s-=A[i][c]*x[c]; x[i]=s/A[i][i]; } return x; }
+function homog(src,dst){ const A=[],b=[]; for(let i=0;i<4;i++){ const [X,Y]=src[i],[u,v]=dst[i]; A.push([X,Y,1,0,0,0,-u*X,-u*Y]); b.push(u); A.push([0,0,0,X,Y,1,-v*X,-v*Y]); b.push(v); } const h=gauss(A,b); return p=>{ const w=h[6]*p[0]+h[7]*p[1]+1; return [(h[0]*p[0]+h[1]*p[1]+h[2])/w,(h[3]*p[0]+h[4]*p[1]+h[5])/w]; }; }
+[[518,392,35,0,3000,3000,600,'正面'],[518,392,40,25,2500,2400,400,'斜め25度'],[392,518,30,-15,3500,2000,900,'縦長・斜め-15度']].forEach(c=>{
+  const [W,H,pi,ya,di,wl,wh,nm]=c, T=make(W,H,pi,ya,di,wl,wh), s=M.scene(T.d,W,H);
+  ok(s.ok&&!!s.floor,nm+' ①床が見つかる',{ok:s.ok,why:s.why,RW:s.floor&&s.floor.RW,RD:s.floor&&s.floor.RD}); if(!s.ok) return;
+  ok(s.walls.length===1,nm+' ②立上りは1つ',s.walls.length); const w=s.walls[0]; if(!w) return;
+  const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]); ok(Math.abs(L-wl)<wl*0.08,nm+' ③立上りの長さ（'+wl+'mm・8%以内）',Math.round(L)); ok(Math.abs(w.h-wh)<wh*0.12,nm+' ④立上りの高さ（'+wh+'mm・12%以内）',w.h);
+  const hm=homog([[0,0],[s.floor.RW,0],[s.floor.RW,s.floor.RD],[0,s.floor.RD]],s.floor.pts), e=[hm(w.a),hm(w.b)];
+  const dd=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]), er=Math.min(Math.max(dd(e[0],T.ends[0]),dd(e[1],T.ends[1])),Math.max(dd(e[0],T.ends[1]),dd(e[1],T.ends[0])));
+  ok(er<0.03,nm+' ⑤立上りの根元が写真の上で正しい場所（ずれ 写真の3%以内）',+er.toFixed(4)); });
+{ const W=518,H=392,d=new Float32Array(W*H).fill(0.5), s=M.scene(d,W,H); ok(!s.ok,'⑥のっぺりした写真（面が無い）では「読めない」と返す＝でたらめな床を作らない',{ok:s.ok,why:s.why}); }
+console.log(ng?('★NG '+ng+'件'):'全部○'); process.exit(ng?1:0);
