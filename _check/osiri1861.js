@@ -15,8 +15,8 @@ for(const vp of [{n:'パソコン',o:{viewport:{width:1400,height:900}}},{n:'ス
   ok(moved,vp.n+'②カードを押すと新しい画面へ移る',p.url().split('/').pop());
   if(moved){ await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000});
     const h=await p.evaluate(()=>{const hd=document.getElementById('hd'),r=hd.getBoundingClientRect(),W=document.documentElement.clientWidth;let over=0;[].forEach.call(hd.children,e=>{const q=e.getBoundingClientRect();if(q.width&&(q.right>W+0.5||q.left<-0.5))over++;});
-      return {t:hd.querySelector('b').textContent,tt:document.title,cam:!!nnGiji.cam,over,wrap:hd.scrollHeight>hd.clientHeight+1,old:!!document.getElementById('osChoose')};});
-    ok(h.t==='納まり資料作成'&&/納まり資料作成/.test(h.tt)&&h.cam&&!h.old,vp.n+'③題名は「納まり資料作成」・すぐ使える（前の窓は出ない）',h);
+      return {t:hd.querySelector('b').textContent,tt:document.title,cam:!document.getElementById('p0').hidden,over,wrap:hd.scrollHeight>hd.clientHeight+1,old:!!document.getElementById('osChoose')};});
+    ok(h.t==='納まり資料作成'&&/納まり資料作成/.test(h.tt)&&h.cam&&!h.old,vp.n+'③題名は「納まり資料作成」・カメラの画面から始まる（§1863・前の窓は出ない）',h);
     ok(h.over===0&&!h.wrap,vp.n+'④題名とボタンが画面の幅に収まる',h);
     await Promise.all([p.waitForURL(/camera\.html/,{timeout:10000}),p.click('#bHome')]);
     ok(true,vp.n+'⑤「戻る」でカメラへ戻る'); }
