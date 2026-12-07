@@ -281,7 +281,13 @@ window.nnGiji={ get walls(){return WL;}, get cf(){return cf;}, set cf(v){cf=v;fa
 /* ---------- 画面 ---------- */
 function fit(){ var w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(window.devicePixelRatio||1,3);
   cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); V.dpr=dpr; V.w=w; V.h=h;
-  if(IW){ V.s=Math.min(w/IW,h/IH)*(wide?0.6:1); V.ox=(w-IW*V.s)/2; V.oy=wide?Math.min(10,(h-IH*V.s)/2):(h-IH*V.s)/2; }   /* 引いて見るときは写真を上へ寄せる（板は手前＝下へはみ出すことが多い） */ draw(); }
+  place();   /* 引いて見るときは写真を上へ寄せる（板は手前＝下へはみ出すことが多い） */ draw(); }
+/* §1875 2本指でつまむと写真を拡大・縮小できる。ZM＝拡大率（1〜6）・ZX/ZY＝ずらし（画面のpx）。写真が枠より大きい向きだけ動かせ、写真のはしより先へは行かない。
+   写真の位置を決める入口はここ1つ（fit とつまむ操作の両方から呼ぶ） */
+var ZM=1, ZX=0, ZY=0;
+function place(){ if(!IW) return; var w=V.w,h=V.h; V.s=Math.min(w/IW,h/IH)*(wide?0.6:1)*ZM;
+  var bx=(w-IW*V.s)/2, by=(wide&&ZM===1)?Math.min(10,(h-IH*V.s)/2):(h-IH*V.s)/2, mx=Math.max(0,-bx), my=Math.max(0,(IH*V.s-h)/2);
+  if(ZM<=1){ ZX=0; ZY=0; } ZX=Math.min(mx,Math.max(-mx,ZX)); ZY=Math.min(my,Math.max(-my,ZY)); V.ox=bx+ZX; V.oy=by+ZY; }
 function S(p){ return [p[0]*V.s+V.ox, p[1]*V.s+V.oy]; }             /* 写真のpx → 画面のpx */
 function I(x,y){ return [(x-V.ox)/V.s,(y-V.oy)/V.s]; }               /* 画面のpx → 写真のpx */
 function poly(ps,fill,stroke,lw){ g.beginPath(); for(var i=0;i<ps.length;i++){ var q=S(ps[i]); if(i) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); } g.closePath();
@@ -420,9 +426,20 @@ document.getElementById('faces').addEventListener('input',function(e){ if(e.targ
 /* §1872 本人「もうちょっと指の近くに。押せない場所が出てきちゃう」：ずらしを 右24・上36 に縮めた。さらに写真の左はし・下はしに近づくほどずらしを減らす
    （はしから ずらしの2倍の幅で 0→全部）。指を写真のはしに置けば角もはしに置けるので、押せない場所が無い。 */
 var AIM_DX=24, AIM_DY=-36;
-function aimOff(s){ var fx=Math.min(1,Math.max(0,(s[0]-V.ox)/(2*AIM_DX))), fy=Math.min(1,Math.max(0,(V.oy+IH*V.s-s[1])/(-2*AIM_DY))); return [AIM_DX*fx,AIM_DY*fy]; }
+function aimOff(s){ var fx=Math.min(1,Math.max(0,(s[0]-Math.max(0,V.ox))/(2*AIM_DX))), fy=Math.min(1,Math.max(0,(Math.min(V.h,V.oy+IH*V.s)-s[1])/(-2*AIM_DY))); return [AIM_DX*fx,AIM_DY*fy]; }
 function pos(e){ var r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; }
+/* §1875 つまむ（2本指）：1本目が置かれた時点の中身を控えておき、2本目が来たら「1本目がしたこと（角を置いた・板を置いた）」を取り消して拡大に切り替える。
+   ただし1本目が置いてある角（丸）をつまんでいるときは、つまむ操作にしない（本人「打点場所以外をつまむと」）。指が全部離れるまで、残った指では何も置かない。 */
+var TP={}, PZ=null, PZWAIT=false, SNAP=null;
+function tpN(){ var n=0,k; for(k in TP) n++; return n; }
+function tpMid(){ var a=[],k; for(k in TP) a.push(TP[k]); return {x:(a[0][0]+a[1][0])/2,y:(a[0][1]+a[1][1])/2,d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1}; }
+function snapTake(){ SNAP={PT:JSON.stringify(PT),BO:JSON.stringify(BO),WL:JSON.stringify(WL),sel:sel,cf:cf,addW:addW?JSON.stringify(addW):null,AUTOF:AUTOF}; }
+function snapBack(){ if(!SNAP) return; PT=JSON.parse(SNAP.PT); BO=JSON.parse(SNAP.BO); WL=JSON.parse(SNAP.WL); sel=SNAP.sel; cf=SNAP.cf; addW=SNAP.addW?JSON.parse(SNAP.addW):null; AUTOF=SNAP.AUTOF; mkT=null; drag=null; loupe=null; solve(); faces(); }
 cv.addEventListener('pointerdown',function(e){ if(!IW) return; var s=pos(e), ip=I(s[0],s[1]); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  if(e.pointerType==='touch'){ TP[e.pointerId]=s; var tn=tpN();
+    if(tn===1){ PZWAIT=false; snapTake(); }
+    else { if(tn===2&&!PZ&&!(drag&&drag.k==='pt'&&!drag.nw)){ snapBack(); var m0=tpMid(), i0=I(m0.x,m0.y); PZ={d:m0.d,z:ZM,ix:i0[0],iy:i0[1]}; PZWAIT=true; draw(); } return; }
+    if(PZWAIT) return; }
   /* §1871 本人「打点するところが指の位置で見えない。ずらす位置は寸法写真作成と同じに」：指・ペン（マウス以外）は、指から「右へ36px・上へ52px」の所に角を置く
      （camera.html の DAIM_DX/DAIM_DY と同じ値）。置いてある角は、打点の位置でも指の位置でもつまめる。つまんだ瞬間の「角と指の差」を保つので点は跳ばない。 */
   if(mode===1){ var fg=e.pointerType&&e.pointerType!=='mouse', ao=fg?aimOff(s):[0,0], ax=ao[0], ay=ao[1], sa=[s[0]+ax,s[1]+ay], bi=-1,bd=34;
@@ -442,7 +459,10 @@ cv.addEventListener('pointerdown',function(e){ if(!IW) return; var s=pos(e), ip=
   if(h>=0){ sel=h; if(bf(BO[h])!==cf){ cf=bf(BO[h]); faces(); } var w=rayHit(frame(cf),ip[0],ip[1]); drag=w?{k:'bo',i:h,ox:BO[h].x-w[0],oy:BO[h].y-w[1]}:null; }
   else { var w2=rayHit(frame(cf),ip[0],ip[1]); if(w2&&(wide||ip[0]>=0&&ip[1]>=0&&ip[0]<=IW&&ip[1]<=IH)&&(!cf||w2[1]>-150)){ if(!addAt(w2[0],w2[1])) sel=-1; } else sel=-1; }
   draw(); });
-cv.addEventListener('pointermove',function(e){ if(!drag) return; var s=pos(e);
+cv.addEventListener('pointermove',function(e){ var s=pos(e);
+  if(e.pointerType==='touch'&&TP[e.pointerId]) TP[e.pointerId]=s;
+  if(PZ){ if(tpN()>=2){ var m=tpMid(); ZM=Math.min(6,Math.max(1,PZ.z*m.d/PZ.d)); ZX=0; ZY=0; place(); ZX=m.x-(PZ.ix*V.s+V.ox); ZY=m.y-(PZ.iy*V.s+V.oy); place(); draw(); } return; }
+  if(!drag||PZWAIT) return;
   if(drag.k==='mk'){ var im=I(s[0],s[1]); mkT=[Math.min(Math.max(im[0],0),IW),Math.min(Math.max(im[1],0),IH)]; loupe={sx:s[0],sy:s[1],ix:mkT[0],iy:mkT[1]}; draw(); return; }
   if(drag.k==='pt'){ var ip=I(s[0]+drag.dx,s[1]+drag.dy); ip[0]=Math.min(Math.max(ip[0],0),IW); ip[1]=Math.min(Math.max(ip[1],0),IH); PT[drag.i]=ip; var q=S(ip); loupe={sx:q[0],sy:q[1],ix:ip[0],iy:ip[1]}; solve(); draw(); return; }
   var ip2=I(s[0],s[1]), w=rayHit(frame(bf(BO[drag.i])),ip2[0],ip2[1]); if(!w) return; var b=BO[drag.i], px=b.x, py=b.y; b.x=w[0]+drag.ox; b.y=w[1]+drag.oy; snap(b,drag.i);
@@ -456,7 +476,9 @@ function up(){ if(drag&&drag.k==='mk'&&mk&&mkT){ var f0=mk[0]&&S(mk[0]), q=S(mkT
 function orderPts(){ var cx=0,cy=0,i; PT.forEach(function(p){ cx+=p[0]/4; cy+=p[1]/4; }); PT.sort(function(a,b){ return Math.atan2(b[1]-cy,b[0]-cx)-Math.atan2(a[1]-cy,a[0]-cx); });
   var bi=0,by=-1e9; for(i=0;i<4;i++){ var m=(PT[i][1]+PT[(i+1)%4][1])/2; if(m>by+1e-6){ by=m; bi=i; } } PT=PT.slice(bi).concat(PT.slice(0,bi)); }
 function segDist(s,a,b){ var dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((s[0]-a[0])*dx+(s[1]-a[1])*dy)/L)); return Math.hypot(s[0]-a[0]-t*dx,s[1]-a[1]-t*dy); }
-cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+function upE(e){ if(e.pointerType==='touch'){ delete TP[e.pointerId]; if(PZ||PZWAIT){ PZ=null; drag=null; loupe=null; if(!tpN()) PZWAIT=false; draw(); return; } } up(); }
+cv.addEventListener('pointerup',upE); cv.addEventListener('pointercancel',upE);
+window.nnGiji.zoom=function(){ return ZM; };
 
 /* ---------- ボタン ---------- */
 function setMode(m){ mode=m; document.getElementById('t1').className=m===1?'on':''; document.getElementById('t2').className=m===2?'on':'';
@@ -500,7 +522,7 @@ document.getElementById('fPick').onchange=function(){ var f=this.files&&this.fil
 function load(src,pts,dim,bo,wl){ var im=new Image(); im.onload=function(){ camOff(); var mx=2000, k=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight));
     /* 大きな写真は小さくして持つ（スマホの写真は4000pxあり、そのままだと重い） */
     var c=document.createElement('canvas'); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    img=c; IW=c.width; IH=c.height; BO=bo||[]; WL=wl||[]; cm=BO.length?0:-1; matUi();   /* §1869 新しい写真は、材料をまだ選んでいない（勝手に断熱材にしない） */
+    img=c; IW=c.width; IH=c.height; ZM=1; ZX=0; ZY=0; BO=bo||[]; WL=wl||[]; cm=BO.length?0:-1; matUi();   /* §1869 新しい写真は、材料をまだ選んでいない（勝手に断熱材にしない） */
     cf=0; addW=null; sel=-1; MK=[]; mk=null; mkT=null; selM=-1; document.getElementById('bMask').textContent='手前の物を囲む'; document.getElementById('bMaskU').hidden=true;
     if(dim){ RW=dim[0]; RD=dim[1]; document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; }
     PT=pts?pts.map(function(p){ return [p[0]*IW,p[1]*IH]; }):[]; AUTOF=!pts;   /* §1865 新しい写真は丸を置かない＝角を4つ押してもらう */
