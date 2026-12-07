@@ -27,6 +27,7 @@ const C=[[0.6916,0.6446],[0.5404,0.7598],[0.6976,0.9746],[0.8526,0.8176]];   // 
   const up=await p.evaluate(()=>{ const a=nnGiji.proj(250,250,0), c=nnGiji.proj(250,250,300); return a&&c?[a[1],c[1]]:null; });
   ok(nm+' ②高さは画面の上向きに立つ（裏返しになっていない）', !!up&&up[1]<up[0]-3, up);
   await p.click('#bGo'); await p.waitForTimeout(200);
+  await p.click('#mats .fc[data-m="0"]'); await p.waitForTimeout(200);   // §1869 材料は自分で選ぶ（選ぶと床の全面に貼られる）
   const s2=await p.evaluate(()=>({bo:nnGiji.boards.length, onF:nnGiji.boards.every(b=>b.f===0), p2:!document.getElementById('p2').hidden, adv:(document.getElementById('adv')||{hidden:false}).hidden}));
   ok(nm+' ③「貼る ▶」を押すだけで 床の全面に貼られる（板を1枚ずつ置かなくてよい）', s2.bo>=1&&s2.onF&&s2.p2, s2);
   ok(nm+' ③こまかい道具は「くわしく」の中にしまってある', s2.adv===true, s2);

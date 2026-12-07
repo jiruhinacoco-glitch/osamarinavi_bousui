@@ -382,15 +382,16 @@ function snap(b,skip){ var fr=frame(bf(b)), xs=[0,fr.L], ys=[0,fr.H]; BO.forEach
 function overlap(b,skip){ for(var i=0;i<BO.length;i++){ if(i===skip||bf(BO[i])!==bf(b)||bm(BO[i])!==bm(b)) continue; var o=BO[i];   /* 重なりを断るのは同じ材料どうしだけ（違う材料は重ね貼り） */ if(b.x<o.x+o.w-1&&o.x<b.x+b.w-1&&b.y<o.y+o.d-1&&o.y<b.y+b.d-1) return true; } return false; }
 /* 立上りは板を横長（1200が横）に置く。高さより大きい分は切る */
 function newB(fi,x,y){ var M=MT[cm]; if(!fi) return {f:0,m:cm,x:x,y:y,w:M.w,d:M.d}; var H=frame(fi).H; return {f:fi,m:cm,x:x,y:y,w:Math.max(M.w,M.d),d:Math.min(Math.min(M.w,M.d),H)}; }
-function addAt(X,Y){ var b=newB(cf,0,0); b.x=X-b.w/2; b.y=Y-b.d/2; snap(b,-1); if(overlap(b,-1)) return false; BO.push(b); sel=BO.length-1; return true; }
-function addNext(){ /* いまの面の枠の中で、空いている最初の場所に1枚 */
+function addAt(X,Y){ if(cm<0) return; var b=newB(cf,0,0); b.x=X-b.w/2; b.y=Y-b.d/2; snap(b,-1); if(overlap(b,-1)) return false; BO.push(b); sel=BO.length-1; return true; }
+function addNext(){ if(cm<0) return; /* いまの面の枠の中で、空いている最初の場所に1枚 */
   var fr=frame(cf), t=newB(cf,0,0);
   for(var y=0;y<fr.H+1;y+=50) for(var x=0;x<fr.L+1;x+=50){ var b=newB(cf,x,y); if(x+t.w<=fr.L+1&&y+t.d<=fr.H+1&&!overlap(b,-1)){ BO.push(b); sel=BO.length-1; return; } }
   var mx=0; BO.forEach(function(o){ if(bf(o)===cf&&bm(o)===cm) mx=Math.max(mx,o.x+o.w); }); BO.push(newB(cf,mx,0)); sel=BO.length-1; }
 /* 並べる範囲：その面の枠。ただし防水層で、その面に断熱材があるときは「断熱材が載っている範囲」（断熱材の上をちょうど覆う） */
 function area(){ var fr=frame(cf), r={x0:0,y0:0,x1:fr.L,y1:fr.H}; if(cm){ var k=0,q={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};
     BO.forEach(function(o){ if(bm(o)||bf(o)!==cf) return; k++; q.x0=Math.min(q.x0,o.x); q.y0=Math.min(q.y0,o.y); q.x1=Math.max(q.x1,o.x+o.w); q.y1=Math.max(q.y1,o.y+o.d); }); if(k) r=q; } return r; }
-function fill(){ var r=area(), t=newB(cf,0,0), tw=cm?(r.x1-r.x0):t.w;                      /* 防水層は長さ方向を通しで1枚（幅1000ずつの帯） */
+function matUi(){ [].forEach.call(document.getElementById('mats').children,function(c){ c.className='fc'+(+c.getAttribute('data-m')===cm?' on':''); }); }
+function fill(){ if(cm<0) return; var r=area(), t=newB(cf,0,0), tw=cm?(r.x1-r.x0):t.w;                      /* 防水層は長さ方向を通しで1枚（幅1000ずつの帯） */
   BO=BO.filter(function(o){ return bf(o)!==cf||bm(o)!==cm; }); sel=-1;
   for(var y=r.y0;y<r.y1-1;y+=t.d) for(var x=r.x0;x<r.x1-1;x+=tw) BO.push({f:cf,m:cm,x:x,y:y,w:Math.round(Math.min(tw,r.x1-x)),d:Math.round(Math.min(t.d,r.y1-y))}); }
 /* 立上りを足す：床との境目を2か所押す。枠の辺・角の近く（80mm以内）は辺の上へ寄せる（枠を入隅に合わせてあれば、境目はたいてい枠の辺の延長） */
@@ -400,13 +401,13 @@ function faces(){ var h='<button class="fc'+(cf===0&&!addW?' on':'')+'" data-f="
   if(cf>0&&!addW){ var st=WL[cf-1].t==='s'; h+='<label>'+(st?'奥行':'高さ')+'<input id="iH" type="number" inputmode="numeric" value="'+(st?WL[cf-1].d:WL[cf-1].h)+'">mm</label>'
     +'<button class="bt y" id="bNext" style="height:26px">'+(st?'＋奥に蹴上げ':'＋上に踏面')+'</button><button class="bt r" id="bWdel" style="height:26px">この面を消す</button>'; }
   document.getElementById('faces').innerHTML=h;
-  document.getElementById('h1m').textContent=cm?'防水層：'+matName(1)+'。下に断熱材があればその上に載ります。':matName(0)+'。';
-  document.getElementById('h2').textContent=mk?'手前にある物（手すり・配管など）のふちを順に押して囲みます。最初の白い点を押すか「囲み終わり」で閉じます。':addW?(addW.length?'立上りの根元をもう1か所押す（2か所目）':'立上りのある辺（床の枠の辺）を押す。枠から離れた立上りは、根元を2か所押す'):(cf?(WL[cf-1].t==='s'?'踏面を押すとそこに1枚置きます。奥行より大きい分は切ります。':'立上りを押すとそこに1枚置きます。高さより大きい分は切ります。'):'床を押すとそこに1枚置きます。'); }
+  document.getElementById('h1m').textContent=cm<0?'':cm?'防水層：'+matName(1)+'。下に断熱材があればその上に載ります。':matName(0)+'。';
+  document.getElementById('h2').textContent=cm<0?'貼る材料をえらぶ：下の「断熱材」か「防水層」を押す（押すと床いっぱいに貼ります）':mk?'手前にある物（手すり・配管など）のふちを順に押して囲みます。最初の白い点を押すか「囲み終わり」で閉じます。':addW?(addW.length?'立上りの根元をもう1か所押す（2か所目）':'立上りのある辺（床の枠の辺）を押す。枠から離れた立上りは、根元を2か所押す'):(cf?(WL[cf-1].t==='s'?'踏面を押すとそこに1枚置きます。奥行より大きい分は切ります。':'立上りを押すとそこに1枚置きます。高さより大きい分は切ります。'):'床を押すとそこに1枚置きます。'); }
 document.getElementById('faces').addEventListener('click',function(e){ var t=e.target.closest('.fc'); if(t){ var v=t.getAttribute('data-f'); if(v==='add'){ addW=addW?null:[]; } else { addW=null; cf=+v; } sel=-1; faces(); draw(); return; }
   if(e.target.id==='bNext'&&cf>0){ if(WL[cf-1].t==='s') addRise(cf); else addStep(cf); sel=-1; faces(); draw(); return; }
   if(e.target.id==='bWdel'&&cf>0){ var k=cf; BO=BO.filter(function(o){ return bf(o)!==k; }); BO.forEach(function(o){ if(bf(o)>k) o.f--; }); WL.splice(k-1,1); cf=0; sel=-1; faces(); draw(); } });
 document.getElementById('mats').addEventListener('click',function(e){ var t=e.target.closest('.fc'); if(!t) return; cm=+t.getAttribute('data-m'); sel=-1;
-  [].forEach.call(this.children,function(c){ c.className='fc'+(+c.getAttribute('data-m')===cm?' on':''); });
+  matUi(); if(AUTOF&&!BO.length&&CAM){ AUTOF=false; cf=0; fill(); }   /* §1869 新しい写真で最初に材料を選んだら、その材料を床の全面に貼る（1枚の写真につき1回） */
   var ia=document.getElementById('iA'); ia.value=Math.round((1-AL[cm])*100); document.getElementById('vA').textContent=ia.value+'%'; alpha=AL[cm];   /* つまみは、いま選んでいる材料の透け具合 */ faces(); draw(); });
 document.getElementById('faces').addEventListener('input',function(e){ if(e.target.id==='iH'&&cf>0){ var v=Math.max(50,+e.target.value||0); if(WL[cf-1].t==='s') WL[cf-1].d=v; else WL[cf-1].h=v; draw(); } });
 
@@ -449,7 +450,7 @@ function setMode(m){ mode=m; document.getElementById('t1').className=m===1?'on':
   document.getElementById('p1').hidden=m!==1; document.getElementById('p2').hidden=m!==2; addW=null; mk=null; mkT=null; document.getElementById('bMask').textContent='手前の物を囲む'; document.getElementById('bMask').className='bt'; faces(); requestAnimationFrame(fit); }
 document.getElementById('t1').onclick=function(){ setMode(1); };
 /* §1865 「貼る ▶」：まだ何も貼っていなければ、床の全面にいまの材料を自動で並べる（1枚ずつ置かなくてよい） */
-document.getElementById('t2').onclick=document.getElementById('bGo').onclick=function(){ if(!CAM){ guide(); return; } var first=AUTOF&&!BO.length; AUTOF=false; setMode(2); if(first){ cf=0; fill(); faces(); draw(); } };
+document.getElementById('t2').onclick=document.getElementById('bGo').onclick=function(){ if(!CAM){ guide(); return; } setMode(2); };   /* §1869 ここでは貼らない。材料を選んだときに貼る（選んでいないのに断熱材が貼られていた） */
 document.getElementById('bRe').onclick=function(){ PT=[]; if(!BO.length) AUTOF=true; solve(); draw(); };
 function advSet(on){ var a=document.getElementById('adv'); if(a.hidden===!on) return; a.hidden=!on; document.getElementById('bMore').textContent=on?'とじる ▲':'くわしく ▼'; requestAnimationFrame(fit); }
 document.getElementById('bMore').onclick=function(){ advSet(document.getElementById('adv').hidden); };
@@ -485,7 +486,8 @@ document.getElementById('fPick').onchange=function(){ var f=this.files&&this.fil
 function load(src,pts,dim,bo,wl){ var im=new Image(); im.onload=function(){ camOff(); var mx=2000, k=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight));
     /* 大きな写真は小さくして持つ（スマホの写真は4000pxあり、そのままだと重い） */
     var c=document.createElement('canvas'); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    img=c; IW=c.width; IH=c.height; BO=bo||[]; WL=wl||[]; cf=0; addW=null; sel=-1; MK=[]; mk=null; mkT=null; selM=-1; document.getElementById('bMask').textContent='手前の物を囲む'; document.getElementById('bMaskU').hidden=true;
+    img=c; IW=c.width; IH=c.height; BO=bo||[]; WL=wl||[]; cm=BO.length?0:-1; matUi();   /* §1869 新しい写真は、材料をまだ選んでいない（勝手に断熱材にしない） */
+    cf=0; addW=null; sel=-1; MK=[]; mk=null; mkT=null; selM=-1; document.getElementById('bMask').textContent='手前の物を囲む'; document.getElementById('bMaskU').hidden=true;
     if(dim){ RW=dim[0]; RD=dim[1]; document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; }
     PT=pts?pts.map(function(p){ return [p[0]*IW,p[1]*IH]; }):[]; AUTOF=!pts;   /* §1865 新しい写真は丸を置かない＝角を4つ押してもらう */
     solve(); setMode(1); fit(); window.nnGijiReady=true; };
