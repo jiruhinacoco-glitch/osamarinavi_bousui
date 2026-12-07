@@ -8,8 +8,8 @@ const DRAW=()=>new Promise(res=>{ const W=1036,H=784,c=document.createElement('c
   const up=[0,-Math.cos(th),-Math.sin(th)], fw=[0,-Math.sin(th),Math.cos(th)], foot=up.map(v=>v*-1400), P=(X,Y,Z)=>{ const q=[foot[0]+X+fw[0]*Y+up[0]*Z,foot[1]+fw[1]*Y+up[1]*Z,foot[2]+fw[2]*Y+up[2]*Z]; return [f*q[0]/q[2]+W/2,f*q[1]/q[2]+H/2]; };
   const quad=(a,col)=>{ x.beginPath(); a.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])); x.closePath(); x.fillStyle=col; x.fill(); };
   x.fillStyle='#9fc4e8'; x.fillRect(0,0,W,H); quad([P(-9000,600,0),P(9000,600,0),P(9000,30000,0),P(-9000,30000,0)],'#8a8d88');
-  for(let i=-18;i<=18;i++){ x.strokeStyle='#5d605c'; x.lineWidth=2; x.beginPath(); let a=P(i*500,600,0),b=P(i*500,3000,0); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke(); }
-  for(let j=2;j<=6;j++){ x.beginPath(); let a=P(-9000,j*500,0),b=P(9000,j*500,0); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke(); }
+  for(let i=-18;i<=18;i++){ x.strokeStyle='#5d605c'; x.lineWidth=2; x.beginPath(); let a=P(i*500,600,0),b=P(i*500,14000,0);   /* 壁の向こうの床にも目地を描く（のっぺりだと、AIは壁の向こうを「立った面」と読む） */ x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke(); }
+  for(let j=2;j<=28;j++){ x.beginPath(); let a=P(-9000,j*500,0),b=P(9000,j*500,0); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke(); }
   quad([P(-1500,3300,0),P(1500,3300,0),P(1500,2900,0),P(-1500,2900,0)],'#6f726d');                                   /* 根元の影 */
   { const A=P(-1500,3000,0),B=P(1500,3000,0),C=P(1500,3000,700),D=P(-1500,3000,700), gr=x.createLinearGradient(0,D[1],0,A[1]); gr.addColorStop(0,'#d8d5cc'); gr.addColorStop(1,'#aeaba3'); quad([A,B,C,D],gr);
     quad([D,C,P(1500,3200,700),P(-1500,3200,700)],'#ecebe6');                                                               /* 天端（厚み200） */
@@ -32,6 +32,10 @@ const DRAW=()=>new Promise(res=>{ const W=1036,H=784,c=document.createElement('c
       let er=9; if(cs){ er=0; TR.forEach(t=>{ let m=9; cs.forEach(q=>{ m=Math.min(m,Math.hypot(q[0]-t[0],q[1]-t[1])); }); er=Math.max(er,m); }); }
       ok(er<0.05,'⑥立上りの四すみが、描いた壁の四すみに合う（ずれ 写真の5%以内）',{er:+er.toFixed(3),cs:cs&&cs.map(q=>q.map(v=>+v.toFixed(2))),TR:TR.map(q=>q.map(v=>+v.toFixed(2)))});
       const n=await p.evaluate(()=>{ document.querySelector('#mats [data-m="1"]').click(); return nnGiji.boards.length; }); ok(n>=1,'⑦「防水層」を押すだけで床に貼られる',n);
+      /* §1879 ⑬床に貼った物が、立っている壁の上にかぶらない：壁のまん中の画素は、貼る前と同じ色のまま。手前の床の画素は変わる */
+      const px=await p.evaluate(TR=>{ const cv=document.getElementById('cv'), v=nnGiji.view(), c=nnGiji.cam, at=(fx,fy)=>{ const x=Math.round((fx*c.cx*2*v.s+v.ox)*v.dpr), y=Math.round((fy*c.cy*2*v.s+v.oy)*v.dpr); return Array.from(cv.getContext('2d').getImageData(x,y,1,1).data).slice(0,3); };
+        const wm=[(TR[0][0]+TR[2][0])/2,(TR[0][1]+TR[2][1])/2]; nnGiji.AL[1]=1; nnGiji.cf=0; nnGiji.redraw(); return {wall:at(wm[0],wm[1]),floor:at(0.5,0.93)}; },TR);
+      const near=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]); ok(near(px.wall,[195,192,184])<60&&near(px.floor,[138,141,136])>40,'⑬床の材料は壁にかぶらない（壁は写真の色のまま・手前の床は材料の色）',px);
       ok(hits.includes('men_depth.onnx')&&hits.includes('men_yomi.js'),'⑧部品は ai/ から取っている',hits); }
     await c.close(); }
   /* B：AIの本体が取れないとき */

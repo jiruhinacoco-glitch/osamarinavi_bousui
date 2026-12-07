@@ -39,45 +39,82 @@ function planes(D,gw,gh,opt){ opt=opt||{}; var N=gw*gh, maxn=opt.maxn||8, minc=M
 function pct(a,q){ if(!a.length) return 0; var s=a.slice().sort(function(x,y){ return x-y; }); return s[Math.min(s.length-1,Math.max(0,Math.round(q*(s.length-1))))]; }
 function dot(a,b){ return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; } function cross(a,b){ return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]; }
 function nrm(a){ var l=Math.sqrt(dot(a,a))||1; return [a[0]/l,a[1]/l,a[2]/l]; }
-/* d：奥行きの地図（W×H・近いほど大きい）。返すのは 写真の幅・高さに対する割合の4点、床の実寸(mm)、立上り。 */
-function scene(d,W,H,opt){ opt=opt||{}; var k=opt.k||Math.max(1,Math.round(Math.max(W,H)/130)), G=shrink(d,W,H,k), D=G.d, gw=G.w, gh=G.h, S=planes(D,gw,gh,opt);
-  var f=FK*Math.max(gw,gh), cx=gw/2, cy=gh/2, out={ok:false,why:'',gw:gw,gh:gh,lab:S.lab,planes:S.list,floor:null,walls:[]};
+/* 折れ線を、まっすぐな区間に分ける（いちばん外れた点で割る）。pts は並び順どおり・.x .y を持つ */
+function splitLine(pts,tol,out,depth){ var n=pts.length; if(n<2) return; var a=pts[0], b=pts[n-1], dx=b.u-a.u, dy=b.v-a.v, L=Math.sqrt(dx*dx+dy*dy)||1, mi=-1, md=0, i;
+  for(i=1;i<n-1;i++){ var e=Math.abs((pts[i].u-a.u)*dy-(pts[i].v-a.v)*dx)/L; if(e>md){ md=e; mi=i; } }
+  if(md>tol&&depth<5&&mi>=2&&mi<=n-3){ splitLine(pts.slice(0,mi+1),tol,out,depth+1); splitLine(pts.slice(mi),tol,out,depth+1); } else out.push(pts); }
+/* d：奥行きの地図（W×H・近いほど大きい）。返すのは 写真の幅・高さに対する割合の4点、床の実寸(mm)、立上り、床より手前に立っている物の地図（mask）。
+   §1879 立上りの見つけ方を変えた：小さな面を「坂」で拾うのは当てにならない（架台の側面が床に接していても拾えなかった）。
+   いまは ①床の坂と比べて「床より手前にある物」を集め ②その物と床の境目（根元）を床に落として ③まっすぐな区間ごとに立上りにする。 */
+function scene(d,W,H,opt){ opt=opt||{}; var k=opt.k||Math.max(1,Math.round(Math.max(W,H)/130)), G=shrink(d,W,H,k), D=G.d, gw=G.w, gh=G.h, N=gw*gh, S=planes(D,gw,gh,opt);
+  var f=FK*Math.max(gw,gh), cx=gw/2, cy=gh/2, out={ok:false,why:'',gw:gw,gh:gh,lab:S.lab,planes:S.list,floor:null,walls:[],mask:null,mw:W,mh:H};
   S.list.forEach(function(P){ var p=P.p; P.nv=[p[0]*f,p[1]*f,p[2]+p[0]*cx+p[1]*cy]; P.nh=nrm(P.nv); });
   var fl=null; S.list.forEach(function(P){ if(P.nh[1]>0.5&&(!fl||P.n>fl.n)) fl=P; });
   if(!fl){ out.why='床が見つかりません'; return out; }
-  var nl=Math.sqrt(dot(fl.nv,fl.nv)), sc=CAMH*nl, up=[-fl.nh[0],-fl.nh[1],-fl.nh[2]];
+  var fp=fl.p, nl=Math.sqrt(dot(fl.nv,fl.nv)), sc=CAMH*nl, up=[-fl.nh[0],-fl.nh[1],-fl.nh[2]];
   var ray=function(u,v){ return [(u+0.5-cx)/f,(v+0.5-cy)/f,1]; };
   var onF=function(u,v){ var r=ray(u,v), t=dot(fl.nv,r); if(!(t>1e-9)) return null; return [r[0]/t*sc,r[1]/t*sc,r[2]/t*sc]; };   /* 視線と床の交点（mm・カメラが原点） */
-  var cells=function(id){ var a=[]; for(var i=0;i<gw*gh;i++) if(S.lab[i]===id) a.push(i); return a; };
-  var FC=cells(fl.id), O=onF(cx,gh*0.8)||[0,CAMH,CAMH];
-  /* 立上りの候補：床にほぼ直角。床との境目のマスを床に落として、まっすぐな線にする */
-  var walls=[]; S.list.forEach(function(P){ if(P===fl||Math.abs(dot(P.nh,up))>0.45) return; var WC=cells(P.id), bd=[];
-    WC.forEach(function(i){ var u=i%gw, v=(i-u)/gw, y; for(y=1;y<=3;y++){ if(v+y<gh&&S.lab[(v+y)*gw+u]===fl.id){ var q=onF(u,v+y-0.5); if(q) bd.push(q); break; } } });
-    if(bd.length<5) return; walls.push({P:P,WC:WC,bd:bd}); });
-  walls.sort(function(a,b){ return b.bd.length-a.bd.length; });
-  /* 床の横の向き：いちばん長い境目に合わせる。無ければカメラの右 */
-  var X=nrm(cross(up,cross([1,0,0],up)).map(function(v){ return -v; })); X=nrm([1-up[0]*up[0],-up[0]*up[1],-up[0]*up[2]]);
-  var line2=function(pts,X0,Y0){ var mx=0,my=0,n=pts.length,i; pts.forEach(function(q){ var e=[q[0]-O[0],q[1]-O[1],q[2]-O[2]]; q.x=dot(e,X0); q.y=dot(e,Y0); mx+=q.x/n; my+=q.y/n; });
-    var sxx=0,sxy=0,syy=0; pts.forEach(function(q){ sxx+=(q.x-mx)*(q.x-mx); sxy+=(q.x-mx)*(q.y-my); syy+=(q.y-my)*(q.y-my); }); var th=0.5*Math.atan2(2*sxy,sxx-syy); return {m:[mx,my],t:[Math.cos(th),Math.sin(th)]}; };
-  var Y=cross(up,X);
-  if(walls.length){ var L0=line2(walls[0].bd,X,Y), X2=nrm([X[0]*L0.t[0]+Y[0]*L0.t[1],X[1]*L0.t[0]+Y[1]*L0.t[1],X[2]*L0.t[0]+Y[2]*L0.t[1]]); X=X2; Y=cross(up,X); }
-  var f2=function(q){ var e=[q[0]-O[0],q[1]-O[1],q[2]-O[2]]; return [dot(e,X),dot(e,Y)]; };
-  var xs=[],ys=[]; FC.forEach(function(i){ var u=i%gw, v=(i-u)/gw, q=onF(u,v); if(!q) return; var p=f2(q); xs.push(p[0]); ys.push(p[1]); });
+  /* マスの種類：1＝床／2＝床より手前に立っている物／0＝それ以外（遠く・空・床より下） */
+  var cls=new Uint8Array(N), i, u, v; var kind=function(z,pf){ if(pf<=0.03) return z>0.03?2:0; var e=z-pf; if(Math.abs(e)<Math.max(0.01,0.03*pf)) return 1; return e>Math.max(0.012,0.06*pf)?2:0; };
+  for(i=0;i<N;i++){ u=i%gw; v=(i-u)/gw; cls[i]=kind(D[i],fp[0]*u+fp[1]*v+fp[2]); }
+  out.cls=cls; var fmx=0; for(i=0;i<N;i++) if(cls[i]===1&&D[i]>fmx) fmx=D[i];
+  var O=onF(cx,gh*0.8)||[0,CAMH,CAMH];
+  var X=nrm([1-up[0]*up[0],-up[0]*up[1],-up[0]*up[2]]), Y=cross(up,X);
+  var f2=function(q,X0,Y0){ var e=[q[0]-O[0],q[1]-O[1],q[2]-O[2]]; return [dot(e,X0),dot(e,Y0)]; };
+  /* 立っている物ごとに、根元（真下が床のマス）を左から右へ並べ、まっすぐな区間に分ける */
+  var seen=new Uint8Array(N), segs=[], ok2=new Uint8Array(N); for(i=0;i<N;i++) ok2[i]=cls[i]===2?1:0;
+  for(i=0;i<N;i++){ if(!ok2[i]||seen[i]) continue; var cc=comp(ok2,gw,gh,i); cc.forEach(function(c){ seen[c]=1; }); if(cc.length<12) continue;
+    var base={}, gap={}, cu; cc.forEach(function(c){ var u=c%gw, v=(c-u)/gw, w=v, n=0; if(v+1>=gh||cls[c+gw]===2) return;
+      while(w+1<gh&&cls[(w+1)*gw+u]===0&&n<10){ w++; n++; }                      /* 物と床の間には「どちらとも言えない」段がはさまる（低い所・AIのにじみ・影）。その先が床なら根元 */
+      if(w+1<gh&&cls[(w+1)*gw+u]===1&&(base[u]===undefined||v>base[u])){ base[u]=v; gap[u]=n; } });
+    var pts=[]; for(cu=0;cu<gw;cu++) if(base[cu]!==undefined&&D[base[cu]*gw+cu]>=fmx*0.15){ var q=onF(cu,base[cu]+0.5); if(q){   /* 遠すぎる物は立上りにしない（床の四角と同じ線引き） */ var p2=f2(q,X,Y); pts.push({x:p2[0],y:p2[1],u:cu,v:base[cu],g:gap[cu]}); } }
+    if(pts.length<4) continue; var parts=[], run=[pts[0]], j;                     /* となりの列と段が大きく違う所＝別の物の根元。そこで切ってから、まっすぐな区間に分ける */
+    for(j=1;j<=pts.length;j++){ var pj0=pts[j-1], pj1=pts[j]; if(pj1&&pj1.u-pj0.u===1&&Math.abs(pj1.v-pj0.v)<=2){ run.push(pj1); continue; } if(run.length>=4) splitLine(run,3.5,parts,0); run=pj1?[pj1]:[]; }
+    parts.forEach(function(ps){ if(ps.length<6) return; var a=ps[0], b=ps[ps.length-1], L=Math.hypot(b.x-a.x,b.y-a.y); if(L<150) return;
+      if(Math.abs(b.u-a.u)<Math.abs(b.v-a.v)*0.6) return;                          /* 写真の中でほぼ縦に走るのは、物の「横のふち」。根元ではない */ var gs=ps.map(function(q){ return q.g; }), n=ps.length, su=0,sv=0,suu=0,suv=0; ps.forEach(function(q){ su+=q.u; sv+=q.v; suu+=q.u*q.u; suv+=q.u*q.v; });
+      var m=(n*suv-su*sv)/(n*suu-su*su), c0=(sv-m*su)/n;                           /* 両はしの1点ずつで線を決めない（はしの列は物の横のふちに引かれる）。区間の全部の点から直線を出す */
+      segs.push({a:{u:a.u,v:m*a.u+c0},b:{u:b.u,v:m*b.u+c0},L:L,cc:cc,n:n,g:pct(gs,0.5)}); }); }
+  /* 区間ごとに、垂直な面を立てて、物のマスがその面に乗っているか（奥行きが合うか）を確かめる。高さは乗っているマスの上の端 */
+  /* 根元は「物のいちばん下のマス」から「どちらとも言えない段」の下の端までのどこか。奥行きといちばん合う段を採る */
+  var tryW=function(sg,k){ var qa=onF(sg.a.u,sg.a.v+k+0.5), qb=onF(sg.b.u,sg.b.v+k+0.5); if(!qa||!qb) return null; var pa=f2(qa,X,Y), pb=f2(qb,X,Y), L=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]); if(L<150) return null;
+    var tx=(pb[0]-pa[0])/L, ty=(pb[1]-pa[1])/L, T=[X[0]*tx+Y[0]*ty,X[1]*tx+Y[1]*ty,X[2]*tx+Y[2]*ty], Nw=cross(up,T), hs=[], all=[], inS=0, sco=0;
+    sg.cc.forEach(function(c){ var u=c%gw, v=(c-u)/gw, r=ray(u,v), dn=dot(r,Nw); if(Math.abs(dn)<1e-6) return; var t=dot(qa,Nw)/dn; if(!(t>0)) return;
+      var e=[r[0]*t-qa[0],r[1]*t-qa[1],r[2]*t-qa[2]], s=dot(e,T), h=dot(e,up); if(s<-L*0.02||s>L*1.02||h<0||h>6000) return; all.push(h);
+      var pd=sc/t, tl=Math.max(0.012,0.05*pd), er=Math.abs(D[c]-pd); if(er<tl){ hs.push(h); sco+=1-er/tl; } });
+    var h=hs.length?pct(hs,0.99):0; all.forEach(function(x){ if(x<=h) inS++; });   /* 比べる相手は「その高さまでの帯」にあるマスだけ（うしろの足場やパラペットまで数えると、本物の壁も落ちる） */
+    return {a:pa,b:pb,L:L,h:h,on:hs.length,inS:inS,fit:inS?hs.length/inS:0,k:k,sco:sco,ia:[sg.a.u,sg.a.v+k],ib:[sg.b.u,sg.b.v+k]}; };
+  var walls=[], cand=[]; out.dbg=[]; segs.forEach(function(sg){ var best=null, k; for(k=0;k<=sg.g;k++){ var w=tryW(sg,k); if(w&&(!best||w.sco>best.sco)) best=w; }                 /* 「乗っている数」だけだと同点になる。ずれの小ささで選ぶ */
+    if(best) out.dbg.push({a:[sg.a.u,sg.a.v],b:[sg.b.u,sg.b.v],L:Math.round(best.L),n:sg.n,g:sg.g,k:best.k,inS:best.inS,on:best.on,h:Math.round(best.h)});
+    if(!best||best.on<6||best.fit<0.7||!(best.h>40)) return;                        /* 面に乗っているマスが7割に満たない＝まっすぐな壁ではない（人・丸い物・横のふち） */
+    cand.push(best); });
+  /* 長い順に採る。すでに採った立上りの「縦のふち」（根元のはし→上のはし）に両はしが乗っている区間は、その壁の横のふちを根元と見まちがえた物なので採らない */
+  var pjg=function(x,y,z){ var P=[O[0]+X[0]*x+Y[0]*y+up[0]*z,O[1]+X[1]*x+Y[1]*y+up[1]*z,O[2]+X[2]*x+Y[2]*y+up[2]*z]; return P[2]>1e-6?[f*P[0]/P[2]+cx-0.5,f*P[1]/P[2]+cy-0.5]:null; };
+  var dseg=function(p,a,b){ var dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L2)); return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy); };
+  cand.sort(function(a,b){ return b.L-a.L; }); var edges=[];
+  cand.forEach(function(w){ var hit=edges.some(function(e){ return dseg(w.ia,e[0],e[1])<5&&dseg(w.ib,e[0],e[1])<5; });   /* 5マス＝遠いはしでは1マスの段が大きく、ふちが4マスほどずれて見える（合成の場面で実測 4.2） */ if(hit) return; walls.push(w);
+    [w.a,w.b].forEach(function(q){ var p0=pjg(q[0],q[1],0), p1=pjg(q[0],q[1],w.h); if(p0&&p1) edges.push([p0,p1]); }); });
+  walls.sort(function(a,b){ return b.L-a.L; });
+  /* 床の横の向きを、いちばん長い立上りの根元に合わせる */
+  var rot=function(p,c,s){ return [p[0]*c+p[1]*s,-p[0]*s+p[1]*c]; }, c0=1, s0=0;
+  if(walls.length){ var w0=walls[0], th=Math.atan2(w0.b[1]-w0.a[1],w0.b[0]-w0.a[0]); c0=Math.cos(th); s0=Math.sin(th); }
+  var X1=[X[0]*c0+Y[0]*s0,X[1]*c0+Y[1]*s0,X[2]*c0+Y[2]*s0], Y1=cross(up,X1);
+  var xs=[],ys=[]; for(i=0;i<N;i++){ if(cls[i]!==1||D[i]<fmx*0.15) continue; u=i%gw; v=(i-u)/gw; var q=onF(u,v);   /* いちばん近い床の 約7倍より遠い床は四角に入れない（写真では数pxしか無く、四角だけが何十mにもなる） */ if(!q) continue; var p=f2(q,X1,Y1); xs.push(p[0]); ys.push(p[1]); }
   if(xs.length<20){ out.why='床が小さすぎます'; return out; }
-  var x0=pct(xs,0.02), x1=pct(xs,0.98), y0=pct(ys,0.02), y1=pct(ys,0.98);
-  var to3=function(x,y,z){ return [O[0]+X[0]*x+Y[0]*y+up[0]*z, O[1]+X[1]*x+Y[1]*y+up[1]*z, O[2]+X[2]*x+Y[2]*y+up[2]*z]; };
-  var pj=function(P){ if(!(P[2]>CAMH*0.05)) return null; return [(f*P[0]/P[2]+cx)/gw,(f*P[1]/P[2]+cy)/gh]; };
-  var cor, tries=0; do{ cor=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(function(c){ return pj(to3(c[0],c[1],0)); });
-    if(cor.every(function(c){ return c&&c[0]>-1.5&&c[0]<2.5&&c[1]>-1.5&&c[1]<2.5; })) break;
-    var mx=(x0+x1)/2,my=(y0+y1)/2; x0=mx+(x0-mx)*0.9; x1=mx+(x1-mx)*0.9; y0=my+(y0-my)*0.9; y1=my+(y1-my)*0.9; cor=null; }while(++tries<40);
-  if(!cor){ out.why='床の形を決められません'; return out; }
-  out.floor={pts:cor,RW:Math.round(x1-x0),RD:Math.round(y1-y0)};
-  walls.forEach(function(w){ var L=line2(w.bd,X,Y), tx=L.t[0], ty=L.t[1], nx=-ty, ny=tx, m=L.m, T=[X[0]*tx+Y[0]*ty,X[1]*tx+Y[1]*ty,X[2]*tx+Y[2]*ty], Nw=[X[0]*nx+Y[0]*ny,X[1]*nx+Y[1]*ny,X[2]*nx+Y[2]*ny], M3=to3(m[0],m[1],0), ss=[], hs=[];
-    w.WC.forEach(function(i){ var u=i%gw, v=(i-u)/gw, r=ray(u,v), dn=dot(r,Nw); if(Math.abs(dn)<1e-6) return; var t=dot(M3,Nw)/dn; if(!(t>0)) return;
-      var e=[r[0]*t-M3[0],r[1]*t-M3[1],r[2]*t-M3[2]]; ss.push(dot(e,T)); hs.push(dot(e,up)); });
-    if(ss.length<8) return; var s0=pct(ss,0.01), s1=pct(ss,0.99), h=pct(hs,0.99); if(!(s1-s0>80)||!(h>40)) return;
-    out.walls.push({a:[Math.round(m[0]+tx*s0-x0),Math.round(m[1]+ty*s0-y0)],b:[Math.round(m[0]+tx*s1-x0),Math.round(m[1]+ty*s1-y0)],h:Math.round(Math.min(h,6000)),id:w.P.id}); });
-  out.floorId=fl.id; out.ok=true; return out; }
+  var R=[pct(xs,0.005),pct(xs,0.995),pct(ys,0.005),pct(ys,0.995)];
+  var to3=function(x,y){ return [O[0]+X1[0]*x+Y1[0]*y, O[1]+X1[1]*x+Y1[1]*y, O[2]+X1[2]*x+Y1[2]*y]; };
+  var pj=function(P){ if(!(P[2]>CAMH*0.12)) return null; var q=[(f*P[0]/P[2]+cx)/gw,(f*P[1]/P[2]+cy)/gh]; return (q[0]>-4&&q[0]<5&&q[1]>-4&&q[1]<5)?q:null; };
+  /* 四すみのうち、写せない角（カメラの後ろ・遠すぎ）に接する辺だけを、少しずつ内へ寄せる（全体を縮めると手前の床が貼れなくなる） */
+  var cor=null, tries=0, mx=(R[0]+R[1])/2, my=(R[2]+R[3])/2;
+  do{ var cs=[[0,2],[1,2],[1,3],[0,3]], pr=cs.map(function(c){ return pj(to3(R[c[0]],R[c[1]])); }), bad=false;
+    pr.forEach(function(q,n){ if(q) return; bad=true; var c=cs[n]; R[c[0]]=mx+(R[c[0]]-mx)*0.94; R[c[1]]=my+(R[c[1]]-my)*0.94; });
+    if(!bad){ cor=pr; break; } }while(++tries<80);
+  if(!cor||!(R[1]-R[0]>100)||!(R[3]-R[2]>100)){ out.why='床の形を決められません'; return out; }
+  out.floor={pts:cor,RW:Math.round(R[1]-R[0]),RD:Math.round(R[3]-R[2])};
+  walls.forEach(function(w){ var a=rot(w.a,c0,s0), b=rot(w.b,c0,s0); out.walls.push({a:[Math.round(a[0]-R[0]),Math.round(a[1]-R[2])],b:[Math.round(b[0]-R[0]),Math.round(b[1]-R[2])],h:Math.round(w.h),fit:+w.fit.toFixed(2)}); });
+  /* 床より手前に立っている物の地図（元の細かさ W×H）。床に貼った物を、その物の上に描かないために使う */
+  var mk=new Uint8Array(W*H), mxd=0; for(i=0;i<W*H;i++) if(d[i]>mxd) mxd=d[i];
+  if(mxd>0) for(v=0;v<H;v++) for(u=0;u<W;u++){ var gu=(u+0.5)/k-0.5, gv=(v+0.5)/k-0.5; mk[v*W+u]=kind(d[v*W+u]/mxd,fp[0]*gu+fp[1]*gv+fp[2])===2?1:0; }
+  out.mask=mk; out.floorId=fl.id; out.ok=true; return out; }
 var api={scene:scene,planes:planes,shrink:shrink,CAMH:CAMH};
 if(typeof module!=='undefined'&&module.exports) module.exports=api; else root.NNMEN=api;
 })(typeof self!=='undefined'?self:this);

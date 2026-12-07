@@ -23,6 +23,11 @@ function homog(src,dst){ const A=[],b=[]; for(let i=0;i<4;i++){ const [X,Y]=src[
   const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]); ok(Math.abs(L-wl)<wl*0.08,nm+' ③立上りの長さ（'+wl+'mm・8%以内）',Math.round(L)); ok(Math.abs(w.h-wh)<wh*0.12,nm+' ④立上りの高さ（'+wh+'mm・12%以内）',w.h);
   const hm=homog([[0,0],[s.floor.RW,0],[s.floor.RW,s.floor.RD],[0,s.floor.RD]],s.floor.pts), e=[hm(w.a),hm(w.b)];
   const dd=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]), er=Math.min(Math.max(dd(e[0],T.ends[0]),dd(e[1],T.ends[1])),Math.max(dd(e[0],T.ends[1]),dd(e[1],T.ends[0])));
-  ok(er<0.03,nm+' ⑤立上りの根元が写真の上で正しい場所（ずれ 写真の3%以内）',+er.toFixed(4)); });
+  ok(er<0.03,nm+' ⑤立上りの根元が写真の上で正しい場所（ずれ 写真の3%以内）',+er.toFixed(4));
+  /* §1879 ⑦床の四角は、写真の手前（下から1割・まん中）の床まで届く ⑧立っている物の地図：壁のまん中は1・手前の床は0 */
+  const inP=(q,ps)=>{ let c=false; for(let i=0,j=ps.length-1;i<ps.length;j=i++){ const a=ps[i],b=ps[j]; if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0]) c=!c; } return c; };
+  ok(inP([0.5,0.9],s.floor.pts),nm+' ⑦床の四角が、写真の手前の床（下から1割）まで届く',s.floor.pts.map(q=>q.map(v=>+v.toFixed(2))));
+  const mid=[(T.ends[0][0]+T.ends[1][0])/2,(T.ends[0][1]+T.ends[1][1])/2], mAt=(x,y)=>s.mask?s.mask[Math.round(y*H)*W+Math.round(x*W)]:-1, up=mAt(mid[0],mid[1]-0.5*Math.abs(hm(w.a)[1]-mid[1])-0.03), dn=mAt(0.5,0.92);
+  ok(up===1&&dn===0,nm+' ⑧立っている物の地図：壁の中は1・手前の床は0',{wall:up,floor:dn}); });
 { const W=518,H=392,d=new Float32Array(W*H).fill(0.5), s=M.scene(d,W,H); ok(!s.ok,'⑥のっぺりした写真（面が無い）では「読めない」と返す＝でたらめな床を作らない',{ok:s.ok,why:s.why}); }
 console.log(ng?('★NG '+ng+'件'):'全部○'); process.exit(ng?1:0);
