@@ -82,7 +82,7 @@ function scene(d,W,H,opt){ opt=opt||{}; var k=opt.k||Math.max(1,Math.round(Math.
       var e=[r[0]*t-qa[0],r[1]*t-qa[1],r[2]*t-qa[2]], s=dot(e,T), h=dot(e,up); if(s<-L*0.02||s>L*1.02||h<0||h>6000) return; all.push(h);
       var pd=sc/t, tl=Math.max(0.012,0.05*pd), er=Math.abs(D[c]-pd); if(er<tl){ hs.push(h); sco+=1-er/tl; } if(er<Math.max(0.03,0.15*pd)) prof.push([h,(D[c]-pd)/pd]); });   /* 段を探すための記録は広め（15％）に取る。5％で切ると、張り出しの大きいアゴは記録に残らず見逃す */
     var h=hs.length?pct(hs,0.99):0; all.forEach(function(x){ if(x<=h) inS++; });   /* 比べる相手は「その高さまでの帯」にあるマスだけ（うしろの足場やパラペットまで数えると、本物の壁も落ちる） */
-    return {a:pa,b:pb,L:L,h:h,on:hs.length,inS:inS,fit:inS?hs.length/inS:0,k:k,sco:sco,prof:prof,ia:[sg.a.u,sg.a.v+k],ib:[sg.b.u,sg.b.v+k]}; };
+    return {a:pa,b:pb,L:L,h:h,on:hs.length,inS:inS,fit:inS?hs.length/inS:0,k:k,sco:sco,prof:prof,qa:qa,T:T,Nw:Nw,t2:[tx,ty],ia:[sg.a.u,sg.a.v+k],ib:[sg.b.u,sg.b.v+k]}; };
   var walls=[], cand=[]; out.dbg=[]; segs.forEach(function(sg){ var best=null, k; for(k=0;k<=sg.g;k++){ var w=tryW(sg,k); if(w&&(!best||w.sco>best.sco)) best=w; }                 /* 「乗っている数」だけだと同点になる。ずれの小ささで選ぶ */
     if(best) out.dbg.push({a:[sg.a.u,sg.a.v],b:[sg.b.u,sg.b.v],L:Math.round(best.L),n:sg.n,g:sg.g,k:best.k,inS:best.inS,on:best.on,h:Math.round(best.h)});
     if(!best||best.on<6||best.fit<0.7||!(best.h>40)) return;                        /* 面に乗っているマスが7割に満たない＝まっすぐな壁ではない（人・丸い物・横のふち） */
@@ -101,6 +101,25 @@ function scene(d,W,H,opt){ opt=opt||{}; var k=opt.k||Math.max(1,Math.round(Math.
   cand.forEach(function(w){ var hit=edges.some(function(e){ return dseg(w.ia,e[0],e[1])<5&&dseg(w.ib,e[0],e[1])<5; });   /* 5マス＝遠いはしでは1マスの段が大きく、ふちが4マスほどずれて見える（合成の場面で実測 4.2） */ if(hit) return; walls.push(w);
     [w.a,w.b].forEach(function(q){ var p0=pjg(q[0],q[1],0), p1=pjg(q[0],q[1],w.h); if(p0&&p1) edges.push([p0,p1]); }); });
   walls.sort(function(a,b){ return b.L-a.L; });
+  /* §1881 面のはしを、根元の線（粗いマス・写真の約0.8％刻み）ではなく、**その面に乗っている画素（元の細かさ）**から決め直す。
+     画素が面のものか＝「床より手前の物」で、視線が面に当たる所の奥行きが合い（6％）、高さが 0〜h。左右は その画素の広がりの 0.5〜99.5％。
+     同じ画素を「面の地図」fmask（面の番号＋1）に書く。塗るのはこの地図の中だけ（四角ではなく、物そのものの形で塗る）。 */
+  var fm=new Uint8Array(W*H), mxd0=0; for(i=0;i<W*H;i++) if(d[i]>mxd0) mxd0=d[i];
+  walls.forEach(function(w,wi){ var ss=[], hh=[], idx=[], x, y, m=w.L*0.2;
+    for(y=0;y<H;y++) for(x=0;x<W;x++){ var z=d[y*W+x]/mxd0, gu=(x+0.5)/k-0.5, gv=(y+0.5)/k-0.5; if(kind(z,fp[0]*gu+fp[1]*gv+fp[2])===1) continue;   /* 床は除く。「どちらとも言えない」画素（根元の数cm）は、奥行きが面に合えば面の物 */
+      var r=ray(gu,gv), dn=dot(r,w.Nw); if(Math.abs(dn)<1e-6) continue; var t=dot(w.qa,w.Nw)/dn; if(!(t>0)) continue; var pd=sc/t; if(Math.abs(z-pd)>Math.max(0.012,0.06*pd)) continue;
+      var e=[r[0]*t-w.qa[0],r[1]*t-w.qa[1],r[2]*t-w.qa[2]], s1=dot(e,w.T), h1=dot(e,up); if(s1<-m||s1>w.L+m||h1<-80||h1>w.h) continue; ss.push(s1); hh.push(h1); idx.push(y*W+x); }
+    if(ss.length<30) return; var s0=pct(ss,0.005), s9=pct(ss,0.995); if(!(s9-s0>120)) return;
+    for(i=0;i<idx.length;i++) if(ss[i]>=s0&&ss[i]<=s9&&!fm[idx[i]]) fm[idx[i]]=wi+1;
+    w.b=[w.a[0]+w.t2[0]*s9,w.a[1]+w.t2[1]*s9]; w.a=[w.a[0]+w.t2[0]*s0,w.a[1]+w.t2[1]*s0]; w.L=s9-s0;
+    var z0=pct(hh,0.01); w.z=(z0>15&&z0<w.h*0.4)?z0:0; });                         /* 面の画素のいちばん下が床より上なら、枠の根元もそこから（枠が物の下へはみ出さない） */
+  /* 角：2つの立上りの根元の線が、たがいのはしの近く（長さの35％以内）で交わるなら、両方のはしをその交点にそろえる（枠が角で重ならない・すき間もあかない） */
+  var isect=function(a,b,c,e){ var r=[b[0]-a[0],b[1]-a[1]], q=[e[0]-c[0],e[1]-c[1]], dn=r[0]*q[1]-r[1]*q[0]; if(Math.abs(dn)<1e-6) return null; var t=((c[0]-a[0])*q[1]-(c[1]-a[1])*q[0])/dn; return [a[0]+r[0]*t,a[1]+r[1]*t]; };
+  for(i=0;i<walls.length;i++) for(var j2=i+1;j2<walls.length;j2++){ var w1=walls[i], w2=walls[j2], P=isect(w1.a,w1.b,w2.a,w2.b); if(!P) continue;
+    var e1=Math.hypot(P[0]-w1.a[0],P[1]-w1.a[1])<Math.hypot(P[0]-w1.b[0],P[1]-w1.b[1])?'a':'b', e2=Math.hypot(P[0]-w2.a[0],P[1]-w2.a[1])<Math.hypot(P[0]-w2.b[0],P[1]-w2.b[1])?'a':'b';
+    if(Math.hypot(P[0]-w1[e1][0],P[1]-w1[e1][1])<w1.L*0.35&&Math.hypot(P[0]-w2[e2][0],P[1]-w2[e2][1])<w2.L*0.35){ w1[e1]=P.slice(); w2[e2]=P.slice(); var hz=Math.max(w1.h,w2.h); w1.h=w2.h=hz; var zz=Math.min(w1.z||0,w2.z||0); w1.z=w2.z=zz; } }
+  walls.forEach(function(w){ w.L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]); });
+  out.fmask=fm;
   /* 床の横の向きを、いちばん長い立上りの根元に合わせる */
   var rot=function(p,c,s){ return [p[0]*c+p[1]*s,-p[0]*s+p[1]*c]; }, c0=1, s0=0;
   if(walls.length){ var w0=walls[0], th=Math.atan2(w0.b[1]-w0.a[1],w0.b[0]-w0.a[0]); c0=Math.cos(th); s0=Math.sin(th); }
@@ -117,7 +136,7 @@ function scene(d,W,H,opt){ opt=opt||{}; var k=opt.k||Math.max(1,Math.round(Math.
     if(!bad){ cor=pr; break; } }while(++tries<80);
   if(!cor||!(R[1]-R[0]>100)||!(R[3]-R[2]>100)){ out.why='床の形を決められません'; return out; }
   out.floor={pts:cor,RW:Math.round(R[1]-R[0]),RD:Math.round(R[3]-R[2])};
-  walls.forEach(function(w){ var a=rot(w.a,c0,s0), b=rot(w.b,c0,s0); out.walls.push({a:[Math.round(a[0]-R[0]),Math.round(a[1]-R[2])],b:[Math.round(b[0]-R[0]),Math.round(b[1]-R[2])],h:Math.round(w.h),fit:+w.fit.toFixed(2),ago:!!w.ago,hAll:Math.round(w.hAll||w.h)}); });
+  walls.forEach(function(w){ var a=rot(w.a,c0,s0), b=rot(w.b,c0,s0); out.walls.push({a:[Math.round(a[0]-R[0]),Math.round(a[1]-R[2])],b:[Math.round(b[0]-R[0]),Math.round(b[1]-R[2])],h:Math.round(w.h-(w.z||0)),z:Math.round(w.z||0),fit:+w.fit.toFixed(2),ago:!!w.ago,hAll:Math.round(w.hAll||w.h)}); });
   /* 床より手前に立っている物の地図（元の細かさ W×H）。床に貼った物を、その物の上に描かないために使う */
   var mk=new Uint8Array(W*H), mxd=0; for(i=0;i<W*H;i++) if(d[i]>mxd) mxd=d[i];
   if(mxd>0) for(v=0;v<H;v++) for(u=0;u<W;u++){ var gu=(u+0.5)/k-0.5, gv=(v+0.5)/k-0.5; mk[v*W+u]=kind(d[v*W+u]/mxd,fp[0]*gu+fp[1]*gv+fp[2])===2?1:0; }

@@ -34,5 +34,22 @@ function homog(src,dst){ const A=[],b=[]; for(let i=0;i<4;i++){ const [X,Y]=src[
 { const W=518,H=392, T=make(W,H,30,10,2500,1600,600,120,300), s=M.scene(T.d,W,H), w=s.walls&&s.walls.slice().sort((a,b)=>Math.hypot(b.b[0]-b.a[0],b.b[1]-b.a[1])-Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]))[0];
   ok(!!w&&w.ago===true,'アゴあり ⑨張り出しを見つける',w&&{h:w.h,ago:w.ago,hAll:w.hAll}); ok(!!w&&Math.abs(w.h-600)<=75,'アゴあり ⑩立上りの高さは天板の下（600mm・±75）で止まる',w&&w.h);
   const T0=make(W,H,30,10,2500,1600,600), s0=M.scene(T0.d,W,H), w0=s0.walls&&s0.walls[0]; ok(!!w0&&w0.ago===false&&Math.abs(w0.h-600)<72,'アゴなし ⑪張り出しが無ければ止めない（高さ600のまま）',w0&&{h:w0.h,ago:w0.ago}); }
+/* §1881 箱（架台）：幅900×奥行700×高さ600 を斜め30度に置く。見える2面が立上りになり、角で1点に出合う。角の位置は写真の上で合う。面の地図は箱の面の中だけ */
+{ const W=518,H=392,f=0.75*W,cx=W/2,cy=H/2,th=32*Math.PI/180,up=[0,-Math.cos(th),-Math.sin(th)],fw=[0,-Math.sin(th),Math.cos(th)],rt=[1,0,0],foot=up.map(v=>v*-1400);
+  const ya=30*Math.PI/180, ax=[Math.cos(ya),Math.sin(ya)], ay=[-Math.sin(ya),Math.cos(ya)], C=[0,2600], bw=900,bd=700,bh=600, d=new Float32Array(W*H);
+  const toC=(x,y,z)=>[foot[0]+rt[0]*x+fw[0]*y+up[0]*z,foot[1]+rt[1]*x+fw[1]*y+up[1]*z,foot[2]+rt[2]*x+fw[2]*y+up[2]*z];
+  for(let v=0;v<H;v++) for(let u=0;u<W;u++){ const r=[(u+0.5-cx)/f,(v+0.5-cy)/f,1], rw=[dot(r,rt),dot(r,fw),dot(r,up)], o=[0,0,1400]; let t=Infinity; if(rw[2]<-1e-9) t=-o[2]/rw[2];
+    const lo=[(o[0]-C[0])*ax[0]+(o[1]-C[1])*ax[1],(o[0]-C[0])*ay[0]+(o[1]-C[1])*ay[1],o[2]], ld=[rw[0]*ax[0]+rw[1]*ax[1],rw[0]*ay[0]+rw[1]*ay[1],rw[2]], mn=[-bw/2,-bd/2,0], mx=[bw/2,bd/2,bh]; let t0=0,t1=Infinity;
+    for(let k=0;k<3;k++){ if(Math.abs(ld[k])<1e-12){ if(lo[k]<mn[k]||lo[k]>mx[k]){ t0=1; t1=0; } continue; } let a=(mn[k]-lo[k])/ld[k], b=(mx[k]-lo[k])/ld[k]; if(a>b){ const q=a; a=b; b=q; } t0=Math.max(t0,a); t1=Math.min(t1,b); }
+    if(t0<t1&&t0>0&&t0<t) t=t0; d[v*W+u]=isFinite(t)?1/t:0; }
+  const s=M.scene(d,W,H), ws=s.walls||[]; ok(s.ok&&ws.length===2,'箱 ⑫見える2面が立上りになる',ws.map(w=>({L:Math.round(Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])),h:w.h,z:w.z})));
+  if(s.ok&&ws.length===2){ const ends=[ws[0].a,ws[0].b], e2=[ws[1].a,ws[1].b]; let best=1e9,cp=null; ends.forEach(p=>e2.forEach(q=>{ const dd=Math.hypot(p[0]-q[0],p[1]-q[1]); if(dd<best){ best=dd; cp=p; } }));
+    ok(best<2,'箱 ⑬2面は角で1点に出合う（すき間・重なりなし）',+best.toFixed(1));
+    const Ls=ws.map(w=>Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])).sort((a,b)=>a-b); ok(Math.abs(Ls[0]-700)<700*0.12&&Math.abs(Ls[1]-900)<900*0.12,'箱 ⑭面の長さ（700と900・12％以内）',Ls.map(Math.round));
+    /* 手前の角（箱の4すみのうちカメラに一番近いもの）の、写真の上の位置 */
+    const cs=[[-1,-1],[1,-1],[1,1],[-1,1]].map(k=>[C[0]+ax[0]*k[0]*bw/2+ay[0]*k[1]*bd/2,C[1]+ax[1]*k[0]*bw/2+ay[1]*k[1]*bd/2]).sort((p,q)=>Math.hypot(p[0],p[1])-Math.hypot(q[0],q[1]))[0], P=toC(cs[0],cs[1],0), tr=[(f*P[0]/P[2]+cx)/W,(f*P[1]/P[2]+cy)/H];
+    const hm=homog([[0,0],[s.floor.RW,0],[s.floor.RW,s.floor.RD],[0,s.floor.RD]],s.floor.pts), pc=hm(cp), er=Math.hypot(pc[0]-tr[0],pc[1]-tr[1]); ok(er<0.025,'箱 ⑮角の位置が写真の上で合う（ずれ 写真の2.5％以内）',+er.toFixed(4));
+    let inb=0,out=0; for(let i=0;i<W*H;i++) if(s.fmask&&s.fmask[i]){ /* 面の地図の画素は、箱（床より近い所）の中 */ const u=i%W,v=(i-u)/W,r=[(u+0.5-cx)/f,(v+0.5-cy)/f,1],ru=dot(r,up),tf=ru<-1e-6?-1400/ru:Infinity; if(d[i]>1/tf*1.0005) inb++; else out++; }
+    ok(inb>300&&out<=inb*0.02,'箱 ⑯面の地図（塗る範囲）は箱の面の中だけ（はみ出し2％以下）',{in:inb,out:out}); } }
 { const W=518,H=392,d=new Float32Array(W*H).fill(0.5), s=M.scene(d,W,H); ok(!s.ok,'⑥のっぺりした写真（面が無い）では「読めない」と返す＝でたらめな床を作らない',{ok:s.ok,why:s.why}); }
 console.log(ng?('★NG '+ng+'件'):'全部○'); process.exit(ng?1:0);
