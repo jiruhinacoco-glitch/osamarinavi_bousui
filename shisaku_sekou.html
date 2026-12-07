@@ -56,6 +56,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
 #warn{font-size:11px;}
 #bShot{height:38px;font-size:16px;padding:0 20px;}
 #camMsg{flex:1;min-width:120px;font-size:12px;font-weight:800;color:#a01818;line-height:1.35;}
+/* §1868 縦向き：撮るボタンは右はし（右手の親指で押す）。並びは「お知らせ｜見本で試す｜● 撮る」 */
+#p0 #camMsg{order:1;} #p0 #bSample{order:2;} #p0 #bShot{order:3;}
 /* §1859 材料・積算：下の操作の欄と入れ替えて出す小さな板。登録した材料を選ぶ→板の寸法がその材料になる→数量と金額が出る */
 #mp{font-size:12.5px;font-weight:800;padding:1px 0;}   /* 開いている間は下の操作の欄と入れ替える（写真を隠さない） */
 #mp .mr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;}
@@ -85,7 +87,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
   #app.cam #p0 .row{flex-direction:column;align-items:stretch;gap:8px;}
   #app.cam #bShot{height:64px;padding:0;font-size:17px;}
   #app.cam #bSample{height:34px;padding:0;}
-  #app.cam #camMsg{min-width:0;flex:none;}
+  #app.cam #camMsg{min-width:0;flex:none;order:3;} #app.cam #bShot{order:1;} #app.cam #bSample{order:2;}
 }
 </style>
 </head>
@@ -511,7 +513,16 @@ function camStart(){ camStop(); camUI(true); camMsg('カメラを起動してい
     CS=st; var v=document.getElementById('vd'); v.srcObject=st; v.hidden=false; var p=v.play(); if(p&&p.catch) p.catch(function(){});
     v.onloadedmetadata=function(){ document.getElementById('bShot').disabled=false; camMsg(''); window.nnGijiReady=true; };
   }).catch(function(){ camMsg('カメラを使えませんでした（許可されていない・ほかで使用中）。「写真を選ぶ」から入れてください。'); window.nnGijiReady=true; }); }
-function camShot(){ var v=document.getElementById('vd'); if(!CS||!v.videoWidth) return false; var c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0);
+/* §1868 シャッター音：撮るを押したときに「カシャ」と鳴らす（音のファイルは持たず、その場で作る＝幕が走る短い雑音を2回）。
+   音の入れ物は押したとき（指の操作の中）に作る。iPhoneはそうしないと鳴らない。鳴らせなくても撮るのは止めない。 */
+var SAC=null, SHN=0;
+function shutter(){ try{ var C=window.AudioContext||window.webkitAudioContext; if(!C) return; if(!SAC||SAC.state==='closed') SAC=new C(); if(SAC.state==='suspended'){ var r=SAC.resume(); if(r&&r.catch) r.catch(function(){}); }
+    var t0=SAC.currentTime+0.01, sr=SAC.sampleRate;
+    [[0,0.035,0.9],[0.085,0.06,1]].forEach(function(k){ var n=Math.round(sr*k[1]), bf=SAC.createBuffer(1,n,sr), d=bf.getChannelData(0), i; for(i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.2);
+      var s=SAC.createBufferSource(), f=SAC.createBiquadFilter(), g=SAC.createGain(); s.buffer=bf; f.type='bandpass'; f.frequency.value=3200; f.Q.value=0.7; g.gain.value=k[2]; s.connect(f); f.connect(g); g.connect(SAC.destination); s.start(t0+k[0]); });
+    SHN++; }catch(_){ } }
+window.nnGiji.shutN=function(){ return SHN; };
+function camShot(){ var v=document.getElementById('vd'); if(!CS||!v.videoWidth) return false; shutter(); var c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0);
   var u=c.toDataURL('image/jpeg',0.92); camStop(); camMsg('写しました…'); load(u,null,null,null,null); return true; }
 document.getElementById('bShot').onclick=camShot;
 document.getElementById('bCam').onclick=camStart;
