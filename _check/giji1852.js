@@ -15,7 +15,7 @@ ok(d(m.c0,m.pts[0])<0.5&&d(m.c1,m.pts[1])<0.5&&d(m.c2,m.pts[2])<0.5,'③長方�
 const e2=Math.hypot(m.n2[0]-1003,m.n2[1]-506), e3=Math.hypot(m.n3[0]-892,m.n3[1]-328);
 ok(e2<8&&e3<8,'④⑤床から計算した2段目・3段目の段鼻の角が、写真の角に重なる（ずれ '+e2.toFixed(1)+'px・'+e3.toFixed(1)+'px）');
 ok(m.n===2,'⑥見本は角から2枚置いてある',m.n);
-await p.click('#bGo'); await p.click('#bClr'); await p.click('#bAdd');
+await p.click('#bGo'); await p.evaluate(()=>nnGiji.adv(true)); await p.click('#bClr'); await p.click('#bAdd');
 const q=await p.evaluate(()=>{const G=nnGiji,b=G.boards[0],v=G.view();const t=G.proj(b.x+300,b.y+200,50);return {b:{...b},sx:t[0]*v.s+v.ox,sy:t[1]*v.s+v.oy};});
 ok(q.b.w===900&&q.b.d===1200&&q.b.x===0&&q.b.y===0,'⑦「＋1枚」で 900×1200 の板が角に置かれる',q.b);
 const r=await p.locator('#cv').boundingBox();
@@ -24,7 +24,7 @@ const q2=await p.evaluate(()=>({b:{...nnGiji.boards[0]},sel:nnGiji.sel}));
 ok((q2.b.x!==0||q2.b.y!==0)&&q2.b.x%10===0&&q2.b.y%10===0&&q2.sel===0,'⑧板を指で動かせる（10mm刻み・選んだ板になる）',q2.b);
 await p.click('#bRot'); const q3=await p.evaluate(()=>({...nnGiji.boards[0]}));
 ok(q3.w===1200&&q3.d===900,'⑨「回す」で向きが変わる',[q3.w,q3.d]);
-await p.click('#t1'); await p.fill('#iW','1800'); await p.fill('#iD','1200'); await p.click('#bGo'); await p.click('#bFill');
+await p.click('#t1'); await p.fill('#iW','1800'); await p.fill('#iD','1200'); await p.click('#bGo'); await p.evaluate(()=>nnGiji.adv(true)); await p.click('#bFill');
 const q4=await p.evaluate(()=>{const B=nnGiji.boards;let ov=0;for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],o=B[j];if(a.x<o.x+o.w-1&&o.x<a.x+a.w-1&&a.y<o.y+o.d-1&&o.y<a.y+a.d-1)ov++;}return {n:B.length,ov,area:B.reduce((s,x)=>s+x.w*x.d,0),info:document.getElementById('info').textContent};});
 ok(q4.n===2&&q4.ov===0&&q4.area===1800*1200&&/2枚/.test(q4.info)&&/2\.16㎡/.test(q4.info),'⑩「全面に並べる」：1800×1200 に2枚・重なりなし・表示 2.16㎡',q4);
 /* §1853 透かす：板の上面のまん中の色が、透かす前は板の色、60%にすると下の写真の色に近づく（写真そのものの色は板を消して読む） */
@@ -38,7 +38,7 @@ ok(near(c0,[63,63,66],3),'⑫透かす0%：板の色そのまま',c0);
 ok(near(c60,mix,6)&&!near(c60,[63,63,66],3),'⑬透かす60%：下の写真が6割見える（実測 '+c60+'／計算 '+mix+'）');
 ok(await p.evaluate(()=>document.getElementById('vA').textContent)==='60%','⑭表示が 60%');
 /* §1854 立上り：見本には右の壁の根元に「立上り1」（高さ300）がある。写真で読んだ蹴上げの上の角（1123,713・高さ170）と突き合わせる */
-await p.click('#bClr'); await p.click('#t1'); await p.fill('#iW','500'); await p.fill('#iD','500'); await p.click('#bGo');   /* ⑩で変えた枠の寸法を見本の値に戻す */
+await p.click('#bClr'); await p.click('#t1'); await p.fill('#iW','500'); await p.fill('#iD','500'); await p.click('#bGo'); await p.evaluate(()=>nnGiji.adv(true));   /* ⑩で変えた枠の寸法を見本の値に戻す */
 const w=await p.evaluate(()=>{const G=nnGiji,fr=G.frame(1);return {n:G.walls.length,N:fr.N,L:fr.L,H:fr.H,out:G.P3(1,0,0,50),fl:G.proj(50,0,0)};});
 ok(w.n===3&&Math.round(w.L)===1200&&w.H===300,'⑮見本に立上り1（長さ1200・高さ300）・立上り2・踏面1がある',[w.n,w.L,w.H]);
 /* §1855 踏面：踏面1を選んで「＋奥に蹴上げ」「＋上に踏面」→ 踏面2 の手前の角が写真の2段目の段鼻の角に来る */
@@ -65,11 +65,11 @@ const w3=await p.evaluate(()=>({B:nnGiji.boards.map(b=>[b.f,b.x,b.y,b.w,b.d]),in
 ok(w3.B.length===1&&w3.B[0].join()==='1,0,0,1200,900'&&/立上り1\.08/.test(w3.info)&&/切り物0/.test(w3.info),'⑳高さ900にして「全面に並べる」：1200×900が1枚・切り物0・立上り1.08㎡',w3);
 await p.click('#faces .fc[data-f="add"]');
 const tp=await p.evaluate(()=>{const G=nnGiji,v=G.view();return [[100,20],[400,-30]].map(q=>{const t=G.proj(q[0],q[1],0);return [t[0]*v.s+v.ox,t[1]*v.s+v.oy];});});
-await p.mouse.click(r.x+tp[0][0],r.y+tp[0][1]); await p.mouse.click(r.x+tp[1][0],r.y+tp[1][1]);
+await p.mouse.click(r.x+tp[0][0],r.y+tp[0][1]);   /* §1865 へりの近くは1回押すだけ（その辺いっぱいに立つ） */
 const w4=await p.evaluate(()=>{const G=nnGiji,n=G.walls.length,W=G.walls[n-1];return W?{a:W.a,b:W.b,N:G.frame(n).N,cf:G.cf,n:n,chips:document.querySelectorAll('#faces .fc').length}:null;});
-ok(w4&&w4.a.join()==='100,0'&&w4.b.join()==='400,0'&&w4.N[1]===1&&w4.n===6&&w4.cf===6&&w4.chips===8,'㉑「＋立上り」→境目を2か所押す：枠の辺に寄って立上りができ、その面が選ばれる',w4);
+ok(w4&&w4.a.join()==='0,0'&&w4.b.join()==='500,0'&&w4.N[1]===1&&w4.n===6&&w4.cf===6&&w4.chips===8,'㉑「＋立上り」→枠のへりを1回押す：その辺いっぱいに立上りができ、その面が選ばれる（§1865）',w4);
 /* §1856 重ね貼り：見本（床に断熱材2枚）で、材料を防水層にして「全面に並べる」→ 断熱材の上をちょうど覆い、断熱材の厚み50mmぶん上に載る */
-await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo');
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo'); await p.evaluate(()=>nnGiji.adv(true));
 await p.click('#mats .fc[data-m="1"]'); await p.click('#bFill');
 const L=await p.evaluate(()=>{const G=nnGiji,B=G.boards,v=G.view(),t=G.proj(300,300,53),c=document.getElementById('cv'),d=c.getContext('2d').getImageData(Math.round((t[0]*v.s+v.ox)*v.dpr),Math.round((t[1]*v.s+v.oy)*v.dpr),1,1).data;
   return {B:B.map(b=>[b.m||0,b.x,b.y,b.w,b.d].join()),base:[G.baseN(2),G.baseN(3),G.baseN(0)],px:[d[0],d[1],d[2]],info:document.getElementById('info').textContent,sx:t[0]*v.s+v.ox,sy:t[1]*v.s+v.oy};});
@@ -82,7 +82,7 @@ const L2=await p.evaluate(()=>({sel:nnGiji.sel,b:{...nnGiji.boards[2]}}));
 ok(L2.sel===2&&L2.b.x!==0,'㉖重なった所を押すと上の防水層がつかめて、断熱材の上を動かせる',L2);
 const L3=await p.evaluate(()=>{nnGiji.boards.splice(0,2);return nnGiji.baseN(0);});
 ok(L3===0,'㉗下の断熱材が無くなれば、防水層は面にじかに載る',L3);
-await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo'); await p.click('#mats .fc[data-m="1"]'); await p.click('#bFill');
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo'); await p.evaluate(()=>nnGiji.adv(true)); await p.click('#mats .fc[data-m="1"]'); await p.click('#bFill');
 await p.evaluate(()=>{const e=document.getElementById('iA');e.value=80;e.dispatchEvent(new Event('input'));});
 const L5=await p.evaluate(()=>{const G=nnGiji,v=G.view(),t=G.proj(300,300,53),d=document.getElementById('cv').getContext('2d').getImageData(Math.round((t[0]*v.s+v.ox)*v.dpr),Math.round((t[1]*v.s+v.oy)*v.dpr),1,1).data;return {px:[d[0],d[1],d[2]],AL:G.AL.join()};});
 const mx5=[63,63,66].map((v,i)=>Math.round(v*0.8+[159,182,191][i]*0.2));
@@ -92,7 +92,7 @@ await p.click('#faces .fc[data-f="1"]'); await p.click('#bAdd');
 const L4=await p.evaluate(()=>{const B=nnGiji.boards,b=B[B.length-1];return [b.f,b.m,b.w,b.d].join();});
 ok(L4==='1,1,2000,300','㉘立上りにも防水層を貼れる（幅は立上りの高さ300に切る）',L4);
 /* §1857 壁際で切る。見本の立上り1＝右の壁（床の x=0 の線・y 0〜1200。部屋は x>0 の側）。面積は手で計算した値と突き合わせる */
-await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo');
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo'); await p.evaluate(()=>nnGiji.adv(true));
 const cutAt=async(x,y)=>p.evaluate(a=>{const G=nnGiji,B=G.boards;B.length=1;B[0].x=a[0];B[0].y=a[1];G.redraw();const P=G.pieces(0);let x0=1e9,x1=-1e9;P.forEach(q=>q.forEach(v=>{x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);}));
   return {area:Math.round(G.cutArea(0)),n:P.length,x0:Math.round(x0),x1:Math.round(x1),w:B[0].w,d:B[0].d,info:document.getElementById('info').textContent};},[x,y]);
 const k1=await cutAt(-300,0);
@@ -118,7 +118,7 @@ await p.click('#bClr'); await p.click('#faces .fc[data-f="1"]'); await p.click('
 const k7=await p.evaluate(()=>{const G=nnGiji,b=G.boards[0];b.x=900;G.redraw();return {area:Math.round(G.cutArea(0)),info:document.getElementById('info').textContent};});
 ok(k7.area===300*300&&/立上り0\.09/.test(k7.info),'㊲立上りの板は面の端で切れる（300×300＝0.09㎡）',k7);
 /* §1858 手前の物を囲む：床の板の上で四角く囲む → 囲みの中は写真（板を消して読んだ色）、外は板の色のまま */
-await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo'); await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));   /* 欄の高さが変わって写真の位置が決まり直すのを待つ */
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo'); await p.evaluate(()=>nnGiji.adv(true)); await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));   /* 欄の高さが変わって写真の位置が決まり直すのを待つ */
 const mq=await p.evaluate(()=>{const G=nnGiji,v=G.view(),f=q=>{const t=G.proj(q[0],q[1],50);return [t[0]*v.s+v.ox,t[1]*v.s+v.oy];};return {c:f([300,250]),o:f([700,250]),dpr:v.dpr};});
 const pxAt=async q=>p.evaluate(a=>{const d=document.getElementById('cv').getContext('2d').getImageData(Math.round(a[0]*a[2]),Math.round(a[1]*a[2]),1,1).data;return [d[0],d[1],d[2]];},[q[0],q[1],mq.dpr]);
 const isBoard=c=>Math.abs(c[0]-63)<4&&Math.abs(c[1]-63)<4&&Math.abs(c[2]-66)<4, same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=3);
@@ -145,7 +145,7 @@ await p.evaluate(()=>localStorage.setItem('nn_materials_v1',JSON.stringify({v:1,
   {id:'tB',n:'テストシート',c1:'アスファルト防水',sp:'1m×8m巻　厚さ2.5mm',ou:'巻',cv:8,cu:'㎡',price:12000},
   {id:'tC',n:'単価なし断熱',c2:'断熱材',sp:'910mm×910mm　厚さ25mm',ou:'枚',cv:0.828,cu:'㎡',price:null},
   {id:'tD',n:'テスト塗材',c1:'塗膜防水',sp:'18kg缶',ou:'缶',cv:18,cu:'kg',price:9000}]})));
-await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo');
+await p.reload(); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await p.click('#bGo'); await p.evaluate(()=>nnGiji.adv(true));
 if(!(await p.locator('#bMat').count())){ ok(false,'㊷〜㊽「材料・積算」のボタンが無い'); }
 else{
 await p.click('#bMat');

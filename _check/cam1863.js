@@ -21,10 +21,10 @@ for(const vp of [{n:'スマホ縦',w:390,h:844},{n:'スマホ横',w:844,h:390}])
       inPn:bs.left>=q.left-0.5&&bs.right<=q.right+0.5&&bs.bottom<=document.documentElement.clientHeight+0.5,over:pn.scrollHeight-pn.clientHeight};});
   ok(s1.on&&s1.vw>0&&s1.vis&&s1.fill,vp.n+'②写真の場所いっぱいにカメラの映像が出る（黒いままでない）',s1);
   ok(s1.shot&&s1.tabs==='none'&&s1.msg===''&&s1.inPn&&s1.over<=0,vp.n+'③「● 撮る」が押せる・画面に収まる（合わせる／貼るの欄はまだ出ない）',[s1.shot,s1.tabs,s1.inPn,s1.over]);
-  await p.click('#bShot'); await p.waitForFunction(()=>nnGiji.cam&&!nnGiji.camUI(),null,{timeout:15000}); await raf(p);
+  await p.click('#bShot'); await p.waitForFunction(()=>!nnGiji.camUI()&&!nnGiji.camOn(),null,{timeout:15000}); await raf(p);
   const s2=await p.evaluate(()=>{const v=nnGiji.view(),cvs=document.getElementById('cv'),d=cvs.getContext('2d').getImageData(Math.round((v.ox+v.w/2*0+ (cvs.clientWidth/2))*v.dpr),Math.round((cvs.clientHeight/2)*v.dpr),1,1).data;
     return {on:nnGiji.camOn(),vhid:document.getElementById('vd').hidden,cvVis:getComputedStyle(cvs).visibility,tabs:getComputedStyle(document.getElementById('tabs')).display,p1:!document.getElementById('p1').hidden,pts:nnGiji.pts.length,px:[d[0],d[1],d[2]],bCam:!document.getElementById('bCam').hidden};});
-  ok(!s2.on&&s2.vhid&&s2.cvVis==='visible'&&s2.tabs==='flex'&&s2.p1&&s2.pts===4&&(s2.px[0]+s2.px[1]+s2.px[2])>60,vp.n+'④撮ると写真が入り、カメラは止まり、「面を合わせる」（丸4つ）になる',s2);
+  ok(!s2.on&&s2.vhid&&s2.cvVis==='visible'&&s2.tabs==='flex'&&s2.p1&&s2.pts===0&&(s2.px[0]+s2.px[1]+s2.px[2])>60,vp.n+'④撮ると写真が入り、カメラは止まり、「角を押す」（角はまだ0・自分で4つ押す）になる',s2);
   await p.click('#bCam'); await p.waitForFunction(()=>nnGiji.camOn()&&!document.getElementById('bShot').disabled,null,{timeout:15000});
   ok(true,vp.n+'⑤「カメラ」で撮り直しに戻れる');
   await p.click('#bSample'); await p.waitForFunction(()=>!nnGiji.camUI()&&nnGiji.boards.length===2,null,{timeout:15000});

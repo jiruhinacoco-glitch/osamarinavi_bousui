@@ -14,10 +14,9 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.evaluate(s=>nnOsOpen(s),src);
   await p.waitForFunction(()=>document.getElementById('osv').classList.contains('on')&&nnOsState().img,null,{timeout:8000}).catch(()=>{});
   await p.waitForTimeout(300);
-  const has=await p.evaluate(()=>{ const d=document.getElementById('osDim'); if(!d) return null; const r=d.getBoundingClientRect(); return {vis:!!d.offsetParent, b:r.bottom, h:document.documentElement.clientHeight, t:r.top}; });
-  ok(nm+' ①道具の列に「寸法」ボタンがあり、画面の中に収まっている', !!has&&has.vis&&has.b<=has.h&&has.t>=0, has);
-  if(!has){ await p.close(); continue; }
-  await p.click('#osDim');
+  // §1864：前の納まり資料作成を抜いたので「寸法」の切り替えボタンは無い（開いたら いつも寸法をかく画面）
+  const has=await p.evaluate(()=>({btn:!!document.getElementById('osDim'), on:!!nnOsState().dimOn}));
+  ok(nm+' ①「寸法」の切り替えボタンは無く、開いたらすぐ寸法をかける', !has.btn&&has.on, has);
   const scr=async(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(), S=nnOsState(), F=nnOsFit(), s=F.s; return {x:r.left+F.x+x*s, y:r.top+F.y+y*s}; },[x,y]);
   const drag=async(x1,y1,x2,y2)=>{ const a=await scr(x1,y1), c=await scr(x2,y2); await p.mouse.move(a.x,a.y); await p.mouse.down(); for(let i=1;i<=8;i++) await p.mouse.move(a.x+(c.x-a.x)*i/8, a.y+(c.y-a.y)*i/8); await p.mouse.up(); await p.waitForTimeout(150); };
   await drag(160,200,480,200);

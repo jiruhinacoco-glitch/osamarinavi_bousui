@@ -12,7 +12,7 @@ await p.evaluate(()=>{localStorage.removeItem('nn_giji_send_v1');localStorage.se
   {id:'tA',n:'テスト断熱40',c2:'断熱材',sp:'910mm×910mm　厚さ40mm',ou:'枚',cv:0.828,cu:'㎡',price:1500},
   {id:'tB',n:'テストシート',c1:'アスファルト防水',sp:'1m×8m巻　厚さ2.5mm',ou:'巻',cv:8,cu:'㎡',price:12000},
   {id:'tC',n:'単価なし断熱',c2:'断熱材',sp:'910mm×910mm　厚さ25mm',ou:'枚',cv:0.828,cu:'㎡',price:null}]}));});
-await p.reload();await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000});await p.click('#bGo');
+await p.reload();await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000});await p.click('#bGo'); await p.evaluate(()=>nnGiji.adv(true));
 if(!(await p.locator('#bSend').count())){ ok(false,'①〜「積算へ送る」のボタンが無い'); await b.close(); console.log('★NG '+ng+'件'); process.exit(1); }
 await p.click('#bMat');await p.selectOption('#sM0','tA');await p.selectOption('#sM1','tB');await p.click('#bMpX');await p.click('#mats .fc[data-m="1"]');await p.click('#bFill');await p.click('#bMat');
 const exp=await p.evaluate(()=>{const I=nnGiji.boards.filter(b=>!b.m);return {n:I.length,a:(Math.max(...I.map(b=>b.x+b.w))-Math.min(...I.map(b=>b.x)))*(Math.max(...I.map(b=>b.y+b.d))-Math.min(...I.map(b=>b.y)))/1e6};});

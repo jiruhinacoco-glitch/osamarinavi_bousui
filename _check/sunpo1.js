@@ -40,11 +40,9 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   const e4=await p.evaluate(()=>nnOsState().dims.map(l=>[Math.round(l.a.x),Math.round(l.b.x),l.v]));
   ok(nm+' ④なぞると線 → 2400 を入れて確定', e4.length===1&&Math.abs(e4[0][0]-150)<=3&&Math.abs(e4[0][1]-500)<=3&&e4[0][2]===2400, e4);
   if(SHOT) await p.screenshot({path:SHOT.replace('.png','_画面_'+nm+'.png')});
-  /* ⑤ 納まり資料作成は今までどおり */
-  await p.evaluate(()=>{ nnOsClose(); nnEntryPick(); document.getElementById('osChoose').style.display='none'; });
-  await p.evaluate(s=>nnOsOpen(s),src); await p.waitForTimeout(500);
-  const e5=await p.evaluate(()=>({cls:document.getElementById('osv').classList.contains('dimonly'), dimOn:nnOsState().dimOn, tiles:document.querySelectorAll('#osPn .mt').length, pen:!!document.getElementById('osPen').offsetParent, dims:nnOsState().dims.length, t:document.getElementById('osChoose').querySelector('.oct').textContent}));
-  ok(nm+' ⑤「納まり資料作成」は今までどおり（材料の一覧・描画あり・寸法は切れている・前の寸法は残らない）', !e5.cls&&!e5.dimOn&&e5.tiles>0&&e5.pen&&e5.dims===0&&e5.t==='納まりの写真', e5);
+  /* ⑤ §1864 この土台は寸法写真作成だけになった（納まり資料作成は shisaku_sekou.html）。納まり専用の部品・持ち物が残っていないこと */
+  const e5=await p.evaluate(()=>{ const S=nnOsState(); return {tiles:document.querySelectorAll('#osPn .mt,#osPn .go,#osPn .ttl').length, pen:!!document.getElementById('osPen'), bd:!!document.getElementById('osBd'), ins:!!document.getElementById('osIns'), spec:typeof window.NN_OS_SPECS, keys:['edge','objs','cur','mats','sp'].filter(k=>k in S), cls:document.getElementById('osv').classList.contains('dimonly'), dimOn:S.dimOn}; });
+  ok(nm+' ⑤土台は寸法写真作成だけ（材料の一覧・描画・仕様の札・仕様データが残っていない）', e5.tiles===0&&!e5.pen&&!e5.bd&&!e5.ins&&e5.spec==='undefined'&&e5.keys.length===0&&e5.cls&&e5.dimOn, e5);
   ok(nm+' エラーなし', errs.length===0, errs);
   await p.close(); }
  }finally{ await b.close(); }

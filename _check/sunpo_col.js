@@ -47,10 +47,9 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.click('#osUndo'); await p.waitForTimeout(100); const u1=await p.evaluate(()=>{ const d=nnOsState().dims.find(d=>d.t); return d?{x:Math.round(d.a.x),y:Math.round(d.a.y)}:null; });
   await p.click('#osUndo'); await p.waitForTimeout(100); const u2=await p.evaluate(()=>nnOsState().dims.filter(d=>d.t).length);
   ok('⑦戻る1回＝文字が元の場所へ・2回＝文字が消える', u1&&Math.abs(u1.x-240)<3&&Math.abs(u1.y-450)<3&&u2===0, {u1,u2});
-  await p.evaluate(()=>{ nnOsClose(); nnEntryPick(); document.getElementById('osChoose').style.display='none'; });
-  await p.evaluate(s=>nnOsOpen(s),src); await p.waitForTimeout(500);
+  /* §1864 前はここで「納まり資料作成には色の列・文字の道具は出ない」を見ていた。土台が寸法写真作成だけになったので、色の列と文字の道具が出たままであることを見る */
   const e8=await p.evaluate(()=>({cols:[...document.querySelectorAll('#osPn [data-col]')].filter(x=>x.offsetParent).length, txt:!!document.getElementById('osTxt').offsetParent}));
-  ok('⑧「納まり資料作成」には色の列・文字の道具は出ない', e8.cols===0&&!e8.txt, e8);
+  ok('⑧色の列・文字の道具は出たまま（土台は寸法写真作成だけ）', e8.cols>0&&e8.txt, e8);
   await p.close();
  }catch(e){ ok('例外なし',false,e.message); }
  await b.close(); console.log(NG?'★NG '+NG+' 件':'全部 ○'); process.exit(NG?1:0);
