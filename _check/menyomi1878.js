@@ -31,8 +31,10 @@ function homog(src,dst){ const A=[],b=[]; for(let i=0;i<4;i++){ const [X,Y]=src[
   const mid=[(T.ends[0][0]+T.ends[1][0])/2,(T.ends[0][1]+T.ends[1][1])/2], mAt=(x,y)=>s.mask?s.mask[Math.round(y*H)*W+Math.round(x*W)]:-1, up=mAt(mid[0],mid[1]-0.5*Math.abs(hm(w.a)[1]-mid[1])-0.03), dn=mAt(0.5,0.92);
   ok(up===1&&dn===0,nm+' ⑧立っている物の地図：壁の中は1・手前の床は0',{wall:up,floor:dn}); });
 /* §1880 アゴ（張り出し）のある架台：高さ600の立上りの上に、120mm張り出した厚さ300の天板。立上りは天板の下で止まる */
-{ const W=518,H=392, T=make(W,H,30,10,2500,1600,600,120,300), s=M.scene(T.d,W,H), w=s.walls&&s.walls.slice().sort((a,b)=>Math.hypot(b.b[0]-b.a[0],b.b[1]-b.a[1])-Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]))[0];
+{ const W=518,H=392, T=make(W,H,30,10,2500,1600,600,120,300), s=M.scene(T.d,W,H), cp=(s.walls||[]).filter(w=>w.cap)[0], w=s.walls&&s.walls.filter(w=>!w.cap).sort((a,b)=>Math.hypot(b.b[0]-b.a[0],b.b[1]-b.a[1])-Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]))[0];
   ok(!!w&&w.ago===true,'アゴあり ⑨張り出しを見つける',w&&{h:w.h,ago:w.ago,hAll:w.hAll}); ok(!!w&&Math.abs(w.h-600)<=75,'アゴあり ⑩立上りの高さは天板の下（600mm・±75）で止まる',w&&w.h);
+  /* §1883 上の段（天板の側面）も面になる：床から約600浮いて、高さ約300 */
+  ok(!!cp&&Math.abs(cp.z-600)<=90&&Math.abs(cp.h-300)<=75,'アゴあり ⑱上の段の側面が「床から浮いた面」になる（浮き600±90・高さ300±75）',cp?{z:cp.z,h:cp.h}:'上の段なし');
   const T0=make(W,H,30,10,2500,1600,600), s0=M.scene(T0.d,W,H), w0=s0.walls&&s0.walls[0]; ok(!!w0&&w0.ago===false&&Math.abs(w0.h-600)<72,'アゴなし ⑪張り出しが無ければ止めない（高さ600のまま）',w0&&{h:w0.h,ago:w0.ago}); }
 /* §1881 箱（架台）：幅900×奥行700×高さ600 を斜め30度に置く。見える2面が立上りになり、角で1点に出合う。角の位置は写真の上で合う。面の地図は箱の面の中だけ */
 { const W=518,H=392,f=0.75*W,cx=W/2,cy=H/2,th=32*Math.PI/180,up=[0,-Math.cos(th),-Math.sin(th)],fw=[0,-Math.sin(th),Math.cos(th)],rt=[1,0,0],foot=up.map(v=>v*-1400);
