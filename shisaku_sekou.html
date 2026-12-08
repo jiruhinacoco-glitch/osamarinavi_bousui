@@ -26,6 +26,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
 .bt:disabled{opacity:.4;}
 #stage{flex:1;min-height:0;position:relative;background:#0b1f14;}
 #cv{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;display:block;}
+#ov{position:fixed;inset:0;z-index:60;background:rgba(11,31,20,.72);display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+#ov[hidden]{display:none;}
+#ovb{background:#f3efdd;border:2px solid #124a28;border-radius:4px;padding:8px 10px;width:min(92%,440px);max-height:94%;overflow:auto;}
+#ovT{display:block;font-size:14px;color:#124a28;} #ovI{display:block;max-width:100%;max-height:40vh;margin:5px auto;border:1.5px solid #124a28;background:#fff;}
+#sBk{flex:1;min-width:0;height:28px;font:inherit;font-size:13px;font-weight:700;border:1.5px solid #124a28;border-radius:4px;background:#fff;color:#222826;}
+#ovM{min-height:18px;font-size:12px;font-weight:700;color:#124a28;line-height:1.4;} #ovM.ng{color:#a01010;}
 #pn{flex:none;background:#f3efdd;border-top:2px solid #124a28;padding:5px 8px 6px;}
 #tabs{display:flex;gap:4px;margin-bottom:5px;}
 #tabs[hidden]{display:none;}
@@ -99,6 +105,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
 </style>
 </head>
 <body>
+<!-- §1885 できた絵を送る（LINE・メール）／現場記録帳の物件に残す -->
+<div id="ov" hidden><div id="ovb"><b id="ovT">できた絵を送る・残す</b><img id="ovI" alt="">
+  <div class="row"><button class="bt y" id="bShare">LINE・メールで送る</button><button class="bt" id="bOvX" style="margin-left:auto">とじる</button></div>
+  <div class="row"><select id="sBk"><option value="">記録帳の物件を選ぶ</option></select><button class="bt y" id="bKeep">記録帳に残す</button></div>
+  <div id="ovM"></div></div></div>
 <div id="app">
   <div id="hd"><b>納まり資料作成</b><span id="gv"></span><span class="sp"></span>
     <button class="bt" id="bCam">カメラ</button><button class="bt" id="bPick">写真を選ぶ</button><button class="bt" id="bHome">◀ 戻る</button>
@@ -119,7 +130,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12301f;color:#222826;
     </div>
     <div id="p2" hidden>
       <div class="row" id="faces"></div>
-      <div class="row"><span id="mats"><button class="fc on" data-m="0">断熱材</button><button class="fc" data-m="1">防水層</button></span><button class="bt y" id="bMat" hidden>材料・積算</button><button class="bt" id="bMore">くわしく ▼</button>
+      <div class="row"><span id="mats"><button class="fc on" data-m="0">断熱材</button><button class="fc" data-m="1">防水層</button></span><button class="bt y" id="bMat" hidden>材料・積算</button><button class="bt" id="bMore">くわしく ▼</button><button class="bt y" id="bOut">送る・残す</button>
         <span id="info"></span></div>
       <div class="row" id="adv" hidden><button class="bt y" id="bFill">全面に貼る</button><button class="bt" id="bAdd">＋1枚</button><button class="bt" id="bRot" disabled>回す</button><button class="bt r" id="bDel" disabled>消す</button><button class="bt r" id="bClr">全部消す</button><button class="bt" id="bWide">引いて見る</button><button class="bt" id="bMask">手前の物を囲む</button><button class="bt r" id="bMaskU" hidden>囲みを戻す</button>
         <label><span id="lA">透かす</span><input id="iA" type="range" min="0" max="80" step="5" value="0"><b id="vA">0%</b></label></div>
@@ -647,6 +658,42 @@ function camShot(){ var v=document.getElementById('vd'); if(!CS||!v.videoWidth) 
   var c=document.createElement('canvas'); c.width=sw; c.height=sh; c.getContext('2d').drawImage(v,Math.round((vw-sw)/2),Math.round((vh-sh)/2),sw,sh,0,0,sw,sh);
   camStop(); camMsg('写しました…'); FROMCAM=true;
   tiltAsk(function(){ var q=shotRot(); SROT=q; load(turnCv(c,q).toDataURL('image/jpeg',0.92),null,null,null,null); }); return true; }
+/* §1885 できた絵を送る・残す。
+   ・絵は「写真の大きさ」で作り直す（画面の拡大・ずらしは入れない＝写真まるごと）。長い辺 1600px まで。
+   ・送る：iPhone の共有画面へ**ファイルだけ**渡す（文字も渡すと LINE が全部失敗する＝寸法写真作成 §673 と同じ）。
+     共有画面は「押した直後」でないと開かないので、ファイルは窓を開いたときに作っておく。共有画面の無い端末は画像を保存する。
+   ・残す：現場記録帳の物件の「写真」タブに出る置き場（nn_zumen_photos_v1・物件コードつき）へ入れる。memo＝納まり資料 */
+var OUTF=null, OUTD='', OUTW=0, OUTH=0, BKL=null;
+function outCv(mx){ var k=Math.min(1,(mx||1600)/Math.max(IW,IH)), c=document.createElement('canvas'), V0=V, g0=g; c.width=Math.round(IW*k); c.height=Math.round(IH*k);
+  V={s:k,ox:0,oy:0,w:c.width,h:c.height,dpr:1}; g=c.getContext('2d'); try{ g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); draw(); }finally{ V=V0; g=g0; } return c; }
+function ovMsg(t,ng){ var e=document.getElementById('ovM'); e.textContent=t||''; e.className=ng?'ng':''; }
+function stamp(){ var d=new Date(), z=function(n){ return ('0'+n).slice(-2); }; return ''+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+z(d.getHours())+z(d.getMinutes()); }
+function addJs(src,ok){ return new Promise(function(res){ if(ok()){ res(true); return; } var sc=document.createElement('script'); sc.src=src; sc.onload=function(){ res(!!ok()); }; sc.onerror=function(){ res(false); }; document.head.appendChild(sc); }); }
+/* 記録帳の物件一覧：もとの一覧（bukken_list.js）に、この端末で足した・直した・消した分（nn_kirokucho_props_v1）を重ねる。コードの無い物件は記録帳の写真に出せないので外す */
+function bkAll(){ var B=(Array.isArray(window.NN_BUKKEN)?window.NN_BUKKEN:[]).map(function(b){ return {code:String(b.code||''),pid:+b.pid,name:String(b.name||'')}; });
+  try{ var d=JSON.parse(localStorage.getItem('nn_kirokucho_props_v1')||'null'); if(d&&typeof d==='object'&&!Array.isArray(d)){
+    var rd=function(t){ try{ var q=typeof t==='string'?JSON.parse(t):t; return (q&&typeof q==='object'&&!Array.isArray(q))?q:null; }catch(e){ return null; } }, del={};
+    (Array.isArray(d.del)?d.del:[]).forEach(function(x){ del[+x]=1; }); B=B.filter(function(b){ return !del[b.pid]; });
+    if(d.edit&&typeof d.edit==='object') Object.keys(d.edit).forEach(function(k){ var q=rd(d.edit[k]); B.forEach(function(b){ if(q&&q.name&&b.pid===+k) b.name=String(q.name); }); });
+    (Array.isArray(d.add)?d.add:[]).forEach(function(t){ var q=rd(t); if(!q||!q.id||!q.name||del[+q.id]) return; var code=String(q.code||''); if(B.some(function(b){ return b.code===code; })) return; B.unshift({code:code,pid:+q.id,name:String(q.name)}); }); } }catch(_){ }
+  return B.filter(function(b){ return b.code&&b.name; }); }
+function bkFill(){ var sel0=document.getElementById('sBk'), keep=sel0.value; addJs('./bukken_list.js?v='+encodeURIComponent(document.getElementById('gv').textContent||''),function(){ return Array.isArray(window.NN_BUKKEN); }).then(function(){
+    BKL=bkAll(); sel0.innerHTML='<option value="">記録帳の物件を選ぶ</option>'; BKL.forEach(function(b){ var o=document.createElement('option'); o.value=b.code; o.textContent=b.name; sel0.appendChild(o); }); if(keep) sel0.value=keep; }); }
+function outOpen(){ if(!IW) return false; var c=outCv(1600); OUTW=c.width; OUTH=c.height; OUTD=c.toDataURL('image/jpeg',0.85); OUTF=null;
+  var nm='納まり資料_'+stamp()+'.jpg'; c.toBlob(function(b){ if(b){ try{ OUTF=new File([b],nm,{type:'image/jpeg'}); }catch(_){ OUTF=null; } } },'image/jpeg',0.9);
+  document.getElementById('ovI').src=OUTD; ovMsg(''); document.getElementById('ov').hidden=false; bkFill(); return true; }
+function outShare(){ if(!OUTD) return; var d=OUTF?{files:[OUTF]}:null, can=false; try{ can=!!(d&&navigator.share&&navigator.canShare&&navigator.canShare(d)); }catch(_){ can=false; }
+  if(can){ navigator.share(d).then(function(){ ovMsg('送る画面を開きました。'); }).catch(function(e){ if(e&&e.name==='AbortError') return; ovMsg('送る画面を開けませんでした。もう一度押してください。',true); }); return; }
+  var a=document.createElement('a'); a.href=OUTD; a.download='納まり資料_'+stamp()+'.jpg'; document.body.appendChild(a); a.click(); a.remove(); ovMsg('この端末は送る画面が無いので、画像を保存しました。LINE・メールに付けて送れます。'); }
+function outKeep(){ var code=document.getElementById('sBk').value, b=null; (BKL||[]).forEach(function(x){ if(x.code===code) b=x; });
+  if(!b){ ovMsg('先に、残す先の物件を選んでください。',true); return Promise.resolve(false); } if(!OUTD) return Promise.resolve(false); ovMsg('残しています…');
+  return addJs('./nn_photos.js',function(){ return !!window.nnPhotos; }).then(function(ok){ if(!ok) return false;
+      var id='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); return window.nnPhotos.put('nn_zumen_photos_v1',id,{d:OUTD,t:Date.now(),code:b.code,bukken:b.name,w:OUTW,h:OUTH,memo:'納まり資料'}); })
+    .then(function(ok){ if(ok) ovMsg('「'+b.name+'」に残しました。現場記録帳 → その物件 →「写真」に出ます。'); else ovMsg((window.nnPhotos&&window.nnPhotos.FULL_MSG)||'残せませんでした（この端末では写真の保存が使えません）。',true); return !!ok; })
+    .catch(function(){ ovMsg('残せませんでした。',true); return false; }); }
+document.getElementById('bOut').onclick=outOpen; document.getElementById('bShare').onclick=outShare; document.getElementById('bKeep').onclick=outKeep;
+document.getElementById('bOvX').onclick=function(){ document.getElementById('ov').hidden=true; };
+window.nnGiji.outCv=outCv; window.nnGiji.outKeep=outKeep;
 document.getElementById('bShot').onclick=camShot;
 document.getElementById('bCam').onclick=camStart;
 document.getElementById('bSample').onclick=loadSample;
