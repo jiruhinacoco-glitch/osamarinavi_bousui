@@ -1,5 +1,5 @@
-/* §1887 カメラの入口：4枚のカードの枠の中（題名の左下）に「用途」ボタンがいつも出ていて、押すとイラストの窓が開く（カードの先のページへは飛ばない）。
-   ①4枚ぶんある・カードのすぐ下・画面の中 ②絵・題名・件数の札・説明の文字・となりのボタンと重ならない ③スマホ縦390×844は4枚＋ボタンが1画面に収まる（スクロールなし）
+/* §1887 カメラの入口：4枚のカードの枠の中の左下すみ（絵の下）に「用途」ボタンがいつも出ていて、押すとイラストの窓が開く（カードの先のページへは飛ばない）。
+   ①4枚ぶんある・カードのすぐ下・画面の中 ②題名・件数の札・説明の文字・となりのボタンと重ならない（絵の下はしには乗せる） ③スマホ縦390×844は4枚＋ボタンが1画面に収まる（スクロールなし）
    ④押すと窓が開き、題名はその機能名。ページは移らない・寸法写真の画面にもならない ⑤絵が無いときは「準備中」・絵があればその絵が出る ⑥とじるで消え、カード本体は今までどおり開ける ⑦エラーなし
    使い方: node _check/yoto1887.js [ページ]   ※直す前の版では★NG */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright'); let ng=0;
@@ -11,13 +11,13 @@ for(const v of [{n:'スマホ縦 ',w:390,h:844,m:true,one:true},{n:'スマホ横
   await c.route('**/icons/yoto_dim.png*',r=>r.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#fa0"/></svg>'}));   // 寸法写真だけ「絵がある」ことにする
   await p.goto(B+P); await p.waitForFunction(()=>document.body.classList.contains('nn-entry')&&document.querySelectorAll('.nnEnCard').length>=4,null,{timeout:20000}); await p.waitForTimeout(700);
   const g=await p.evaluate(()=>{ const W=document.documentElement.clientWidth, R=e=>{ const r=e.getBoundingClientRect(); return {l:r.left,t:r.top,r:r.right,b:r.bottom}; }, hit=(a,b)=>a.l<b.r-0.5&&b.l<a.r-0.5&&a.t<b.b-0.5&&b.t<a.b-0.5;
-    let ys=[].map.call(document.querySelectorAll('.nnYoto[data-yoto]'),e=>({k:e.dataset.yoto,txt:e.textContent,r:R(e),card:R(e.closest('.nnEnCard')),vis:(()=>{ e.scrollIntoView({block:'center'}); const q=R(e); return document.elementFromPoint((q.l+q.r)/2,(q.t+q.b)/2)===e; })()})).map(y=>y);   // 横向きは下へ送らないと見えないので、見える所まで送ってから「いちばん上に出ているか」を見る
+    let ys=[].map.call(document.querySelectorAll('.nnYoto[data-yoto]'),e=>({k:e.dataset.yoto,txt:e.textContent,title:R(e.closest('.nnEnCard').querySelector('.nnEnT')),r:R(e),card:R(e.closest('.nnEnCard')),vis:(()=>{ e.scrollIntoView({block:'center'}); const q=R(e); return document.elementFromPoint((q.l+q.r)/2,(q.t+q.b)/2)===e; })()})).map(y=>y);   // 横向きは下へ送らないと見えないので、見える所まで送ってから「いちばん上に出ているか」を見る
     document.getElementById('nnEntry').scrollTop=0; [].forEach.call(document.querySelectorAll('.nnYoto[data-yoto]'),(e,i)=>{ ys[i].r=R(e); ys[i].card=R(e.closest('.nnEnCard')); });
-    const others=[].map.call(document.querySelectorAll('.nnEnCard .ic img, .nnEnCard .nnHkC, .nnEnCard .nnEnT'),R).filter(r=>r.r>r.l); document.querySelectorAll('#nnEntry .nnEnCard small').forEach(sm=>{ if(getComputedStyle(sm).display==='none') return; const rg=document.createRange(); rg.selectNodeContents(sm); [].forEach.call(rg.getClientRects(),r=>others.push({l:r.left,t:r.top,r:r.right,b:r.bottom})); });   /* 説明の文字（帯そのものではなく文字の行）にもかからない */ let hits=0; ys.forEach((y,i)=>{ others.forEach(o=>{ if(hit(y.r,o)){ hits++; (window.__h=window.__h||[]).push([y.k,Math.round(o.l),Math.round(o.t),Math.round(o.r),Math.round(o.b)]); } }); ys.forEach((z,j)=>{ if(j>i&&hit(y.r,z.r)) hits++; }); });
+    const others=[].map.call(document.querySelectorAll('.nnEnCard .nnHkC, .nnEnCard .nnEnT'),R).filter(r=>r.r>r.l); document.querySelectorAll('#nnEntry .nnEnCard small').forEach(sm=>{ if(getComputedStyle(sm).display==='none') return; const rg=document.createRange(); rg.selectNodeContents(sm); [].forEach.call(rg.getClientRects(),r=>others.push({l:r.left,t:r.top,r:r.right,b:r.bottom})); });   /* 説明の文字（帯そのものではなく文字の行）にもかからない */ let hits=0; ys.forEach((y,i)=>{ others.forEach(o=>{ if(hit(y.r,o)){ hits++; (window.__h=window.__h||[]).push([y.k,Math.round(o.l),Math.round(o.t),Math.round(o.r),Math.round(o.b)]); } }); ys.forEach((z,j)=>{ if(j>i&&hit(y.r,z.r)) hits++; }); });
     const en=document.getElementById('nnEntry'); return {ys,hits,hh:window.__h,W,scroll:en.scrollHeight-en.clientHeight}; });
   if(!g.ys.length){ ok(false,v.n+'①「用途を見る」のボタンがある'); await c.close(); continue; }
-  ok(g.ys.length===4&&g.ys.map(y=>y.k).join()==='giji,dim,daicho,zumen'&&g.ys.every(y=>y.vis&&y.r.t>=y.card.t+2&&y.r.b<=y.card.b-2&&y.r.l>=y.card.l+2&&(y.r.l+y.r.r)/2<(y.card.l+y.card.r)/2&&(y.r.t+y.r.b)/2>(y.card.t+y.card.b)/2&&y.r.r-y.r.l>=44&&y.r.b-y.r.t>=18&&y.txt==='用途'),v.n+'①4枚ぶん・文字は「用途」・カードの枠の中の左下寄り・押せる大きさ',g.ys.map(y=>[y.k,y.txt,Math.round(y.r.t-y.card.b),Math.round(y.r.b-y.card.b),Math.round(y.r.r-y.r.l),y.vis]));
-  ok(g.hits===0,v.n+'②絵・題名・件数の札・説明の文字・となりのボタンと重ならない',{hits:g.hits,hh:g.hh});
+  ok(g.ys.length===4&&g.ys.map(y=>y.k).join()==='giji,dim,daicho,zumen'&&g.ys.every(y=>y.vis&&y.r.t>=y.card.t+2&&y.r.b<=y.card.b-2&&y.r.l>=y.card.l+2&&y.r.r<y.card.l+(y.card.r-y.card.l)*0.3&&y.r.r<=y.title.l+2&&(y.r.t+y.r.b)/2>(y.card.t+y.card.b)/2&&y.r.r-y.r.l>=44&&y.r.b-y.r.t>=20&&y.txt==='用途'),v.n+'①4枚ぶん・文字は「用途」・カードの枠の中の左下すみ（題名より左・絵の下）・押せる大きさ',g.ys.map(y=>[y.k,y.txt,Math.round(y.r.t-y.card.b),Math.round(y.r.b-y.card.b),Math.round(y.r.r-y.r.l),y.vis]));
+  ok(g.hits===0,v.n+'②題名・件数の札・説明の文字・となりのボタンと重ならない（絵の下はしには乗せる）',{hits:g.hits,hh:g.hh});
   if(v.one) ok(g.scroll<=1,v.n+'③4枚＋ボタンが1画面に収まる（スクロールなし）',{scroll:g.scroll});
   await p.screenshot({path:SHOT+'_'+v.w+'.png'});
   const url0=p.url(); await p.click('.nnYoto[data-yoto="giji"]'); await p.waitForTimeout(500);
