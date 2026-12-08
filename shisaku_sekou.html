@@ -607,7 +607,7 @@ function camStop(){ if(CS){ try{ CS.getTracks().forEach(function(t){ t.stop(); }
 function camUI(on){ CAMON=on; document.getElementById('app').classList.toggle('cam',on); document.getElementById('p0').hidden=!on; document.getElementById('tabs').hidden=on; document.getElementById('mp').hidden=true;
   document.getElementById('p1').hidden=on||mode!==1; document.getElementById('p2').hidden=on||mode!==2; cv.style.visibility=on?'hidden':''; document.getElementById('bCam').hidden=on; guide(); requestAnimationFrame(fit); }
 function camOff(){ if(!CAMON&&!CS) return; camStop(); camUI(false); }
-function camStart(){ camStop(); camUI(true); camMsg('カメラを起動しています…');
+function camStart(){ camStop(); camUI(true); camMsg('カメラを起動しています…'); if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission!=='function') tiltOn();
   var md=navigator.mediaDevices; if(!md||!md.getUserMedia){ camMsg('この端末では、ここにカメラを出せません。「写真を選ぶ」から入れてください。'); window.nnGijiReady=true; return; }
   /* §1867 スマホ横向きは横長（16:9）で受け取る。4:3 だと高さで頭打ちになり、左右が余って映像が小さい */
   var wide=matchMedia('(orientation:landscape) and (max-height:480px)').matches;
@@ -625,10 +625,28 @@ function shutter(){ try{ var C=window.AudioContext||window.webkitAudioContext; i
       var s=SAC.createBufferSource(), f=SAC.createBiquadFilter(), g=SAC.createGain(); s.buffer=bf; f.type='bandpass'; f.frequency.value=3200; f.Q.value=0.7; g.gain.value=k[2]; s.connect(f); f.connect(g); g.connect(SAC.destination); s.start(t0+k[0]); });
     SHN++; }catch(_){ } }
 window.nnGiji.shutN=function(){ return SHN; };
+/* §1884 スマホを横に倒して撮ったのに、画面が縦のまま（画面の回転を止めてある等）だと、写真が90度寝て入っていた。
+   撮った瞬間の「スマホ本体の向き」（重力の向き）を見て、画面の向きとずれていたら、その分だけ写真を起こしてから取り込む。
+   ・本体の向きは傾きセンサーから。iPhoneは使う前に許可が要る＝最初の「撮る」を押したときに1回だけ聞く（断られたら今までどおり）
+   ・スマホを寝かせて真下を撮っているとき（どちらが上か決められない）は回さない */
+var TILT=null, TON=false, TASKED=false, SROT=0;
+function tiltOn(){ if(TON) return; TON=true; addEventListener('deviceorientation',function(e){ if(e.beta==null||e.gamma==null) return; var b=e.beta*Math.PI/180, g=e.gamma*Math.PI/180; TILT=[-Math.cos(b)*Math.sin(g),Math.sin(b)]; }); }
+function tiltAsk(cb){ var D=window.DeviceOrientationEvent; if(!D||TON){ cb(); return; }
+  if(typeof D.requestPermission!=='function'){ tiltOn(); cb(); return; }
+  if(TASKED){ cb(); return; } TASKED=true;
+  try{ D.requestPermission().then(function(r){ if(r==='granted'){ tiltOn(); setTimeout(cb,400); } else cb(); }).catch(function(){ cb(); }); }catch(_){ cb(); } }
+function shotRot(){ if(!TILT) return 0; var x=TILT[0], y=TILT[1]; if(Math.sqrt(x*x+y*y)<0.5) return 0;
+  var ph=Math.abs(x)>Math.abs(y)?(x>0?90:-90):(y>0?0:180), ui=(typeof window.orientation==='number')?window.orientation:((screen.orientation&&screen.orientation.angle)||0);
+  return (((ph-ui)%360)+360)%360; }
+function turnCv(c,q){ if(!q) return c; var w=c.width, h=c.height, o=document.createElement('canvas'), g; if(q===180){ o.width=w; o.height=h; } else { o.width=h; o.height=w; } g=o.getContext('2d');
+  if(q===90){ g.translate(0,w); g.rotate(-Math.PI/2); } else if(q===270){ g.translate(h,0); g.rotate(Math.PI/2); } else { g.translate(w,h); g.rotate(Math.PI); }
+  g.drawImage(c,0,0); return o; }
+window.nnGiji.shotRot=function(){ return SROT; }; window.nnGiji.turnCv=turnCv;
 function camShot(){ var v=document.getElementById('vd'); if(!CS||!v.videoWidth) return false; shutter(); /* §1874 映像は枠いっぱい（cover）に出しているので、はみ出して見えていない分は写真に入れない＝見えているとおりに撮れる */
   var vw=v.videoWidth, vh=v.videoHeight, bw=v.clientWidth||vw, bh=v.clientHeight||vh, k=Math.max(bw/vw,bh/vh), sw=Math.min(vw,Math.round(bw/k)), sh=Math.min(vh,Math.round(bh/k));
   var c=document.createElement('canvas'); c.width=sw; c.height=sh; c.getContext('2d').drawImage(v,Math.round((vw-sw)/2),Math.round((vh-sh)/2),sw,sh,0,0,sw,sh);
-  var u=c.toDataURL('image/jpeg',0.92); camStop(); camMsg('写しました…'); load(u,null,null,null,null); FROMCAM=true; return true; }
+  camStop(); camMsg('写しました…'); FROMCAM=true;
+  tiltAsk(function(){ var q=shotRot(); SROT=q; load(turnCv(c,q).toDataURL('image/jpeg',0.92),null,null,null,null); }); return true; }
 document.getElementById('bShot').onclick=camShot;
 document.getElementById('bCam').onclick=camStart;
 document.getElementById('bSample').onclick=loadSample;
