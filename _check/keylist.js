@@ -21,7 +21,8 @@ const SKIP=new Set(['nn_backup','osamari_','osamarinavi_data_','osamarizu']);
 /* ★2026-11-13zr nn_from_kiroku ＝ 現場記録帳 → 発注／写真台帳へ「この現場で始める」を渡す一時メモ（sessionStorage・読んだら消す）。書き出さない */
 /* ★2026-11-29（§1585）nn_kr_at ＝ 記録帳で見ている場所を、読み込み直しのときだけ戻すための sessionStorage の印／
    nn_mk_hide ＝ 図面・積算の3Dで「工程ごとに見る」の帯を閉じた印（sessionStorage・そのタブだけ）。どちらも書き出さない */
-const OK_OUT=new Set(['nn_kr_at','nn_mk_hide','nn_from_kiroku','nn_bootframe_','nn_dashnav_sel','nn_trans_v2','nn_map_plan_transfer_v1','nn_photos_v1','nn_bk_last','nn_auth_demo_v1','nn_auth_sess','nn_bk_snooze','nn_zumen_skipmenu','nn_zumen_doc','nn_ask_tts_v1','nn_vm_view','nn_vm_toast']);
+/* ★2026-12-09 nn_kr_ent ＝ 記録帳の入口（一覧／ダッシュボード／メニュー）を読み込み直しのときだけ戻す sessionStorage の印（kirokucho_demo.html）。書き出さない */
+const OK_OUT=new Set(['nn_kr_ent','nn_kr_at','nn_mk_hide','nn_from_kiroku','nn_bootframe_','nn_dashnav_sel','nn_trans_v2','nn_map_plan_transfer_v1','nn_photos_v1','nn_bk_last','nn_auth_demo_v1','nn_auth_sess','nn_bk_snooze','nn_zumen_skipmenu','nn_zumen_doc','nn_ask_tts_v1','nn_vm_view','nn_vm_toast']);
 
 const found=new Map();
 [...PAGES,...JSF].forEach(f=>{
