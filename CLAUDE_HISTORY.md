@@ -27804,3 +27804,13 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   iPhone縦の16pxの金額が8.5pxまで縮んだ（`dashlook` が★NGで気づいた）。→ 字そのものの幅を Range で測り（倍率は offsetWidth で割り戻す・§61）、外側の枠と比べる。
 - 今まで入っていた金額は変わらない（iPhone縦16px・PC 20.8px のまま、`dashlook`・`ipaddash` ○）。
 - 検査 `_check/kgvcut1904.js`：SE横・SE縦・iPhone 13 横・縦で、金額の字（Range）が枠の中か。直す前の版は3件★NG。
+
+### 1905. 【調べ途中・直していない】スマホの一覧（スマホ表示）を開くと、ずっと重い（2026-12-09 巡回で発見）
+- iPhone SE 縦（320×568）で一覧を開くと、12秒たっても画面の描き直しが1秒に3〜5回（ふつうは60回）。Playwright の写し（screenshot）も30秒で時間切れになる。朝の版（§1903 より前）でも同じ＝以前からある。
+- 測った結果（`Profiler`）：2秒のうち約1.2秒が `nnSpTxtFit` の `need()`（2206行付近・字の位置を Range で測る）。次が getBoundingClientRect／clientWidth。
+- 流れ（ここまで確認）：一覧の作り直しは3秒に1回だけ（render は回っていない）。一方 `scan`（10888行・IntersectionObserver の見張り）→ `nnTtlFitAll` → `fitCards` → `nnTtlFitSp` が1.5秒に3回呼ばれ、
+  そのたびにカードの `.ebox`（請負単価・更新日など）を外して付け直す → #list の中の書き換え → 2276行の見張りが `nnSpTxtFit` を呼ぶ →
+  カードの `textContent` の長さが変わるのでしるし（`c.__sf`）が合わず、100件ぶん全部を測り直す（1回約300ms）。
+- 次に調べること：`scan` を1.5秒に3回呼んでいるのは誰か（#list 直下の出し入れは render の1回だけだった）。`nnTtlFitSp` が「中身が同じなら付け直さない」ようにできるか。
+  `nnSpTxtFit` のしるしに、付け直しで変わる部品の文字を入れない形にできるか（§249・§356「しるしには中身を決めている値を全部入れる」に反しないこと）。
+- 測るための道具（その場で書いたもの）：rAF の回数（1秒）・Profiler の自己時間・nnTtlFitSp の呼び出し元の stack。
