@@ -17,7 +17,7 @@ const VIEWS=['list','dash','sched','record'];
   const p=await ctx.newPage(); const errs=[]; let dlg=0; p.on('pageerror',e=>errs.push(e.message.slice(0,100))); p.on('dialog',d=>{dlg++; d.dismiss();});
   await p.goto('http://127.0.0.1:8899/'+F); await p.waitForTimeout(2200);
   const r=await p.evaluate(async(id)=>{ const out={}; const has=props.some(x=>x.id===id); out.has=has;
-    for(const v of ['list','dash','sched','record']){ try{ showView(v); await new Promise(r=>setTimeout(r,200)); }catch(e){ out[v]=String(e).slice(0,80); } }
+    for(const v of ['list','dash','sched','record']){ try{ showView(v); await new Promise(r=>setTimeout(r,200)); if(/NaN/.test(document.body.innerText)) out[v+'_NaN']='「NaN」が出ている'; }catch(e){ out[v]=String(e).slice(0,80); } }   /* §1899 計算できない値は「NaN」と出さない */
     try{ showView('list'); out.card=!!document.querySelector('#list .pcard[data-pid="'+id+'"]'); selectedId=id; openDetailFull(); for(const t of ['概要','写真','保管資料','作成図面','人工','追加工事','エクスポート']){ try{ setTab(t); }catch(e){ out['t'+t]=String(e).slice(0,80); } } }catch(e){ out.det=String(e).slice(0,80); }
     return out; },obj.id);
   const bad=errs.length||dlg||Object.keys(r).some(k=>!['has','card'].includes(k))||!r.has||!r.card; if(bad) NG++;
