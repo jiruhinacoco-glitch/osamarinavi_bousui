@@ -27707,3 +27707,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   ★図面作成（zumen_sekisan）は今も 36・52 なので、ほかの検査（aim3d・kado4 など）は変えない。
 - **osamari**：前の「納まり資料作成」（§614）を端から端まで通す検査。§1861 でその画面を消したので `_check/_retired/` へ移した（README に理由）。
 - 本日の巡回の途中経過：カメラ側105本は ①cam1863 ②cam3 ③daicho ④daicho_tagnarabe ⑤httlimg（道具の入れ忘れ）⑥osamari ⑦sunpo_ep 以外○。
+
+### 1895 記録帳の一覧（PC）：件数の札が下のボタン列にかぶる（card5chk）（2026-12-09・版 2026-12-09c）
+- 巡回で見つけたもの。PCの一覧の上の帯で、件数の札（表示◯件／全◯件・`#nnLC`・高さ36px・上下位置は absolute）が、
+  検索欄の行（26px）より背が高く、すぐ下のボタン列（金額・数量・不具合）に**3pxかぶっていた**（1280〜1600幅で同じ）。
+- `kirokucho_demo.html` の最後に `nn-lc-1895` を足した：札を**28px**にし、上を4pxにして**検索欄の高さの真ん中**にそろえた（ずれ0px・下の列まで3pxあく）。
+  1920幅は別の並び（札が別の行）なので変わらない。スマホは触っていない。
+- 検査 `card5chk` ★NG → ○。
