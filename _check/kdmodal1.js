@@ -5,7 +5,7 @@ const f=process.argv[2]||'kirokucho_demo.html';let ng=0;
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
 for(const dn of ['iPhone 8','iPhone 13','iPhone 13 landscape']){
  const c=await b.newContext({...devices[dn],deviceScaleFactor:1});await c.addInitScript(()=>localStorage.setItem('nn_view_mode','mobile'));const p=await c.newPage();
- await p.goto('http://localhost:8899/'+f+'?view=list');await p.waitForTimeout(1800);await p.evaluate('openModal()');await p.waitForTimeout(1200);
+ await p.goto('http://localhost:8899/'+f+'?view=list');await p.waitForTimeout(1800);await p.evaluate('openModal(); if(window.nnWz) nnWz.exit();');   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の帯を測る */await p.waitForTimeout(1200);
  const r=await p.evaluate(()=>{const m=document.querySelector('#modalbg .modal');const mr=m.getBoundingClientRect();const L=mr.left+m.clientLeft,R=L+m.clientWidth;
   const band=s=>{const e=m.querySelector(s).getBoundingClientRect();return [Math.round((e.left-L)*10)/10,Math.round((R-e.right)*10)/10];};
   return {over:m.scrollWidth-m.clientWidth,h3:band('h3#modalTitle'),btns:band('.btns')};});

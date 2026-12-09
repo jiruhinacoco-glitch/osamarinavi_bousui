@@ -63,7 +63,9 @@ const initFake=(scrH)=>`(()=>{
     const p=await b.newPage({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true});
     await p.addInitScript(()=>{ try{Object.defineProperty(screen,'width',{get:()=>393});
       Object.defineProperty(screen,'height',{get:()=>852});}catch(e){}
-      try{Object.defineProperty(Navigator.prototype,'standalone',{get:()=>true,configurable:true});}catch(e){} });
+      try{Object.defineProperty(Navigator.prototype,'standalone',{get:()=>true,configurable:true});}catch(e){}
+      /* ★2026-12-09 §1902 記録帳のスマホは今は「スマホ表示」（width=device-width）が基本。縮小して表示する（width=980）のは「一覧表示」のときだけ → それを選んで開く */
+      try{localStorage.setItem('nn_view_mode','ichiran'); localStorage.setItem('nn_vm_def_sp','1');}catch(e){} });   /* nn_vm_def_sp：初めて開いたときにスマホ表示へ切り替える1回きりの印 */
     await p.goto('http://localhost:8899/kirokucho_demo.html'); await p.waitForTimeout(1500);
     const v=await p.evaluate(()=>({nnvh:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nnvh')),
       inner:innerHeight}));

@@ -25,10 +25,10 @@ for(const [mode,vp] of [['pc',{width:1600,height:950}],['phone',{width:393,heigh
   ok(/入れる/.test(none.cap),'案内が「写真を入れる」', none.cap);
 
   /* ④ 写真をクリックしても物件が選択されない・詳細に飛ばない */
-  await p.click('#list .pcard .pph label.phfull'); await p.waitForTimeout(350);
+  await p.click(mode==='phone'?'#list .pcard .pph':'#list .pcard .pph label.phfull');   /* §1902 スマホは 11-01zj から写真の上に選ぶ窓（label）を置かない＝写真そのものを押す */ await p.waitForTimeout(350);
   const st1=await p.evaluate(()=>({armed:document.querySelectorAll('#list .pcard.armed').length,
     detail:!!document.querySelector('#detail .dhead h2')}));
-  await p.click('#list .pcard .pph label.phfull'); await p.waitForTimeout(500);
+  await p.click(mode==='phone'?'#list .pcard .pph':'#list .pcard .pph label.phfull');   /* §1902 スマホは 11-01zj から写真の上に選ぶ窓（label）を置かない＝写真そのものを押す */ await p.waitForTimeout(500);
   const st2=await p.evaluate(()=>({armed:document.querySelectorAll('#list .pcard.armed').length,
     detail:!!document.querySelector('#detail .dhead h2')}));
   ok(st1.armed===0 && st2.armed===0,'写真タップで物件が選択されない', JSON.stringify([st1.armed,st2.armed]));

@@ -1,6 +1,6 @@
 /* ★2026-08-14b スマホ：写真の誤タップで「写真の選択画面」が出ないか
    使い方: node phtap.js       （スマホたて）
-           node phtap.js pc    （パソコン＝今までどおり写真ぜんぶで開く） */
+           node phtap.js pc    （パソコン＝§1135 から写真の真ん中は拡大・下の帯で選ぶ） */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const EXE='/opt/pw-browsers/chromium';
 const PC=process.argv[2]==='pc';
@@ -46,12 +46,17 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
   console.log('写真の真ん中', JSON.stringify(mid));
   console.log('下の帯      ', JSON.stringify(band));
   if(PC){
-    ok('パソコン：写真の真ん中も選択窓（label）', mid.isLabel===true, mid.tag);
+    /* ★2026-12-09 §1902 PCも §1135（本人「画像をクリックしたら拡大」）から、写真の真ん中は拡大・選ぶ窓は下の帯だけ */
+    ok('パソコン：写真の真ん中は拡大表示になる（選択窓は開かない）', mid.isLabel===false&&mid.zoom===true, JSON.stringify(mid));
   }else{
     ok('スマホ：写真の真ん中は選択窓を開かない', mid.isLabel===false, mid.tag);
     ok('スマホ：写真の真ん中は拡大表示になる', mid.zoom===true, JSON.stringify(mid));
   }
-  ok('下の帯は選択窓を開く場所（label）', band.isLabel===true, band.tag);
+  /* ★2026-12-09 §1902 スマホは 11-01zj 本人「『写真を変える』という物自体をなくして。＋は画像を新規で貼る」で下の帯をやめ、右上の「＋」（label）で選ぶ作り */
+  if(PC) ok('下の帯は選択窓を開く場所（label）', band.isLabel===true, band.tag);
+  else { const ad=await p.evaluate(()=>{const ph=document.querySelector('#list .pcard .pph'); const a=ph&&ph.querySelector('.spadd'); if(!a) return null; const r=a.getBoundingClientRect(); const inp=a.htmlFor&&document.getElementById(a.htmlFor);
+      const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return {lab:a.tagName==='LABEL', file:!!inp&&inp.type==='file', w:r.width, top:top===a||a.contains(top)};});
+    ok('スマホ：右上の「＋」が選択窓を開く場所（label・いちばん上に見えている）', !!ad&&ad.lab&&ad.file&&ad.w>=20&&ad.top, JSON.stringify(ad)); }
   ok('JSエラーなし', errs.length===0, errs.join(' / '));
   console.log('\n'+(PC?'【パソコン】':'【スマホたて】')); console.log(R.join('\n'));
   await b.close();

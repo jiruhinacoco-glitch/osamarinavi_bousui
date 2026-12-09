@@ -47,9 +47,13 @@ let ng=0; const ok=(c,m)=>{console.log((c?'○ ':'★NG ')+m); if(!c)ng++;};
   await p.evaluate(()=>openModal());
   ok(!(await p.isVisible('#f_delBtn')),'新規登録の画面には削除ボタンを出さない');
   // 壊れた保存でも画面が止まらない
-  await p.evaluate(()=>localStorage.setItem('nn_kirokucho_props_v1','{"add":"x","edit":[1],"del":5}'));
-  await p.reload();await ready();
-  ok(await p.evaluate(()=>props.length)===100,'壊れた保存でもサンプル100件で開ける');
+  /* ★2026-12-09 §1902 同じ窓で書いて reload すると、閉じる直前の自動保存（今の中身）が壊れた保存を上書きしてしまい、
+     削除済みの見本1件ぶん 99件になっていた（製品は正しい）→ 何も入っていない新しい窓で、開く前に壊れた保存を置く */
+  { const c2=await b.newContext({viewport:{width:1440,height:900}});
+    await c2.addInitScript(()=>{ if(!sessionStorage.getItem('_nnbk')){ sessionStorage.setItem('_nnbk','1'); localStorage.setItem('nn_kirokucho_props_v1','{"add":"x","edit":[1],"del":5}'); } });
+    const p2=await c2.newPage(); p2.on('pageerror',e=>errs.push(String(e))); await p2.goto(URL);
+    await p2.waitForFunction(()=>typeof openModal==='function'&&typeof props!=='undefined');
+    ok(await p2.evaluate(()=>props.length)===100,'壊れた保存でもサンプル100件で開ける'); await c2.close(); }
   ok(!errs.length,'実行エラーなし '+errs.join(' | '));
   await b.close();console.log(ng?'★NG '+ng+'件':'全項目○');
 })();

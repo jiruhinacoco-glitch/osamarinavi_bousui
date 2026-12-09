@@ -10,7 +10,7 @@ for(const [lbl,vp,ph] of [['スマホ',{width:393,height:852},1],['PC',{width:14
   const p=await b.newPage({viewport:vp,deviceScaleFactor:ph?2:1,isMobile:!!ph,hasTouch:!!ph}); const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,120)));
   if(ph) await p.addInitScript(()=>{try{localStorage.setItem('nn_view_mode','mobile');}catch(e){}});
   await p.goto('http://localhost:8899/'+FILE); await p.waitForTimeout(2000);
-  await p.evaluate(()=>{ const t=[...document.querySelectorAll('button,div,a')].find(e=>e.textContent.trim()==='現場一覧'&&e.offsetParent); t&&t.click(); }); await p.waitForTimeout(600);
+  await p.evaluate(()=>{ const t=[...document.querySelectorAll('button,div,a')].find(e=>e.textContent.trim()==='現場一覧'&&e.offsetParent); if(t) t.click(); else showView('list'); /* §1902 スマホの「現場一覧」ボタンは無くなった */ }); await p.waitForTimeout(600);
   await p.evaluate(()=>{ const t=[...document.querySelectorAll('button')].find(e=>/表一覧|表形式/.test(e.textContent)&&e.offsetParent); t&&t.click(); });
   await p.waitForSelector('#recordTable',{timeout:5000}).catch(()=>{});
   const r=await p.evaluate(()=>{ const vis=id=>{const e=document.getElementById(id); return !!(e&&e.offsetParent);}; const tl=document.querySelector('#list .record-tools');

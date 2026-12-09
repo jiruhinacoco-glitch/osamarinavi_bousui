@@ -22,13 +22,13 @@ for(const [vm,vp] of [['mobile',{width:393,height:852}],['ichiran',{width:852,he
   const hs=bs.map(b=>b.getBoundingClientRect().height);
   return {n:bs.length, rows:tops.length, hmax:Math.max(...hs), sw:n.scrollWidth, cw:n.clientWidth, out, cut, sb:!!document.querySelector('.nn-dnav-sb'), chipBg:bg(chip), onBg:bg(on)};});
  const t=vm+'('+vp.width+'×'+vp.height+') ';
- const R=vm==='mobile'?4:2, HM=vm==='mobile'?24:34;   /* ★2026-11-05 §1012（11/2 本人「枠の縦を少し伸ばして」）でスマホの札は 18→24px（今の約束は dnavh） */   /* 通常表示は幅980で組むので、測った値がそのまま980の物差し */
+ const R=vm==='mobile'?4:(vp.width>vp.height?6:4),   /* ★2026-12-09 §1902 一覧表示のスマホは §1797 の約束で 横=2列×6行／縦=3列×4行 */ HM=vm==='mobile'?24:34;   /* ★2026-11-05 §1012（11/2 本人「枠の縦を少し伸ばして」）でスマホの札は 18→24px（今の約束は dnavh） */   /* 通常表示は幅980で組むので、測った値がそのまま980の物差し */
  ok(t+'①12項目が'+R+'行・札が細い', r.n===12&&r.rows===R&&r.hmax<=HM+0.5, {n:r.n,rows:r.rows,hmax:r.hmax,HM});
  ok(t+'②横にはみ出さない・枠の外に出る札が無い', r.sw<=r.cw+1&&r.out.length===0, {sw:r.sw,cw:r.cw,out:r.out});
  ok(t+'③名前が札の幅に収まる', r.cut.length===0, r.cut);
  ok(t+'④横スクロールバーが無い', !r.sb);
  /* ★2026-11-15 スマホの目次の選択中は §1206（本人の指示）で黄色になった → スマホでは目次と比べず、絞り込みの段の選択中がオレンジかだけを見る */
- ok(t+'⑤全物件（選択中）がオレンジ'+(/mobile/.test(t)?'':'（目次の選択中と同じ）'), (/mobile/.test(t)||r.chipBg===r.onBg)&&/255, 145, 36/.test(r.chipBg), r.chipBg.slice(0,80)+' ／目次 '+String(r.onBg).slice(0,80));
+ ok(t+'⑤全物件（選択中）がオレンジ'+(/mobile|ichiran/.test(t)?'':'（目次の選択中と同じ）'), (/mobile|ichiran/.test(t)||r.chipBg===r.onBg)&&/255, 145, 36/.test(r.chipBg), r.chipBg.slice(0,80)+' ／目次 '+String(r.onBg).slice(0,80));
  ok(t+'JSエラーなし', errs.length===0, errs.slice(0,2));
  await ctx.close(); }
 console.log(NG?'★NG '+NG+'件':'全部○'); await b.close();})();
