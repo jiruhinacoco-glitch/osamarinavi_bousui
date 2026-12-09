@@ -11,8 +11,10 @@ const ITEM={id:901,code:'J901',name:'検査用 完成済・実績なし',status:
 for(const vp of [{width:1280,height:800},{width:393,height:852}]){const ph=vp.width<700; const ctx=await b.newContext({viewport:vp,deviceScaleFactor:ph?2:1,isMobile:ph,hasTouch:ph,serviceWorkers:'block'}); if(ph) await ctx.addInitScript(()=>{try{localStorage.setItem('nn_view_mode','mobile')}catch(_){}}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
  await p.goto('http://localhost:8899/'+PG); await p.waitForTimeout(1500);
  const kan=()=>p.evaluate(()=>{const e=[...document.querySelectorAll('#dashboard .kgrp .kgh')].find(x=>/完成工事高/.test(x.textContent)); return e?+(e.textContent.match(/(\d+)件/)||[])[1]:null;}); const n0=await kan();
- await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(e=>e.offsetParent&&/^＋?\s*新規(作成)?$/.test(e.textContent.trim())); b.click();}); await p.waitForTimeout(800);
- await p.fill('#f_name','検査用 画面から完成済'); await p.selectOption('#f_st',{label:'完成済'}); await p.fill('#f_amt','800000');
+ await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(e=>e.offsetParent&&/^＋?\s*新規(作成|登録)?$/.test(e.textContent.trim())); if(b) b.click(); else openModal(); if(window.nnWz) nnWz.exit();}   /* §1899 スマホは「新規登録」で「1項目ずつ」の画面が先に出る → 一覧式へ */); await p.waitForTimeout(800);
+ /* §1899 スマホの一覧式は3段（§1803）で、見えていない段の欄は fill できない → 値を入れて input/change を送る（画面から入れたのと同じ受け口を通る） */
+ await p.evaluate(()=>{ const set=(id,v)=>{const e=document.getElementById(id); e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}));};
+   set('f_name','検査用 画面から完成済'); const st=document.getElementById('f_st'); const o=[...st.options].find(x=>x.textContent.trim()==='完成済'); set('f_st',o.value); set('f_amt','800000'); });
  await p.evaluate(()=>{ const set=(id,v)=>{const e=document.getElementById(id); e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}));}; set('f_kb','2026-05-10'); set('f_fb','2026-06-20'); });
  await p.evaluate(()=>{const b=[...document.querySelectorAll('.modal-bg.open button')].find(e=>e.textContent.trim()==='保存する'); b.click();}); await p.waitForTimeout(1200);
  await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='あとで'); if(b) b.click();}); await p.waitForTimeout(500);

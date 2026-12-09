@@ -11,7 +11,7 @@ for(const dn of ['iPhone 13','PC1366','PC1920']){
  await p.goto('http://localhost:8899/'+f);await p.waitForFunction(()=>typeof props!=='undefined'&&props.length);await p.waitForTimeout(1500);
  // 見本：1件目に 見積3・写真台帳1・その他12 を保管した状態にする
  await p.evaluate(()=>{const P=props[0];P.files=(P.files||[]).concat([1,2,3].map(()=>({saved:true,docKind:'mitsumori'})),[{saved:true,docKind:'daicho'}],Array.from({length:12},()=>({saved:true,docKind:'other'})));
-  const t=[...document.querySelectorAll('button,.tab,div')].find(x=>x.textContent.trim()==='現場一覧'&&x.offsetParent);if(t)t.click();});
+  const t=[...document.querySelectorAll('button,.tab,div')].find(x=>x.textContent.trim()==='現場一覧'&&x.offsetParent);if(t)t.click(); else showView('list');});   /* §1899 「現場一覧」のボタンはもう無い */
  await p.waitForTimeout(800);await p.evaluate(()=>{try{render()}catch(e){}});await p.waitForTimeout(2000);
  const r=await p.evaluate(()=>{const card=document.querySelector('#list .pcard[data-pid="'+props[0].id+'"]');
   const box=[...card.querySelectorAll('.pdocn,.doc-matrix,.ydc')].find(x=>x.offsetParent&&x.getBoundingClientRect().width>0);if(!box)return null;
