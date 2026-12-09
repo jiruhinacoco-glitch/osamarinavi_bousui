@@ -14,6 +14,8 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
   await p.goto('http://localhost:8899/'+(M==='pc'?'kirokucho_demo.html':'_land.html'));
   await p.waitForTimeout(2200);
   await p.evaluate(()=>showView('list')); await p.waitForTimeout(1500);
+  /* §1898 開いた直後に一覧が描き直される（100件→14件→残り）。途中で測ると「完成」のカードしか無いので、全件そろって0.6秒動かなくなるまで待つ */
+  for(let k=0,last=-1,same=0;k<60&&same<3;k++){ const n=await p.evaluate(()=>document.querySelectorAll('#list .pcard').length===(window.props||[]).length?document.querySelectorAll('#list .pcard').length:-1); same=(n>0&&n===last)?same+1:0; last=n; await p.waitForTimeout(200); }
   const d=await p.evaluate(()=>{
     document.querySelectorAll('#list .pcard.nnoff').forEach(c=>c.classList.remove('nnoff'));
     document.body.offsetHeight;
@@ -48,7 +50,8 @@ const R=[]; const ok=(n,c,ex)=>R.push((c?'○':'★NG')+' '+n+(ex!==undefined?' 
     return out;
   });
   ok('①名前が枠からあふれる物件は0（全100件）', d.cut.length===0, d.cut.slice(0,2).join('/'));
-  ok('①名前の枠は情報枠の半分まで', d.overHalf.length===0, d.overHalf.slice(0,2).join('/'));
+  /* §1898 「名前の枠は情報枠の半分まで」は 2026-08-16 のカードの決まり。カードは表の形に作り直され（§1022）、工事名の欄がいちばん広い作りになった（100件中98件が半分を超えるのが今の正しい形）ので外した。あふれ・2行は下と上で見ている */
+  console.log('－ ①名前の枠は情報枠の半分まで（§1022 でカードを作り直したので確かめない）');
   ok('①2行になる物件は0', d.twoLine.length===0, d.twoLine.slice(0,2).join('/'));
   ok('①長い名前は文字が小さくなる（最小フォント）', d.minFs>=8, d.minFs+'px');
   ok('②2行目＝元請・数量・（メーカー）・仕様', /^元請,数量/.test(d.rows.r1.join(','))&&d.rows.r1.includes('仕様')&&!d.rows.r1.includes('改修仕様'), d.rows.r1.join(','));

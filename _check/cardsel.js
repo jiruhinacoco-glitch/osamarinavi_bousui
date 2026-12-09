@@ -11,8 +11,9 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
  await pg.evaluate(()=>showView('list')); await pg.waitForTimeout(800);
  for(const f of (phone?['status']:['kouhou','status'])){   /* ★2026-11-03 スマホのカード（屋根の並び §1010）には工法の欄が無い */
  await pg.waitForTimeout(1500);   /* ★2026-11-03 開いた直後は一覧が一瞬14pxずれることがあり、測った位置と押す位置が食い違った → 落ち着いてから測る */
- const box=await pg.evaluate(f=>{const e=[...document.querySelectorAll('#list .pcard [data-f="'+f+'"]')].find(x=>x.getClientRects().length&&x.getBoundingClientRect().width>0);if(!e)return null;   /* ★見えている欄だけ（スマホの屋根の並びでは工法の欄が隠れている） */e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,pid:e.closest('.pcard').dataset.pid}},f);
+ const box=await pg.evaluate(f=>{const e=[...document.querySelectorAll('#list .pcard [data-f="'+f+'"]')].find(x=>x.getClientRects().length&&x.getBoundingClientRect().width>0);if(!e)return null;   /* ★見えている欄だけ（スマホの屋根の並びでは工法の欄が隠れている） */e.scrollIntoView({block:'center'});e.setAttribute('data-nnchk','1');const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,pid:e.closest('.pcard').dataset.pid}},f);
  if(!box){ok(false,f+' 欄が見つからない');continue;}
+ await pg.waitForTimeout(400); Object.assign(box,await pg.evaluate(()=>{const e=document.querySelector('[data-nnchk]'); e.removeAttribute('data-nnchk'); const r=e.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2};}));   /* §1898 送った直後は上の帯の下のすき間（14px）が消えて一覧が上がる。送り終わってから測り直して押す（人も、送ってから押す） */
  if(phone) await pg.touchscreen.tap(box.x,box.y); else await pg.mouse.click(box.x,box.y);
  await pg.waitForTimeout(200);
  let st=await pg.evaluate(()=>{const p=document.getElementById('nnSelPop');return {open:!!p&&p.classList.contains('open'),n:p?p.querySelectorAll('.o').length:0,cur:(p&&p.querySelector('.o.on')||{}).textContent}});

@@ -8,7 +8,7 @@ const ctx=await b.newContext({viewport:{width:393,height:852},deviceScaleFactor:
 await ctx.addInitScript(()=>{try{localStorage.setItem('nn_view_mode','mobile')}catch(_){}});
 const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:8899/'+PG); await p.waitForTimeout(1800);
-await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='現場一覧'); b.click();}); await p.waitForTimeout(1000);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='現場一覧'); if(b) b.click(); else showView('list');   /* §1898 スマホのダッシュボードに「現場一覧」のボタンはもう無い */}); await p.waitForTimeout(1000);
 await p.evaluate(()=>document.querySelector('#list .pcard .stsel').scrollIntoView({block:'center'})); await p.waitForTimeout(1200);   /* ★2026-11-03 送った直後はカードの組み立て中＝測ってから押すまでに位置がずれることがある → 落ち着いてから測る */
 const r=await p.evaluate(()=>{const e=document.querySelector('#list .pcard .stsel'); const q=e.getBoundingClientRect(); return {x:q.left+q.width/2,y:q.top+q.height/2};});
 await p.touchscreen.tap(r.x,r.y); await p.waitForTimeout(600);
