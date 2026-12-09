@@ -44,7 +44,7 @@ const same=(a,b)=>a&&b&&Math.abs(a.x-b.x)<0.01&&Math.abs(a.y-b.y)<0.01;
   const scr2=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(); for(let i=0;i<12;i++){ const z=document.getElementById('osZo'); if(!z||z.disabled) break; z.click(); } const F=nnOsFit(); return {x:r.left+F.x+x*F.s, y:r.top+F.y+y*F.s}; },[x,y]);
   const touch=(pts)=>p.evaluate(pts=>{ const cv=document.getElementById('osCv'); const f=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:x,clientY:y,buttons:t==='pointerup'?0:1}));
     f('pointerdown',pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) f('pointermove',pts[i][0],pts[i][1]); const l=pts[pts.length-1]; f('pointerup',l[0],l[1]); },pts);
-  const tapAim=async(T)=>{ const fx=T.x-36, fy=T.y+52; await touch([[fx,fy],[fx+1,fy],[fx,fy]]); await p.waitForTimeout(200); };   /* 照準は指の右へ36px・上へ52px */
+  const tapAim=async(T)=>{ const fx=T.x-24, fy=T.y+36; await touch([[fx,fy],[fx+1,fy],[fx,fy]]); await p.waitForTimeout(200); };   /* 照準は指の右へ24px・上へ36px（§1873 本人の指示。前は36・52） */
   await tapAim(await scr2(300,500)); await tapAim(await scr2(1300,500));
   await p.fill('#osDimV','800'); await p.press('#osDimV','Enter'); await p.waitForTimeout(600);
   const F1=await scr2(1300,500); await tapAim({x:F1.x+4,y:F1.y-3});
