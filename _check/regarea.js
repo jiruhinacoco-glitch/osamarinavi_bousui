@@ -13,7 +13,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
  await pg.evaluate(()=>{ openModal(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の検査なので切り替える */ }); /* §1803 スマホは3段切り替え：屋根の欄は③の段にある */ await pg.evaluate(()=>{ if(window.nnRegStep&&document.documentElement.getAttribute('data-nnphone')==='1') nnRegStep(3); }); await pg.waitForTimeout(300);
  let q=await pg.evaluate(()=>[...document.querySelectorAll('#f_kouji .arr')].map(r=>r.dataset.k+(r.offsetParent?'':'(隠)')));
  ok(q.join()==='平場,立上り,屋根内周','既定は平場・立上り・屋根内周',q);
- await pg.fill('#f_name','テスト部位物件');
+ await pg.evaluate(()=>{ if(window.nnRegStep) nnRegStep(1); }); await pg.fill('#f_name','テスト部位物件'); await pg.evaluate(()=>{ if(window.nnRegStep) nnRegStep(3); });   /* §1896 物件名は①の段・屋根は③の段 */
  const ins=await pg.$$('#f_kouji .arr input'); await ins[0].fill('300'); await ins[1].fill('45.5'); await ins[2].fill('120');
  q=await pg.evaluate(()=>({m:document.getElementById('f_m').value,ro:document.getElementById('f_m').readOnly,sum:document.querySelector('#f_kouji .arsum').textContent}));
  ok(q.m==='345.5'&&q.ro,P+'㎡の合計が数量に入り手入力不可',q);
@@ -34,7 +34,7 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
  q=await pg.evaluate(()=>[...document.querySelectorAll('#f_kouji .arr')].map(r=>r.dataset.k+'='+r.querySelector('input').value));
  ok(q.join()==='平場=300,立上り=45.5,屋根内周=120,天端=20',P+'編集で開くと部位が戻る',q);
  // はみ出し
- q=await pg.evaluate(()=>{const m=document.querySelector('#modalbg .modal').getBoundingClientRect();return [...document.querySelectorAll('#f_kouji *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>m.right-2}).length});
+ q=await pg.evaluate(()=>{const m=document.querySelector('#modalbg .modal').getBoundingClientRect();/* §1896 「…」で切っている説明（親が overflow:hidden）は、見えている右端＝親の右端で測る */ const vr=e=>{ let r=e.getBoundingClientRect().right; for(let a=e.parentElement;a&&a!==document.body;a=a.parentElement){ const cs=getComputedStyle(a); if(cs.overflowX!=='visible') r=Math.min(r,a.getBoundingClientRect().right); } return r; }; return [...document.querySelectorAll('#f_kouji *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&vr(e)>m.right-2}).length});
  ok(q===0,P+'部位の欄が窓からはみ出さない',q);
  await pg.screenshot({path:'area_'+(phone?'p':'pc')+'.png'});
  ok(errs.length===0,P+'JSエラーなし',errs);

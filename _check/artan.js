@@ -11,6 +11,7 @@ await p.goto('http://localhost:8899/'+PG); await p.waitForTimeout(1800);
 await p.evaluate(()=>{ openModal(); if(window.nnWz) nnWz.exit();   /* §1822 スマホの新規は「1項目ずつ」の画面が先に出る。ここは一覧式の検査なので切り替える */ }); await p.waitForTimeout(700);
 await p.fill('#f_name','検査 単価の写し');
 /* 1つ目の屋根の最初の数量欄（平場）に 120 を入れる */
+await p.evaluate(()=>{ if(window.nnRegStep) nnRegStep(3); }); await p.waitForTimeout(300);   /* §1803 スマホの一覧式は ①基本 ②商流 ③屋根 の3段。面積の欄は③にある */
 await p.evaluate(()=>{const e=[...document.querySelectorAll('#modalbg .roofs input')].find(x=>x.offsetParent&&(x.type==='number'||x.inputMode==='decimal')); e.value='120'; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true}));});
 await p.waitForTimeout(500);
 const m=await p.evaluate(()=>+document.getElementById('f_m').value);
