@@ -27795,3 +27795,12 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   `<style id="nn-dname-1903">`（ファイルの末尾）。Segmenter が無い古い端末では今までどおり。
 - 一覧のカードや他の欄は触っていない（今回は詳細の工事名だけ）。
 - 検査 `_check/dname1903.js`：長い名前3つ × SE・iPhone 13 で、各行の先頭の字が単語の切れ目か（Range で字の位置を測り、切れ目は検査の側で Segmenter から別に求める）。直す前の版は2件★NG。
+
+### 1904. ダッシュボード（スマホ）：SE横の「完成工事高」で金額の字が切れていた（2026-12-09k）
+- iPhone SE 横（568×320）だと「完成工事高」は3列で1マス44px。金額を縮める処理（`nn-kgvfit-js`・§2026-09-25b）の下限11pxでも入らず、「1億2,566万」の頭の「1」、「19.5%→18.2%」の右が切れていた。
+  iPhone 13 横の「1億2,566万」も、字の太い縁取りのぶん左が1.4px切れていた。
+- 直し：①入らないときだけ 8.5px まで縮める ②外側の枠（.kcell の中身の幅）に対して3pxの余裕を残す（縁取りが左右に約1.5pxずつ出る）。
+  ★罠：`.kgv` は flex の箱で、画面によっては中身より広い／ぴったり。`scrollWidth` と自分の `clientWidth` を比べると「常に足りない」になり、
+  iPhone縦の16pxの金額が8.5pxまで縮んだ（`dashlook` が★NGで気づいた）。→ 字そのものの幅を Range で測り（倍率は offsetWidth で割り戻す・§61）、外側の枠と比べる。
+- 今まで入っていた金額は変わらない（iPhone縦16px・PC 20.8px のまま、`dashlook`・`ipaddash` ○）。
+- 検査 `_check/kgvcut1904.js`：SE横・SE縦・iPhone 13 横・縦で、金額の字（Range）が枠の中か。直す前の版は3件★NG。
