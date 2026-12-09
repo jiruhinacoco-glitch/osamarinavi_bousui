@@ -17,10 +17,11 @@ let ng=0; const ok=(c,t,x)=>{ if(c) console.log('○',t,x||''); else { ng++; con
       await p.evaluate(nm=>{ const q=props[0]; if(nm) q.name=nm; nnGoDetail(q.id); },nm);
       await p.waitForFunction(()=>{ const l=document.querySelector('#detail .drh > .dhl'); return l&&l.getBoundingClientRect().width>0; });
       const r=await p.evaluate(()=>{ const R=e=>e.getBoundingClientRect(), l=R(document.querySelector('#detail .drh > .dhl')), h=R(document.querySelector('#detail .drh > h2')), s=R(document.querySelector('#detail .drh > .dst')), d=R(document.querySelector('#detail .drh'));
-        return {same:h.top<l.bottom-2&&h.left>=l.right-1, right:h.right<=d.right+1, tagBelow:s.top>=h.bottom-2, hh:Math.round(h.height), lw:Math.round(l.width)}; });
+        const H=document.querySelector('#detail .drh > h2'); return {same:h.top<l.bottom-2&&h.left>=l.right-1, right:h.right<=d.right+1, tagBelow:s.width===0||s.top>=h.bottom-2, cut:H.scrollHeight>H.clientHeight+1, lblSame:Math.abs(l.bottom-h.bottom)<=1.5, hh:Math.round(h.height), lw:Math.round(l.width)}; });   /* §1901 状態の札は下の「ステータス」の行へ移った（見出しでは隠れている）。工事名が上下で切れていないか・左の札の高さがそろうかも見る */
       const t=(mode==='mobile'?'スマホモード':'一覧モード')+'・'+(nm?'長い名前':'短い名前');
       ok(r.same,t+'：工事名がラベルの右に並ぶ',JSON.stringify(r));
       ok(r.right&&r.tagBelow,t+'：はみ出さず、札は工事名の下の行');
+      ok(!r.cut&&r.lblSame,t+'：工事名が上下で切れない（長い名前は2行ぶん伸びる）・左の「工事名」の札も同じ高さ',JSON.stringify(r));
     }
     await c.close();
   }
