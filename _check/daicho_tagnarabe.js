@@ -6,7 +6,7 @@
    ⑤ 長押しで動かすと順番が入れ替わり、読み込み直しても残る（§701 ▲▼はやめた）  ⑤b 並び順（五十音順・作成順）
    ⑥ 検索枠で現場名をしぼれる（件数「1件／全3件」）
    ⑦ 台帳を閉じると後ろのページが一番上に戻る（下へずれたままにならない）
-   ⑧ 「納まり資料作成」を押すと「カメラで撮る／撮影済みの写真から選ぶ」を選べる（それぞれカメラ・写真の選択が開く）
+   ⑧ スマホの「寸法写真作成」を押すと写真の選択がすぐ開く（§1893。前は「納まり資料作成」を押すと「カメラで撮る／撮影済みの写真から選ぶ」を選べる（それぞれカメラ・写真の選択が開く）
    ⑨ pageerror 0
    直す前の版では ①②④⑤⑥⑧ が★NG。  使い方: node _check/daicho_tagnarabe.js [camera.html の代わり] */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
@@ -59,15 +59,11 @@ const SITES=['〇〇マンション','△△ビル','□□工場'];
   const sy=await p.evaluate(()=>({y:Math.round(window.scrollY), on:document.getElementById('dbv').classList.contains('on')}));
   await p.evaluate(()=>{ document.documentElement.style.minHeight=''; });
   ok('⑦ 台帳を閉じると後ろのページが一番上に戻る', !sy.on&&sy.y===0, sy);
-  // ⑧ 納まり資料作成
+  // ⑧ §1893 「納まり資料作成」は §1861 から別の画面（shisaku_sekou.html）を開くので、同じ「撮る／選ぶ」の窓が出る「寸法写真作成」で確かめる
   await p.evaluate(()=>{ window.__in=[]; const o=HTMLInputElement.prototype.click; HTMLInputElement.prototype.click=function(){ if(this.type==='file'){ window.__in.push(this.id+(this.hasAttribute('capture')?':cam':':pick')); return; } return o.call(this); }; });
-  await p.locator('.nnEnCard',{hasText:'納まり'}).click(); await p.waitForTimeout(300);
+  await p.locator('.nnEnCard',{hasText:'寸法写真'}).click(); await p.waitForTimeout(300);
   const c1=await p.evaluate(()=>{ const w=document.getElementById('osChoose'); return {vis:!!w&&getComputedStyle(w).display!=='none', b:w?[...w.querySelectorAll('button')].map(x=>x.textContent):[], ic:w?[...w.querySelectorAll('button img')].filter(i=>/btn_satsuei|btn_sentaku/.test(i.src)).length:0, inp:window.__in.slice()}; });
-  if(c1.vis) await p.evaluate(()=>[...document.querySelectorAll('#osChoose button')].find(x=>/選/.test(x.textContent)).click()); await p.waitForTimeout(200);
-  await p.locator('.nnEnCard',{hasText:'納まり'}).click(); await p.waitForTimeout(300);
-  if(c1.vis) await p.evaluate(()=>[...document.querySelectorAll('#osChoose button')].find(x=>/カメラ/.test(x.textContent)).click()); await p.waitForTimeout(200);
-  const ins=await p.evaluate(()=>window.__in);
-  ok('⑧ 納まり資料作成 → 「カメラで撮る／写真から選択」（★§736 絵つき）（押す前にカメラは開かない・選ぶと写真の選択／カメラ）', c1.vis&&c1.inp.length===0&&c1.b.some(t=>/カメラで撮る/.test(t))&&c1.b.some(t=>/写真から選択/.test(t))&&c1.ic===2&&ins.join()==='osPick:pick,osCam:cam', {c1,ins});
+  ok('⑧ スマホの寸法写真作成 → 窓を出さず、写真の選択がすぐ開く（§1864。前の「納まり資料作成→カメラで撮る／写真から選択」は §1861 で無くなった）', !c1.vis&&c1.inp.join()==='osPick:pick', c1);
   ok('⑨ pageerror 0', errs.length===0, errs);
   await ctx.close();
  }catch(e){ ok('検査が途中で止まった', false, String(e).slice(0,300)); }

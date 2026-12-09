@@ -27,8 +27,13 @@ for(const vp of [{n:'スマホ縦',w:390,h:844},{n:'スマホ横',w:844,h:390}])
   ok(!s2.on&&s2.vhid&&s2.cvVis==='visible'&&s2.tabs==='flex'&&s2.p1&&s2.pts===0&&(s2.px[0]+s2.px[1]+s2.px[2])>60,vp.n+'④撮ると写真が入り、カメラは止まり、「角を押す」（角はまだ0・自分で4つ押す）になる',s2);
   await p.click('#bCam'); await p.waitForFunction(()=>nnGiji.camOn()&&!document.getElementById('bShot').disabled,null,{timeout:15000});
   ok(true,vp.n+'⑤「カメラ」で撮り直しに戻れる');
-  await p.click('#bSample'); await p.waitForFunction(()=>!nnGiji.camUI()&&nnGiji.boards.length===2,null,{timeout:15000});
-  ok(await p.evaluate(()=>!nnGiji.camOn()&&document.getElementById('vd').hidden),vp.n+'⑥「見本で試す」で見本が入り、カメラは止まる');
+  /* §1893 見本の写真（shisaku_kaidan.jpg）はまだリポジトリに無い。無いときは「準備中」と出ること、あるときは見本が入ること */
+  const hasS=await p.evaluate(()=>fetch('./shisaku_kaidan.jpg?v=1').then(r=>r.ok).catch(()=>false));
+  await p.click('#bSample');
+  if(hasS){ await p.waitForFunction(()=>!nnGiji.camUI()&&nnGiji.boards.length===2,null,{timeout:15000});
+    ok(await p.evaluate(()=>!nnGiji.camOn()&&document.getElementById('vd').hidden),vp.n+'⑥「見本で試す」で見本が入り、カメラは止まる'); }
+  else { const m=await p.waitForFunction(()=>/準備中/.test(document.getElementById('camMsg').textContent),null,{timeout:8000}).then(()=>true).catch(()=>false);
+    ok(m,vp.n+'⑥見本の写真がまだ無いので「見本で試す」は「準備中」と知らせる（だまって何も起きない、にしない）'); }
   ok(errs.length===0,vp.n+'⑦ページのエラーなし',errs.slice(0,2)); await c.close(); }
 await b.close();
 /* カメラを使えないとき（許可の窓に答えない設定＝断られる） */
@@ -37,8 +42,11 @@ const b2=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
   await p.goto(B+'shisaku_sekou.html?cam=1'); let rd=true; try{ await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); }catch(_){ rd=false; }
   const s=rd?await p.evaluate(()=>({has:!!document.getElementById('bShot'),dis:(document.getElementById('bShot')||{}).disabled,msg:(document.getElementById('camMsg')||{}).textContent||'',ui:window.nnGiji&&nnGiji.camUI&&nnGiji.camUI()})):{};
   ok(rd&&s.has&&s.dis===true&&/写真を選ぶ/.test(s.msg)&&s.ui===true,'断⑧カメラを使えないときは理由と案内が出る（撮るは押せない）',s);
-  if(s.has){ await p.click('#bSample'); await p.waitForFunction(()=>nnGiji.boards.length===2&&!nnGiji.camUI(),null,{timeout:15000}); ok(true,'断⑨そこから「見本で試す」で進める'); }
-  await p.goto(B+'shisaku_sekou.html'); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000});
-  ok(await p.evaluate(()=>nnGiji.boards.length===2&&document.getElementById('p0').hidden&&!!nnGiji.cam),'⑩ ?cam=1 が無ければ今までどおり見本から始まる');
+  const hasS=await p.evaluate(()=>fetch('./shisaku_kaidan.jpg?v=1').then(r=>r.ok).catch(()=>false));   /* §1893 見本の写真はまだリポジトリに無い */
+  if(s.has&&hasS){ await p.click('#bSample'); await p.waitForFunction(()=>nnGiji.boards.length===2&&!nnGiji.camUI(),null,{timeout:15000}); ok(true,'断⑨そこから「見本で試す」で進める'); }
+  else if(s.has){ await p.click('#bSample'); ok(await p.waitForFunction(()=>/準備中/.test(document.getElementById('camMsg').textContent),null,{timeout:8000}).then(()=>true).catch(()=>false),'断⑨見本の写真がまだ無いので「見本で試す」は「準備中」と知らせる'); }
+  if(hasS){ await p.goto(B+'shisaku_sekou.html'); await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000});
+    ok(await p.evaluate(()=>nnGiji.boards.length===2&&document.getElementById('p0').hidden&&!!nnGiji.cam),'⑩ ?cam=1 が無ければ今までどおり見本から始まる'); }
+  else console.log('－ ⑩ 見本の写真（shisaku_kaidan.jpg）がまだ無いので確かめない（本人から写真が届いたら .gitignore に !/shisaku_kaidan.jpg を足して載せる）');
   ok(errs.length===0,'⑪ページのエラーなし',errs.slice(0,2)); await c.close(); }
 await b2.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();

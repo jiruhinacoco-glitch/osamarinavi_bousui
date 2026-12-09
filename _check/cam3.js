@@ -1,4 +1,4 @@
-/* ④カメラの3入口（2026-08-18a）：3カードが画面内・納まりで従来フロー・2リンク先の起動 */
+/* ④カメラの入口（2026-08-18a・§1893 で4枚に合わせた）：4カードが画面内・納まりで新しい画面・2リンク先の起動 */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 (async()=>{
   const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
@@ -12,9 +12,10 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
     const nav=document.querySelector('nav').getBoundingClientRect();
     return {n:cards.length, allIn:cards.every(c=>c.getBoundingClientRect().bottom<=nav.top+1)};
   });
-  console.log((r.n===3&&r.allIn?'○':'★NG'),'入口3枚が画面内', JSON.stringify(r));
-  await p.tap('.nnEnCard'); await p.waitForTimeout(300);
-  console.log((await p.evaluate(()=>!!document.querySelector('.shoot .big'))?'○':'★NG'),'納まり→従来フロー');
+  console.log((r.n===4&&r.allIn?'○':'★NG'),'入口4枚が画面内', JSON.stringify(r));   /* §1893 入口は4枚になった（写真台帳・図面が増えた） */
+  /* §1893 §1861 から「納まり資料作成」は写真の中で貼る新しい画面（shisaku_sekou.html?cam=1）を開く。前の流れ（.shoot .big）にはもう入らない */
+  await p.tap('.nnEnCard.c-red .nnEnT'); const went=await p.waitForURL(/shisaku_sekou\.html\?cam=1/,{timeout:10000}).then(()=>true).catch(()=>false);
+  console.log((went?'○':'★NG'),'納まり資料作成→写真の中で貼る画面（shisaku_sekou.html?cam=1）', p.url().replace(/^.*\//,''));
   await p.goto('http://localhost:8899/zumen_sekisan.html?photo=1',{waitUntil:'load'}); await p.waitForTimeout(2800); await p.evaluate(()=>{try{nnZMenuClose();}catch(_){}});
   const z=await p.evaluate(()=>[...document.querySelectorAll('div')].some(d=>/航空写真からなぞる/.test(d.textContent||'')&&d.getBoundingClientRect().height>5));
   console.log((z?'○':'★NG'),'zumen?photo=1で写真モード');
