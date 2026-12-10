@@ -5,6 +5,7 @@
    ⑤3本（1640・500・110）＝立上りだけ（平場は出ない）・(1640＋500)×110＝0.24㎡
    ⑥スマホ（指）：線をタップして選べる・帯とボタンが写真の枠からはみ出さない・道具の列が重ならない
    ⑦（§1910）名札の帯が開いている間、塗りの四すみの丸をつまんで形を変えられる（面積の数字は変わらない・戻るで戻る）
+   ⑧（§1913）単位：m・cm・mm・単位なしが混ざっても同じ面積／単位なしの読み方を帯で選べる／式は打ったとおりに出る
    検算はこの検査の中で自分で掛け算した値と突き合わせる。使い方: node _check/menseki1909.js [camera.html の代わり] */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const FILE=process.argv[2]||'camera.html';
@@ -64,6 +65,31 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.click('#osUndo'); await p.waitForTimeout(150); d=await D();
   ok('⑦「戻る」1回で形が元に戻る', !d[t7].q, d[t7].q);
   await p.close();
+  // §1913 単位（mm・cm・m）の整合
+  { p=await setup({viewport:{width:1440,height:830}});
+    const scrU=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(); const F=nnOsFit(); return {x:r.left+F.x+x*F.s, y:r.top+F.y+y*F.s}; },[x,y]);
+    const tapU=async(x,y)=>{ const q=await scrU(x,y); await p.mouse.click(q.x,q.y); await p.waitForTimeout(180); };
+    const barU=()=>p.evaluate(()=>({t:document.getElementById('osMenF').textContent, un:!!document.getElementById('osMenU')&&!!document.getElementById('osMenU').offsetParent, on:[].filter.call(document.querySelectorAll('#osMenU .on'),x=>x.offsetParent).map(x=>x.textContent)}));
+    // 縦の線（x=200,500,800,1100,1400）と横の線（y=1000 の5本）。組ごとに単位を変える
+    await p.evaluate(()=>{ const S=nnOsState(), V=(x,v,u)=>S.dims.push({a:{x:x,y:150},b:{x:x,y:800},v:v,u:u,c:'#1a4fd0'}), H=(x,v,u)=>S.dims.push({a:{x:x-100,y:1000},b:{x:x+100,y:1000},v:v,u:u,c:'#ff2d2d'});
+      V(200,'7.2','m'); H(200,'0.7','m'); V(500,'7.2','m'); H(500,'700',''); V(800,'7.2',''); H(800,'0.7',''); V(1100,'720','cm'); H(1100,'70','cm'); V(1400,'7200','mm'); H(1400,'0.7','m'); document.getElementById('osMen').click(); });
+    const W='5.04', pair=async x=>{ await tapU(x,450); await tapU(x,1000); const B=await barU(); await tapU(x,450); await tapU(x,1000); return B; };
+    let B1=await pair(200); ok('⑧m と m（7.2m × 0.7m）＝'+W+'㎡・式は打ったとおり・単位の選択は出ない', B1.t.includes('7.2m × 0.7m')&&B1.t.includes(W)&&!B1.un, B1);
+    let B2=await pair(500); ok('⑧m と 単位なし（7.2m × 700）＝'+W+'㎡・単位なしは mm として読む（mm が選ばれている）', B2.t.includes('7.2m × 700 ')&&B2.t.includes(W)&&B2.un&&B2.on.join()==='mm', B2);
+    let B4=await pair(1100); ok('⑧cm と cm（720cm × 70cm）＝'+W+'㎡', B4.t.includes('720cm × 70cm')&&B4.t.includes(W), B4);
+    let B5=await pair(1400); ok('⑧mm と m（7200mm × 0.7m）＝'+W+'㎡', B5.t.includes('7200mm × 0.7m')&&B5.t.includes(W), B5);
+    await tapU(800,450); await tapU(800,1000); let B3=await barU();
+    const mmA=(7.2*0.7/1e6).toFixed(2);
+    ok('⑧単位なしどうし（7.2 × 0.7）は、はじめ mm（'+mmA+'㎡）', B3.t.includes('7.2 × 0.7')&&B3.t.includes(mmA+'㎡')&&B3.un, B3);
+    await p.click('#osMenU [data-mu="m"]'); await p.waitForTimeout(150); B3=await barU();
+    ok('⑧「m」を押す＝7.2m × 0.7m ＝'+W+'㎡', B3.t.includes('7.2m × 0.7m')&&B3.t.includes(W)&&B3.on.join()==='m', B3);
+    await p.click('#osMenSh [data-mk="平場"]'); await p.waitForTimeout(200);
+    const T8=await p.evaluate(()=>({du:nnOsState().dims.find(x=>x.k==='m').du, tot:(document.getElementById('osYkT')||{}).textContent||''}));
+    ok('⑧名札と合計も同じ（平場'+W+'）・名札が単位 m を覚えている', T8.du==='m'&&T8.tot.includes('平場'+W), T8);
+    await p.click('#osMenU [data-mu="mm"]'); await p.waitForTimeout(150); const T9=await p.evaluate(()=>(document.getElementById('osYkT')||{}).textContent||'');
+    await p.click('#osUndo'); await p.waitForTimeout(150); const T10=await p.evaluate(()=>(document.getElementById('osYkT')||{}).textContent||'');
+    ok('⑧名札の単位をあとから mm に変える＝'+mmA+'・「戻る」で '+W+' に戻る', T9.includes('平場'+mmA)&&T10.includes('平場'+W), [T9,T10]);
+    await p.close(); }
   // スマホ（指）
   for(const vp of [{width:393,height:852},{width:852,height:393}]){
    p=await setup({viewport:vp,deviceScaleFactor:2,isMobile:true,hasTouch:true});
