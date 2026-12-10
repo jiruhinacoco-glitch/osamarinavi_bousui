@@ -1,0 +1,79 @@
+/* ★§1909 寸法写真作成：面積（引いた線を選んで 平場／立上り の面積を出す）
+   ①「面積」→線を2本タップ→帯に式と面積（7200×700＝5.04㎡）→「平場」→名札ができる
+   ②合計の欄に 平場 5.04 が出る ③線の数字を直すと面積も変わる（800→5.76）
+   ④名札をタップ→帯が開く→「立上り」に変えられる→「消す」で消える→「戻る」で戻る
+   ⑤3本（1640・500・110）＝立上りだけ（平場は出ない）・(1640＋500)×110＝0.24㎡
+   ⑥スマホ（指）：線をタップして選べる・帯とボタンが写真の枠からはみ出さない・道具の列が重ならない
+   検算はこの検査の中で自分で掛け算した値と突き合わせる。使い方: node _check/menseki1909.js [camera.html の代わり] */
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+const FILE=process.argv[2]||'camera.html';
+let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?'  '+JSON.stringify(x).slice(0,300):'')); if(!c)NG++;};
+(async()=>{
+ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+ const setup=async(o)=>{ const p=await b.newPage(o); await p.goto('http://localhost:8899/'+FILE); await p.waitForTimeout(1500);
+   await p.evaluate(()=>{ nnEntryPick('dim'); const w0=document.getElementById('osChoose'); if(w0) w0.style.display='none'; });
+   const src=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=1600; c.height=1200; const g=c.getContext('2d'); g.fillStyle='#7d8a96'; g.fillRect(0,0,1600,1200); return c.toDataURL('image/jpeg',0.9); });
+   await p.evaluate(s=>nnOsOpen(s),src); await p.waitForFunction(()=>nnOsState().img,null,{timeout:8000}).catch(()=>{}); await p.waitForTimeout(400); return p; };
+ try{
+  let p=await setup({viewport:{width:1440,height:830}});
+  if(!(await p.$('#osMen'))){ ok('「面積」のボタンがある',false); throw new Error('no button'); }
+  const scr=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(); const F=nnOsFit(); return {x:r.left+F.x+x*F.s, y:r.top+F.y+y*F.s}; },[x,y]);
+  const drag=async(A,B)=>{ await p.mouse.move(A.x,A.y); await p.mouse.down(); await p.mouse.move(B.x,B.y,{steps:8}); await p.mouse.up(); await p.waitForTimeout(250); };
+  const enter=async(v)=>{ await p.fill('#osDimV',String(v)); await p.press('#osDimV','Enter'); await p.waitForTimeout(500); };
+  const line=async(a,bb,v)=>{ await drag(await scr(a[0],a[1]),await scr(bb[0],bb[1])); await enter(v); };
+  const tap=async(x,y)=>{ const q=await scr(x,y); await p.mouse.click(q.x,q.y); await p.waitForTimeout(200); };
+  const D=()=>p.evaluate(()=>JSON.parse(JSON.stringify(nnOsState().dims)));
+  const bar=()=>p.evaluate(()=>({on:document.getElementById('osMenSh').classList.contains('on'), t:document.getElementById('osMenF').textContent, vis:[].filter.call(document.querySelectorAll('#osMenSh button'),x=>x.offsetParent).map(x=>x.textContent)}));
+  const tot=()=>p.evaluate(()=>(document.getElementById('osYkT')||{}).textContent||'');
+  await line([300,150],[300,1050],7200); await line([300,700],[1000,700],700);
+  await p.click('#osMen'); await tap(300,400); await tap(650,700);
+  let B=await bar(); const want=(7200*700/1e6).toFixed(2);
+  ok('①線を2本タップ＝帯に式と面積（'+want+'㎡）・「平場」「立上り」が出る', B.on&&B.t.includes(want)&&B.vis.includes('平場')&&B.vis.includes('立上り'), B);
+  let n0=(await D()).length; await p.click('#osMenSh [data-mk="平場"]'); await p.waitForTimeout(200);
+  let d=await D(), tg=d.find(x=>x.k==='m');
+  ok('①「平場」を押す＝名札が1つできる（線は増えない）', d.length===n0+1&&tg&&tg.s==='平場'&&tg.ln.length===2&&d.filter(x=>!x.t).length===2, tg);
+  ok('②合計の欄に 平場 '+want+' が出る', (await tot()).includes('平場'+want), await tot());
+  await p.click('#osMen');   // 面積をやめる → 数字を直す
+  await tap(650,700); await p.waitForTimeout(300); const op=await p.evaluate(()=>document.getElementById('osDimSh').classList.contains('on'));
+  let T3=''; if(op){ await enter(800); T3=await tot(); }
+  ok('③線の数字を 700→800 に直す＝面積も '+(7200*800/1e6).toFixed(2)+' に変わる', T3.includes('平場'+(7200*800/1e6).toFixed(2)), {op,T3});
+  d=await D(); const ti=d.findIndex(x=>x.k==='m'); await tap(d[ti].a.x,d[ti].a.y);
+  B=await bar(); ok('④名札をタップ＝帯が開く（消す が出る）', B.on&&B.vis.includes('消す'), B);
+  await p.click('#osMenSh [data-mk="立上り"]'); await p.waitForTimeout(150); d=await D();
+  ok('④「立上り」に変えられる', d.find(x=>x.k==='m').s==='立上り'&&(await tot()).includes('立上り'+(7200*800/1e6).toFixed(2)), await tot());
+  await p.click('#osMenDel'); await p.waitForTimeout(150); d=await D(); const gone=!d.some(x=>x.k==='m');
+  await p.click('#osUndo'); await p.waitForTimeout(150); d=await D();
+  ok('④「消す」で消える・「戻る」で戻る', gone&&d.some(x=>x.k==='m'), {gone});
+  await line([500,250],[1300,250],1640); await line([1300,250],[1500,400],500); await line([1400,500],[1400,600],110);
+  await p.click('#osMen'); await tap(900,250); await tap(1400,325); await tap(1400,550);
+  B=await bar(); const w5=((1640+500)*110/1e6).toFixed(2);
+  ok('⑤3本＝立上りだけ（平場は出ない）・(1640＋500)×110＝'+w5+'㎡', B.t.includes(w5)&&B.vis.includes('立上り')&&!B.vis.includes('平場'), B);
+  await p.click('#osMenSh [data-mk="立上り"]'); await p.waitForTimeout(150); d=await D();
+  ok('⑤名札が2つになる', d.filter(x=>x.k==='m').length===2, d.filter(x=>x.k==='m').map(x=>x.s));
+  const png=await p.evaluate(()=>{ try{ return typeof exportCanvas==='function'?exportCanvas().width:-1; }catch(e){ return String(e); } });
+  ok('⑤送る画像が作れる（落ちない）', png===-1||png>0, png);
+  await p.close();
+  // スマホ（指）
+  for(const vp of [{width:393,height:852},{width:852,height:393}]){
+   p=await setup({viewport:vp,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+   const scr2=(x,y)=>p.evaluate(([x,y])=>{ const r=document.getElementById('osCv').getBoundingClientRect(); const F=nnOsFit(); return {x:r.left+F.x+x*F.s, y:r.top+F.y+y*F.s}; },[x,y]);
+   const touch=(x,y)=>p.evaluate(([x,y])=>{ const cv=document.getElementById('osCv'); const f=t=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:x,clientY:y,buttons:t==='pointerup'?0:1})); f('pointerdown'); f('pointerup'); },[x,y]);
+   await p.evaluate(()=>{ const S=nnOsState(); S.dims.push({a:{x:300,y:150},b:{x:300,y:1050},v:'7200',c:'#1a4fd0'},{a:{x:300,y:700},b:{x:1000,y:700},v:'700',c:'#ff2d2d'}); document.getElementById('osMen').click(); });
+   await p.waitForTimeout(300);
+   let q=await scr2(300,400); await touch(q.x,q.y); q=await scr2(650,700); await touch(q.x,q.y); await p.waitForTimeout(250);
+   const M=await p.evaluate(()=>{ const R=e=>{ const r=e.getBoundingClientRect(); return {l:r.left,t:r.top,r:r.right,b:r.bottom}; }; const ph=R(document.getElementById('osPh')), sh=R(document.getElementById('osMenSh'));
+     const bs=[].filter.call(document.querySelectorAll('#osMenSh button'),x=>x.offsetParent).map(R), tl=[].filter.call(document.querySelectorAll('#osTl button'),x=>x.offsetParent).map(R);
+     return {t:document.getElementById('osMenF').textContent, ph, sh, bs, tl, vw:document.documentElement.clientWidth, vh:document.documentElement.clientHeight}; });
+   const tag=vp.width<vp.height?'縦':'横';
+   ok('⑥スマホ'+tag+'：指で線を2本選べる（5.04㎡）', M.t.includes('5.04'), M.t);
+   ok('⑥スマホ'+tag+'：帯が写真の枠・画面からはみ出さない', M.sh.l>=M.ph.l-0.5&&M.sh.r<=M.ph.r+0.5&&M.sh.b<=Math.min(M.ph.b,M.vh)+0.5&&M.sh.t>=M.ph.t-0.5&&M.bs.every(x=>x.l>=M.sh.l&&x.r<=M.sh.r+0.5), {sh:M.sh,ph:M.ph});
+   const tlOk=M.tl.every((x,i)=>x.t>=M.ph.t-0.5&&x.b<=Math.min(M.ph.b,M.vh)+0.5&&(i===0||x.t>=M.tl[i-1].b-0.5));
+   ok('⑥スマホ'+tag+'：道具の列（'+M.tl.length+'個）が写真の枠に収まり重ならない', tlOk, M.tl.map(x=>[Math.round(x.t),Math.round(x.b)]).concat([[Math.round(M.ph.t),Math.round(M.ph.b)]]));
+   const hitTl=M.tl.some(x=>!(x.r<M.sh.l||x.l>M.sh.r||x.b<M.sh.t||x.t>M.sh.b));
+   ok('⑥スマホ'+tag+'：帯が道具の列に重ならない', !hitTl, {sh:M.sh});
+   await p.screenshot({path:'/tmp/claude-0/s/589050915223/scratchpad/men_'+tag+'.png'}).catch(()=>{});
+   await p.close();
+  }
+ }catch(e){ console.log('★NG 途中で止まった '+e.message.slice(0,200)); NG++; }
+ await b.close(); console.log(NG?('★NG '+NG+'件'):'全部○'); process.exit(NG?1:0);
+})();
