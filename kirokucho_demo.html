@@ -1970,6 +1970,11 @@ window.nnRoofsOf=function(p,raw){   /* ★11-12t raw＝7つ以上でもまとめ
          ㎡はすでに工法ごとの数量に入っているので inc:true（総数量に二重に足さない） */
       RF0.forEach(function(r0){ if(!r0.yk||!RF.length) return; var t=RF.filter(function(q){ return q.hCode&&q.hCode===r0.yk.code; })[0]||RF.filter(function(q){ return q.hCode&&q.hCode===r0.hCode; })[0]||RF[0];
         if(!t.yk) t.yk={n:0,a:0,code:r0.yk.code,mk:r0.yk.mk,more:0,rows:0,exs:[],inc:true}; t.yk.n+=r0.yk.n; t.yk.a+=r0.yk.a; t.yk.rows+=(r0.yk.rows||0); [].push.apply(t.yk.exs,r0.yk.exs||[]); }); } }catch(e){} }
+  /* ★§1912 本人「見積は不要。その代わり現場記録帳に追加できるように」→ 寸法写真（カメラ）で出した面積を、その物件の屋根の一覧に1行ずつ足す。
+     出どころは、物件に登録した寸法写真そのもの（nn_zumen_photos_v1 の men:{f:平場㎡,u:立上り㎡}）。物件のデータは書き換えない＝写真を消す・物件を変えると行も一緒に動く。
+     仕様は無し（hCode ''）。総数量には入る。 */
+  try{ (window.nnMenRows?nnMenRows(p.code):[]).forEach(function(m){ var pr=[]; if(m.f>0) pr.push({k:'平場',q:m.f}); if(m.u>0) pr.push({k:'立上り',q:m.u});
+      RF.push({hCode:'', area:Math.round((m.f+m.u)*100)/100, parts:pr, cnts:[], mk:'', zm:'', yk:null, cnt:1, ex:'', nm:m.nm, men:m.id}); }); }catch(e){}
   var n=RF.length, grp=false;
   if(RF.length>6&&!raw){ var G={}, GO=[]; RF.forEach(function(r){ var key=r.hCode+'|'+r.mk, g=G[key]; if(!g){ g=G[key]={hCode:r.hCode, mk:r.mk, area:0, cnt:0, yk:null}; GO.push(g); }
       if(g.ex===undefined) g.ex=r.ex||''; else if(g.ex!==(r.ex||'')) g.ex='複数';
@@ -2408,7 +2413,7 @@ window.nnYoNew=function(p){
   var seen={}, L0=(R.list||[]).filter(function(r){ return r&&r.hCode&&r.hCode!=='他'&&!seen[r.hCode]&&(seen[r.hCode]=1); });
   var g=Math.max(0,Math.min(100,p.prog||0)), isNew=(p.kind||'')==='新築';
   var exOf=function(r){ return window.nnKizonTag?nnKizonTag(r.ex||p.kizon||'',isNew):'<span class="kztag kz-none">'+(E(r.ex||p.kizon)||'—')+'</span>'; };
-  var cell=function(r,i){ r=r||{}; var lb=r.nm?E(r.nm):('屋根'+(i+1));
+  var cell=function(r,i){ r=r||{}; var lb=r.men?'寸法写真':r.nm?E(r.nm):('屋根'+(i+1));   /* ★§1912 寸法写真の行：見出しの欄（76px）に日付まで入れるとはみ出す→ここは「寸法写真」だけ（下の屋根の一覧には日付も出る） */
     var ykT=(r.yk&&(r.yk.n||r.yk.a))?(r.yk.n?r.yk.n+'か所':(Math.round(r.yk.a*10)/10).toLocaleString()+'㎡'):'';
     /* 役物の札：1〜3つ＝「＋役物 4か所」／4つ＝既存の段に「＋役物」／5〜6つ＝上の帯の右に「＋役物」（数は札にさわると出る・詳細にもある） */
     /* ★2026-11-22u 本人「＋役が屋根名の帯に入っている」「平560・立40が既存防水の段にある」→ 役物・部位（平場・立上り・天端…）は、どの数でも面積の欄に入れる。
@@ -3205,7 +3210,7 @@ window.nnDetailRoofs=function(p){
   /* ★11-11za 本人「既存の枠だけ独立している。ちゃんと表の1つに」→ 役物・既存は、屋根と同じ見出しの欄（i）＋中身の欄（b）として同じ箱の中に並べる */
   var roofs=R.list.map(function(r,i){
     var ex=r.ex||p.kizon||''; if((p.kind||'')==='新築'&&!r.ex) ex='新設';
-    return '<span class="dib drr"><i>'+(R.grp?(r.hCode==='他'?'その他':'屋根')+'（'+r.cnt+'面）':(r.nm?E(r.nm):'屋根'+(i+1)))+'</i><b>'
+    return '<span class="dib drr"><i>'+(R.grp?(r.hCode==='他'?'その他':'屋根')+'（'+r.cnt+'面）':(r.men?'寸法写真':r.nm?E(r.nm):'屋根'+(i+1)))+'</i><b>'
       +'<span class="dra">'+(r.area?Number(r.area).toLocaleString()+'㎡':'—')+'</span>'
       +(r.hCode&&r.hCode!=='他'?'<span class="dsp '+bc(r.hCode)+'">'+E(r.hCode)+'</span>':'')
       +(r.mk?'<span>'+E(r.mk)+'</span>':'')+'</b>'
@@ -11803,10 +11808,17 @@ html[data-nnphone="1"] .httl > img.hpic{ left:5px !important; }
 /* ★2026-09-29h 図面の写真は IndexedDB（nn_photos.js）。読めたら nnZuPhMap に入れて写真タブを描き直す */
 window.nnZuPhMap=null;
 if(window.nnPhotos) nnPhotos.load('nn_zumen_photos_v1').then(m=>{ if(!m) return; window.nnZuPhMap=m;
-  try{ if(typeof curTab!=='undefined'&&curTab==='写真'&&typeof renderDetail==='function') renderDetail(); }catch(_){} });
+  try{ if(typeof curTab!=='undefined'&&curTab==='写真'&&typeof renderDetail==='function') renderDetail(); }catch(_){}
+  /* ★§1912 写真はあとから読み終わる。面積つきの寸法写真があれば、屋根の一覧・総数量を出し直す */
+  try{ if(Object.keys(m).some(k=>m[k]&&m[k].men&&m[k].code)){ if(typeof render==='function') render(); if(typeof curTab!=='undefined'&&curTab!=='写真'&&typeof renderDetail==='function'&&document.getElementById('detail')&&document.getElementById('detail').offsetParent) renderDetail(); } }catch(_){} });
 function nnZuPhRaw(){ if(window.nnZuPhMap) return window.nnZuPhMap; return JSON.parse(localStorage.getItem('nn_zumen_photos_v1')||'null'); }
 /* ★§1911 寸法写真の面積（カメラ→保管・登録で一緒に残した men:{f:平場㎡,u:立上り㎡,n:面の数}）を、写真の名前のうしろに出す。形がこわれていたら出さない */
 function nnZuMenTxt(m){ if(!m||typeof m!=='object') return ''; const f=+m.f, u=+m.u; if(!isFinite(f)||!isFinite(u)||f<0||u<0||!(f+u>0)) return ''; const a=[]; if(f>0) a.push('平場'+f.toFixed(2)+'㎡'); if(u>0) a.push('立上り'+u.toFixed(2)+'㎡'); return '　'+a.join('・'); }
+/* ★§1912 その物件に登録した寸法写真のうち、面積を持っているもの（古い順）。屋根の一覧の行（nnRoofsOf）が使う。面積は小数2位 */
+window.nnMenRows=function(code){ if(!code) return []; try{ const o=nnZuPhRaw(); if(!o||typeof o!=='object'||Array.isArray(o)) return [];
+    return Object.keys(o).map(k=>{ const v=o[k]; if(!v||typeof v!=='object'||v.code!==code||!/^[A-Za-z0-9]+$/.test(k)||!nnZuMenTxt(v.men)) return null;
+      const d=new Date(+v.t||0), r2=x=>Math.round(x*100)/100; return {id:k, t:+v.t||0, f:r2(+v.men.f), u:r2(+v.men.u), nm:'寸法写真 '+(d.getMonth()+1)+'/'+d.getDate()}; }).filter(Boolean).sort((a,b)=>a.t-b.t||(a.id<b.id?-1:1));
+  }catch(_){ return []; } };
 function nnZuPhotoList(code){
   try{ const o=nnZuPhRaw();
     if(!o||typeof o!=='object'||Array.isArray(o)) return [];
