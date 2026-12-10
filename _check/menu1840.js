@@ -21,7 +21,7 @@ let ng=0; const ok=(c,t,x)=>{ if(c) console.log('○ '+t); else { ng++; console.
   ok(/repeating-linear-gradient\(-45deg, rgba\(46, 158, 88/.test(r.bg||''), nm+'：背景が仕様・材料と同じ斜めじま', (r.bg||'').slice(0,60));
   if(/kirokucho/.test(pg)){
     const st=()=>p.evaluate(()=>({m:document.body.classList.contains('nn-kmenu'), v:typeof view!=='undefined'?view:'', dash:getComputedStyle(document.getElementById('dashboard')).display, mv:getComputedStyle(document.getElementById('mainview')).display, ttl:(document.querySelector('#nnHdr h1 .nnTtl')||{}).textContent, t:[...document.querySelectorAll('#nnKMenu .kmT')].map(e=>e.textContent).join('|')}));
-    let s=await st(); ok(s.m&&s.dash==='none'&&s.mv==='none'&&s.t==='現場ダッシュボード|現場記録一覧'&&s.ttl==='現場記録帳','記録帳：メニューだけが出ている（2つの入口）',s);
+    let s=await st(); ok(s.m&&s.dash==='none'&&s.mv==='none'&&s.t==='現場ダッシュボード|現場記録帳'/* §1927 2枚目の題名を変えた */&&s.ttl==='現場記録帳','記録帳：メニューだけが出ている（2つの入口）',s);
     await p.locator('#nnKMenu .nnKm').nth(1).tap().catch(()=>{}); await p.waitForTimeout(400); /* §1926 スマホは1回目＝選ぶ・2回目＝進む */ await p.locator('#nnKMenu .nnKm').nth(1).tap().catch(()=>{}); await p.waitForTimeout(500); s=await st(); ok(!s.m&&s.v==='list'&&s.mv!=='none','記録帳：「現場記録一覧」で一覧が開く',s);
     await p.evaluate(()=>nnBack()).catch(()=>{}); await p.waitForTimeout(300); s=await st(); ok(s.m&&s.mv==='none','記録帳：↩でメニューへ戻る',s);
     await p.locator('#nnKMenu .nnKm').nth(0).tap().catch(()=>{}); await p.waitForTimeout(400); await p.locator('#nnKMenu .nnKm').nth(0).tap().catch(()=>{}); await p.waitForTimeout(500); s=await st(); ok(!s.m&&s.v==='dash'&&s.dash!=='none'&&s.ttl==='ダッシュボード','記録帳：「現場ダッシュボード」でダッシュボードが開く',s);

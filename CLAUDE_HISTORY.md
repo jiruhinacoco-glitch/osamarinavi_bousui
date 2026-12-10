@@ -28021,3 +28021,4 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   看板の動き（選ぶ・進む）は走らせない（document の capture で先に止める）。
 - 検査：`_check/kmenu1926.js` に §1927 の5項目（題名・用途が絵と題名と帯にかからない・押すと窓が開いて進まない）。`menu1840`・`menu1848` も○。
 - ★残り：用途の絵2枚は本人待ち（届いたら `icons/` に置く＋`sw.js` の ASSETS に足す）。
+- ★公開後に気づいた：`_check/menu1840.js` が看板の名前を古い「現場記録一覧」で照らしていて1項目★NG（製品は正しく、検査が古いだけ）→ 検査を新しい名前に直した。
