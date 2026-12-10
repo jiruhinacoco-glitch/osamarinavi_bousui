@@ -28052,3 +28052,11 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - `camera.html` の `SL` に giji・dim・zumen を足した（各4場面）。絵は `icons/yoto_giji_1〜4.png`・`yoto_dim_1〜4.png`・`yoto_zumen_1〜4.png`（Claude の試作。本人の絵が届いたら同じ名前で差し替え）。
 - 文は看板の説明文（本人の文）をもとに場面ごとに分けた。図面作成＋材料積算は看板の説明（Googleマップでなぞる→平面図→工法を選んで割付図PDF・積算）の順。
 - 検査：`_check/yoto1930.js` の⑤を「3つとも4枚の絵が出る・文がある・はみ出さない」に変えた。
+
+### 1932. 記録帳・発注・仕様材料の用途も紙芝居に／発注・仕様材料で用途の窓が出ていなかった（2026-12-10z）
+- 本人「他の用途ボタンも同じ形で作って」の残り。`kirokucho_demo.html`（kdash・klist 各4場面）・`hacchu.html`（hnew・hkeizoku 各3場面）・`shiyo_toroku.html`（shiyou・zairyo 各3場面）の `nnYotoOpen` に、カメラ（§1930）と同じ `SL`・`show()`・帯と矢印の見た目を入れた。
+- 絵は `icons/yoto_◯◯_n.png`（全36枚・Claude の試作・960×600・64色）。`sw.js` の ASSETS にも足した。本人の絵が届いたら同じ名前で差し替え。
+- ★不具合（§1929 で入れたもの）：発注・仕様材料の入口は `body.nn-pick > *:not(header)…{display:none !important}` で**看板以外を全部隠す**。body 直下に足した用途の窓 `#nnYotoW` も隠れ、押しても何も出なかった。
+  `pick1929` は `!w.hidden` しか見ておらず○を出していた（hidden 属性が外れていても display:none）。→ 窓だけ出す指定を足し、検査は**窓の実際の高さ**で見るようにした。
+  教訓：「出た」の検査は属性ではなく、画面上の大きさ（getBoundingClientRect）で見る。body 直下に物を足すページでは「ほかを隠す」指定がないか先に探す。
+- 検査：`_check/yoto1932.js`（3ページ×スマホ縦・横・PC。全場面で絵の高さ・文・はみ出しなし）。直す前の発注で★NG。

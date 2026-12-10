@@ -22,7 +22,7 @@ let ng=0; const ok=(c,m)=>{ console.log((c?'○ ':'★NG ')+m); if(!c) ng++; };
           return y.top<t.bottom-1&&y.left<t.right&&y.right>t.left || y.left<i.right-1&&y.top<i.bottom || y.bottom>sm.top+1; },CS);
         ok(!hit,tag+'：用途ボタンが題名・絵・帯に重ならない');
         await p.locator(CS+' .nnYoto').first().click(); await p.waitForTimeout(300);
-        const w=await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); return !!w&&!w.hidden; }); s=await st();
+        const w=await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); return !!w&&!w.hidden&&w.querySelector('.bx').getBoundingClientRect().height>40; });   /* §1932 hidden でないだけでは足りない（入口の「ほかを隠す」指定で見えていなかった）→ 実際の大きさで見る */ s=await st();
         ok(w&&s[0].vis&&(!ph||!s[0].sel),tag+'：用途を押すと窓が出て、看板は進まない'+(ph?'（選びもしない）':''));   /* PC はマウスを置いた時点で選ばれるのが正しい */
         await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); if(w) w.hidden=true; }); } }
     const k0=p.locator(CS).first();
