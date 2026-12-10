@@ -25,7 +25,8 @@ const P=process.argv[2]||'camera.html', SHOT=process.env.SHOT||'';
   await p.click('#nnYotoW .nx'); let b4=await st(); ok(b4.ok&&b4.n==='4 / 4'&&b4.nx===true&&b4.inW&&b4.sc<=1,v.n+'②4枚目で次へが押せない（窓もはみ出さない）',b4);
   if(SHOT) await p.screenshot({path:SHOT+'_'+v.w+'_4.png'});
   await p.click('#nnYotoW .pv'); let b5=await st(); ok(b5.n==='3 / 4',v.n+'②前へで戻る',b5);
-  await p.click('#nnYotoW .hd button'); await p.evaluate(()=>document.querySelector('.nnYoto[data-yoto="giji"]').click()); await p.waitForTimeout(500); let g=await st();
-  ok(g&&g.no&&!g.n&&!g.cap,v.n+'⑤納まり資料の用途は今までどおり（準備中・矢印も文もなし）',g);
+  await p.click('#nnYotoW .hd button'); for(const k of ['giji','dim','zumen']){ await p.evaluate(k=>document.querySelector('.nnYoto[data-yoto="'+k+'"]').click(),k); let g=await st(), all=g&&g.ok&&g.n==='1 / 4'&&g.cap.length>8;
+    for(let i=2;all&&i<=4;i++){ await p.click('#nnYotoW .nx'); g=await st(); all=g.ok&&g.n===i+' / 4'&&g.cap.length>8&&g.inW&&g.sc<=1; }
+    ok(all,v.n+'⑤'+k+' も紙芝居（4枚とも絵が出る・文がある・はみ出さない）',g); await p.click('#nnYotoW .hd button'); }   /* §1931 */
   await c.close(); }
  await b.close(); console.log(ng?('★NG '+ng+' 件'):'全部 ○'); process.exit(ng?1:0); })();
