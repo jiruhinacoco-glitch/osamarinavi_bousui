@@ -4,6 +4,7 @@
    ④名札をタップ→帯が開く→「立上り」に変えられる→「消す」で消える→「戻る」で戻る
    ⑤3本（1640・500・110）＝立上りだけ（平場は出ない）・(1640＋500)×110＝0.24㎡
    ⑥スマホ（指）：線をタップして選べる・帯とボタンが写真の枠からはみ出さない・道具の列が重ならない
+   ⑦（§1910）名札の帯が開いている間、塗りの四すみの丸をつまんで形を変えられる（面積の数字は変わらない・戻るで戻る）
    検算はこの検査の中で自分で掛け算した値と突き合わせる。使い方: node _check/menseki1909.js [camera.html の代わり] */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const FILE=process.argv[2]||'camera.html';
@@ -52,6 +53,16 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   ok('⑤名札が2つになる', d.filter(x=>x.k==='m').length===2, d.filter(x=>x.k==='m').map(x=>x.s));
   const png=await p.evaluate(()=>{ try{ return typeof exportCanvas==='function'?exportCanvas().width:-1; }catch(e){ return String(e); } });
   ok('⑤送る画像が作れる（落ちない）', png===-1||png>0, png);
+  // §1910 塗りの四すみをつまんで面に合わせる
+  const h3=await p.evaluate(()=>{ const h=document.getElementById('osMenH'); return {ed:document.getElementById('osMenSh').classList.contains('ed'), hv:!!h&&!!h.offsetParent}; });
+  ok('⑦名札を作った直後＝帯が開いたまま（3本の名札は塗りが無い＝「○をつまむと…」は出さない）', h3.ed&&!h3.hv, h3);
+  d=await D(); const t7=d.findIndex(x=>x.k==='m'&&x.ln.length===2); await tap(d[t7].a.x,d[t7].a.y);
+  const hv=await p.evaluate(()=>{ const h=document.getElementById('osMenH'); return !!h&&!!h.offsetParent; });
+  const totB=await tot(); await drag(await scr(1000,150),await scr(900,300)); d=await D(); const q7=d[t7].q;
+  ok('⑦四すみの丸をつまむ＝その角だけ動く（残り3つは元のまま）・案内が出ている', hv&&q7&&q7.length===4&&Math.abs(q7[3].x-900)<6&&Math.abs(q7[3].y-300)<6&&Math.abs(q7[0].x-300)<1&&Math.abs(q7[1].y-1050)<1&&Math.abs(q7[2].x-1000)<1, {hv,q7});
+  ok('⑦塗りの形を変えても面積の数字は変わらない', (await tot())===totB&&totB.length>0, [totB,await tot()]);
+  await p.click('#osUndo'); await p.waitForTimeout(150); d=await D();
+  ok('⑦「戻る」1回で形が元に戻る', !d[t7].q, d[t7].q);
   await p.close();
   // スマホ（指）
   for(const vp of [{width:393,height:852},{width:852,height:393}]){
