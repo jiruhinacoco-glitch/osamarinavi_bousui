@@ -28060,3 +28060,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   `pick1929` は `!w.hidden` しか見ておらず○を出していた（hidden 属性が外れていても display:none）。→ 窓だけ出す指定を足し、検査は**窓の実際の高さ**で見るようにした。
   教訓：「出た」の検査は属性ではなく、画面上の大きさ（getBoundingClientRect）で見る。body 直下に物を足すページでは「ほかを隠す」指定がないか先に探す。
 - 検査：`_check/yoto1932.js`（3ページ×スマホ縦・横・PC。全場面で絵の高さ・文・はみ出しなし）。直す前の発注で★NG。
+
+### 1933. 仕様・材料の用途の窓が、スマホで字とボタンが小さかった（2026-12-10za）
+- §1932 の画面写しを自分で見て気づいた。`shiyo_toroku.html` はスマホで幅980に組んで全体を縮めて見せるページ（罠3）。body 直下の窓も一緒に縮み、字・ボタンが実寸の約4割（「次へ」の高さ10px）だった。
+- 直し：スマホのときだけ窓の箱に `zoom:var(--nnsaf,1)`（縮小率の逆数）。絵の高さの上限は `calc(100vh / var(--nnsaf,1) - 176px)`（zoom の中では vh も拡大されるので割る）。
+- 検査：`yoto1932` に「次へ」の**画面上の高さ**（`getBoundingClientRect × visualViewport.scale`）≥22px を足した。直す前の版で shiyou・zairyo が★NG。

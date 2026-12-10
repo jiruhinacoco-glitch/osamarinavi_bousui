@@ -11,10 +11,10 @@ const PG=[['kirokucho_demo.html?view=menu',['kdash','klist'],4],[alt||'hacchu.ht
   await p.goto('http://localhost:8899/'+pg); await p.waitForSelector('.nnYoto[data-yoto="'+ks[0]+'"]',{state:'attached',timeout:20000}); await p.waitForTimeout(500);
   const st=async()=>{ await p.waitForFunction(()=>{ const i=document.querySelector('#nnYotoW img'); return i&&i.complete; },null,{timeout:5000}).catch(()=>{});
     return p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); if(!w||w.hidden) return null; const q=s=>w.querySelector(s), i=q('img'), cap=q('.cap'), nv=q('.nv'), bx=q('.bx'), r=bx.getBoundingClientRect(), W=document.documentElement.clientWidth, H=document.documentElement.clientHeight;
-      return {ok:!i.hidden&&i.naturalWidth>0, cap:cap&&!cap.hidden?cap.textContent:'', bg:cap?getComputedStyle(cap).backgroundColor:'', n:nv&&!nv.hidden?nv.querySelector('i').textContent:'', nx:nv?q('.nx').disabled:null, inW:r.left>=0&&r.right<=W+.5&&r.top>=0&&r.bottom<=H+.5, sc:bx.scrollHeight-bx.clientHeight, ih:Math.round(i.getBoundingClientRect().height)}; }); };
+      return {ok:!i.hidden&&i.naturalWidth>0, cap:cap&&!cap.hidden?cap.textContent:'', bg:cap?getComputedStyle(cap).backgroundColor:'', n:nv&&!nv.hidden?nv.querySelector('i').textContent:'', nx:nv?q('.nx').disabled:null, inW:r.left>=0&&r.right<=W+.5&&r.top>=0&&r.bottom<=H+.5, sc:bx.scrollHeight-bx.clientHeight, ih:Math.round(i.getBoundingClientRect().height), bh:Math.round(q('.nx').getBoundingClientRect().height*(window.visualViewport?visualViewport.scale:1))}; }); };
   for(const k of ks){ await p.evaluate(k=>document.querySelector('.nnYoto[data-yoto="'+k+'"]').click(),k); let g=await st(), caps=new Set(), all=!!g&&!!g.n, bad=g;
     for(let i=1;all&&i<=N;i++){ if(i>1){ await p.click('#nnYotoW .nx'); g=await st(); } caps.add(g.cap);
-      all=g.ok&&g.n===i+' / '+N&&g.cap.length>6&&g.bg==='rgb(17, 17, 17)'&&g.inW&&g.sc<=1&&g.ih>=100&&g.nx===(i===N); bad=g;
+      all=g.ok&&g.n===i+' / '+N&&g.cap.length>6&&g.bg==='rgb(17, 17, 17)'&&g.inW&&g.sc<=1&&g.ih>=100&&g.bh>=22&&g.nx===(i===N)   /* §1933 bh＝「次へ」の画面上の高さ（縮めて表示するページで小さくなっていないか） */; bad=g;
       if(SHOT&&i===1&&v.w===390) await p.screenshot({path:SHOT+'_'+k+'.png'}); }
     ok(all&&caps.size===N,v.n+' '+k+'：'+N+'場面とも絵・文が出て、窓がはみ出さない・最後で次へが止まる',bad);
     await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); if(w) w.hidden=true; }); }
