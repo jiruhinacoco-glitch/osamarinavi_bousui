@@ -17,14 +17,14 @@ let ng=0; const ok=(c,t,x)=>{ if(c) console.log('○ '+t); else { ng++; console.
   ok(r.n>=2&&r.skew.every(t=>t==='none'), nm+'：枠が斜めでない（平行四辺形でない）', r.skew&&r.skew[0]);
   ok(r.n>=2&&r.rad.every(v=>v>=4), nm+'：枠の角が丸い', r.rad);
   ok(r.n>=2&&r.inside.every(Boolean), nm+'：説明の文字が枠の中にある', r.inside);
-  ok(r.n>=2&&r.fit.every(Boolean), nm+'：説明の文字が横に切れていない', r.fit);
+  /* §1924・§1926 説明は1行の帯にして、選んだ看板だけ流す（テロップ）ことにした → 「横に切れていない」は見ない（_check/entry1924.js・kmenu1926.js が見る） */
   ok(/repeating-linear-gradient\(-45deg, rgba\(46, 158, 88/.test(r.bg||''), nm+'：背景が仕様・材料と同じ斜めじま', (r.bg||'').slice(0,60));
   if(/kirokucho/.test(pg)){
     const st=()=>p.evaluate(()=>({m:document.body.classList.contains('nn-kmenu'), v:typeof view!=='undefined'?view:'', dash:getComputedStyle(document.getElementById('dashboard')).display, mv:getComputedStyle(document.getElementById('mainview')).display, ttl:(document.querySelector('#nnHdr h1 .nnTtl')||{}).textContent, t:[...document.querySelectorAll('#nnKMenu .kmT')].map(e=>e.textContent).join('|')}));
     let s=await st(); ok(s.m&&s.dash==='none'&&s.mv==='none'&&s.t==='現場ダッシュボード|現場記録一覧'&&s.ttl==='現場記録帳','記録帳：メニューだけが出ている（2つの入口）',s);
-    await p.locator('#nnKMenu .nnKm').nth(1).tap().catch(()=>{}); await p.waitForTimeout(500); s=await st(); ok(!s.m&&s.v==='list'&&s.mv!=='none','記録帳：「現場記録一覧」で一覧が開く',s);
+    await p.locator('#nnKMenu .nnKm').nth(1).tap().catch(()=>{}); await p.waitForTimeout(400); /* §1926 スマホは1回目＝選ぶ・2回目＝進む */ await p.locator('#nnKMenu .nnKm').nth(1).tap().catch(()=>{}); await p.waitForTimeout(500); s=await st(); ok(!s.m&&s.v==='list'&&s.mv!=='none','記録帳：「現場記録一覧」で一覧が開く',s);
     await p.evaluate(()=>nnBack()).catch(()=>{}); await p.waitForTimeout(300); s=await st(); ok(s.m&&s.mv==='none','記録帳：↩でメニューへ戻る',s);
-    await p.locator('#nnKMenu .nnKm').nth(0).tap().catch(()=>{}); await p.waitForTimeout(500); s=await st(); ok(!s.m&&s.v==='dash'&&s.dash!=='none'&&s.ttl==='ダッシュボード','記録帳：「現場ダッシュボード」でダッシュボードが開く',s);
+    await p.locator('#nnKMenu .nnKm').nth(0).tap().catch(()=>{}); await p.waitForTimeout(400); await p.locator('#nnKMenu .nnKm').nth(0).tap().catch(()=>{}); await p.waitForTimeout(500); s=await st(); ok(!s.m&&s.v==='dash'&&s.dash!=='none'&&s.ttl==='ダッシュボード','記録帳：「現場ダッシュボード」でダッシュボードが開く',s);
     await p.evaluate(()=>nnBack()).catch(()=>{}); await p.waitForTimeout(300); await p.evaluate(()=>nnBack()).catch(()=>{}); await p.waitForURL(/index\.html/,{timeout:8000}).catch(()=>{}); ok(/index\.html/.test(p.url()),'記録帳：メニューで↩を押すとホームへ',p.url());
     const p2=await c.newPage(); await p2.goto(U('kirokucho_demo.html')); await p2.waitForTimeout(1500); const m2=await p2.evaluate(()=>document.body.classList.contains('nn-kmenu')); ok(!m2,'記録帳：印なしで開くと今までどおり（メニューは出ない）'); await p2.close();
     const nav=await p.evaluate(()=>typeof NAV_LINKS!=='undefined'&&NAV_LINKS.kiroku).catch(()=>''); ok(/view=menu/.test(nav||''),'ホームの下のナビ「現場記録帳」の行き先がメニュー',nav);

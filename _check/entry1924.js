@@ -40,7 +40,8 @@ const ok=(c,t,x)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+t+(c?'':'  '+JS
     if(i===0){ const x0=s.an[0].x; await p.waitForTimeout(700); const s2=await st(); ok(s2.an[0].x<x0-10,'§1925 0.7秒で文字が実際に動いている',[x0,s2.an[0].x]); ok(Math.abs(s.an[0].head)<60,'§1925 流れ始めは文の頭が左はし近く（帯が空で始まらない）',s.an[0].head); } }
   ok(Math.max(...sp)/Math.min(...sp)<1.25,'流れる速さが4枚でほぼ同じ',sp.map(Math.round));
   await tap(1); await tap(1); let s9=await st(); ok(!s9.entry,'§1925 選んだ看板（寸法写真）をもう一度押す＝進む',s9.entry);
-  await p.reload(); await p.waitForTimeout(1200); await hook(); await tap(1,true); s9=await st(); ok(!s9.entry,'§1925 選んでいなくても、右の▶を押せばすぐ進む',s9.entry);
+  await p.reload(); await p.waitForTimeout(1200); await hook(); await tap(1,true); s9=await st(); ok(s9.entry&&s9.an[1].sel,'§1926 右はしを押しても同じ（選ぶだけ。▶は無い）',s9.entry);
+  ok(await p.evaluate(()=>[].every.call(document.querySelectorAll('#nnEntry .nnEnCard'),c=>getComputedStyle(c,'::after').display==='none')),'§1926 右の▶が出ていない（4枚とも）');
   await p.reload(); await p.waitForTimeout(1200);
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'画面が横にめくれない');
   if(process.env.SHOT) await p.screenshot({path:process.env.SHOT});
