@@ -28022,3 +28022,9 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 検査：`_check/kmenu1926.js` に §1927 の5項目（題名・用途が絵と題名と帯にかからない・押すと窓が開いて進まない）。`menu1840`・`menu1848` も○。
 - ★残り：用途の絵2枚は本人待ち（届いたら `icons/` に置く＋`sw.js` の ASSETS に足す）。
 - ★公開後に気づいた：`_check/menu1840.js` が看板の名前を古い「現場記録一覧」で照らしていて1項目★NG（製品は正しく、検査が古いだけ）→ 検査を新しい名前に直した。
+
+### 1928. 発注・仕様材料・図面積算の入口も、右の▶を外した（2026-12-10v）
+- 本人「発注・仕様材料・図面積算の▶も外して」（§1926 で残っていた3ページ）。
+- `hacchu.html`・`shiyo_toroku.html`（`#nnPick .nnPk::after`）、`zumen_sekisan.html`（`#nnZMenu .zmPk::after`）に `display:none !important` を1行ずつ。
+  看板の大きさ・字の場所・押したときの動きは変えていない（▶は飾りで、押す場所としての役目は無かった）。
+- これで入口の看板の▶は全ページで無し（記録帳・カメラ §1926）。検査 `_check/noarrow1928.js`（5ページ×スマホ・PC＝20項目。直す前の版は★NG）。
