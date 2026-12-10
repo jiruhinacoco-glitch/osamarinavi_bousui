@@ -21,8 +21,7 @@ const ok=(c,t,x)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+t+(c?'':'  '+JS
   ok(r.every(x=>x.yoto.l-x.img.r<=16),'「用途」は少し右へ寄せただけ（絵から16px以内）',r.map(x=>Math.round(x.yoto.l-x.img.r)));
   ok(r.every(x=>x.bg==='rgb(17, 17, 17)'),'説明の帯の地が黒（4枚とも）',r.map(x=>x.bg));
   ok(r.every(x=>x.ws==='nowrap'&&x.small.h<=24),'説明の帯は1行',r.map(x=>[x.ws,x.small.h]));
-  ok(r.every(x=>x.an==='nnTlp'&&x.du>=8),'説明が流れる（テロップ）',r.map(x=>[x.an,x.du]));
-  const sp=r.map(x=>x.tw/x.du); ok(Math.max(...sp)/Math.min(...sp)<1.25,'流れる速さが4枚でほぼ同じ',sp.map(Math.round));
+  ok(r.every(x=>x.an!=='nnTlp'),'§1925 はじめは、どの説明も流れていない',r.map(x=>x.an));
   ok(/増し貼り/.test(r[0].tx)&&/数量拾い/.test(r[1].tx)&&/施工管理/.test(r[2].tx),'説明の文が本人の文',r.map(x=>x.tx.slice(0,14)));
   ok(r.every(x=>/^保管済み \d+件・現場登録済み \d+件$/.test(x.hk)),'4枚とも件数の札が出る',r.map(x=>x.hk));
   ok(r[3].hk==='保管済み 2件・現場登録済み 1件','図面：保存3件（物件つき1）＝保管済み2・現場登録済み1',r[3].hk);
@@ -30,8 +29,19 @@ const ok=(c,t,x)=>{ if(!c) ng++; console.log((c?'○ ':'★NG ')+t+(c?'':'  '+JS
   ok(r.every(x=>x.hkR&&x.hkR.r<=393&&x.hkR.l>=0),'札が画面からはみ出さない',r.map(x=>x.hkR&&[x.hkR.l,x.hkR.r]));
   const hs=r.map(x=>Math.round(x.card.h)); ok(Math.max(...hs)-Math.min(...hs)<=1,'看板の高さが4枚そろう',hs);
   ok(r.every(x=>x.img.b<=x.small.t+0.5&&x.img.t>=x.card.t-0.5),'絵が説明の帯にも枠の外にもかからない',r.map(x=>[x.img.t-x.card.t,x.small.t-x.img.b]));
-  const x0=await p.evaluate(()=>document.querySelector('.nnTlp').getBoundingClientRect().left); await p.waitForTimeout(700);
-  const x1=await p.evaluate(()=>document.querySelector('.nnTlp').getBoundingClientRect().left); ok(x1<x0-10,'0.7秒で文字が実際に動いている',[x0,x1]);
+  /* §1925 選んだ看板だけ流れる：1回目＝選ぶ（進まない）／もう一度＝進む／右の▶＝すぐ進む */
+  const hook=()=>p.evaluate(()=>{ window.__go=0; const f=window.nnEntryPick; window.nnEntryPick=function(){ window.__go++; }; }); await hook();
+  const st=()=>p.evaluate(()=>({entry:window.__go===0, an:[].map.call(document.querySelectorAll('#nnEntry .nnEnCard'),c=>{ const t=c.querySelector('.nnTlp'), cs=getComputedStyle(t); const sm=c.querySelector('small'); return {sel:c.classList.contains('sel'),an:cs.animationName,du:parseFloat(cs.animationDuration)||0,w:t.getBoundingClientRect().width,x:t.getBoundingClientRect().left,head:t.getBoundingClientRect().left+sm.clientWidth-sm.getBoundingClientRect().left}; }), go:window.__go||0}));
+  const tap=async(i,right)=>{ const q=await p.evaluate(i=>{ const r=document.querySelectorAll('#nnEntry .nnEnCard')[i].getBoundingClientRect(); return {l:r.left,r:r.right,t:r.top,h:r.height}; },i); await p.touchscreen.tap(right?q.r-28:(q.l+q.r)/2+40,q.t+18); await p.waitForTimeout(350); };
+  const sp=[];
+  for(const i of [0,1,2,3]){ await tap(i); const s=await st(); const on=s.an.map(x=>x.an==='nnTlp');
+    ok(s.entry&&on[i]&&on.filter(Boolean).length===1&&s.an[i].sel,'§1925 '+(i+1)+'枚目を1回押す＝その看板だけ流れる・まだ進まない',{entry:s.entry,on});
+    sp.push(s.an[i].w/s.an[i].du);
+    if(i===0){ const x0=s.an[0].x; await p.waitForTimeout(700); const s2=await st(); ok(s2.an[0].x<x0-10,'§1925 0.7秒で文字が実際に動いている',[x0,s2.an[0].x]); ok(Math.abs(s.an[0].head)<60,'§1925 流れ始めは文の頭が左はし近く（帯が空で始まらない）',s.an[0].head); } }
+  ok(Math.max(...sp)/Math.min(...sp)<1.25,'流れる速さが4枚でほぼ同じ',sp.map(Math.round));
+  await tap(1); await tap(1); let s9=await st(); ok(!s9.entry,'§1925 選んだ看板（寸法写真）をもう一度押す＝進む',s9.entry);
+  await p.reload(); await p.waitForTimeout(1200); await hook(); await tap(1,true); s9=await st(); ok(!s9.entry,'§1925 選んでいなくても、右の▶を押せばすぐ進む',s9.entry);
+  await p.reload(); await p.waitForTimeout(1200);
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'画面が横にめくれない');
   if(process.env.SHOT) await p.screenshot({path:process.env.SHOT});
  }catch(e){ ng++; console.log('★NG 途中で止まった '+String(e.message).slice(0,200)); }

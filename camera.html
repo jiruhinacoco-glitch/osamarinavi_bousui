@@ -767,7 +767,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-10r';
+const NN_VER='2026-12-10s';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -5431,7 +5431,11 @@ html:root[data-nnphone="1"] #nnEntry#nnEntry .nnEnCard.nnEnCard small{left:5px !
 /* ★§1924 本人（スマホの入口）：①「用途」を絵にかからない所まで少し右へ ②説明の帯の地を黒に（4枚とも）③説明は長いので1行にして流す（テロップ）
    帯が1行になったので、2行用に高くしていた下の2枚（写真台帳・図面）も上の2枚と同じ高さ・同じ並びに戻す */
 html:root[data-nnphone="1"] #nnEntry#nnEntry .nnEnCard.nnEnCard small{background:#111 !important; text-align:left !important; white-space:nowrap !important; overflow:hidden !important; height:18px; max-height:none !important; padding:2px 0 !important;}
-html[data-nnphone="1"] #nnEntry .nnEnCard small .nnTlp{display:inline-block; padding-left:100%; white-space:nowrap; animation:nnTlp var(--tlp,16s) linear infinite; will-change:transform;}
+/* ★§1925 本人「選択したらそのテロップが流れるように。最初から全部は流さない」：流すのは選んだ看板（.sel）だけ。ほかは先頭だけ見せて「…」で切る */
+html:root[data-nnphone="1"] #nnEntry#nnEntry .nnEnCard.nnEnCard small{text-overflow:ellipsis; padding:2px 6px !important;}
+html:root[data-nnphone="1"] #nnEntry#nnEntry .nnEnCard.nnEnCard.sel small{text-overflow:clip; padding:2px 0 !important;}
+html[data-nnphone="1"] #nnEntry .nnEnCard.sel small .nnTlp{display:inline-block; padding-left:100%; white-space:nowrap; animation:nnTlp var(--tlp,16s) linear infinite; will-change:transform;}
+html:root[data-nnphone="1"] #nnEntry#nnEntry .nnEnCard.nnEnCard.sel::before{box-shadow:inset 0 0 0 3px #fff, inset 0 0 0 4px var(--k2), 0 4px 0 var(--k1), 0 0 0 3px #ffd84a !important;}
 @keyframes nnTlp{from{transform:translateX(0);} to{transform:translateX(-100%);}}
 html[data-nnphone="1"] #nnEntry#nnEntry .nnEnCard.nnEnCard .nnYoto{left:118px;}
 html[data-nnphone="1"] #nnEntry#nnEntry .nnEnCard.nnEnCard.c-green .nnYoto{left:130px;}
@@ -5447,7 +5451,7 @@ html[data-nnphone="1"] #nnEntry#nnEntry .nnEnCard.nnEnCard.c-green .nnYoto{left:
      写真台帳＝台帳（現場名ごと）の数。現場名が記録帳の物件名と同じもの＝現場登録済み
      図面＝図面・積算で保存した図面（nn_zumen_saves_v1）の数。物件にひも付けたもの（code あり）＝現場登録済み */
 (function(){
-  function tlp(){ [].forEach.call(document.querySelectorAll('#nnEntry .nnEnCard small .nnTlp'),function(e){ var w=e.scrollWidth||e.offsetWidth; if(w>0){ var du=Math.max(8,Math.round(w/45)), cw=e.parentNode.clientWidth||0; e.style.setProperty('--tlp',du+'s'); e.style.animationDelay='-'+(cw/(w/du)).toFixed(2)+'s'; /* 文の頭が左はしにある所から始める（始まりに帯が空にならない） */ } }); }
+  function tlp(){ [].forEach.call(document.querySelectorAll('#nnEntry .nnEnCard.sel small .nnTlp'),function(e){ var w=e.scrollWidth||e.offsetWidth; if(w>0){ var du=Math.max(8,Math.round(w/45)), cw=e.parentNode.clientWidth||0; e.style.setProperty('--tlp',du+'s'); e.style.animationDelay='-'+(cw/(w/du)).toFixed(2)+'s'; /* 文の頭が左はしにある所から始める（始まりに帯が空にならない） */ } }); }
   function txt(c){ return '保管済み '+c.hokan+'件・現場登録済み '+c.toroku+'件'; }
   function jget(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
   function zumen(){ var v=jget('nn_zumen_saves_v1'), n=0, t=0; if(Array.isArray(v)) v.forEach(function(r){ if(r&&typeof r==='object'&&!Array.isArray(r)){ if(r.code!=null&&String(r.code)) t++; else n++; } }); return {hokan:n,toroku:t}; }
@@ -5464,7 +5468,15 @@ html[data-nnphone="1"] #nnEntry#nnEntry .nnEnCard.nnEnCard.c-green .nnYoto{left:
     var d=document.querySelector('.nnHkC[data-hk2="daicho"]'); if(d){ var go=function(){ daicho().then(function(c){ d.textContent=txt(c); }).catch(function(){}); };
       if(window.nnPhotos) go(); else if(window.nnHokan) nnHokan.counts('dim').then(go,go); else go(); } }
   window.nnEntryCount2=up;
-  tlp(); addEventListener('load',tlp); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(tlp);
+  /* ★§1925 スマホ：1回目に押す＝選ぶ（説明が流れる・進まない）／選んだ看板をもう一度押す・右の▶（右はし64px）を押す＝進む。
+     看板の onclick より先に、親（並びの箱）で受けて止める（同じ要素の受け口どうしは止められない＝罠11） */
+  var G=document.querySelector('#nnEntry .nnEnGrid');
+  if(G) G.addEventListener('click',function(ev){ if(document.documentElement.getAttribute('data-nnphone')!=='1') return;
+    var c=ev.target.closest&&ev.target.closest('.nnEnCard'); if(!c||(ev.target.closest&&ev.target.closest('.nnYoto'))) return;
+    var r=c.getBoundingClientRect(); if(c.classList.contains('sel')||(ev.clientX&&ev.clientX>r.right-64)) return;
+    ev.preventDefault(); ev.stopPropagation();
+    [].forEach.call(G.querySelectorAll('.nnEnCard.sel'),function(x){ x.classList.remove('sel'); var t=x.querySelector('.nnTlp'); if(t) t.style.animationDelay=''; });
+    c.classList.add('sel'); tlp(); },true);
   up(); addEventListener('pageshow',up);
 })();
 </script>
