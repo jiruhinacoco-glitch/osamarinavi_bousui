@@ -26,11 +26,12 @@ function addJs(src,ok){ return new Promise(function(res){ if(ok()){ res(true); r
 function photos(){ return addJs('./nn_photos.js',function(){ return !!window.nnPhotos; }); }
 /* ---------- 置き場の読み書き ---------- */
 function isRec(k,v){ return !!v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.d==='string'&&/^data:image\//.test(v.d)&&/^[A-Za-z0-9]+$/.test(k); }
-function all(kind){ return photos().then(function(ok){ if(!ok) return []; return window.nnPhotos.load(NS).then(function(m){ var a=[]; Object.keys(m||{}).forEach(function(k){ var v=m[k]; if(isRec(k,v)&&v.memo===LB[kind]) a.push({id:k,d:v.d,t:+v.t||0,code:String(v.code||''),bukken:String(v.bukken||''),w:+v.w||0,h:+v.h||0}); });
+function all(kind){ return photos().then(function(ok){ if(!ok) return []; return window.nnPhotos.load(NS).then(function(m){ var a=[]; Object.keys(m||{}).forEach(function(k){ var v=m[k]; if(isRec(k,v)&&v.memo===LB[kind]) a.push({id:k,d:v.d,t:+v.t||0,code:String(v.code||''),bukken:String(v.bukken||''),w:+v.w||0,h:+v.h||0,men:menOf(v.men)}); });
     a.sort(function(x,y){ return y.t-x.t||(x.id<y.id?-1:1); }); return a; }); }).catch(function(){ return []; }); }
 function counts(kind){ return all(kind).then(function(a){ var n=0; a.forEach(function(x){ if(x.code) n++; }); return {hokan:a.length-n, toroku:n}; }); }
 /* ★nnPhotos.load は1回読んだ結果を覚えて使い回す（同じ入れ物を返す）。書いた・消したあとは、その入れ物も自分で合わせる（合わせないと件数が古いまま） */
-function put(kind,id,img,code,name,t){ return photos().then(function(ok){ if(!ok) return false; var v={d:img.d,t:t||Date.now(),code:code||'',bukken:name||'',w:img.w||0,h:img.h||0,memo:LB[kind]};
+function menOf(m){ if(!m||typeof m!=='object') return null; var f=+m.f, u=+m.u, n=Math.round(+m.n); if(!(n>0)||!isFinite(f)||!isFinite(u)||f<0||u<0) return null; return {f:f,u:u,n:n}; }
+function put(kind,id,img,code,name,t){ return photos().then(function(ok){ if(!ok) return false; var v={d:img.d,t:t||Date.now(),code:code||'',bukken:name||'',w:img.w||0,h:img.h||0,memo:LB[kind]}; var mn=menOf(img.men); if(mn) v.men=mn;   /* ★§1911 寸法写真の面積（平場・立上り）も一緒に残す */
     return window.nnPhotos.put(NS,id,v).then(function(r){ if(!r) return false; return window.nnPhotos.load(NS).then(function(m){ if(m) m[id]=v; return true; }); }); }).catch(function(){ return false; }); }
 function del(id){ return photos().then(function(ok){ if(!ok) return false; return window.nnPhotos.del(NS,[id]).then(function(r){ if(!r) return false; return window.nnPhotos.load(NS).then(function(m){ if(m) delete m[id]; return true; }); }); }).catch(function(){ return false; }); }
 function newId(){ return 'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }

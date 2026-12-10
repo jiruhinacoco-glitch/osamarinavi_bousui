@@ -7073,7 +7073,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-10b';
+const NN_VER='2026-12-10c';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -15145,6 +15145,9 @@ window.nnMitsuOpen=function(){
         if(C.none.length) h+='<div class="cm">'+esc2(C.none.join('・'))+'：仕様・材料 → 自社仕様 で「作り方」と材料を登録すると数えます。</div>';
         return h+'</div>';
       }catch(_){ return ''; } })()
+    /* ★§1911 寸法写真から受け取った面積（見積書に行が足される）。外すとキーを消して出し直す */
+    +(function(){ try{ const X=window.nnMenExt?nnMenExt():null; if(!X) return ''; const d=new Date(X.at);
+        return '<div id="nm_men" style="font-size:12px;font-weight:800;color:#7a3600;line-height:1.5;margin:4px 0;padding:4px 6px;border:1.5px solid #ec7d00;background:#fff6e6;">寸法写真から受け取った面積（平場 '+X.f.toFixed(2)+'㎡・立上り '+X.u.toFixed(2)+'㎡）を見積に足しています'+(X.at?'（'+(d.getMonth()+1)+'/'+d.getDate()+' 送信）':'')+'　<button id="nm_menx" type="button">外す</button></div>'; }catch(_){ return ''; } })()
     +'<div class="bt"><button id="nm_go" type="button">📄 見積書を出す（根拠書つき）</button>'
     +'<button id="nm_cl" type="button">✕ 閉じる</button></div></div>';
   document.body.appendChild(box);
@@ -15155,6 +15158,7 @@ window.nnMitsuOpen=function(){
   sel.addEventListener('change',syncFree); syncFree();
   box.addEventListener('click',e=>{ if(e.target===box) box.remove(); });
   box.querySelector('#nm_cl').onclick=()=>box.remove();
+  { const mx=box.querySelector('#nm_menx'); if(mx) mx.onclick=()=>{ try{ localStorage.removeItem('nn_men_send_v1'); }catch(_){ } box.remove(); nnMitsuOpen(); }; }   /* §1911 */
   { const ex=box.querySelector('#nm_extx'); if(ex) ex.onclick=()=>{ try{ localStorage.removeItem('nn_giji_send_v1'); }catch(_){ } box.remove(); nnMitsuOpen(); }; }   /* §1860 受け取った数量を外して出し直す */
   box.querySelector('#nm_go').onclick=function(){
     const m=moto.find(x=>x.id===sel.value)||null;
@@ -15221,6 +15225,10 @@ window.nnMitsuPDF=function(opt){
       +'<td>'+hs+'</td><td>'+ws+'</td><td class="r">'+f1(p.per)+' m</td></tr>';
   }).join('');
   let waHtml='';
+  if(D.men&&D.men.rows.length){   /* ★§1911 根拠書：寸法写真の寸法から出した面積（式つき） */
+    waHtml+='<h3>写真の寸法から（寸法写真）</h3><table><tr><th>部位</th><th>計算（mm）</th><th>面積</th></tr>'
+      +D.men.rows.map(function(r){ return '<tr><td>'+esc2(r.s)+'</td><td>'+esc2(r.f)+'</td><td class="r">'+(Math.round(r.a*100)/100).toFixed(2)+' ㎡</td></tr>'; }).join('')
+      +'<tr><td>合計</td><td>平場 '+D.men.f.toFixed(2)+'㎡ ／ 立上り '+D.men.u.toFixed(2)+'㎡</td><td class="r">'+(D.men.f+D.men.u).toFixed(2)+' ㎡</td></tr></table>'; }
   if(D.wa){
     waHtml='<h3>シート割付（取り都合）</h3>'
       +'<table><tr><th>項目</th><th>値</th><th>計算のしかた</th></tr>'
@@ -23015,6 +23023,24 @@ if(typeof _ed==='function'){
     return d;
   };
 }
+})();
+</script>
+<script id="nn-mensend-js">
+/* ★§1911 寸法写真作成（camera.html）から送られた面積を、見積に足す。置き場は nn_men_send_v1＝{v:1,at,f:平場㎡,u:立上り㎡,n,rows:[{s,f:式,a}]}。
+   ・単価は、いま選んでいる仕様の㎡単価（平場＝prices.hira／立上り＝prices.tachi）。数量は ほかの行と同じく小数1位（0.05㎡未満でも 0.1 として落とさない）。
+   ・材料の数量（巻・缶）と材料費の目安には足さない（シートは割付が要るので面積だけでは出せない）。中身がこわれていても落ちない。 */
+(function(){
+  window.nnMenExt=function(){ var o=null; try{ o=JSON.parse(localStorage.getItem('nn_men_send_v1')||'null'); }catch(_){ o=null; }
+    if(!o||typeof o!=='object') return null; var f=+o.f, u=+o.u; if(!isFinite(f)||!isFinite(u)||f<0||u<0||!(f+u>0)) return null;
+    var rows=Array.isArray(o.rows)?o.rows.filter(function(r){ return r&&typeof r==='object'&&+r.a>0; }).map(function(r){ return {s:String(r.s||''),f:String(r.f||''),a:+r.a}; }):[];
+    return {f:f,u:u,n:rows.length||Math.round(+o.n)||0,at:+o.at||0,rows:rows}; };
+  var _ed=window.nnEstimateData;
+  if(typeof _ed==='function') window.nnEstimateData=function(){ var d=_ed.apply(this,arguments);
+    try{ var X=nnMenExt(); if(X&&d&&d.rows&&d.sp&&d.sp.prices){ var r1=function(v){ return Math.max(0.1,Math.round(v*10)/10); };
+        if(X.f>0) d.rows.push({n:'平場防水（写真の寸法）', q:r1(X.f), u:'㎡', p:+d.sp.prices.hira||0, men:1});
+        if(X.u>0) d.rows.push({n:'立上り防水（写真の寸法）', q:r1(X.u), u:'㎡', p:+d.sp.prices.tachi||0, men:1});
+        d.men=X; } }catch(_){}
+    return d; };
 })();
 </script>
 

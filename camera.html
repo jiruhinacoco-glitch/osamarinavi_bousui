@@ -767,7 +767,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-10b';
+const NN_VER='2026-12-10c';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -2088,6 +2088,7 @@ html[data-nnphone="1"] #osv #osYkSh #osYkN{width:140px;}
 #osv .ykt:empty{display:none;}
 #osv .ykt h6{margin:0; padding:2px 6px; background:#1c6b3c; color:#fff; font-size:12px; font-weight:900; display:flex; justify-content:space-between; gap:6px; white-space:nowrap;}
 #osv .ykt dl{margin:0; padding:3px 6px; display:grid; grid-template-columns:auto 1fr auto 1fr; gap:1px 6px; align-items:baseline;}
+#osv .ykt .msd{padding:2px 6px 5px; display:flex; justify-content:flex-end;} #osv .ykt .msd button{height:26px; font:inherit; font-size:12px; font-weight:900; padding:0 10px; border:1.5px solid #7a3600; border-radius:0; background:linear-gradient(180deg,#ffb44a,#f07a00); color:#fff; box-shadow:0 2px 0 #7a3600;} #osv .ykt .msd button.done{border-color:#1c6b3c; background:#e7f4ea; color:#1c6b3c; box-shadow:0 2px 0 #1c6b3c;}   /* ★§1911 */
 #osv .ykt dt{color:#5b6b5e; font-size:11px; white-space:nowrap;} #osv .ykt dd{margin:0; text-align:right; white-space:nowrap; color:#b3261e;}
 @container nnpn (max-width:276px){ #osv .ykt dl{grid-template-columns:auto 1fr;} }
 @media (orientation:landscape){ html[data-nnphone="1"] #osv .ykt dl{grid-template-columns:auto 1fr; padding:2px 4px;} html[data-nnphone="1"] #osv .ykt{font-size:11px;} html[data-nnphone="1"] #osv .ykt h6{font-size:10.5px; padding:1px 4px;} }   /* ★§1780 長い文字のとき、確定は次の段へ */
@@ -2454,13 +2455,21 @@ function menPick(kind){ var ed=MCUR>=0&&S.dims[MCUR];
   S.dims.push({t:1,k:'m',a:{x:pc.x,y:pc.y},b:{x:pc.x,y:pc.y},s:kind,ln:Ls.map(function(l){ return l.id; }),vs:Ls.map(menMM),c:DCOL}); MSEL=[]; MCUR=S.dims.length-1; menBar(); draw(); }   /* ★§1910 作った直後は帯を開いたまま＝四すみの丸が出る（次の線を押せばそのまま次の面へ） */
 function menDel(){ if(MCUR>=0&&S.dims[MCUR]&&S.dims[MCUR].k==='m'){ snap(); S.dims.splice(MCUR,1); } MCUR=-1; MSEL=[]; menBar(); draw(); }
 function menOff(){ MEN=false; MSEL=[]; MCUR=-1; var b=$('osMen'); if(b) b.classList.remove('on'); menBar(); }
+/* ★§1911 本人「面積を図面・積算と記録帳へ渡せるようにして」。
+   図面・積算へ：保存キー nn_men_send_v1＝{v:1,at,f:平場㎡,u:立上り㎡,n:面の数,rows:[{s,f:式,a:㎡}]}。向こうの見積（nnEstimateData）が、いまの仕様の㎡単価で行を足す。置けるのは1回分（送り直すと上書き）。
+   記録帳へ：「保管・登録」のとき、写真と一緒に men:{f,u,n} を残す（nn_hokan.js）。記録帳の物件の「写真」に面積が出る。 */
+function menPack(){ var M=menSum(), R=[]; S.dims.forEach(function(l){ if(l.k!=='m') return; var c=menCalc(l.s,menVals(l)); if(c) R.push({s:l.s,f:c.f,a:c.a}); }); return {v:1,at:Date.now(),f:M.f,u:M.u,n:R.length,rows:R}; }
+function menSent(M){ try{ var o=JSON.parse(localStorage.getItem('nn_men_send_v1')||'null'); return !!(o&&typeof o==='object'&&Math.abs((+o.f||0)-M.f)<1e-9&&Math.abs((+o.u||0)-M.u)<1e-9); }catch(_){ return false; } }
+function menSend(){ var P=menPack(); if(!(P.f+P.u>0)){ msg('送れる面積がありません'); return; } try{ localStorage.setItem('nn_men_send_v1',JSON.stringify(P)); }catch(_){ msg('送れませんでした（端末の空きが足りません）'); return; }
+  msg('図面・積算へ送りました（「見積」に足されます）'); ykPanel(); }
+document.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('#osMenSend'); if(b){ e.preventDefault(); menSend(); } });
 /* 送る画像の左下に、面積の合計を入れる */
 function menTable(g){ var M=menSum(); if(!M.n) return; var fs=Math.max(13,Math.round(Math.max(S.W,S.H)/78)), t='面積の合計　平場 '+ykF(M.f,2)+'㎡ ／ 立上り '+ykF(M.u,2)+'㎡';
   g.save(); g.font='900 '+fs+'px sans-serif'; g.textBaseline='middle'; g.textAlign='left'; var w=g.measureText(t).width+fs*1.2, h=fs*1.9, mg=fs*0.8, sc=Math.min(1,(S.W-mg*2)/w);
   g.translate(mg,S.H-mg-h*sc); g.scale(sc,sc); g.fillStyle='#ffe45a'; g.fillRect(0,0,w,h); g.strokeStyle='#1c6b3c'; g.lineWidth=3; g.strokeRect(0,0,w,h); g.fillStyle='#111'; g.fillText(t,fs*0.6,h/2+fs*0.04); g.restore(); }
 function ykF(v,n){ return (Math.round(v*Math.pow(10,n))/Math.pow(10,n)).toFixed(n); }
 function ykPanel(){ var el=$('osYkT'); if(!el) return; var Y=ykRows(), T=Y.sum, h=Y.rows.length?'<h6><span>役物の合計</span><span>'+Y.rows.length+'種・'+T.q+'個</span></h6><dl><dt>立上り</dt><dd>'+ykF(T.up,2)+' m²</dd><dt>天端</dt><dd>'+ykF(T.top,2)+' m²</dd><dt>入隅</dt><dd>'+ykF(T.ir,1)+' m</dd><dt>出隅</dt><dd>'+T.de+' か所</dd></dl>':'';
-  var M=menSum(); if(M.n) h+='<h6><span>面積の合計</span><span>'+M.n+'面</span></h6><dl><dt>平場</dt><dd>'+ykF(M.f,2)+' m²</dd><dt>立上り</dt><dd>'+ykF(M.u,2)+' m²</dd></dl>';   /* ★§1909 */
+  var M=menSum(); if(M.n) h+='<h6><span>面積の合計</span><span>'+M.n+'面</span></h6><dl><dt>平場</dt><dd>'+ykF(M.f,2)+' m²</dd><dt>立上り</dt><dd>'+ykF(M.u,2)+' m²</dd></dl>'+(M.f+M.u>0?'<div class="msd"><button type="button" id="osMenSend"'+(menSent(M)?' class="done"':'')+'>'+(menSent(M)?'✓ 図面・積算へ送り済み':'図面・積算へ送る')+'</button></div>':'');   /* ★§1909・§1911 */
   if(el.getAttribute('data-k')!==h){ el.setAttribute('data-k',h); el.innerHTML=h; } }
 /* 送る画像の右下に、役物の一覧と合計の表を入れる（本人了承） */
 function ykTable(g){ var Y=ykRows(); if(!Y.rows.length) return; var T=Y.sum, fs=Math.max(13,Math.round(Math.max(S.W,S.H)/78)), pd=fs*0.45, rh=fs*1.7;
@@ -2944,7 +2953,7 @@ $('osPn').addEventListener('click',function(e){
   else if(a==='retake') shoot();
   else if(a==='pick'){ var pi=$('osPick'); pi.value=''; pi.click(); }
   else if(a==='send'||a==='line') share(a);
-  else if(a==='keep'){ if(window.nnHokan) nnHokan.open({kind:'dim',make:function(){ if(!S.img) return null; var c=exportCanvas(); return {d:c.toDataURL('image/jpeg',0.88),w:c.width,h:c.height}; }}); }
+  else if(a==='keep'){ if(window.nnHokan) nnHokan.open({kind:'dim',make:function(){ if(!S.img) return null; var c=exportCanvas(); var Mk=menSum(); return {d:c.toDataURL('image/jpeg',0.88),w:c.width,h:c.height,men:Mk.n?{f:Mk.f,u:Mk.u,n:Mk.n}:null}; }}); }
 });
 /* ---------- 共有（画像にして送る） ---------- */
 function exportCanvas(){
@@ -4067,7 +4076,7 @@ html:root[data-nnphone="1"] #nnEntry#nnEntry.nnFitS .nnEnGrid{gap:18px !importan
   window.nnEntryFit=fit; fit(); addEventListener('resize',fit); addEventListener('orientationchange',function(){ setTimeout(fit,300); }); addEventListener('load',fit); setTimeout(fit,600);
   new MutationObserver(fit).observe(document.body,{attributes:true,attributeFilter:['class']});
 })();</script>
-<script src="./nn_hokan.js?v=2026-12-09p"></script>   <!-- §1886 送る・保管・現場登録の窓（納まり資料作成と共通） -->
+<script src="./nn_hokan.js?v=2026-12-10c"></script>   <!-- §1886 送る・保管・現場登録の窓（納まり資料作成と共通） -->
 <script>/* §1886 入口のカードに「保管済み◯件・現場登録済み◯件」を出す。窓で増減したら数え直す */
 (function(){ if(!window.nnHokan) return; function up(){ [].forEach.call(document.querySelectorAll('.nnHkC[data-hk]'),function(e){ nnHokan.badge(e,e.getAttribute('data-hk')); }); } up(); nnHokan.onChange(up); addEventListener('pageshow',up); })();</script>
 <script id="nn-db-js">
