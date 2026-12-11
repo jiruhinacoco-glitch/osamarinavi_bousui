@@ -29,9 +29,9 @@ const P=process.argv[2]||'camera.html', SHOT=process.env.SHOT||'';
       return {off:Math.round(Math.abs((a.left+b.right)/2-(bx.left+bx.right)/2)*10)/10, gap:Math.round(b.left-a.right), txt:(w.querySelector('.pv').textContent+w.querySelector('.nx').textContent).trim(), bw:Math.round(a.width*s), bh:Math.round(a.height*s)}; });
     ok(c7.off<=1.5&&c7.gap<=110&&c7.txt===''&&c7.bw>=56&&c7.bh>=30,v.n+'⑦前へ・次へは文字なしの三角だけ・2つ並んで窓の真ん中・押せる大きさ（§1936）',c7); }
   await p.click('#nnYotoW .pv'); let b5=await st(); ok(b5.n==='3 / 4',v.n+'②前へで戻る',b5);
-  await p.click('#nnYotoW .hd button'); for(const k of ['giji','dim','zumen']){ await p.evaluate(k=>document.querySelector('.nnYoto[data-yoto="'+k+'"]').click(),k); const N=k==='dim'?5:4;   /* §1949 寸法写真作成は5枚（3枚目＝音声入力） */
+  await p.click('#nnYotoW .hd button'); for(const k of ['giji','dim','zumen']){ await p.evaluate(k=>document.querySelector('.nnYoto[data-yoto="'+k+'"]').click(),k); const N=k==='dim'?6:4;   /* §1949 3枚目＝音声入力 ／ §1951 4枚目＝面積の算出（寸法写真作成は6枚） */
     let g=await st(), all=g&&g.ok&&g.n==='1 / '+N&&g.cap.length>8, on3=k!=='dim';
-    for(let i=2;all&&i<=N;i++){ await p.click('#nnYotoW .nx'); g=await st(); all=g.ok&&g.n===i+' / '+N&&g.cap.length>8&&g.inW&&g.sc<=1; if(k==='dim'&&i===3) on3=/yoto_dim_onsei\.jpg$/.test(g.src)&&/スマホへ数字を伝える/.test(g.cap); if(k==='dim'&&i===4) on3=on3&&/yoto_dim_3\.png$/.test(g.src)&&/面積/.test(g.cap); }
+    for(let i=2;all&&i<=N;i++){ await p.click('#nnYotoW .nx'); g=await st(); all=g.ok&&g.n===i+' / '+N&&g.cap.length>8&&g.inW&&g.sc<=1; if(k==='dim'&&i===3) on3=/yoto_dim_onsei\.jpg$/.test(g.src)&&/スマホへ数字を伝える/.test(g.cap); if(k==='dim'&&i===4) on3=on3&&/yoto_dim_menseki\.jpg$/.test(g.src)&&/面積を自動で計算/.test(g.cap); if(k==='dim'&&i===5) on3=on3&&/yoto_dim_3\.png$/.test(g.src)&&/面積/.test(g.cap); }
     all=all&&on3&&g.nx===true;
     ok(all,v.n+'⑤'+k+' も紙芝居（'+N+'枚とも絵が出る・文がある・はみ出さない）',g); await p.click('#nnYotoW .hd button'); }   /* §1931 */
   await c.close(); }
