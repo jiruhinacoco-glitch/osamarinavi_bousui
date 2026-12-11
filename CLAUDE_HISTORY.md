@@ -28097,3 +28097,4 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 本人「一つ前の状態に戻して。矢印の位置は、黒い説明文の下で大丈夫です」。
 - 4ページ（camera・kirokucho_demo・hacchu・shiyo_toroku）と `_check/yoto1930.js` を §1936 のコミット（0e90ad8）の中身に戻し、版名だけ進めた。
 - ★いまの正：三角だけ（文字なし）・黒い説明文の下・横の真ん中。絵の上には重ねない。
+- ★踏んだ罠：`ver.txt` が版 x（§1930）から ze まで**空**で公開されていた。版名を書き換える1行が「書き込み用に開いてから読む」形で、開いた時点で中身が消えていた（`open(f,'w').write(open(f).read()…)`）。先に読んでから書くこと。公開前に `cat ver.txt` で中身を見ること（11ページの数だけ数えて安心しない）。
