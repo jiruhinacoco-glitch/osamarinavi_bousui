@@ -7133,7 +7133,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-10ze';
+const NN_VER='2026-12-10zf';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -22820,5 +22820,133 @@ html[data-nnphone="1"] #nnKMenu#nnKMenu .nnKm .nnYoto{height:5.6cqw; top:15cqw; 
   document.addEventListener('pointerup',function(e){ var y=y0; y0=null; if(!y||Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10) return;
     if(typeof window.nnYotoOpen!=='function') return; until=Date.now()+600; window.nnYotoOpen(y.getAttribute('data-yoto')); },true);
   window.addEventListener('click',function(e){ if(until&&Date.now()<until){ until=0; e.preventDefault(); e.stopImmediatePropagation(); } },true);   /* 捨てるのは直後の1回だけ */
+})();
+</script>
+<!-- ★§1939（2026-12-11）試作：見回す写真（360度・パノラマ）。
+     ぐるっと写った1枚の絵を、指でなぞって見回す。2:1 の絵＝全周（360度カメラ）／それより横長＝iPhone の「パノラマ」として筒に貼る。
+     入口：①写真を大きく見る画面（横長の写真のときだけ「360° 見回す」）②?pano=1（見本の仮の絵） -->
+<style id="nn-pano-1939">
+#nnPano{position:fixed; inset:0; z-index:9990; background:#0c120e; touch-action:none; user-select:none; -webkit-user-select:none;}
+#nnPano canvas.gl{position:absolute; left:0; top:0; width:100%; height:100%; display:block; cursor:grab;}
+#nnPano .ui{position:absolute; left:0; right:0; top:0; bottom:0; pointer-events:none;}
+#nnPano .ui > *{pointer-events:auto;}
+#nnPano .ttl{position:absolute; left:14px; top:12px; right:110px; color:#fff; font-size:14px; font-weight:800; line-height:1.3; text-shadow:0 1px 3px rgba(0,0,0,.9); pointer-events:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+#nnPano button{font-family:inherit; border:2px solid #fff; border-radius:20px; background:rgba(0,0,0,.55); color:#fff; font-size:14px; font-weight:800; cursor:pointer; padding:0;}
+#nnPano#nnPano#nnPano button.cl{position:absolute; right:12px; top:10px; height:38px !important; min-height:38px; box-sizing:border-box; padding:0 16px;}
+#nnPano .dock{position:absolute; left:50%; bottom:14px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px;}
+#nnPano .mini{display:block; border:2px solid rgba(255,255,255,.85); border-radius:8px; background:#000; cursor:pointer;}
+#nnPano .bar{display:flex; gap:8px; align-items:center;}
+#nnPano#nnPano#nnPano .bar button{width:44px; height:38px !important; min-height:38px; box-sizing:border-box; font-size:20px; line-height:1;}
+#nnPano#nnPano#nnPano .bar button.rs{width:auto; white-space:nowrap; padding:0 14px; font-size:13px;}
+#nnPano .hint{position:absolute; left:0; right:0; top:50%; text-align:center; color:#fff; font-size:15px; font-weight:800; text-shadow:0 1px 4px #000; pointer-events:none; transition:opacity .4s;}
+#nnPano .hint.off{opacity:0;}
+#nnPhotoBig .p360{position:absolute; left:50%; bottom:58px; transform:translateX(-50%); z-index:4; padding:9px 18px; border:2px solid #fff; border-radius:20px; background:#e07800; color:#fff; font-size:14px; font-weight:800; cursor:pointer; font-family:inherit; white-space:nowrap;}
+#nnPhotoBig.cropping .p360{display:none;}
+</style>
+<script id="nn-pano-1939-js">
+(function(){
+  var TAU=Math.PI*2, VA_CYL=54*Math.PI/180;   /* iPhone のパノラマの上下の写る角度（おおよそ） */
+  /* 絵の横たて比 → 貼り方。2:1 前後＝全周／もっと横長＝筒／それ以外＝見回せない */
+  window.nnPanoKind=function(w,h){ var a=w/h; if(!(a>=1.9)) return null;
+    if(a<=2.1) return {full:true, HA:TAU, VA:Math.PI};
+    var HA=Math.min(TAU, a*2*Math.tan(VA_CYL/2)); return {full:false, HA:HA, VA:VA_CYL}; };
+  window.nnPanoOpen=function(url, title, yaw0){ yaw0=+yaw0||0;
+    var old=document.getElementById('nnPano'); if(old&&old._close) old._close();
+    var ov=document.createElement('div'); ov.id='nnPano';
+    ov.innerHTML='<canvas class="gl"></canvas><div class="ui"><div class="ttl"></div><button type="button" class="cl nn-tall">✕ とじる</button>'
+      +'<div class="hint">読み込み中…</div><div class="dock"><canvas class="mini" width="10" height="10"></canvas>'
+      +'<div class="bar"><button type="button" data-a="out" aria-label="引く">−</button><button type="button" data-a="in" aria-label="寄る">＋</button><button type="button" class="rs nn-tall" data-a="rs">はじめの向き</button></div></div></div>';
+    document.body.appendChild(ov);
+    var cv=ov.querySelector('canvas.gl'), mini=ov.querySelector('.mini'), hint=ov.querySelector('.hint'), H=document.documentElement;
+    ov.querySelector('.ttl').textContent=title||'';
+    try{ if(H.getAttribute('data-nnphone')==='1'){ var sw=Math.min(screen.width,screen.height), lw=Math.max(screen.width,screen.height), real=(H.clientWidth>H.clientHeight)?lw:sw, k=H.clientWidth/real;
+      if(k>1.15){ k=Math.min(k,3.2).toFixed(3); ov.querySelectorAll('.ttl,.cl,.dock,.hint').forEach(function(e){ e.style.zoom=k; }); } } }catch(_){}
+    var S={yaw:yaw0, pit:0, fov:95*Math.PI/180, kind:null, ready:false, err:''}; window.nnPanoState=S;
+    var gl=null, prog=null, U={}, img=new Image(), raf=0, dead=false;
+    function fail(t){ S.err=t; hint.classList.remove('off'); hint.textContent=t; }
+    try{ gl=cv.getContext('webgl',{preserveDrawingBuffer:true, antialias:false})||cv.getContext('experimental-webgl',{preserveDrawingBuffer:true}); }catch(_){}
+    function sh(t,src){ var o=gl.createShader(t); gl.shaderSource(o,src); gl.compileShader(o); return o; }
+    if(gl){
+      prog=gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER,'attribute vec2 a; varying vec2 p; void main(){ p=a; gl_Position=vec4(a,0.,1.); }'));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER,'precision highp float; varying vec2 p; uniform sampler2D T; uniform vec2 uT; uniform float uYaw,uPit,uHA,uTV,uFull;\n'
+        +'void main(){ vec3 d=normalize(vec3(p.x*uT.x, p.y*uT.y, -1.)); float cp=cos(uPit), sp=sin(uPit), cy=cos(uYaw), sy=sin(uYaw);\n'
+        +' d=vec3(d.x, d.y*cp-d.z*sp, d.y*sp+d.z*cp); d=vec3(d.x*cy-d.z*sy, d.y, d.x*sy+d.z*cy);\n'
+        +' float yw=atan(d.x,-d.z); float u=yw/uHA+.5; float v;\n'
+        +' if(uFull>.5){ v=.5-asin(clamp(d.y,-1.,1.))/3.14159265; u=fract(u); } else { v=.5-(d.y/max(length(d.xz),1e-5))/(2.*uTV); if(uHA>6.28) u=fract(u); }\n'
+        +' if(u<0.||u>1.||v<0.||v>1.){ gl_FragColor=vec4(.05,.07,.06,1.); } else { gl_FragColor=texture2D(T,vec2(u,v)); } }'));
+      gl.linkProgram(prog); gl.useProgram(prog);
+      var b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+      var la=gl.getAttribLocation(prog,'a'); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la,2,gl.FLOAT,false,0,0);
+      ['uT','uYaw','uPit','uHA','uTV','uFull'].forEach(function(n){ U[n]=gl.getUniformLocation(prog,n); });
+    } else fail('この端末では見回す表示が使えません');
+    /* 見えている角度（横・たて）。fov は「長いほうの辺」の角度 */
+    function tans(){ var w=cv.width||1, h=cv.height||1, t=Math.tan(S.fov/2), m=Math.max(w,h); return [t*w/m, t*h/m]; }
+    function clamp(){ var K=S.kind; S.fov=Math.max(30*Math.PI/180, Math.min(115*Math.PI/180, S.fov)); if(!K) return;
+      if(K.full){ S.pit=Math.max(-1.48, Math.min(1.48, S.pit)); }
+      else { var pm=K.VA/2; S.pit=Math.max(-pm, Math.min(pm, S.pit)); if(K.HA<TAU-0.01){ var ym=K.HA/2; S.yaw=Math.max(-ym, Math.min(ym, S.yaw)); } }
+      if(K.HA>=TAU-0.01){ S.yaw=((S.yaw+Math.PI)%TAU+TAU)%TAU-Math.PI; } }
+    function size(){ var r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2), w=Math.max(2,Math.round(r.width*dpr)), h=Math.max(2,Math.round(r.height*dpr)); if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; } }
+    function draw(){ raf=0; if(dead) return; size(); clamp();
+      if(gl&&S.ready){ var t=tans(); gl.viewport(0,0,cv.width,cv.height); gl.uniform2f(U.uT,t[0],t[1]); gl.uniform1f(U.uYaw,S.yaw); gl.uniform1f(U.uPit,S.pit);
+        gl.uniform1f(U.uHA,S.kind.HA); gl.uniform1f(U.uTV,Math.tan(S.kind.VA/2)); gl.uniform1f(U.uFull,S.kind.full?1:0); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); }
+      drawMini(); }
+    function ask(){ if(!raf&&!dead) raf=requestAnimationFrame(draw); }
+    /* 下の小さい全体図：黄色い枠＝いま見ている範囲 */
+    function uvNow(){ var K=S.kind, u=S.yaw/K.HA+.5, v=K.full?(.5-S.pit/Math.PI):(.5-Math.tan(S.pit)/(2*Math.tan(K.VA/2))); return [u,v]; }
+    function drawMini(){ if(!S.ready) return; var c=mini.getContext('2d'), W=mini.width, Hh=mini.height, K=S.kind, t=tans(), c0=uvNow();
+      c.drawImage(img,0,0,W,Hh);
+      var bw=Math.min(1,2*Math.atan(t[0])/K.HA)*W, bh=Math.min(1,K.full?(2*Math.atan(t[1])/Math.PI):(t[1]/Math.tan(K.VA/2)))*Hh, x=c0[0]*W-bw/2, y=Math.max(0,Math.min(Hh-bh,c0[1]*Hh-bh/2));
+      c.fillStyle='rgba(255,200,40,.22)'; c.strokeStyle='#ffc828'; c.lineWidth=2;
+      [0,-W,W].forEach(function(o){ if(o&&K.HA<TAU-0.01) return; c.fillRect(x+o,y,bw,bh); c.strokeRect(x+o+1,y+1,bw-2,bh-2); }); }
+    img.onload=function(){ if(dead) return; var K=window.nnPanoKind(img.naturalWidth,img.naturalHeight)||{full:false, HA:Math.min(TAU,(img.naturalWidth/img.naturalHeight)*2*Math.tan(VA_CYL/2)), VA:VA_CYL}; S.kind=K;
+      var mw=Math.min(240, Math.round(H.clientWidth*0.5)), mh=Math.round(mw*img.naturalHeight/img.naturalWidth); mini.width=mw*2; mini.height=mh*2; mini.style.width=mw+'px'; mini.style.height=mh+'px';
+      if(gl){ try{ var mx=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE)||2048, 4096), w=img.naturalWidth, h=img.naturalHeight, k=Math.min(1,mx/w,mx/h), src=img;
+          if(k<1){ var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); src=c; }
+          var tx=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tx); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        }catch(e){ fail('この写真は見回す表示にできませんでした'); return; } }
+      if(!K.full) S.fov=Math.min(S.fov, 70*Math.PI/180);
+      S.ready=true; hint.textContent='指でなぞると見回せます'; setTimeout(function(){ hint.classList.add('off'); },2200); ask(); };
+    img.onerror=function(){ fail('写真を読み込めませんでした'); };
+    img.src=url;
+    /* なぞる＝見回す／2本指＝寄る・引く */
+    var P={}, n=0, pd=0;
+    function dist(){ var k=Object.keys(P); return Math.hypot(P[k[0]].x-P[k[1]].x, P[k[0]].y-P[k[1]].y); }
+    cv.addEventListener('pointerdown',function(e){ e.preventDefault(); P[e.pointerId]={x:e.clientX,y:e.clientY}; n=Object.keys(P).length; if(n===2) pd=dist(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} hint.classList.add('off'); });
+    cv.addEventListener('pointermove',function(e){ var q=P[e.pointerId]; if(!q||!S.ready) return; var r=cv.getBoundingClientRect(), t=tans();
+      if(n===1){ S.yaw-=(e.clientX-q.x)/r.width*2*Math.atan(t[0]); S.pit+=(e.clientY-q.y)/r.height*2*Math.atan(t[1]); }
+      q.x=e.clientX; q.y=e.clientY;
+      if(n===2){ var d=dist(); if(pd>0&&d>0){ S.fov*=pd/d; pd=d; } }
+      ask(); });
+    function up(e){ delete P[e.pointerId]; n=Object.keys(P).length; pd=0; }
+    cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+    cv.addEventListener('wheel',function(e){ e.preventDefault(); S.fov*=(e.deltaY>0?1.08:1/1.08); ask(); },{passive:false});
+    ov.querySelector('.bar').addEventListener('click',function(e){ var a=e.target&&e.target.getAttribute&&e.target.getAttribute('data-a'); if(!a) return;
+      if(a==='in') S.fov/=1.25; else if(a==='out') S.fov*=1.25; else { S.yaw=yaw0; S.pit=0; S.fov=(S.kind&&!S.kind.full?70:95)*Math.PI/180; } ask(); });
+    mini.addEventListener('pointerdown',function(e){ if(!S.ready) return; e.preventDefault(); var r=mini.getBoundingClientRect(), u=(e.clientX-r.left)/r.width, v=(e.clientY-r.top)/r.height, K=S.kind;
+      S.yaw=(u-.5)*K.HA; S.pit=K.full?((.5-v)*Math.PI):Math.atan((.5-v)*2*Math.tan(K.VA/2)); ask(); });
+    function key(e){ if(e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); close(); } }
+    function close(){ if(dead) return; dead=true; if(raf) cancelAnimationFrame(raf); window.removeEventListener('keydown',key,true); window.removeEventListener('resize',ask);
+      try{ var x=gl&&gl.getExtension('WEBGL_lose_context'); if(x) x.loseContext(); }catch(_){} ov.remove(); }
+    ov._close=close; ov.querySelector('.cl').addEventListener('click',close);
+    window.addEventListener('keydown',key,true); window.addEventListener('resize',ask);
+    return ov; };
+  /* 入口①：写真を大きく見る画面。横長（2:1 より横長）の写真のときだけボタンを出す */
+  var orig=window.nnPhotoView;
+  if(typeof orig==='function') window.nnPhotoView=function(){
+    var r=orig.apply(this, arguments);
+    try{ var ov=document.getElementById('nnPhotoBig'), im=ov&&ov.querySelector(':scope > img'); if(!im) return r;
+      var b=document.createElement('button'); b.type='button'; b.className='p360 nn-tall';   /* nn-tall＝ボタンを詰める共通の部品から外す */ b.textContent='360° 見回す'; b.hidden=true; ov.appendChild(b);
+      var chk=function(){ b.hidden=!(im.naturalWidth&&window.nnPanoKind(im.naturalWidth, im.naturalHeight)); };
+      im.addEventListener('load',chk); chk();
+      ['pointerdown','pointerup','mousedown','touchstart'].forEach(function(t){ b.addEventListener(t,function(e){ e.stopPropagation(); }); });
+      b.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); var c=ov.querySelector(':scope > .cap'); window.nnPanoOpen(im.currentSrc||im.src, c?c.textContent:''); });
+    }catch(_){}
+    return r; };
+  /* 入口②：?pano=1 で見本（仮の絵）を開く */
+  try{ if(/[?&]pano=1\b/.test(location.search)){ var go=function(){ window.nnPanoOpen('./icons/pano_mihon.jpg?v='+(typeof NN_VER==='string'?NN_VER:''), '見回す写真の見本（屋上・仮の絵）', -0.95); };
+    if(document.readyState==='complete') go(); else window.addEventListener('load',go); } }catch(_){}
 })();
 </script>
