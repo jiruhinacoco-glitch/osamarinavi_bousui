@@ -24,6 +24,10 @@ const P=process.argv[2]||'camera.html', SHOT=process.env.SHOT||'';
   await p.click('#nnYotoW img'); let b3=await st(); ok(b3.ok&&b3.n==='3 / 4',v.n+'③絵を押しても次へ',b3);
   await p.click('#nnYotoW .nx'); let b4=await st(); ok(b4.ok&&b4.n==='4 / 4'&&b4.nx===true&&b4.inW&&b4.sc<=1,v.n+'②4枚目で次へが押せない（窓もはみ出さない）',b4);
   if(SHOT) await p.screenshot({path:SHOT+'_'+v.w+'_4.png'});
+  ok(await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); return !/[\u25C0\u25B6]/.test(w.querySelector('.nv').textContent)&&w.querySelector('.nx .tr').getBoundingClientRect().width>=5&&w.querySelector('.pv .tr').getBoundingClientRect().width>=5; }),v.n+'⑥矢印は記号（iPhoneで絵文字に化ける）ではなく、描いた三角（§1935）');
+  { const c7=await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'), bx=w.querySelector('.bx').getBoundingClientRect(), a=w.querySelector('.pv').getBoundingClientRect(), b=w.querySelector('.nx').getBoundingClientRect(), s=window.visualViewport?visualViewport.scale:1;
+      return {off:Math.round(Math.abs((a.left+b.right)/2-(bx.left+bx.right)/2)*10)/10, gap:Math.round(b.left-a.right), txt:(w.querySelector('.pv').textContent+w.querySelector('.nx').textContent).trim(), bw:Math.round(a.width*s), bh:Math.round(a.height*s)}; });
+    ok(c7.off<=1.5&&c7.gap<=110&&c7.txt===''&&c7.bw>=56&&c7.bh>=30,v.n+'⑦前へ・次へは文字なしの三角だけ・2つ並んで窓の真ん中・押せる大きさ（§1936）',c7); }
   await p.click('#nnYotoW .pv'); let b5=await st(); ok(b5.n==='3 / 4',v.n+'②前へで戻る',b5);
   await p.click('#nnYotoW .hd button'); for(const k of ['giji','dim','zumen']){ await p.evaluate(k=>document.querySelector('.nnYoto[data-yoto="'+k+'"]').click(),k); let g=await st(), all=g&&g.ok&&g.n==='1 / 4'&&g.cap.length>8;
     for(let i=2;all&&i<=4;i++){ await p.click('#nnYotoW .nx'); g=await st(); all=g.ok&&g.n===i+' / 4'&&g.cap.length>8&&g.inW&&g.sc<=1; }
