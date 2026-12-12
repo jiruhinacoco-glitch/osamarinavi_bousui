@@ -14,7 +14,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   /* 時計の帯のあるスマホのつもり：env() を数字に置きかえた写しを開く */
   await p.route('**/'+FILE+'*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:src.replace(/env\(safe-area-inset-top\)/g,'47px').replace(/env\(safe-area-inset-bottom\)/g,'34px').replace(/env\(safe-area-inset-(left|right)\)/g,'0px')}));
   await p.goto('http://localhost:8899/'+FILE+'?v=x'); await p.waitForTimeout(500);
-  const g=await p.evaluate(()=>{ const q=e=>e.getBoundingClientRect(), gd=q(document.getElementById('gd')), n=q(document.getElementById('pn')), s=q(document.getElementById('stage')), last=q(document.getElementById('bSave')); return {gd:gd.top, pnB:n.bottom, last:last.bottom, st:[s.top,s.bottom], H:document.documentElement.clientHeight, sc:document.scrollingElement.scrollHeight, pos:getComputedStyle(document.body).position}; });
+  const g=await p.evaluate(()=>{ const q=e=>e.getBoundingClientRect(), gd=q(document.getElementById('gd')), n=q(document.getElementById('pn')), s=q(document.getElementById('stage')), last=q(document.getElementById('bKeep')); return {gd:gd.top, pnB:n.bottom, last:last.bottom, st:[s.top,s.bottom], H:document.documentElement.clientHeight, sc:document.scrollingElement.scrollHeight, pos:getComputedStyle(document.body).position}; });
   ok('②いちばん上の物（案内の帯）は時計の帯（47px）より下にある', g.gd>=47, g);
   ok('　いちばん下のボタンは、下の棒（34px）の上で終わる（欄の地色は画面の下まで）', g.last<=g.H-34&&Math.abs(g.pnB-g.H)<=1, g);
   ok('③画面いっぱいに固定で、動かない（はみ出しなし）', g.pos==='fixed'&&g.sc<=g.H+1&&g.st[1]>g.st[0]+200, g);
