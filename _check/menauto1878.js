@@ -24,7 +24,7 @@ const DRAW=()=>new Promise(res=>{ const W=1036,H=784,c=document.createElement('c
     if(has){ await p.evaluate(()=>{ window.nnGijiReady=false; }); const TR=await p.evaluate(DRAW); await p.waitForFunction(()=>window.nnGijiReady&&nnGiji.men().st==='busy',null,{timeout:8000}).catch(()=>{});
       const g1=await p.evaluate(()=>document.getElementById('gd').textContent); ok(/読み取って/.test(g1),'②読んでいる間は「面を読み取っています」と出す（だまって待たせない）',g1);
       await p.waitForFunction(()=>['ok','ng'].includes(nnGiji.men().st),null,{timeout:120000}).catch(()=>{});
-      const r=await p.evaluate(()=>({st:nnGiji.men().st,err:nnGiji.men().err,ms:nnGiji.men().ms,pts:nnGiji.pts.length,cam:!!nnGiji.cam,walls:nnGiji.walls.map(w=>({h:w.h,L:Math.round(Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]))})),p2:!document.getElementById('p2').hidden,t2:document.getElementById('t2').className}));
+      const r=await p.evaluate(()=>({st:nnGiji.men().st,rej:nnGiji.men().rej,fp:(nnGiji.men().last&&nnGiji.men().last.floor?nnGiji.men().last.floor.pts.map(q=>q.map(v=>+v.toFixed(2))):null),err:nnGiji.men().err,ms:nnGiji.men().ms,pts:nnGiji.pts.length,cam:!!nnGiji.cam,walls:nnGiji.walls.map(w=>({h:w.h,L:Math.round(Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]))})),p2:!document.getElementById('p2').hidden,t2:document.getElementById('t2').className}));
       ok(r.st==='ok'&&r.pts===4&&r.cam,'③人が角を押さなくても、床が決まる',r); ok(r.p2&&r.t2==='on','④そのまま「② 材料を貼る」になる',{p2:r.p2,t2:r.t2});
       ok(r.walls.length>=1,'⑤立上りが入る',r.walls);
       /* ⑥ 約束しているのは「写真の上で合っていること」。実寸はカメラの高さを仮に置いた目安なので、ここでは測らない */

@@ -295,6 +295,9 @@ function place(){ if(!IW) return; var w=V.w,h=V.h; V.s=Math.min(w/IW,h/IH)*(wide
   if(ZM<=1){ ZX=0; ZY=0; } ZX=Math.min(mx,Math.max(-mx,ZX)); ZY=Math.min(my,Math.max(-my,ZY)); V.ox=bx+ZX; V.oy=by+ZY; }
 function S(p){ return [p[0]*V.s+V.ox, p[1]*V.s+V.oy]; }             /* 写真のpx → 画面のpx */
 function I(x,y){ return [(x-V.ox)/V.s,(y-V.oy)/V.s]; }               /* 画面のpx → 写真のpx */
+/* ★§1958 角の丸を出す場所。角が画面の外にあるときは、画面のふち（18px 内側）に寄せて出す＝必ずつまめる。つまんで動かすと、角は写真の中へ入ってくる */
+function SH(p){ var q=S(p), m=18; return [Math.min(Math.max(q[0],m),Math.max(m,V.w-m)), Math.min(Math.max(q[1],m),Math.max(m,V.h-m))]; }
+function offS(p){ var q=S(p), h=SH(p); return Math.abs(q[0]-h[0])>0.5||Math.abs(q[1]-h[1])>0.5; }
 function poly(ps,fill,stroke,lw){ g.beginPath(); for(var i=0;i<ps.length;i++){ var q=S(ps[i]); if(i) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); } g.closePath();
   if(fill){ g.fillStyle=fill; g.fill(); } if(stroke){ g.strokeStyle=stroke; g.lineWidth=lw||1; g.lineJoin='round'; g.stroke(); } }
 function line(a,b,col,lw){ if(!a||!b) return; a=S(a); b=S(b); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.strokeStyle=col; g.lineWidth=lw; g.stroke(); }
@@ -370,7 +373,7 @@ function draw(){
       var mid=function(a,b){ return S([(a[0]+b[0])/2,(a[1]+b[1])/2]); }, tag=function(q,t){ g.font='900 12px sans-serif'; var w=g.measureText(t).width+8;
         g.fillStyle='#0a3fbf'; g.fillRect(q[0]-w/2,q[1]-9,w,18); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,q[0],q[1]+1); };
       tag(mid(PT[0],PT[1]),'幅 '+RW); tag(mid(PT[1],PT[2]),'奥行 '+RD); }
-    for(i=0;i<PT.length;i++){ var q=S(PT[i]); g.beginPath(); g.arc(q[0],q[1],13,0,6.3); g.fillStyle='rgba(255,208,0,.35)'; g.fill(); g.lineWidth=3; g.strokeStyle='#fff'; g.stroke();
+    for(i=0;i<PT.length;i++){ var q=SH(PT[i]), of=offS(PT[i]); g.beginPath(); g.arc(q[0],q[1],13,0,6.3); g.fillStyle=of?'rgba(255,120,0,.85)':'rgba(255,208,0,.35)'; g.fill(); g.lineWidth=3; g.strokeStyle='#fff'; g.stroke();   /* §1958 画面の外の角＝ふちに橙の丸 */
       g.lineWidth=1.5; g.strokeStyle='#7a5200'; g.stroke(); g.beginPath(); g.arc(q[0],q[1],2.2,0,6.3); g.fillStyle='#d00'; g.fill(); }
   }
   if(mode===2&&mk){ var pts=mkT?mk.concat([mkT]):mk; if(pts.length){ g.beginPath(); pts.forEach(function(p,k){ var q=S(p); if(k) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); });
@@ -458,8 +461,8 @@ cv.addEventListener('pointerdown',function(e){ if(!IW) return; var s=pos(e), ip=
   /* §1871 本人「打点するところが指の位置で見えない。ずらす位置は寸法写真作成と同じに」：指・ペン（マウス以外）は、指から「右へ36px・上へ52px」の所に角を置く
      （camera.html の DAIM_DX/DAIM_DY と同じ値）。置いてある角は、打点の位置でも指の位置でもつまめる。つまんだ瞬間の「角と指の差」を保つので点は跳ばない。 */
   if(mode===1){ var fg=e.pointerType&&e.pointerType!=='mouse', ao=fg?aimOff(s):[0,0], ax=ao[0], ay=ao[1], sa=[s[0]+ax,s[1]+ay], bi=-1,bd=34;
-    [sa,s].forEach(function(pp){ if(bi>=0) return; PT.forEach(function(p,i){ var q=S(p),d=Math.hypot(q[0]-pp[0],q[1]-pp[1]); if(d<bd){ bd=d; bi=i; } }); });
-    if(bi>=0){ var q=S(PT[bi]); drag={k:'pt',i:bi,dx:q[0]-s[0],dy:q[1]-s[1]}; loupe={sx:q[0],sy:q[1],ix:PT[bi][0],iy:PT[bi][1]}; draw(); }
+    [sa,s].forEach(function(pp){ if(bi>=0) return; PT.forEach(function(p,i){ var q=SH(p),d=Math.hypot(q[0]-pp[0],q[1]-pp[1]); if(d<bd){ bd=d; bi=i; } }); });
+    if(bi>=0){ var q=SH(PT[bi]); drag={k:'pt',i:bi,dx:q[0]-s[0],dy:q[1]-s[1]}; loupe={sx:q[0],sy:q[1],ix:PT[bi][0],iy:PT[bi][1]}; draw(); }
     else if(PT.length<4){ var ia=I(sa[0],sa[1]), np=[Math.min(Math.max(ia[0],0),IW),Math.min(Math.max(ia[1],0),IH)]; PT.push(np); drag={k:'pt',i:PT.length-1,dx:ax,dy:ay,nw:1}; var qn=S(np); loupe={sx:qn[0],sy:qn[1],ix:np[0],iy:np[1]}; solve(); draw(); }   /* §1865 押した所に角を置く（置いたまま指をずらして合わせられる） */
     return; }
   if(!mk) selM=-1;
@@ -590,7 +593,12 @@ function menGray(){ try{ var k=784/Math.max(IW,IH), w=Math.max(8,Math.round(IW*k
 /* 読み取った結果を今の仕組み（床の4点＋実寸＋立上り）に入れる。入口はここ1つ */
 function applyScene(sc){ if(!sc||!sc.ok||!sc.floor) return false; var keep={PT:PT,RW:RW,RD:RD,WL:WL};
   PT=sc.floor.pts.map(function(p){ return [p[0]*IW,p[1]*IH]; }); RW=sc.floor.RW; RD=sc.floor.RD; WL=sc.walls.map(function(w){ var o={a:w.a.slice(),b:w.b.slice(),h:w.h}; if(w.z) o.z=w.z; return o; }); solve();
-  if(!CAM){ PT=keep.PT; RW=keep.RW; RD=keep.RD; WL=keep.WL; solve(); return false; }
+  /* ★§1958 本人（iPhone・床をほぼ真上から撮った写真）「面を取る際画面外に行ったら何もできなくなる」「この状態で防水層を張ったら（細い帯だけ・無い立上りが2つ）」
+     自動で読んだ面が「奥行きの向きを読めていない（CAM.guess＝目安）」なら、当てはめない。「自動で読めませんでした。角を4つ押してください」に戻す
+     （自分で押した角は必ず写真の中に入る）。あやしい読み取りを黙って使うと、貼った結果までおかしくなる。
+     ★角が写真の外にあるだけでは断らない（広い床は角が写真の外にあるのがふつう＝menauto1878 の見本もそう）。外にある丸は SH() で画面のふちに出してつまめるようにした */
+  if(!CAM||CAM.guess){ MEN.rej=!CAM?'cam':'guess'; PT=keep.PT; RW=keep.RW; RD=keep.RD; WL=keep.WL; solve(); return false; }
+  MEN.rej='';
   document.getElementById('iW').value=RW; document.getElementById('iD').value=RD; AUTOF=false; cf=0; sel=-1; menMask(sc); setMode(2); draw(); return true; }
 function menMsg(st,t){ MEN.st=st; MEN.msg=t||''; guide(); }
 function autoMen(){ var my=++MEN.n, t0=Date.now(); menMsg('busy','面を読み取っています…（はじめての時は少し待ちます）');
@@ -599,7 +607,7 @@ function autoMen(){ var my=++MEN.n, t0=Date.now(); menMsg('busy','面を読み�
       if(PT.length||BO.length){ menMsg('idle',''); return; }                                   /* 待っている間に本人が角を押し始めたら、上書きしない */
       if(applyScene(sc)) menMsg('ok',''); else menMsg('ng','自動で面を読めませんでした。貼る面の角を 4つ 押してください'); })
     .catch(function(e){ if(my!==MEN.n) return; MEN.err=String(e&&e.message||e); menMsg('ng','自動で面を読めませんでした。貼る面の角を 4つ 押してください'); }); }
-window.nnGiji.men=function(){ return {st:MEN.st,msg:MEN.msg,ms:MEN.ms,err:MEN.err,last:MEN.last}; }; window.nnGiji.applyScene=applyScene; window.nnGiji.autoMen=autoMen; window.nnGiji.menSize=function(v){ MEN.size=v; };
+window.nnGiji.men=function(){ return {st:MEN.st,msg:MEN.msg,ms:MEN.ms,err:MEN.err,last:MEN.last,rej:MEN.rej||''}; }; window.nnGiji.applyScene=applyScene; window.nnGiji.autoMen=autoMen; window.nnGiji.menSize=function(v){ MEN.size=v; };
 window.nnGiji.loadUrl=function(u){ window.nnGijiReady=false; load(u,null,null,null,null); }; window.nnGiji.wallOnly=function(m){ cm=m; matUi(); for(var i=1;i<=WL.length;i++){ if(frame(i).L<300) continue; cf=i; fill(); } cf=0; faces(); draw(); return BO.length; }; window.nnGiji.fillAll=function(m){ cm=m; matUi(); for(var i=0;i<=WL.length;i++){ cf=i; fill(); } cf=0; faces(); draw(); return BO.length; };
 /* 見本：階段の踊り場。角は「いちばん下の蹴上げの根元」と「壁の根元」に沿わせてある（写真の幅・高さに対する割合） */
 /* §1855 見本の合わせ直し：階段の段（蹴上げ175・踏面305と見て、段鼻の角2つ）に合うように向きを解いた。合わせる長方形は角から 500×500mm。
