@@ -24,7 +24,7 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
    ok('④下の欄のボタンがスマホの幅に収まる', h.over===0, h);
    /* §1965 寸法写真作成と同じ作り */
    ok('⑤入ったらすぐ「カメラで撮る／写真から選択／やめる」の窓が出る', h.ch&&h.cb.join('|')==='カメラで撮る|写真から選択|やめる', h.cb);
-   ok('⑥上の帯は無く、下の欄の1段目は「メニューへ／撮り直す／写真を選ぶ」・左に「戻る／進む」', !h.hd&&h.bar.join('|')==='メニューへ|撮り直す|写真を選ぶ'&&h.tl.join('|')==='戻る|進む', {bar:h.bar,tl:h.tl,hd:h.hd});
+   ok('⑥上の帯は無く、下の欄の1段目は「メニューへ／撮り直す／写真を選ぶ」・左に「戻る／進む」', !h.hd&&h.bar.join('|')==='メニューへ|撮り直す|写真を選ぶ'&&h.tl.slice(0,2).join('|')==='戻る|進む', {bar:h.bar,tl:h.tl,hd:h.hd});
    /* 窓のボタンが、それぞれカメラ・写真の一覧を開く */
    await p.evaluate(()=>{ window.__c=[]; HTMLInputElement.prototype.click=function(){ window.__c.push(this.id); }; });
    await p.click('#osChoose [data-c="cam"]'); const c1=await p.evaluate(()=>({c:window.__c.slice(),ch:getComputedStyle(document.getElementById('osChoose')).display}));

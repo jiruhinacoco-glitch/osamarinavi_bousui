@@ -1,6 +1,6 @@
-/* ★§1960 試作「横・縦・奥行きで貼る」（shisaku_haru.html）：出来上がりを測る
+/* ★§1960 試作「横・縦で貼る」（§1969 で奥行きをやめた。④は折れ目に変更）（shisaku_haru.html）：出来上がりを測る
    ①横をなぞる→線1本・案内が②へ ②縦をなぞる→材料が押せる ③材料を押す→平らな面の真ん中がその材料の色
-   ④奥行きも引く→面が3つ・上の面の真ん中が明るい色 ⑤「＋もう1か所」で残り、新しい形を始められる ⑥ページのエラーなし
+   ④折れ目を付ける→面が2つ・色がちがう ⑤「＋もう1か所」で残り、新しい形を始められる ⑥ページのエラーなし
    使い方: node _check/haru1960.js */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?'  '+JSON.stringify(x).slice(0,300):'')); if(!c)NG++;};
@@ -23,18 +23,18 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await nazoru(A,U); let s=await p.evaluate(()=>({u:!!nnHaru.cur.u,m:nnHaru.mode}));
   ok('①横をなぞると線が1本でき、次は縦の番になる', s.u&&s.m==='v'&&/縦/.test(await gd()), s);
   ok('　材料はまだ押せない（線が1本だけ）', await p.evaluate(()=>document.querySelector('.mt').disabled));
-  await nazoru([310,590],Vp); s=await p.evaluate(()=>({v:nnHaru.cur.v,dis:document.querySelector('.mt').disabled}));
-  ok('②縦をなぞると、縦の線はオレンジの丸から指の位置まで・材料が押せる', s.v&&Math.abs(s.v[0]-300)<6&&Math.abs(s.v[1]-350)<6&&!s.dis, s);
+  await nazoru([310,590],Vp); s=await p.evaluate(()=>({v:nnHaru.cur.P&&nnHaru.cur.P[3],n:nnHaru.cur.P&&nnHaru.cur.P.length,dis:document.querySelector('.mt').disabled}));
+  ok('②縦をなぞると、縦の線はオレンジの丸から指の位置まで・角4つの形になり材料が押せる', s.n===4&&s.v&&Math.abs(s.v[0]-300)<6&&Math.abs(s.v[1]-350)<6&&!s.dis, s);
   await p.click('.mt[data-m="bou"]'); await p.waitForTimeout(150); await p.waitForTimeout(100);
   const c1=await px([550,475]);   /* 平らな面（横×縦）の真ん中。防水層の正面の色 #5a6168 */
   ok('③材料を押すと、囲んだ面がその材料の色になる', near(c1,[0x5a,0x61,0x68]), c1);
   ok('　面の外は写真のまま（白）', near(await px([900,200]),[255,255,255]));
-  await p.click('.ax[data-a="w"]'); await p.waitForTimeout(150); await nazoru([305,605],W); await p.waitForTimeout(100); await p.click('.mt[data-m="dan"]'); await p.waitForTimeout(100);   /* §1962 箱になるのは厚みのある材料（断熱材）だけ */
-  const nf=await p.evaluate(()=>nnHaru.faces(nnHaru.cur).length), c2=await px([625,400]), c3=await px([620,560]);
-  /* 奥行きが手前下向き＝箱は手前へ出る。上の面（横×奥行き・縦の上がわ）の真ん中は [300+250+75, 350+50]=[625,400]。正面は奥行きの先がわ [450..950]×[450..700] */
-  ok('④奥行きも引いて断熱材にすると面が3つ（箱）。上の面は明るい色・正面は中くらいの色', nf===3&&near(c2,[0xb9,0xd6,0xdf])&&near(c3,[0x8f,0xb4,0xc2]), {nf,c2,c3});
+  /* §1969 折れ目：角0 [300,600] から 角2 [800,350] へ（四角を対角で折る） */
+  await p.click('.ax[data-a="f"]'); await p.waitForTimeout(100); await nazoru([300,600],[800,350]); await p.click('.ax[data-a="f"]'); await p.waitForTimeout(100);
+  const nf=await p.evaluate(()=>nnHaru.faces(nnHaru.cur).length), c2=await px([700,560]), c3=await px([400,400]);
+  ok('④折れ目を付けると面が2つ。折れ目の両がわで色がちがう（どちらも防水層の色）', nf===2&&near(c2,[0x5a,0x61,0x68])&&near(c3,[0x7d,0x85,0x8c]), {nf,c2,c3});
   await p.click('#bNext'); await p.waitForTimeout(150); s=await p.evaluate(()=>({d:nnHaru.done.length,a:nnHaru.cur.A,m:nnHaru.mode}));
-  ok('⑤「＋もう1か所」で貼った形が残り、新しい形を横から始められる', s.d===1&&!s.a&&s.m==='u'&&near(await px([620,560]),[0x8f,0xb4,0xc2]), s);
+  ok('⑤「＋もう1か所」で貼った形が残り、新しい形を横から始められる', s.d===1&&!s.a&&s.m==='u'&&near(await px([700,560]),[0x5a,0x61,0x68]), s);
   ok('⑥ページのエラーなし', er.length===0, er);
  }finally{ await b.close(); }
  console.log(NG?'★NG '+NG+' 件':'全部○'); process.exit(NG?1:0);
