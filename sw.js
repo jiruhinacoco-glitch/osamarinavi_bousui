@@ -11,7 +11,7 @@
      ので、こちらの修正が確実に端末へ届く。
      ★ページを直したら、必ずこの番号を1つ上げること。
    ============================================================ */
-const CACHE = 'nn-cache-v2094';
+const CACHE = 'nn-cache-v2095';
 
 const ASSETS = [
   './kouzu/kouzu.html',
@@ -73,7 +73,7 @@ const ASSETS = [
   './kokkosho.html',
   './camera.html',
   './library.html',
-  './shisaku_sekou.html', './shisaku_kaidan.jpg',   /* ★§1852 擬似施工の試作（メニューには出さない） */
+  './shisaku_haru.html', './shisaku_sekou.html', './shisaku_kaidan.jpg',   /* ★§1852 擬似施工の試作（メニューには出さない） */
   './kadai_mihon.html',   /* ★2026-11-16k 架台の見本（メニューには出さない） */
   './shiyo_toroku.html',
   './zairyo_toroku.html',

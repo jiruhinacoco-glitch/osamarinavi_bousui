@@ -11,7 +11,8 @@ for(const vp of [{n:'パソコン',o:{viewport:{width:1400,height:900}}},{n:'ス
   const t=await p.evaluate(()=>{const e=document.querySelector('#nnEntry .nnEnCard.c-red');return {b:e.querySelector('b').textContent,s:e.querySelector('small').textContent,vis:e.offsetParent!==null};});
   ok(t.vis&&t.b==='納まり資料作成'&&!/エッジ/.test(t.s)&&/貼る/.test(t.s),vp.n+'①入口のカードは「納まり資料作成」のまま、説明は新しい内容（貼る）',t.s);
   await p.evaluate(()=>document.querySelector('#nnEntry .nnEnCard.c-red').click());
-  let moved=true; try{ await p.waitForURL(/shisaku_sekou\.html/,{timeout:8000}); }catch(_){ moved=false; }
+  let moved=true; try{ await p.waitForURL(/shisaku_haru\.html/,{timeout:8000}); }catch(_){ moved=false; }
+  if(moved) await p.goto('http://localhost:8899/shisaku_sekou.html?cam=1&v=x',{waitUntil:'load'});   /* §1963 入口は新しい画面へ変わった。ここから下は前の画面を確かめ続ける */
   ok(moved,vp.n+'②カードを押すと新しい画面へ移る',p.url().split('/').pop());
   if(moved){ await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000});
     const h=await p.evaluate(()=>{const hd=document.getElementById('hd'),r=hd.getBoundingClientRect(),W=document.documentElement.clientWidth;let over=0;[].forEach.call(hd.children,e=>{const q=e.getBoundingClientRect();if(q.width&&(q.right>W+0.5||q.left<-0.5))over++;});

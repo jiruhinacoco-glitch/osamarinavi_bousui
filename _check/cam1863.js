@@ -12,7 +12,8 @@ for(const vp of [{n:'スマホ縦',w:390,h:844},{n:'スマホ横',w:844,h:390}])
   const c=await b.newContext({viewport:{width:vp.w,height:vp.h},isMobile:true,hasTouch:true,deviceScaleFactor:1,permissions:['camera']});const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message.slice(0,120)));
   await p.goto(B+C,{waitUntil:'load'});await p.waitForFunction(()=>document.querySelector('#nnEntry .nnEnCard.c-red'),null,{timeout:20000});
   await p.evaluate(()=>document.querySelector('#nnEntry .nnEnCard.c-red').click());
-  let moved=true; try{ await p.waitForURL(/shisaku_sekou\.html\?cam=1/,{timeout:8000}); }catch(_){ moved=false; }
+  let moved=true; try{ await p.waitForURL(/shisaku_haru\.html/,{timeout:8000}); }catch(_){ moved=false; }
+  if(moved) await p.goto(B+'shisaku_sekou.html?cam=1&v=x',{waitUntil:'load'});   /* §1963 入口は新しい画面へ変わった。ここから下は前の画面（ファイルは残してある）のカメラを確かめ続ける */
   ok(moved,vp.n+'①カードを押すと、カメラから始まる画面へ移る',p.url().split('/').pop());
   if(!moved){ await c.close(); continue; }
   await p.waitForFunction(()=>window.nnGijiReady,null,{timeout:15000}); await raf(p);
