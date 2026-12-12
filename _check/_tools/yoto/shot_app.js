@@ -1,0 +1,26 @@
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+const S='/tmp/claude-0/s/290995614060/scratchpad/';
+(async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+  const c=await b.newContext({viewport:{width:1500,height:940},deviceScaleFactor:2}); const p=await c.newPage();
+  await p.goto('http://127.0.0.1:8899/zumen_sekisan.html',{waitUntil:'load'});
+  await p.waitForTimeout(1800); await p.evaluate(()=>{try{nnZMenuClose();}catch(_){}});
+  await p.evaluate(()=>{ try{localStorage.clear();}catch(_){}
+    state.scaleM=1;
+    const pts=[{x:0,y:0},{x:16,y:0},{x:16,y:7},{x:9,y:7},{x:9,y:12},{x:0,y:12}];
+    state.polys=[{name:'屋根①',lv:0,pts,holes:[],edges:pts.map(()=>({h:300,w:250,k:'para'}))}];
+    state.parts=[];state.d3sol=[];state.d3sheet=[];state.active=0; saveState(); });
+  await p.addStyleTag({content:'#nnRoofTbl,.nnRoofTbl,#hint,.hint,#d3edit,.d3edit,#nnMkQty,.nnMkQty{display:none!important}'});
+  const hide=()=>p.evaluate(()=>{ const kill=(t)=>{ const all=[...document.querySelectorAll('body *')].filter(e=>e.children.length<40&&e.textContent.includes(t)&&e.offsetParent!==null);
+      let e=all[all.length-1]; while(e&&e!==document.body){ const ps=getComputedStyle(e).position; if(ps==='fixed'||ps==='absolute'){ e.style.setProperty('display','none','important'); return ps+' '+(e.id||e.className); } e=e.parentElement; } return 'none'; };
+    return ['屋根の表','クリックで頂点を追加','選択を押してから','工程ごとに見る','方眼：1マス'].map(kill); });
+  await p.evaluate(()=>{ setTab('zu'); }); await p.waitForTimeout(800); 
+  await p.evaluate(()=>{ try{nnFitView();}catch(_){} }); await p.waitForTimeout(1200);
+  await p.screenshot({path:S+'c_zu.png'});
+  await p.evaluate(()=>{ setTab('d3'); }); await p.waitForTimeout(6000); await p.evaluate(()=>{ try{d3ViewIso();}catch(_){} }); await p.waitForTimeout(2500); 
+  await p.screenshot({path:S+'c_d3.png'});
+  await p.evaluate(()=>{ setTab('zu'); }); await p.waitForTimeout(800);
+  const bt=p.locator('text=積算・設定').last(); await bt.click(); await p.waitForTimeout(1500);
+  await p.screenshot({path:S+'c_est.png'});
+  await p.evaluate(()=>{ try{nnWariPDF();}catch(e){console.log(e.message);} }); await p.waitForTimeout(2500); await p.screenshot({path:S+'c_wari.png'});
+  console.log(await p.evaluate(()=>[...document.querySelectorAll('button')].filter(e=>e.offsetParent&&/見積|割付|数量|PDF|書類/.test(e.textContent)).map(e=>e.textContent.trim().slice(0,20)+'|'+(e.id||'')+'|'+(e.getAttribute('onclick')||'').slice(0,40)).slice(0,30).join('\n')));
+  await b.close();})();
