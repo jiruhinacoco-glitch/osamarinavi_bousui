@@ -130,7 +130,7 @@ button{font-family:inherit; cursor:pointer;}
   <button type="button" class="oc2" data-c="pick"><img class="ocic" src="./icons/btn_sentaku.png" alt="">写真から選択</button>
   <button type="button" class="oc3" data-c="no">やめる</button></div></div>
 <input type="file" id="fPic" accept="image/*" hidden><input type="file" id="fCam" accept="image/*" capture="environment" hidden>
-<script src="./nn_hokan.js?v=2026-12-12zh"></script>
+<script src="./nn_hokan.js?v=2026-12-12zi"></script>
 <script>
 (function(){
 var cv=document.getElementById('cv'), g=cv.getContext('2d'), stage=document.getElementById('stage');
@@ -140,7 +140,7 @@ var AX={u:{n:'横',c:'#d81e1e'}, v:{n:'縦',c:'#1450d2'}, f:{n:'折れ目',c:'#0
 var MAT={dan:{n:'断熱材',c:['#8fb4c2','#b9d6df','#6f95a4'],e:'#3f6272'}, bou:{n:'防水層',c:['#5a6168','#7d858c','#42484e'],e:'#1f2326'}, uki:{n:'絶縁シート',c:['#c9a23a','#e6c766','#a5822a'],e:'#6b5210'}};
 /* ★§1969 本人「奥行という概念をなくして。単純に（横と縦で作った形に）頂点の追加ができるように、かつ折れ目もつくように。複雑な形状でも施工イメージを」
    形は「角の並び P」と「折れ目 F（角の番号2つ）」だけ。はじめに横→縦をなぞると四角（角4つ）ができ、あとは角を動かす・足す・消す、折れ目を足す。 */
-var DONE=[], CUR=blank(), MODE='u', DRAG=null, SEL=-1;
+var DONE=[], CUR=blank(), MODE='u', DRAG=null, SEL=-1, TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 function blank(){ return {A:null,u:null,P:null,F:[],m:''}; }   /* A→u＝はじめの「横」の線（縦を引くまで）。P＝角の並び（写真のpx）。F＝折れ目 */
 function S(p){ return [p[0]*V.s+V.ox, p[1]*V.s+V.oy]; }
 function cl(p){ return [Math.min(Math.max(p[0],0),IW), Math.min(Math.max(p[1],0),IH)]; }
@@ -166,20 +166,23 @@ function paint(c,o,T,lw){ if(!o.m||!o.P) return; var M=MAT[o.m];
   c.beginPath(); o.P.forEach(function(p,i){ var q=T(p); if(i) c.lineTo(q[0],q[1]); else c.moveTo(q[0],q[1]); }); c.closePath(); c.lineWidth=lw; c.lineJoin='round'; c.strokeStyle=M.e; c.stroke();
   (o.F||[]).forEach(function(f){ var a=T(o.P[f[0]]), b=T(o.P[f[1]]); c.lineCap='butt'; c.beginPath(); c.moveTo(a[0],a[1]); c.lineTo(b[0],b[1]); c.lineWidth=lw*2.4; c.strokeStyle=M.e; c.stroke();   /* 折れ目：濃い線の上に、明るい点線 */
     c.setLineDash([lw*4,lw*3]); c.lineWidth=lw*.9; c.strokeStyle='rgba(255,255,255,.85)'; c.stroke(); c.setLineDash([]); }); }
-function seg(a,b,c,w){ g.lineCap='round'; g.strokeStyle='#fff'; g.lineWidth=w+1.5; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); g.strokeStyle=c; g.lineWidth=w; g.stroke(); }
+/* ★§1971 本人「線がやはり太い」：色の線 2→1.2px・白いふち込み 3.5→2.2px。丸の輪も 2→1.2px（白込み 3.5→2.4px）。貼った形のふちは 1.5→1px */
+var LW=1.2, AIM_DX=24, AIM_DY=-36;
+function seg(a,b,c,w){ g.lineCap='round'; g.strokeStyle='#fff'; g.lineWidth=w+1; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); g.strokeStyle=c; g.lineWidth=w; g.stroke(); }
 function draw(){ g.setTransform(V.dpr,0,0,V.dpr,0,0); g.clearRect(0,0,V.w,V.h);
-  if(IMG){ g.drawImage(IMG,V.ox,V.oy,IW*V.s,IH*V.s); g.save(); g.beginPath(); g.rect(V.ox,V.oy,IW*V.s,IH*V.s); g.clip(); DONE.forEach(function(o){ paint(g,o,S,1.5); }); paint(g,CUR,S,1.5); g.restore();   /* §1966 貼った形は写真の外へはみ出して描かない */
+  if(IMG){ g.drawImage(IMG,V.ox,V.oy,IW*V.s,IH*V.s); g.save(); g.beginPath(); g.rect(V.ox,V.oy,IW*V.s,IH*V.s); g.clip(); DONE.forEach(function(o){ paint(g,o,S,1); }); paint(g,CUR,S,1); g.restore();   /* §1966 貼った形は写真の外へはみ出して描かない */
     if(CUR.P){ var P=CUR.P.map(S);
-      if(!CUR.m){ P.forEach(function(p,i){ seg(p,P[(i+1)%P.length],'#ff8a00',2); }); CUR.F.forEach(function(f){ seg(P[f[0]],P[f[1]],AX.f.c,2); }); }   /* 材料を貼る前は、輪かくと折れ目を線で見せる */
-      if(DRAG&&DRAG.fold!=null) seg(P[DRAG.fold],DRAG.q,AX.f.c,2);
+      if(!CUR.m){ P.forEach(function(p,i){ seg(p,P[(i+1)%P.length],'#ff8a00',LW); }); CUR.F.forEach(function(f){ seg(P[f[0]],P[f[1]],AX.f.c,LW); }); }   /* 材料を貼る前は、輪かくと折れ目を線で見せる */
+      if(DRAG&&DRAG.fold!=null) seg(P[DRAG.fold],DRAG.q,AX.f.c,LW);
       if(MODE!=='f') mids(CUR).forEach(function(m,i){ if(longE(i)) plus(S(m)); });
       P.forEach(function(p,i){ dot(p,MODE==='f'?AX.f.c:i===SEL?'#d81e1e':'#f0b400'); }); }
-    else if(CUR.A){ var a=S(CUR.A), b=S(CUR.u); seg(a,b,AX.u.c,2); if(DRAG&&DRAG.v) seg(a,S(DRAG.v),AX.v.c,2); dot(b,AX.u.c); if(DRAG&&DRAG.v) dot(S(DRAG.v),AX.v.c); dot(a,'#ff8a00');
-      tag('横',(a[0]+b[0])/2,(a[1]+b[1])/2-15,AX.u.c); }
+    else if(CUR.A){ var a=S(CUR.A), b=CUR.u?S(CUR.u):(DRAG&&DRAG.aim===2)?S(DRAG.p):null; if(b){ seg(a,b,AX.u.c,LW); dot(b,AX.u.c); } if(DRAG&&DRAG.v){ seg(a,S(DRAG.v),AX.v.c,LW); dot(S(DRAG.v),AX.v.c); } dot(a,'#ff8a00');
+      if(CUR.u) tag('横',(a[0]+b[0])/2,(a[1]+b[1])/2-15,AX.u.c); }
+    if(DRAG&&DRAG.aim===1) dot(S(DRAG.p),AX.u.c);
     loupe(); }
   ui(); }
 /* ★§1961 本人「線が太すぎ、細くして。操作性を高めて」：丸は中が見える細い輪にする（下の写真をかくさない）。名札も小さく。 */
-function dot(p,c){ g.beginPath(); g.arc(p[0],p[1],7,0,7); g.lineWidth=3.5; g.strokeStyle='#fff'; g.stroke(); g.lineWidth=2; g.strokeStyle=c; g.stroke(); g.beginPath(); g.arc(p[0],p[1],1.6,0,7); g.fillStyle=c; g.fill(); }
+function dot(p,c){ g.beginPath(); g.arc(p[0],p[1],7,0,7); g.lineWidth=2.4; g.strokeStyle='#fff'; g.stroke(); g.lineWidth=1.2; g.strokeStyle=c; g.stroke(); g.beginPath(); g.arc(p[0],p[1],1.6,0,7); g.fillStyle=c; g.fill(); }
 function plus(p){ g.beginPath(); g.arc(p[0],p[1],6,0,7); g.fillStyle='rgba(255,255,255,.92)'; g.fill(); g.lineWidth=1; g.strokeStyle='#1c6b3c'; g.stroke(); g.beginPath(); g.moveTo(p[0]-3.5,p[1]); g.lineTo(p[0]+3.5,p[1]); g.moveTo(p[0],p[1]-3.5); g.lineTo(p[0],p[1]+3.5); g.lineWidth=1.6; g.stroke(); }
 function tag(t,x,y,c){ g.font='700 11px sans-serif'; var w=g.measureText(t).width+8; g.fillStyle=c; g.fillRect(x-w/2,y-8,w,16); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,x,y+.5); }
 /* 指で動かしている間だけ、指の上に「拡大鏡」を出す（指にかくれる点の場所を、3倍に大きくして見せる）。上に出す場所が無いときは下に出す。 */
@@ -187,19 +190,22 @@ function loupe(){ if(!DRAG||!DRAG.q||DRAG.all) return; var P=I(DRAG.q[0],DRAG.q[
   g.save(); g.beginPath(); g.arc(cx,cy,R,0,7); g.clip(); g.fillStyle='#0b1f14'; g.fillRect(cx-R,cy-R,R*2,R*2);
   var sw=R*2/(V.s*Z); g.drawImage(IMG,P[0]-sw/2,P[1]-sw/2,sw,sw,cx-R,cy-R,R*2,R*2);
   function T(p){ return [cx+(p[0]-P[0])*V.s*Z, cy+(p[1]-P[1])*V.s*Z]; }
-  if(CUR.P) CUR.P.forEach(function(p,i){ seg(T(p),T(CUR.P[(i+1)%CUR.P.length]),'#ff8a00',2); }); else if(CUR.A){ seg(T(CUR.A),T(CUR.u),AX.u.c,2); if(DRAG.v) seg(T(CUR.A),T(DRAG.v),AX.v.c,2); }
+  var ub=CUR.u||(DRAG.aim===2?DRAG.p:null);
+  if(CUR.P) CUR.P.forEach(function(p,i){ seg(T(p),T(CUR.P[(i+1)%CUR.P.length]),'#ff8a00',LW); }); else if(CUR.A){ if(ub) seg(T(CUR.A),T(ub),AX.u.c,LW); if(DRAG.v) seg(T(CUR.A),T(DRAG.v),AX.v.c,LW); }
   g.strokeStyle='rgba(255,255,255,.95)'; g.lineWidth=1; g.beginPath(); g.moveTo(cx-R,cy); g.lineTo(cx-5,cy); g.moveTo(cx+5,cy); g.lineTo(cx+R,cy); g.moveTo(cx,cy-R); g.lineTo(cx,cy-5); g.moveTo(cx,cy+5); g.lineTo(cx,cy+R); g.stroke();
-  g.restore(); g.beginPath(); g.arc(cx,cy,R,0,7); g.lineWidth=3; g.strokeStyle=DRAG.fold!=null?AX.f.c:DRAG.v?AX.v.c:DRAG.u?AX.u.c:'#f0b400'; g.stroke(); g.beginPath(); g.arc(cx,cy,R+2,0,7); g.lineWidth=1; g.strokeStyle='#fff'; g.stroke(); }
+  g.restore(); g.beginPath(); g.arc(cx,cy,R,0,7); g.lineWidth=3; g.strokeStyle=DRAG.fold!=null?AX.f.c:DRAG.v?AX.v.c:(DRAG.u||DRAG.aim)?AX.u.c:'#f0b400'; g.stroke(); g.beginPath(); g.arc(cx,cy,R+2,0,7); g.lineWidth=1; g.strokeStyle='#fff'; g.stroke(); }
 function ui(){ var t;
   if(!IMG) t='下の「撮り直す」か「写真を選ぶ」で、現場の写真を入れてください';
+  else if(DRAG&&DRAG.aim) t=DRAG.aim===1?'「横」のはじめ：赤い丸を合わせて、指をはなす':'「横」の終わり：赤い丸を合わせて、指をはなす';
   else if(DRAG) t=DRAG.fold!=null?'折れ目：もう片方の角まで指を動かして、はなす':DRAG.u?'「横」の長さまで指を動かして、はなす':DRAG.v?'「縦」の長さまで指を動かして、はなす':DRAG.all?'形ごと動かしています':'角を動かしています';
-  else if(!CUR.A&&!CUR.P) t='① 貼りたい所の「横」を、端から端まで指でなぞる';
+  else if(!CUR.A&&!CUR.P) t=TOUCH?'① 貼りたい所の「横」のはじめに指を置き、丸を合わせてはなす':'① 貼りたい所の「横」を、端から端までなぞる';
+  else if(!CUR.P&&!CUR.u) t='①「横」の終わりに指を置き、丸を合わせてはなす';
   else if(!CUR.P) t='②「縦」（高さ・幅）を、オレンジの丸から先へ指でなぞる';
   else if(MODE==='f') t='折れ目：角から角へ指でなぞる（角が無い所は、先に「＋」で角を足す）';
   else if(!CUR.m) t='③ 丸＝角を動かす／「＋」＝角を足す。形が合ったら下の「材料」を押す';
   else t='貼れました。丸＝角を動かす／「＋」＝角を足す／「折れ目」＝折る所に線';
   document.getElementById('gd').textContent=t;
-  [].forEach.call(document.querySelectorAll('.ax'),function(b){ var k=b.dataset.a; b.classList.toggle('on',MODE===k); b.querySelector('i').textContent=(k==='u'?(CUR.A||CUR.P):k==='v'?CUR.P:CUR.F.length)?'✓':''; b.disabled=!IMG||(k==='f'?!CUR.P:k==='v'?(!CUR.A||!!CUR.P):!!CUR.P); });
+  [].forEach.call(document.querySelectorAll('.ax'),function(b){ var k=b.dataset.a; b.classList.toggle('on',MODE===k); b.querySelector('i').textContent=(k==='u'?(CUR.u||CUR.P):k==='v'?CUR.P:CUR.F.length)?'✓':''; b.disabled=!IMG||(k==='f'?!CUR.P:k==='v'?(!CUR.u||!!CUR.P):!!CUR.P); });
   [].forEach.call(document.querySelectorAll('.mt'),function(b){ b.classList.toggle('on',CUR.m===b.dataset.m); b.disabled=!CUR.P; });
   document.getElementById('bNext').disabled=!CUR.m; var dk=delKind(), bd=document.getElementById('bDel'); bd.disabled=!dk; bd.textContent={fold:'折れ目を消す',pt:'この角を消す',ax:'「横」を消す',cur:'形を消す',done:'前の形を消す'}[dk]||'消す';
   var ng=!(IMG&&(CUR.m||DONE.length)); ['bSend','bLine','bKeep'].forEach(function(i){ document.getElementById(i).disabled=ng; }); }
@@ -212,31 +218,38 @@ cv.addEventListener('pointerdown',function(e){ if(!IMG) return; e.preventDefault
   if(two){ if(DRAG){ DRAG=null; SEL=-1; if(HIST[HI]){ var o0=JSON.parse(HIST[HI]); DONE=o0.D; CUR=o0.C; MODE=o0.M; } }   /* 2本目の指が乗った＝かいている途中の線は無かったことにして、拡大・移動へ */
     PIN={d:Math.hypot(two[0][0]-two[1][0],two[0][1]-two[1][1])||1, z:V.z, m:[(two[0][0]+two[1][0])/2,(two[0][1]+two[1][1])/2]}; PIN.ip=[(PIN.m[0]-V.ox)/V.s,(PIN.m[1]-V.oy)/V.s]; draw(); return; }
   if(PIN) return;
-  var p=I(q[0],q[1]);
-  if(CUR.P){ var hv=nearV(q,26,-1);
-    if(MODE==='f'){ if(hv<0) return; DRAG={fold:hv}; }
-    else if(hv>=0){ SEL=hv; DRAG={i:hv}; }
-    else{ var hm=-1, lim=20; mids(CUR).forEach(function(m,i){ if(!longE(i)) return; var s=S(m), d=Math.hypot(s[0]-q[0],s[1]-q[1]); if(d<lim){ lim=d; hm=i; } });
-      if(hm>=0){ CUR.P.splice(hm+1,0,p); CUR.F.forEach(function(f){ if(f[0]>hm) f[0]++; if(f[1]>hm) f[1]++; }); SEL=hm+1; DRAG={i:hm+1}; }   /* 「＋」をつまむ＝そこに角を足して、そのまま動かす */
-      else if(inPoly(p,CUR.P)){ DRAG={all:true,p0:p,o:JSON.parse(JSON.stringify(CUR.P))}; }   /* 形の中をつまむ＝形ごと動かす */
+  /* ★§1971 本人「最初に打点した位置がいきなり決まってしまう。寸法資料作成のように位置をずらした状態で最初の打点も任意で」
+     指・ペン（マウス以外）は、寸法写真作成（camera.html の DAIM_DX/DAIM_DY・§1759）と同じ：指の右24・上36pxの所が打点。
+     1回目＝合わせて離す＝「横」のはじめ／2回目＝合わせて離す＝「横」の終わり。角・「＋」は、打点の位置でも指の位置でもつまめ、つまんだ瞬間の差を保つ（跳ばない）。マウスは今までどおりなぞる */
+  var p=I(q[0],q[1]), fg=e.pointerType!=='mouse', ox=fg?AIM_DX:0, oy=fg?AIM_DY:0, qa=[q[0]+ox,q[1]+oy], pa=I(qa[0],qa[1]);
+  function grab(s){ ox=s[0]-q[0]; oy=s[1]-q[1]; }
+  if(CUR.P){ var hv=nearV(qa,26,-1); if(hv<0) hv=nearV(q,26,-1);
+    if(MODE==='f'){ if(hv<0) return; DRAG={fold:hv}; grab(S(CUR.P[hv])); }
+    else if(hv>=0){ SEL=hv; DRAG={i:hv}; grab(S(CUR.P[hv])); }
+    else{ var hm=-1, lim=20; [qa,q].forEach(function(pp){ if(hm>=0) return; mids(CUR).forEach(function(m,i){ if(!longE(i)) return; var s=S(m), d=Math.hypot(s[0]-pp[0],s[1]-pp[1]); if(d<lim){ lim=d; hm=i; } }); });
+      if(hm>=0){ var mp=mids(CUR)[hm]; CUR.P.splice(hm+1,0,mp); CUR.F.forEach(function(f){ if(f[0]>hm) f[0]++; if(f[1]>hm) f[1]++; }); SEL=hm+1; DRAG={i:hm+1}; grab(S(mp)); }   /* 「＋」をつまむ＝そこに角を足して、そのまま動かす */
+      else if(inPoly(p,CUR.P)){ DRAG={all:true,p0:p,o:JSON.parse(JSON.stringify(CUR.P))}; ox=oy=0; }   /* 形の中をつまむ＝形ごと動かす */
       else{ if(SEL>=0){ SEL=-1; draw(); } return; } } }
-  else if(MODE==='v'&&CUR.A){ DRAG={v:p}; }
-  else{ CUR.A=p; CUR.u=p.slice(); MODE='u'; DRAG={u:true}; }
-  DRAG.q=q; try{ cv.setPointerCapture(e.pointerId); }catch(_){} draw(); });
+  else if(MODE==='v'&&CUR.A&&CUR.u){ DRAG={v:pa}; }
+  else if(fg){ DRAG={aim:(CUR.A&&!CUR.u)?2:1,p:pa}; }
+  else{ if(!(CUR.A&&!CUR.u)) CUR.A=p; CUR.u=p.slice(); MODE='u'; DRAG={u:true}; }
+  DRAG.ox=ox; DRAG.oy=oy; DRAG.q=[q[0]+ox,q[1]+oy]; try{ cv.setPointerCapture(e.pointerId); }catch(_){} draw(); });
 cv.addEventListener('pointermove',function(e){ if(PTS[e.pointerId]) PTS[e.pointerId]=pos(e);
   if(PIN){ var two=pts2(); if(!two) return; var d=Math.hypot(two[0][0]-two[1][0],two[0][1]-two[1][1])||1, m=[(two[0][0]+two[1][0])/2,(two[0][1]+two[1][1])/2];
     V.z=PIN.z*d/PIN.d; place(); V.px+=m[0]-(PIN.ip[0]*V.s+V.ox); V.py+=m[1]-(PIN.ip[1]*V.s+V.oy); place(); draw(); return; }
-  if(!DRAG) return; var q=pos(e), p=I(q[0],q[1]); DRAG.q=q;
-  if(DRAG.u) CUR.u=p; else if(DRAG.v) DRAG.v=p; else if(DRAG.i!=null) CUR.P[DRAG.i]=p;
+  if(!DRAG) return; var q=pos(e); q=[q[0]+DRAG.ox,q[1]+DRAG.oy]; var p=I(q[0],q[1]); DRAG.q=q;
+  if(DRAG.aim) DRAG.p=p; else if(DRAG.u) CUR.u=p; else if(DRAG.v) DRAG.v=p; else if(DRAG.i!=null) CUR.P[DRAG.i]=p;
   else if(DRAG.all){ var dx=p[0]-DRAG.p0[0], dy=p[1]-DRAG.p0[1]; CUR.P=DRAG.o.map(function(a){ return [a[0]+dx,a[1]+dy]; }); }
   draw(); });
-function up(){ if(!DRAG) return; var d=DRAG; DRAG=null;
-  if(d.u){ var a=S(CUR.A), b=S(CUR.u); if(Math.hypot(a[0]-b[0],a[1]-b[1])<12){ CUR.A=CUR.u=null; } else MODE='v'; }   /* ちょんと押しただけは線にしない */
+function up(cancel){ if(!DRAG) return; var d=DRAG; DRAG=null;
+  if(d.aim){ if(!cancel){ if(d.aim===1){ CUR.A=d.p; CUR.u=null; MODE='u'; }   /* 1回目を離した＝「横」のはじめ */
+      else{ var a0=S(CUR.A), b0=S(d.p); if(Math.hypot(a0[0]-b0[0],a0[1]-b0[1])>=12){ CUR.u=d.p; MODE='v'; } } } }   /* 2回目＝終わり（はじめのすぐそばは、まだ決めない） */
+  else if(d.u){ var a=S(CUR.A), b=S(CUR.u); if(Math.hypot(a[0]-b[0],a[1]-b[1])<12){ CUR.A=CUR.u=null; } else MODE='v'; }   /* ちょんと押しただけは線にしない */
   else if(d.v){ var a2=S(CUR.A), b2=S(d.v); if(Math.hypot(a2[0]-b2[0],a2[1]-b2[1])>=12){ CUR.P=[CUR.A,CUR.u,cl([CUR.u[0]+d.v[0]-CUR.A[0],CUR.u[1]+d.v[1]-CUR.A[1]]),d.v]; CUR.A=CUR.u=null; MODE='x'; SEL=-1; } }   /* 横と縦がそろった＝四角（角4つ）にする */
   else if(d.fold!=null){ var j=nearV(d.q,30,d.fold), n=CUR.P.length; if(j>=0){ var a3=Math.min(d.fold,j), b3=Math.max(d.fold,j);
       if(b3-a3>=2&&!(a3===0&&b3===n-1)&&!CUR.F.some(function(f){ return Math.min(f[0],f[1])===a3&&Math.max(f[0],f[1])===b3; })) CUR.F.push([a3,b3]); } }   /* となりどうしの角（＝辺そのもの）と、同じ折れ目は足さない */
   draw(); snap(); }
-function pup(e){ delete PTS[e.pointerId]; if(PIN){ if(!Object.keys(PTS).length) PIN=null; return; } up(); }   /* 2本指のあと、残った1本では線をかかない（指が全部はなれるまで） */
+function pup(e){ delete PTS[e.pointerId]; if(PIN){ if(!Object.keys(PTS).length) PIN=null; return; } up(e.type==='pointercancel'); }   /* 2本指のあと、残った1本では線をかかない（指が全部はなれるまで） */
 cv.addEventListener('pointerup',pup); cv.addEventListener('pointercancel',pup);
 document.getElementById('bZin').onclick=function(){ zoomAt(V.z*1.6,[V.w/2,V.h/2]); }; document.getElementById('bZout').onclick=function(){ zoomAt(V.z/1.6,[V.w/2,V.h/2]); };
 [].forEach.call(document.querySelectorAll('.ax'),function(b){ b.onclick=function(){ var k=b.dataset.a; MODE=(k==='f'&&MODE==='f')?'x':k; SEL=-1; draw(); }; });   /* 「折れ目」はもう一度押すとやめる */
