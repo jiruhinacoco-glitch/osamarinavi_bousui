@@ -107,7 +107,7 @@ button{font-family:inherit; cursor:pointer;}
   <button type="button" class="oc2" data-c="pick"><img class="ocic" src="./icons/btn_sentaku.png" alt="">写真から選択</button>
   <button type="button" class="oc3" data-c="no">やめる</button></div></div>
 <input type="file" id="fPic" accept="image/*" hidden><input type="file" id="fCam" accept="image/*" capture="environment" hidden>
-<script src="./nn_hokan.js?v=2026-12-12ze"></script>
+<script src="./nn_hokan.js?v=2026-12-12zf"></script>
 <script>
 (function(){
 var cv=document.getElementById('cv'), g=cv.getContext('2d'), stage=document.getElementById('stage');
@@ -116,7 +116,7 @@ var AX={u:{n:'横',c:'#d81e1e'}, v:{n:'縦',c:'#1450d2'}, w:{n:'奥行き',c:'#0
 /* 材料ごとの色：上の面／正面／横の面（明るい→暗い） */
 var MAT={dan:{n:'断熱材',c:['#b9d6df','#8fb4c2','#6f95a4'],e:'#3f6272'}, bou:{n:'防水層',sheet:1,c:['#7d858c','#5a6168','#42484e'],e:'#1f2326'}, uki:{n:'絶縁シート',sheet:1,c:['#e6c766','#c9a23a','#a5822a'],e:'#6b5210'}};
 var DONE=[], CUR=blank(), MODE='u', DRAG=null;
-function blank(){ return {A:null,u:null,v:null,w:null,m:''}; }   /* A＝始まりの角、u/v/w＝それぞれの線の先（写真のpx） */
+function blank(){ return {A:null,u:null,v:null,w:null,m:'',c:{}}; }   /* A＝始まりの角、u/v/w＝それぞれの線の先（写真のpx） */
 function S(p){ return [p[0]*V.s+V.ox, p[1]*V.s+V.oy]; }
 function I(x,y){ return [Math.min(Math.max((x-V.ox)/V.s,0),IW), Math.min(Math.max((y-V.oy)/V.s,0),IH)]; }   /* 写真の外には置けない */
 function fit(){ var r=stage.getBoundingClientRect(); V.dpr=Math.min(window.devicePixelRatio||1,2); V.w=r.width; V.h=r.height; cv.width=Math.round(r.width*V.dpr); cv.height=Math.round(r.height*V.dpr);
@@ -129,10 +129,12 @@ function zoomAt(z,q,q2){ var ip=[(q[0]-V.ox)/V.s,(q[1]-V.oy)/V.s]; V.z=z; place(
 function axes(o){ return ['u','v','w'].filter(function(k){ return o[k]; }); }
 /* 形の面を返す（写真のpx）。線2本＝平らな面1つ。線3本＝箱の、こちらから見える面3つ。 */
 function faces(o){ var ks=axes(o); if(!o.A||ks.length<2) return [];
+  var free=ks.length===2||!!(o.m&&MAT[o.m].sheet);   /* 箱（断熱材で線3本）は角がとなりの面とつながっているので、動かせるのは平らな面と、折って貼るシートだけ */
   var A=o.A, d={}; ks.forEach(function(k){ d[k]=[o[k][0]-A[0],o[k][1]-A[1]]; });
   function pt(c){ var x=A[0],y=A[1]; ks.forEach(function(k){ if(c[k]){ x+=d[k][0]; y+=d[k][1]; } }); return [x,y]; }
   function face(a,b,base){ var c0={},c1={},c2={},c3={}; for(var k in base){ c0[k]=c1[k]=c2[k]=c3[k]=base[k]; } c1[a]=1; c2[a]=1; c2[b]=1; c3[b]=1; c0[a]=c0[b]=0; c1[b]=0; c3[a]=0;
-    return {t:(a+b), p:[pt(c0),pt(c1),pt(c2),pt(c3)]}; }
+    var P=[pt(c0),pt(c1),pt(c2),pt(c3)], t=a+b, e=free&&o.c&&o.c[t]; if(e) P[2]=[P[2][0]+e[0],P[2][1]+e[1]];   /* ★§1968 反対の角（線の先どうしの向かいの角）は、つまんで動かした分だけずらす */
+    return {t:t, p:P}; }
   if(ks.length===2) return [face(ks[0],ks[1],{})];
   /* ★§1962 本人「シート系は（厚みは）いらない。形状に合わせて折って貼る場合もあるので、折れ目みたいなのもつけて」
      シート（防水層・絶縁シート）は箱にしない。横×奥行きの面と、横×縦の面の2枚を、横の線で折ってつなげた形にする（平場から立上りへ折り上げる形）。折れ目＝横の線。 */
@@ -143,6 +145,9 @@ function faces(o){ var ks=axes(o); if(!o.A||ks.length<2) return [];
   for(var i=0;i<8;i++){ var c={u:i&1,v:(i>>1)&1,w:(i>>2)&1}, p=pt(c), others=[]; for(var j=0;j<8;j++) if(j!==i) others.push(pt({u:j&1,v:(j>>1)&1,w:(j>>2)&1}));
     var ins=inHull(p,others)?1:0, up=(d.v[1]<0)===(c.v===1)?1:0, sc=ins*2+up; if(sc>bestIn){ bestIn=sc; best=c; } }
   return [face('u','w',{v:best.v}), face('v','w',{u:best.u}), face('u','v',{w:best.w})]; }
+/* ★§1968 本人の付箋「反対の頂点も移動できるようにして」：面ごとの「反対の角」の場所（写真のpx）。動かせない形（箱・線1本）は空 */
+function corners(o){ var ks=axes(o); if(!o.A||ks.length<2||!(ks.length===2||(o.m&&MAT[o.m].sheet))) return []; return faces(o).map(function(f){ return {t:f.t,p:f.p[2]}; }); }
+function cpt(o,t){ var r=corners(o).filter(function(x){ return x.t===t; })[0]; return r?r.p:null; }
 function inHull(p,ps){ var h=hull(ps); if(h.length<3) return false; for(var i=0;i<h.length;i++){ var a=h[i], b=h[(i+1)%h.length]; if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])<-1e-6) return false; } return true; }
 function hull(ps){ ps=ps.slice().sort(function(a,b){ return a[0]-b[0]||a[1]-b[1]; }); var lo=[],up=[]; function cr(o,a,b){ return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]); }
   ps.forEach(function(p){ while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0) lo.pop(); lo.push(p); });
@@ -159,26 +164,27 @@ function draw(){ g.setTransform(V.dpr,0,0,V.dpr,0,0); g.clearRect(0,0,V.w,V.h);
       ['u','v','w'].forEach(function(k){ if(!CUR[k]) return; var b=S(CUR[k]); g.lineCap='round'; g.strokeStyle='#fff'; g.lineWidth=3.5; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke();
         g.strokeStyle=AX[k].c; g.lineWidth=2; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); });
       ['u','v','w'].forEach(function(k){ if(!CUR[k]) return; var b=S(CUR[k]); dot(b,AX[k].c); var L=Math.hypot(b[0]-a[0],b[1]-a[1])||1, nx=-(b[1]-a[1])/L, ny=(b[0]-a[0])/L; if(ny>0){ nx=-nx; ny=-ny; } tag(AX[k].n,(a[0]+b[0])/2+nx*15,(a[1]+b[1])/2+ny*15,AX[k].c); });
+      corners(CUR).forEach(function(x){ dot(S(x.p),'#f0b400'); });
       dot(a,'#ff8a00'); loupe(); } }
   ui(); }
 /* ★§1961 本人「線が太すぎ、細くして。操作性を高めて」：丸は中が見える細い輪にする（下の写真をかくさない）。名札も小さく。 */
 function dot(p,c){ g.beginPath(); g.arc(p[0],p[1],7,0,7); g.lineWidth=3.5; g.strokeStyle='#fff'; g.stroke(); g.lineWidth=2; g.strokeStyle=c; g.stroke(); g.beginPath(); g.arc(p[0],p[1],1.6,0,7); g.fillStyle=c; g.fill(); }
 function tag(t,x,y,c){ g.font='700 11px sans-serif'; var w=g.measureText(t).width+8; g.fillStyle=c; g.fillRect(x-w/2,y-8,w,16); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,x,y+.5); }
 /* 指で動かしている間だけ、指の上に「拡大鏡」を出す（指にかくれる点の場所を、3倍に大きくして見せる）。上に出す場所が無いときは下に出す。 */
-function loupe(){ if(!DRAG||!DRAG.q) return; var k=DRAG.k, P=CUR[k]; if(!P) return; var R=54, Z=3, q=DRAG.q, cx=Math.min(Math.max(q[0],R+4),V.w-R-4), cy=q[1]-R-46; if(cy<R+4) cy=q[1]+R+46;
+function loupe(){ if(!DRAG||!DRAG.q) return; var k=DRAG.k, P=DRAG.ct?cpt(CUR,DRAG.ct):CUR[k]; if(!P) return; var R=54, Z=3, q=DRAG.q, cx=Math.min(Math.max(q[0],R+4),V.w-R-4), cy=q[1]-R-46; if(cy<R+4) cy=q[1]+R+46;
   g.save(); g.beginPath(); g.arc(cx,cy,R,0,7); g.clip(); g.fillStyle='#0b1f14'; g.fillRect(cx-R,cy-R,R*2,R*2);
   var sw=R*2/(V.s*Z); g.drawImage(IMG,P[0]-sw/2,P[1]-sw/2,sw,sw,cx-R,cy-R,R*2,R*2);
   function T(p){ return [cx+(p[0]-P[0])*V.s*Z, cy+(p[1]-P[1])*V.s*Z]; }
   if(CUR.A) ['u','v','w'].forEach(function(n){ if(!CUR[n]) return; var a=T(CUR.A), b=T(CUR[n]); g.strokeStyle='#fff'; g.lineWidth=3.5; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); g.strokeStyle=AX[n].c; g.lineWidth=2; g.stroke(); });
   g.strokeStyle='rgba(255,255,255,.95)'; g.lineWidth=1; g.beginPath(); g.moveTo(cx-R,cy); g.lineTo(cx-5,cy); g.moveTo(cx+5,cy); g.lineTo(cx+R,cy); g.moveTo(cx,cy-R); g.lineTo(cx,cy-5); g.moveTo(cx,cy+5); g.lineTo(cx,cy+R); g.stroke();
-  g.restore(); g.beginPath(); g.arc(cx,cy,R,0,7); g.lineWidth=3; g.strokeStyle=k==='A'?'#ff8a00':AX[k].c; g.stroke(); g.beginPath(); g.arc(cx,cy,R+2,0,7); g.lineWidth=1; g.strokeStyle='#fff'; g.stroke(); }
+  g.restore(); g.beginPath(); g.arc(cx,cy,R,0,7); g.lineWidth=3; g.strokeStyle=k==='A'?'#ff8a00':AX[k]?AX[k].c:'#f0b400'; g.stroke(); g.beginPath(); g.arc(cx,cy,R+2,0,7); g.lineWidth=1; g.strokeStyle='#fff'; g.stroke(); }
 function ui(){ var n=axes(CUR).length, t;
   if(!IMG) t='下の「撮り直す」か「写真を選ぶ」で、現場の写真を入れてください';
-  else if(DRAG) t=AX[DRAG.k]?('「'+AX[DRAG.k].n+'」の長さまで指を動かして、はなす'):'丸を動かしています';
+  else if(DRAG) t=DRAG.ct?'反対の角を動かしています':AX[DRAG.k]?('「'+AX[DRAG.k].n+'」の長さまで指を動かして、はなす'):'丸を動かしています';
   else if(!CUR.A) t='① 貼りたい所の「横」を、端から端まで指でなぞる';
   else if(AX[MODE]&&CUR[MODE]) t='「'+AX[MODE].n+'」の線：丸をつまむと直せます。下の「消す」でこの線だけ消せます';
-  else if(CUR.m&&n===3&&MAT[CUR.m].sheet) t='折って貼りました（点線が折れ目）。ほかにも貼るなら「＋もう1か所」';
-  else if(CUR.m) t='貼れました。丸をつまむと形を直せます。ほかにも貼るなら「＋もう1か所」';
+  else if(CUR.m&&n===3&&MAT[CUR.m].sheet) t='折って貼りました（点線が折れ目）。黄色い丸で反対の角も動かせます';
+  else if(CUR.m) t=corners(CUR).length?'貼れました。丸をつまむと直せます（黄色い丸＝反対の角）':'貼れました。丸をつまむと形を直せます。ほかにも貼るなら「＋もう1か所」';
   else if(n<2) t=MODE==='w'?'②「奥行き」を、オレンジの丸から先へ指でなぞる':'②「縦」（高さ）を、オレンジの丸から先へ指でなぞる';
   else if(n===2&&MODE!=='x') t='③ 厚みや奥行きもあれば、もう1本なぞる。なければ下の「材料」を押す';
   else t='④ 下の「材料」を押すと、この形に貼れます';
@@ -194,10 +200,12 @@ cv.addEventListener('pointerdown',function(e){ if(!IMG) return; e.preventDefault
   if(two){ if(DRAG){ DRAG=null; if(HIST[HI]){ var o0=JSON.parse(HIST[HI]); DONE=o0.D; CUR=o0.C; MODE=o0.M; } }   /* 2本目の指が乗った＝かいている途中の線は無かったことにして、拡大・移動へ */
     PIN={d:Math.hypot(two[0][0]-two[1][0],two[0][1]-two[1][1])||1, z:V.z, m:[(two[0][0]+two[1][0])/2,(two[0][1]+two[1][1])/2]}; PIN.ip=[(PIN.m[0]-V.ox)/V.s,(PIN.m[1]-V.oy)/V.s]; draw(); return; }
   if(PIN) return;
-  if(CUR.A){ ['A','u','v','w'].forEach(function(k){ if(!CUR[k]) return; var s=S(CUR[k]), d=Math.hypot(s[0]-q[0],s[1]-q[1]); if(d<hd){ hd=d; hit=k; } }); }
+  if(CUR.A){ ['A','u','v','w'].forEach(function(k){ if(!CUR[k]) return; var s=S(CUR[k]), d=Math.hypot(s[0]-q[0],s[1]-q[1]); if(d<hd){ hd=d; hit=k; } });
+    corners(CUR).forEach(function(x){ var s=S(x.p), d=Math.hypot(s[0]-q[0],s[1]-q[1]); if(d<hd){ hd=d; hit='c:'+x.t; } }); }
   var p=I(q[0],q[1]);
   if(hit==='A'&&AX[MODE]&&!CUR[MODE]) hit=null;   /* まだ引いていない線の番なら、オレンジの丸から指を出したら「線を引く」（形ごと動かさない） */
-  if(hit) DRAG={k:hit,move:true,p0:p,o:JSON.parse(JSON.stringify(CUR))};
+  if(hit&&hit.charAt(1)===':'){ var ct=hit.slice(2), c0=cpt(CUR,ct), e0=(CUR.c&&CUR.c[ct])||[0,0]; DRAG={k:hit,ct:ct,move:true,base:[c0[0]-e0[0],c0[1]-e0[1]]}; }   /* base＝ずらす前（平行四辺形のとき）の角 */
+  else if(hit) DRAG={k:hit,move:true,p0:p,o:JSON.parse(JSON.stringify(CUR))};
   else if(MODE==='u'&&!CUR.u){ CUR.A=p; CUR.u=p.slice(); DRAG={k:'u',neu:true}; }
   else if(CUR.A&&AX[MODE]&&MODE!=='u'){ CUR[MODE]=p; DRAG={k:MODE,neu:true}; }
   else if(CUR.A&&MODE==='u'){ CUR.u=p; DRAG={k:'u',neu:true}; }
@@ -208,6 +216,7 @@ cv.addEventListener('pointermove',function(e){ if(PTS[e.pointerId]) PTS[e.pointe
     V.z=PIN.z*d/PIN.d; place(); V.px+=m[0]-(PIN.ip[0]*V.s+V.ox); V.py+=m[1]-(PIN.ip[1]*V.s+V.oy); place(); draw(); return; }
   if(!DRAG) return; var q=pos(e), p=I(q[0],q[1]); DRAG.q=q;
   if(DRAG.k==='A'){ var dx=p[0]-DRAG.p0[0], dy=p[1]-DRAG.p0[1]; ['A','u','v','w'].forEach(function(k){ if(DRAG.o[k]) CUR[k]=[DRAG.o[k][0]+dx,DRAG.o[k][1]+dy]; }); }   /* 始まりの角をつまむと形ごと動く */
+  else if(DRAG.ct){ if(!CUR.c) CUR.c={}; CUR.c[DRAG.ct]=[p[0]-DRAG.base[0],p[1]-DRAG.base[1]]; }
   else CUR[DRAG.k]=p; draw(); });
 function up(){ if(!DRAG) return; var d=DRAG; DRAG=null;
   if(d.neu){ var a=S(CUR.A), b=S(CUR[d.k]); if(Math.hypot(a[0]-b[0],a[1]-b[1])<12){ CUR[d.k]=null; if(d.k==='u'&&!CUR.v&&!CUR.w) CUR.A=null; }   /* ちょんと押しただけは線にしない */
@@ -223,7 +232,7 @@ document.getElementById('bNext').onclick=function(){ DONE.push(CUR); CUR=blank()
    線を選んでいないときは、いま作っている形 → なければ1つ前に貼った形。 */
 function delKind(){ return (AX[MODE]&&CUR[MODE])?'ax':CUR.A?'cur':DONE.length?'done':''; }
 document.getElementById('bDel').onclick=function(){ var k=delKind();
-  if(k==='ax'){ CUR[MODE]=null; if(!axes(CUR).length) CUR=blank(); else if(axes(CUR).length<2) CUR.m=''; if(!CUR.A) MODE='u'; }
+  if(k==='ax'){ CUR[MODE]=null; if(CUR.c) Object.keys(CUR.c).forEach(function(t){ if(t.indexOf(MODE)>=0) delete CUR.c[t]; }); if(!axes(CUR).length) CUR=blank(); else if(axes(CUR).length<2) CUR.m=''; if(!CUR.A) MODE='u'; }
   else if(k==='cur'){ CUR=blank(); MODE='u'; } else if(k==='done'){ DONE.pop(); MODE='u'; }
   draw(); snap(); };   /* いま作っている形 → なければ1つ前に貼った形 */
 /* ★§1967 送信・LINE・保管・登録（寸法写真作成と同じ動き）。できた絵を作る所は exportCanvas() の1つだけ */
@@ -259,7 +268,7 @@ document.getElementById('fPic').onchange=function(){ pick(this.files[0]); this.v
 if(window.ResizeObserver) new ResizeObserver(function(){ var r=stage.getBoundingClientRect(); if(Math.abs(r.width-V.w)>.5||Math.abs(r.height-V.h)>.5) fit(); }).observe(stage);
 window.addEventListener('resize',fit); window.addEventListener('orientationchange',function(){ setTimeout(fit,300); });
 var m=/[?&]v=([^&]+)/.exec(location.search); document.getElementById('vv').textContent=m?'v'+decodeURIComponent(m[1]).replace(/^2026-/,''):'';
-window.nnHaru={exportCanvas:exportCanvas,hist:function(){ return [HI,HIST.length]; }, loadUrl:loadUrl, get cur(){ return CUR; }, get done(){ return DONE; }, get mode(){ return MODE; }, view:function(){ return V; }, faces:faces, choose:choose};
+window.nnHaru={exportCanvas:exportCanvas,hist:function(){ return [HI,HIST.length]; }, loadUrl:loadUrl, get cur(){ return CUR; }, get done(){ return DONE; }, get mode(){ return MODE; }, view:function(){ return V; }, faces:faces, corners:corners, choose:choose};
 fit(); choose(true);
 })();
 </script>
