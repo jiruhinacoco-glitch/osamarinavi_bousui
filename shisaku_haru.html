@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>試作：横・縦・奥行きで貼る</title>
+<!-- ★§1960 試作（納まりナビのメニューからはつないでいない）。本人「貼る形状を既存の写真に対して、横、縦、奥行きをユーザーが選んで、
+     材料を選択したらそれがただ貼られるようにすればいい」。床・立上りの区別なし／寸法の入力なし／立体の計算なし。
+     写真の上に線を3本（横・縦・奥行き）引く → 材料を押す → その形に貼れる。線は2本だけでもよい（平らな面になる）。 -->
+<style>
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0; height:100%; background:#0b1f14; color:#fff; font-family:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif; overscroll-behavior:none;}
+body{display:flex; flex-direction:column; height:100dvh;}
+#hd{flex:none; display:flex; align-items:center; gap:6px; padding:6px 8px; background:#1e7a3c; border-bottom:3px solid #0f4a22;}
+#hd b{flex:1; font-size:16px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+#hd small{display:block; font-size:10px; font-weight:500; opacity:.8;}
+.bt{font:700 14px/1 inherit; font-family:inherit; padding:9px 10px; border:2px solid #14532d; border-bottom-width:4px; background:#f3f7ee; color:#14532d; border-radius:4px;}
+.bt:disabled{opacity:.4;}
+.bt.y{background:#ffd21f; border-color:#8a5a00; color:#3a2600;}
+.bt.r{background:#fff; border-color:#8a1414; color:#8a1414;}
+#gd{flex:none; background:#1238b8; padding:7px 10px; font:700 15px/1.4 inherit; font-family:inherit; border-bottom:3px solid #0a2270; height:59px; overflow:hidden; display:flex; align-items:center;}   /* 高さは固定（文の行数で写真の場所が動かないように） */
+#stage{flex:1; min-height:0; position:relative; touch-action:none;}
+#cv{position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none;}
+#pn{flex:none; background:#f2efe0; color:#222; padding:8px; border-top:3px solid #14532d; display:grid; gap:7px;}
+.rw{display:flex; gap:6px; align-items:center; flex-wrap:nowrap;}
+.ax{flex:1; font:900 15px/1 inherit; font-family:inherit; padding:11px 2px; border:3px solid var(--c); background:#fff; color:var(--c); border-radius:4px;}
+.ax.on{background:var(--c); color:#fff;}
+.ax i{font-style:normal; font-size:11px; font-weight:700; display:block; margin-top:3px;}
+.mt{flex:1; font:900 15px/1 inherit; font-family:inherit; padding:12px 2px; border:3px solid #333; border-bottom-width:5px; border-radius:4px; color:#fff;}
+.mt.on{outline:3px solid #ff8a00; outline-offset:1px;}
+.lb{flex:none; font:700 12px/1 inherit; font-family:inherit; width:34px; color:#555;}
+</style>
+</head>
+<body>
+<div id="hd"><b>横・縦・奥行きで貼る<small id="vv">試作</small></b>
+  <button class="bt" id="bCam">カメラ</button><button class="bt" id="bPic">写真を選ぶ</button><button class="bt" onclick="history.length>1?history.back():location.href='./camera.html'">◀ 戻る</button></div>
+<div id="gd"></div>
+<div id="stage"><canvas id="cv"></canvas></div>
+<div id="pn">
+  <div class="rw"><span class="lb">形</span>
+    <button class="ax" data-a="u" style="--c:#d81e1e">横<i></i></button>
+    <button class="ax" data-a="v" style="--c:#1450d2">縦<i></i></button>
+    <button class="ax" data-a="w" style="--c:#0c8a3a">奥行き<i></i></button></div>
+  <div class="rw"><span class="lb">材料</span>
+    <button class="mt" data-m="dan" style="background:#8fb4c2">断熱材</button>
+    <button class="mt" data-m="bou" style="background:#5a6168">防水層</button>
+    <button class="mt" data-m="uki" style="background:#c9a23a">絶縁シート</button></div>
+  <div class="rw"><button class="bt y" id="bNext" style="flex:1.4">＋もう1か所</button><button class="bt r" id="bDel" style="flex:1">消す</button><button class="bt" id="bSave" style="flex:1">保存</button></div>
+</div>
+<input type="file" id="fPic" accept="image/*" hidden><input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+<script>
+(function(){
+var cv=document.getElementById('cv'), g=cv.getContext('2d'), stage=document.getElementById('stage');
+var IMG=null, IW=0, IH=0, V={s:1,ox:0,oy:0,w:0,h:0,dpr:1};
+var AX={u:{n:'横',c:'#d81e1e'}, v:{n:'縦',c:'#1450d2'}, w:{n:'奥行き',c:'#0c8a3a'}};
+/* 材料ごとの色：上の面／正面／横の面（明るい→暗い） */
+var MAT={dan:{n:'断熱材',c:['#b9d6df','#8fb4c2','#6f95a4'],e:'#3f6272'}, bou:{n:'防水層',c:['#7d858c','#5a6168','#42484e'],e:'#1f2326'}, uki:{n:'絶縁シート',c:['#e6c766','#c9a23a','#a5822a'],e:'#6b5210'}};
+var DONE=[], CUR=blank(), MODE='u', DRAG=null;
+function blank(){ return {A:null,u:null,v:null,w:null,m:''}; }   /* A＝始まりの角、u/v/w＝それぞれの線の先（写真のpx） */
+function S(p){ return [p[0]*V.s+V.ox, p[1]*V.s+V.oy]; }
+function I(x,y){ return [Math.min(Math.max((x-V.ox)/V.s,0),IW), Math.min(Math.max((y-V.oy)/V.s,0),IH)]; }   /* 写真の外には置けない */
+function fit(){ var r=stage.getBoundingClientRect(); V.dpr=Math.min(window.devicePixelRatio||1,2); V.w=r.width; V.h=r.height; cv.width=Math.round(r.width*V.dpr); cv.height=Math.round(r.height*V.dpr);
+  if(IMG){ V.s=Math.min(V.w/IW,V.h/IH); V.ox=(V.w-IW*V.s)/2; V.oy=(V.h-IH*V.s)/2; } draw(); }
+function axes(o){ return ['u','v','w'].filter(function(k){ return o[k]; }); }
+/* 形の面を返す（写真のpx）。線2本＝平らな面1つ。線3本＝箱の、こちらから見える面3つ。 */
+function faces(o){ var ks=axes(o); if(!o.A||ks.length<2) return [];
+  var A=o.A, d={}; ks.forEach(function(k){ d[k]=[o[k][0]-A[0],o[k][1]-A[1]]; });
+  function pt(c){ var x=A[0],y=A[1]; ks.forEach(function(k){ if(c[k]){ x+=d[k][0]; y+=d[k][1]; } }); return [x,y]; }
+  function face(a,b,base){ var c0={},c1={},c2={},c3={}; for(var k in base){ c0[k]=c1[k]=c2[k]=c3[k]=base[k]; } c1[a]=1; c2[a]=1; c2[b]=1; c3[b]=1; c0[a]=c0[b]=0; c1[b]=0; c3[a]=0;
+    return {t:(a+b), p:[pt(c0),pt(c1),pt(c2),pt(c3)]}; }
+  if(ks.length===2) return [face(ks[0],ks[1],{})];
+  /* 箱：8つの角のうち、輪かくの内がわに入る角が2つある（手前の角と、かくれる奥の角）。
+     上から見下ろした写真がふつうなので、「縦の線の上がわ」を含むほうを手前の角とする。 */
+  var best=null, bestIn=-1;
+  for(var i=0;i<8;i++){ var c={u:i&1,v:(i>>1)&1,w:(i>>2)&1}, p=pt(c), others=[]; for(var j=0;j<8;j++) if(j!==i) others.push(pt({u:j&1,v:(j>>1)&1,w:(j>>2)&1}));
+    var ins=inHull(p,others)?1:0, up=(d.v[1]<0)===(c.v===1)?1:0, sc=ins*2+up; if(sc>bestIn){ bestIn=sc; best=c; } }
+  return [face('u','w',{v:best.v}), face('v','w',{u:best.u}), face('u','v',{w:best.w})]; }
+function inHull(p,ps){ var h=hull(ps); if(h.length<3) return false; for(var i=0;i<h.length;i++){ var a=h[i], b=h[(i+1)%h.length]; if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])<-1e-6) return false; } return true; }
+function hull(ps){ ps=ps.slice().sort(function(a,b){ return a[0]-b[0]||a[1]-b[1]; }); var lo=[],up=[]; function cr(o,a,b){ return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]); }
+  ps.forEach(function(p){ while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0) lo.pop(); lo.push(p); });
+  ps.slice().reverse().forEach(function(p){ while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0) up.pop(); up.push(p); });
+  lo.pop(); up.pop(); return lo.concat(up); }
+function paint(c,o,T,lw){ if(!o.m) return; var M=MAT[o.m], ci={uw:0,uv:1,vw:2};
+  faces(o).forEach(function(f){ c.beginPath(); f.p.forEach(function(p,i){ var q=T(p); if(i) c.lineTo(q[0],q[1]); else c.moveTo(q[0],q[1]); }); c.closePath();
+    c.fillStyle=M.c[ci[f.t]]; c.fill(); c.lineWidth=lw; c.lineJoin='round'; c.strokeStyle=M.e; c.stroke(); }); }
+function draw(){ g.setTransform(V.dpr,0,0,V.dpr,0,0); g.clearRect(0,0,V.w,V.h);
+  if(IMG){ g.drawImage(IMG,V.ox,V.oy,IW*V.s,IH*V.s); DONE.forEach(function(o){ paint(g,o,S,1.5); }); paint(g,CUR,S,1.5);
+    if(CUR.A){ var a=S(CUR.A);
+      ['u','v','w'].forEach(function(k){ if(!CUR[k]) return; var b=S(CUR[k]); g.lineCap='round'; g.strokeStyle='#fff'; g.lineWidth=7; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke();
+        g.strokeStyle=AX[k].c; g.lineWidth=4; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); });
+      ['u','v','w'].forEach(function(k){ if(!CUR[k]) return; var b=S(CUR[k]); dot(b,AX[k].c); tag(AX[k].n,(a[0]+b[0])/2,(a[1]+b[1])/2,AX[k].c); });
+      dot(a,'#ff8a00'); } }
+  ui(); }
+function dot(p,c){ g.beginPath(); g.arc(p[0],p[1],11,0,7); g.fillStyle='rgba(255,255,255,.9)'; g.fill(); g.lineWidth=3; g.strokeStyle=c; g.stroke(); g.beginPath(); g.arc(p[0],p[1],3.5,0,7); g.fillStyle=c; g.fill(); }
+function tag(t,x,y,c){ g.font='900 13px sans-serif'; var w=g.measureText(t).width+10; g.fillStyle=c; g.fillRect(x-w/2,y-10,w,20); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,x,y+1); }
+function ui(){ var n=axes(CUR).length, t;
+  if(!IMG) t='「写真を選ぶ」か「カメラ」で、現場の写真を入れてください';
+  else if(DRAG) t=AX[DRAG.k]?('「'+AX[DRAG.k].n+'」の長さまで指を動かして、はなす'):'丸を動かしています';
+  else if(!CUR.A) t='① 貼りたい所の「横」を、端から端まで指でなぞる';
+  else if(CUR.m) t='貼れました。丸をつまむと形を直せます。ほかにも貼るなら「＋もう1か所」';
+  else if(n<2) t=MODE==='w'?'②「奥行き」を、オレンジの丸から先へ指でなぞる':'②「縦」（高さ）を、オレンジの丸から先へ指でなぞる';
+  else if(n===2&&MODE!=='x') t='③ 厚みや奥行きもあれば、もう1本なぞる。なければ下の「材料」を押す';
+  else t='④ 下の「材料」を押すと、この形に貼れます';
+  document.getElementById('gd').textContent=t;
+  [].forEach.call(document.querySelectorAll('.ax'),function(b){ var k=b.dataset.a; b.classList.toggle('on',MODE===k); b.querySelector('i').textContent=CUR[k]?'済み':'まだ'; b.disabled=!IMG||(k!=='u'&&!CUR.A); });
+  [].forEach.call(document.querySelectorAll('.mt'),function(b){ b.classList.toggle('on',CUR.m===b.dataset.m); b.disabled=n<2; });
+  document.getElementById('bNext').disabled=!CUR.m; document.getElementById('bDel').disabled=!(CUR.A||DONE.length); document.getElementById('bSave').disabled=!(IMG&&(CUR.m||DONE.length)); }
+function pos(e){ var r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; }
+cv.addEventListener('pointerdown',function(e){ if(!IMG) return; e.preventDefault(); var q=pos(e), hit=null, hd=26;
+  if(CUR.A){ ['A','u','v','w'].forEach(function(k){ if(!CUR[k]) return; var s=S(CUR[k]), d=Math.hypot(s[0]-q[0],s[1]-q[1]); if(d<hd){ hd=d; hit=k; } }); }
+  var p=I(q[0],q[1]);
+  if(hit==='A'&&AX[MODE]&&!CUR[MODE]) hit=null;   /* まだ引いていない線の番なら、オレンジの丸から指を出したら「線を引く」（形ごと動かさない） */
+  if(hit) DRAG={k:hit,move:true,p0:p,o:JSON.parse(JSON.stringify(CUR))};
+  else if(MODE==='u'&&!CUR.u){ CUR.A=p; CUR.u=p.slice(); DRAG={k:'u',neu:true}; }
+  else if(CUR.A&&AX[MODE]&&MODE!=='u'){ CUR[MODE]=p; DRAG={k:MODE,neu:true}; }
+  else if(CUR.A&&MODE==='u'){ CUR.u=p; DRAG={k:'u',neu:true}; }
+  else return;
+  try{ cv.setPointerCapture(e.pointerId); }catch(_){} draw(); });
+cv.addEventListener('pointermove',function(e){ if(!DRAG) return; var q=pos(e), p=I(q[0],q[1]);
+  if(DRAG.k==='A'){ var dx=p[0]-DRAG.p0[0], dy=p[1]-DRAG.p0[1]; ['A','u','v','w'].forEach(function(k){ if(DRAG.o[k]) CUR[k]=[DRAG.o[k][0]+dx,DRAG.o[k][1]+dy]; }); }   /* 始まりの角をつまむと形ごと動く */
+  else CUR[DRAG.k]=p; draw(); });
+function up(){ if(!DRAG) return; var d=DRAG; DRAG=null;
+  if(d.neu){ var a=S(CUR.A), b=S(CUR[d.k]); if(Math.hypot(a[0]-b[0],a[1]-b[1])<12){ CUR[d.k]=null; if(d.k==='u'&&!CUR.v&&!CUR.w) CUR.A=null; }   /* ちょんと押しただけは線にしない */
+    else MODE=d.k==='u'?(CUR.v?(CUR.w?'x':'w'):'v'):d.k==='v'?(CUR.w?'x':'w'):(CUR.v?'x':'v'); }
+  draw(); }
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+[].forEach.call(document.querySelectorAll('.ax'),function(b){ b.onclick=function(){ MODE=b.dataset.a; draw(); }; });
+[].forEach.call(document.querySelectorAll('.mt'),function(b){ b.onclick=function(){ CUR.m=b.dataset.m; draw(); }; });
+document.getElementById('bNext').onclick=function(){ DONE.push(CUR); CUR=blank(); MODE='u'; draw(); };
+document.getElementById('bDel').onclick=function(){ if(CUR.A) CUR=blank(); else DONE.pop(); MODE='u'; draw(); };   /* いま作っている形 → なければ1つ前に貼った形 */
+document.getElementById('bSave').onclick=function(){ var c=document.createElement('canvas'), k=Math.min(1,2400/Math.max(IW,IH)); c.width=Math.round(IW*k); c.height=Math.round(IH*k); var x=c.getContext('2d');
+  x.drawImage(IMG,0,0,c.width,c.height); var T=function(p){ return [p[0]*k,p[1]*k]; }, lw=Math.max(1.5,c.width/600); DONE.forEach(function(o){ paint(x,o,T,lw); }); paint(x,CUR,T,lw);
+  c.toBlob(function(bl){ var a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download='osamari_'+Date.now()+'.jpg'; document.body.appendChild(a); a.click(); a.remove(); },'image/jpeg',.9); };
+function loadUrl(u){ var im=new Image(); im.onload=function(){ IMG=im; IW=im.naturalWidth; IH=im.naturalHeight; DONE=[]; CUR=blank(); MODE='u'; fit(); window.nnHaruReady=true; }; im.src=u; }
+function pick(f){ if(f) loadUrl(URL.createObjectURL(f)); }
+document.getElementById('bPic').onclick=function(){ document.getElementById('fPic').click(); }; document.getElementById('bCam').onclick=function(){ document.getElementById('fCam').click(); };
+document.getElementById('fPic').onchange=function(){ pick(this.files[0]); this.value=''; }; document.getElementById('fCam').onchange=function(){ pick(this.files[0]); this.value=''; };
+if(window.ResizeObserver) new ResizeObserver(function(){ var r=stage.getBoundingClientRect(); if(Math.abs(r.width-V.w)>.5||Math.abs(r.height-V.h)>.5) fit(); }).observe(stage);
+window.addEventListener('resize',fit); window.addEventListener('orientationchange',function(){ setTimeout(fit,300); });
+var m=/[?&]v=([^&]+)/.exec(location.search); document.getElementById('vv').textContent='試作'+(m?' v'+decodeURIComponent(m[1]).replace(/^2026-/,''):'');
+window.nnHaru={loadUrl:loadUrl, get cur(){ return CUR; }, get done(){ return DONE; }, get mode(){ return MODE; }, view:function(){ return V; }, faces:faces};
+fit();
+})();
+</script>
+</body>
+</html>
