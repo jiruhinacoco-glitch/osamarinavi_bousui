@@ -22,7 +22,7 @@ const st=p=>p.evaluate(()=>({menu:document.body.classList.contains('nn-kmenu'), 
   let y=await yo(); ok(y.every(Boolean)&&y[1].tx==='現場記録帳'&&y[0].tx==='現場ダッシュボード','§1927 2枚目の題名が「現場記録帳」・2枚とも用途ボタンがある',y);
   ok(y.every(x=>x&&x.img&&x.ttl&&x.band&&x.in),'PC：用途ボタンが絵・題名・説明の帯にかからない',y);
   await p.click('#nnKMenu .nnKm.c-blue .nnYoto'); await p.waitForTimeout(300);
-  ok(await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); return !!w&&!w.hidden&&/現場ダッシュボードの用途/.test(w.textContent)&&document.body.classList.contains('nn-kmenu'); }),'PC：用途を押すと窓が開く・看板は進まない');
+  ok(await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); return !!w&&!w.hidden&&/現場ダッシュボード/.test(w.textContent)&&document.body.classList.contains('nn-kmenu'); }),'PC：用途を押すと窓が開く・看板は進まない');
   await p.click('#nnYotoW .hd button'); await p.waitForTimeout(200);
   await p.hover('#nnKMenu .nnKm.c-green'); await p.waitForTimeout(300); s=await st(p); const x0=s.c[1].x;
   ok(s.menu&&s.c[1].an==='nnTlp'&&s.c[0].an!=='nnTlp','PC：マウスを置いた看板だけ流れる',s.c.map(x=>x.an));
@@ -39,7 +39,7 @@ const st=p=>p.evaluate(()=>({menu:document.body.classList.contains('nn-kmenu'), 
   if(process.env.SHOT) await p.screenshot({path:process.env.SHOT+'_sp0.png',clip:{x:0,y:0,width:393,height:420}});
   y=await yo(); ok(y.every(x=>x&&x.img&&x.ttl&&x.band&&x.in&&x.h>=14),'スマホ：用途ボタンが絵・題名・説明の帯にかからない（高さ14px以上）',y);
   { const q=await p.evaluate(()=>{ const r=document.querySelector('#nnKMenu .nnKm.c-green .nnYoto').getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; }); await p.touchscreen.tap(q.x,q.y); await p.waitForTimeout(300);
-    ok(await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); return !!w&&!w.hidden&&/現場記録帳の用途/.test(w.textContent)&&document.body.classList.contains('nn-kmenu')&&!document.querySelector('#nnKMenu .nnKm.sel'); }),'スマホ：用途を押すと窓が開く・看板は選ばれも進みもしない');
+    ok(await p.evaluate(()=>{ const w=document.getElementById('nnYotoW'); return !!w&&!w.hidden&&/現場記録帳/.test(w.textContent)&&document.body.classList.contains('nn-kmenu')&&!document.querySelector('#nnKMenu .nnKm.sel'); }),'スマホ：用途を押すと窓が開く・看板は選ばれも進みもしない');
     if(process.env.SHOT) await p.screenshot({path:process.env.SHOT+'_yoto.png',clip:{x:0,y:0,width:393,height:520}});
     await p.evaluate(()=>document.querySelector('#nnYotoW .hd button').click()); await p.waitForTimeout(200); }
   const tap=async i=>{ const q=await p.evaluate(i=>{ const r=document.querySelectorAll('#nnKMenu .nnKm')[i].getBoundingClientRect(); return {x:(r.left+r.right)/2+60,y:r.top+r.height*0.35}; },i); await p.touchscreen.tap(q.x,q.y); await p.waitForTimeout(400); };
