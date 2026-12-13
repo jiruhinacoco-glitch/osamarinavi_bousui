@@ -20,7 +20,7 @@ const B='http://localhost:8899/', P=process.argv[2]||'shisaku_haru.html';
    const SP=[[60,60],[330,60],[330,130],[330,230],[60,230],[60,130]], set=()=>{ C.P.length=0; SP.forEach(q=>C.P.push(I(q))); C.F.length=0; }, snap=()=>C.P.map(sc);
    set(); document.querySelector('.ax[data-a="f"]').click(); o.mode=nnHaru.mode;
    ev('pointerdown',60,130); ev('pointermove',45,150); ev('pointermove',30,170); ev('pointerup',30,170); o.a={P:snap(),F:C.F.length};
-   set(); ev('pointerdown',60,130); ev('pointermove',150,128); o.mid=snap()[5]; ev('pointermove',322,133); o.near=snap()[5]; ev('pointerup',322,133); o.b={P:snap(),F:JSON.stringify(C.F)};
+   set(); ev('pointerdown',60,130); ev('pointermove',150,128); o.mid=snap()[5]; o.line=(()=>{ const d=cv.getContext('2d').getImageData(Math.round(105*V.dpr),Math.round(129*V.dpr-4*V.dpr),1,Math.round(8*V.dpr)).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i+1]>110&&d[i]<70&&d[i+2]<110) n++; return n; })(); ev('pointermove',322,133); o.near=snap()[5]; ev('pointerup',322,133); o.b={P:snap(),F:JSON.stringify(C.F)};
    set(); ev('pointerdown',60,130); ev('pointermove',62,70); ev('pointermove',63,64); ev('pointerup',63,64); o.d={P:snap()[5],F:C.F.length};
    set(); ev('pointerdown',200,180); ev('pointermove',210,190); ev('pointerup',210,190); o.e=snap();
    set(); ev('pointerdown',60,130,'touch'); ev('pointermove',40,160,'touch'); ev('pointerup',40,160,'touch'); o.f1={P:snap()[5],F:C.F.length};
@@ -30,6 +30,7 @@ const B='http://localhost:8899/', P=process.argv[2]||'shisaku_haru.html';
   ok(r.mode==='f'&&nr(r.a.P[5],[30,170])&&r.a.F===0,'①折れ目の番で角をつまんで、何も無い所で離す→角がそこへ動く',{mode:r.mode,P5:r.a.P[5],F:r.a.F});
   ok(r.b.F==='[[2,5]]'&&nr(r.b.P[5],[60,130])&&nr(r.b.P[2],[330,130]),'②別の角まで引いて離す→折れ目が入り、角は元の場所のまま',{F:r.b.F,P5:r.b.P[5]});
   ok(nr(r.mid,[150,128])&&nr(r.near,[60,130]),'③途中は角が指に付いて動き、相手に届くと元の場所へ戻る',{mid:r.mid,near:r.near});
+  ok(r.line>=1,'③b引いている途中、元の角の場所から指まで緑の線が見える（§1999）',r.line);
   ok(r.d.F===0&&nr(r.d.P,[63,64]),'④となりの角まで引いた→折れ目は入らない（角が動く）',r.d);
   ok(nr(r.e[0],[70,70])&&nr(r.e[3],[340,240]),'⑤形の中をつまむ→形ごと動く',[r.e[0],r.e[3]]);
   ok(nr(r.f1.P,[40,160])&&r.f1.F===0&&r.f2.F==='[[2,5]]'&&nr(r.f2.P,[60,130]),'⑥指でも同じ（動かす／折れ目）',{f1:r.f1,f2:r.f2}); }
