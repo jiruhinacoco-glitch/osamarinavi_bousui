@@ -27,7 +27,7 @@ const geo=p=>p.evaluate(()=>{ const R=e=>{ const r=e.getBoundingClientRect(); re
   ok(g.pn.b<=g.H+0.5,'スマホ縦 ⑦ホーム画面起動で高さの申告が短いときも、欄は見える範囲の中（§1994：画面の高さに無理に伸ばすと、いちばん下の段が切れた）',{pnb:g.pn.b,H:g.H}); await c.close(); }
  for(const v of [{n:'スマホ横 ',w:740,h:360,m:true},{n:'PC ',w:1366,h:768,m:false}]){ const c=await b.newContext({viewport:{width:v.w,height:v.h},isMobile:v.m,hasTouch:v.m}); const p=await c.newPage(); p.on('pageerror',e=>errs.push(e.message.slice(0,100)));
   await p.goto(B+P+'?v=x'); await p.waitForFunction(()=>window.nnHaru); await load(p,1200,900); const g=await geo(p);
-  ok(g.tl.every(t=>t.l>=g.st.l&&t.r<=g.st.l+80&&t.t>=g.st.t&&t.b<=g.st.b)&&Math.abs((g.tl[0].t+g.tl[3].b)/2-(g.st.t+g.st.b)/2)<2&&Math.abs(g.gd.b-g.st.b)<1&&Math.abs(g.st.h-v.h)<1,v.n+'⑧今までどおり（道具は写真の上の左・真ん中の高さ／案内は写真の下はしに重ねる／写真は高さいっぱい）',{st:g.st,tl0:g.tl[0],gd:g.gd.b});
+  ok((v.m?g.tl.every(t=>t.r<=g.st.l+0.5&&t.t>=0&&t.b<=v.h):g.tl.every(t=>t.l>=g.st.l&&t.r<=g.st.l+80&&t.t>=g.st.t&&t.b<=g.st.b)&&Math.abs((g.tl[0].t+g.tl[3].b)/2-(g.st.t+g.st.b)/2)<2)&&Math.abs(g.gd.b-g.st.b)<1&&Math.abs(g.st.h-v.h)<1,v.n+(v.m?'⑧道具は写真の左の列（写真の外・§1995）':'⑧今までどおり道具は写真の上の左・真ん中の高さ')+'／案内は写真の下はしに重ねる／写真は高さいっぱい',{st:g.st,tl0:g.tl[0],gd:g.gd.b});
   if(SHOT) await p.screenshot({path:SHOT+'_'+v.w+'.png'}); await c.close(); }
  ok(errs.length===0,'⑨ページのエラーなし',errs.slice(0,2));
  await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();

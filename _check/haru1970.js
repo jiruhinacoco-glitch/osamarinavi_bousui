@@ -17,7 +17,7 @@ const SRC=()=>{ const cv=document.createElement('canvas'); cv.width=1200; cv.hei
    const m=await p.evaluate(()=>{ const q=e=>{ const r=e.getBoundingClientRect(); return {x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height)}; };
      return {pn:q(document.getElementById('pn')),st:q(document.getElementById('stage')),bt:[...document.querySelectorAll('#pn button')].map(e=>Object.assign(q(e),{cut:e.scrollWidth>e.clientWidth}))}; });
    if(yoko){
-    ok('①横向き：欄は右の幅140px・写真の場所は幅の8割以上で高さいっぱい', m.pn.w===140&&m.pn.x+m.pn.w===W&&m.st.x===0&&m.st.w>=W*0.8&&m.st.h===H, {pn:m.pn,st:m.st});
+    ok('①横向き：欄は右の幅140px・写真の場所は左の列(124)と欄を除いた残りぜんぶで高さいっぱい（§1995：拡大の窓と道具を写真の外へ出すため、左に幅124の列ができた。前は幅の8割以上）', m.pn.w===140&&m.pn.x+m.pn.w===W&&m.st.x===124&&m.st.x+m.st.w===m.pn.x&&m.st.w>=W*0.65&&m.st.h===H, {pn:m.pn,st:m.st});
     const out=m.bt.filter(r=>r.x<m.pn.x||r.x+r.w>W||r.y<0||r.y+r.h>H||r.cut);
     ok('②横向き：ボタン14個が全部、欄の中・画面の中（切れなし）', m.bt.length===14&&out.length===0, {n:m.bt.length,out});
    }else{

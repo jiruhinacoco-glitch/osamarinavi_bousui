@@ -1,7 +1,7 @@
 /* §1994 納まり資料作成（shisaku_haru.html）：拡大表示は、指のそばの丸ではなく「決まった場所の四角い窓（#lp）」
    スマホ縦 ①動かしている間だけ見える ②写真の外（写真・道具・案内のどれとも重ならない）・画面の左・道具と同じ下はし ③指を動かしても窓の場所は変わらない
             ④窓の真ん中に打点の下の写真が3倍で出る（写真に置いた目印の色で確かめる） ⑤窓の出入りで写真が動かない ⑥写真の上に丸い拡大鏡は出ない ⑦縦長の写真でも窓は写真の外・画面の中
-   スマホ横・PC ⑧写真の左上のすみ・道具と重ならない ⑨打点が窓の下に入るときだけ右上へ逃げる
+   スマホ横・PC ⑧窓は写真の外（§1995：スマホ横＝写真の左の列／PC＝左の欄の下）・道具と重ならない ⑨打点を写真のすみへ動かしても窓の場所は変わらない
    使い方: node _check/haru1994.js [ページ]   ※直す前の版では★NG */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright'); let ng=0;
 const ok=(c,t,x)=>{ if(!c)ng++; console.log((c?'○ ':'★NG ')+t+(x!==undefined?'  '+JSON.stringify(x).slice(0,260):'')); };
@@ -31,8 +31,10 @@ const ringOnPhoto=p=>p.evaluate(()=>{ const cv=document.getElementById('cv'), d=
  for(const v of [{n:'スマホ横 ',w:740,h:360,m:true},{n:'PC ',w:1366,h:768,m:false}]){ const c=await b.newContext({viewport:{width:v.w,height:v.h},isMobile:v.m,hasTouch:v.m,deviceScaleFactor:2}); const p=await c.newPage(); p.on('pageerror',e=>errs.push(e.message.slice(0,100)));
   await p.goto(B+P+'?v=x'); await p.waitForFunction(()=>window.nnHaru); await load(p,1200,900);
   await ev(p,'pointerdown',600,450); await ev(p,'pointermove',600,450); const g=await geo(p); if(SHOT) await p.screenshot({path:SHOT+'_'+v.w+'.png'});
-  ok(g.vis&&g.lp.l-g.st.l<=12&&g.lp.t-g.st.t<=12&&g.lp.l>=g.st.l&&g.tl.every(t=>!hit(g.lp,t))&&g.mid&&g.mid[1]>200&&g.mid[0]<80,v.n+'⑧窓は写真の左上のすみ・道具と重ならない・真ん中は打点の下',{lp:g.lp,tl0:g.tl[0],mid:g.mid});
-  await ev(p,'pointermove',100,60); const g2=await geo(p); await ev(p,'pointermove',600,450); const g3=await geo(p); await ev(p,'pointerup',600,450);
-  ok(g2.vis&&g.st.r-g2.lp.r<=12&&g2.lp.l>g.st.l+g.st.w/2&&g2.mid&&g2.mid[2]>200&&g2.mid[0]<80&&Math.abs(g3.lp.l-g2.lp.l)<0.5,v.n+'⑨打点が窓の下に入ると右上へ逃げる（青の目印が見える）・離れても行ったり来たりしない',{lp2:g2.lp&&[g2.lp.l,g2.lp.r],lp3:g3.lp&&g3.lp.l,mid:g2.mid}); await c.close(); }
+  ok(g.vis&&!hit(g.lp,g.st)&&g.tl.every(t=>!hit(g.lp,t))&&g.lp.l>=0&&g.lp.t>=0&&g.lp.r<=g.W&&g.lp.b<=g.H&&g.lp.w>=110&&g.mid&&g.mid[1]>200&&g.mid[0]<80,v.n+'⑧窓は写真の外・画面の中・道具と重ならない・真ん中は打点の下（§1995）',{lp:g.lp,st:g.st,mid:g.mid});
+  await ev(p,'pointermove',100,60); const g2=await geo(p); await ev(p,'pointermove',1150,850); const g3=await geo(p); await ev(p,'pointerup',600,450);
+  ok(g2.vis&&g2.mid&&g2.mid[2]>200&&g2.mid[0]<80&&[g2,g3].every(q=>Math.abs(q.lp.l-g.lp.l)<0.5&&Math.abs(q.lp.t-g.lp.t)<0.5)&&Math.abs(g2.st.l-g.st.l)<0.5&&Math.abs(g2.st.w-g.st.w)<0.5,v.n+'⑨写真のすみ（左上・右下）へ打点を動かしても窓の場所は変わらない・そこも窓に写る（青の目印）',{lp:[g.lp.l,g2.lp.l,g3.lp.l],mid:g2.mid});
+  if(v.m) ok(g.tl.every(t=>!hit(t,g.st))&&Math.abs(g.st.h-v.h)<1&&g.st.w>=v.w-140-3-124-1,v.n+'⑨b道具も写真の外（左の列）・写真は高さいっぱい',{st:g.st,tl0:g.tl[0]});
+  await c.close(); }
  ok(errs.length===0,'⑩ページのエラーなし',errs.slice(0,2));
  await b.close(); console.log(ng?'★NG '+ng+'件':'全部○'); process.exit(ng?1:0);})();
