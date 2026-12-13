@@ -1945,7 +1945,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-14b';
+const NN_VER='2026-12-14c';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -3612,6 +3612,252 @@ html:root body:not(.nn-pick) > header:is(header,#topbar) > :is(button,#panelBtn)
   font-size:calc(10.5px * var(--nnsaf,1)) !important; padding:0 calc(3.5px * var(--nnsaf,1)) !important;}   /* 題名の右に入れるため、12→10.5px・左右の余白を少し詰める（33px足りなかった） */
 html[data-nnphone="1"] body .back-list{font-size:12.5px !important; padding:5px 13px !important; margin:-6px 0 6px !important; border-radius:7px !important;}
 </style>
+<!-- ★2026-12-14c §2009 本人「新規仕様登録も、新規物件作成みたいに画面を同じフォーマットにして。画面のデザインも」
+     → スマホの「＋新規仕様登録」だけ、現場記録帳の新規物件登録（§1822 の段階式の窓）と同じ見た目の4段の窓にする（本人が4段・物件と同じ範囲を選んだ）。
+     ①名前と防水の種類 ②工法の絵 ③工程と材料・使用量 ④確認して保存。作り方（図面・積算の3D）は保存後のいつもの画面で入れる。
+     PC と、作ったあとの編集は今までの画面のまま。保存の形は createBlank() と同じ（mySpecs に1件足す）。
+     このページは幅980を縮めて見せる作りなので、窓は phone の px で書き、zoom（ページの幅÷画面の幅）で同じ大きさに見せる。 -->
+<style id="nn-swz">
+@font-face{font-family:'NNSwzT'; src:url('./fonts/zenkaku-mtitle.woff2') format('woff2'); font-display:swap;}
+#nnSwz{display:none;}
+#nnSwz.open{display:block; position:fixed; inset:0; z-index:9000; background:rgba(0,0,0,.45);
+  font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,system-ui,sans-serif; -webkit-text-size-adjust:100%;}
+#nnSwz *{box-sizing:border-box;}
+#nnSwz .swzM{position:absolute; left:12px; right:12px; top:calc(22px + env(safe-area-inset-top,0px)); bottom:calc(26px + env(safe-area-inset-bottom,0px));
+  max-width:440px; margin:0 auto; display:flex; flex-direction:column; color:#fff;
+  background:linear-gradient(rgb(23,83,48) 0%,rgb(24,79,47) 30%,rgb(29,65,44) 55%,rgb(33,52,41) 78%,rgb(37,41,39) 100%);
+  border:3px solid #000; border-radius:12px; overflow:hidden;}
+/* 題字の帯（物件の「新規物件登録」と同じ） */
+#nnSwz h3{position:relative; flex:none; display:flex; align-items:center; height:40px; margin:0; padding:0 46px 0 9px;
+  background:rgb(84,186,114); box-shadow:0 3px 0 rgb(9,118,55); border-radius:9px 9px 0 0;}
+#nnSwz h3 img{height:36px; width:auto; margin:2px 3px -1px 0; position:relative; z-index:1;}
+#nnSwz h3 .t{position:relative; font-family:NNSwzT,"Zen Kaku Gothic New",sans-serif; font-size:25px; font-weight:900; line-height:40px; letter-spacing:1.5px; color:#fff;
+  text-shadow:1.5px 0 0 #606261,-1.5px 0 0 #606261,0 1.5px 0 #606261,0 -1.5px 0 #606261,1.1px 1.1px 0 #606261,-1.1px 1.1px 0 #606261,1.1px -1.1px 0 #606261,-1.1px -1.1px 0 #606261,0 3px 0 #3e403f;
+  padding:0 18px 0 6px; margin-left:-12px;}
+#nnSwz h3 .t::before{content:''; position:absolute; z-index:-1; left:0; right:0; top:6px; bottom:5px;
+  background:linear-gradient(rgb(162,232,174) 0%,rgb(100,200,130) 46%,rgb(54,163,94) 54%,rgb(28,124,62) 100%);
+  clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%); box-shadow:inset 0 -2px 0 rgba(0,0,0,.2);}
+#nnSwz .x{position:absolute; right:9px; top:5px; width:30px; height:30px; border:0; border-radius:7px; background:rgba(0,0,0,.45); color:#fff;
+  font:900 15px Arial,sans-serif; cursor:pointer; z-index:2;}
+/* 中身（ここだけ縦に動く） */
+#nnSwz .swzB{flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:8px 8px 6px;}
+#nnSwz .pg{display:grid; grid-template-columns:auto 1fr; align-items:center; gap:6px; padding:0 2px; color:rgb(255,230,0);
+  font-size:15px; font-weight:900; font-style:italic; letter-spacing:.3px; text-shadow:0 2px 0 rgb(7,26,14);}
+#nnSwz .pg .bar{display:flex; gap:4px; align-items:center; padding-left:30px;}
+#nnSwz .pg .bar s{display:block; width:23px; height:12px; background:rgb(7,26,14); border:1px solid #fff; transform:skewX(-20deg);}
+#nnSwz .pg .bar s.n{width:38px; height:16px; background:linear-gradient(rgb(255,242,122),rgb(255,154,0)); border:2px solid #fff; box-shadow:0 2px 0 rgb(7,26,14);}
+#nnSwz .pg .bar s.d{background:linear-gradient(rgb(255,242,122),rgb(255,154,0));}
+#nnSwz .win{margin-top:6px; background:rgb(14,58,34); border:2px solid rgb(255,208,0);
+  box-shadow:0 0 0 1.5px rgb(7,26,14),0 3px 0 1.5px rgb(7,26,14),0 0 9px 1px rgba(255,220,60,.55);}
+#nnSwz .hd{display:flex; align-items:center; gap:8px; height:25px; padding-right:8px;
+  background:repeating-linear-gradient(-55deg,rgba(255,255,255,.07) 0 12px,transparent 12px 24px),linear-gradient(rgb(53,172,99),rgb(35,136,76));}
+#nnSwz .tag{display:block; height:24px; padding:4px 18px 4px 9px; font-size:12px; font-weight:900; line-height:16px; color:rgb(90,42,0); white-space:nowrap;
+  background:linear-gradient(rgb(255,242,122) 0%,rgb(255,208,0) 50%,rgb(255,174,0) 100%); clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);}
+#nnSwz .H{font-size:15px; font-weight:900; letter-spacing:.3px; line-height:18px; white-space:nowrap;
+  text-shadow:1.5px 0 0 #071a0e,-1.5px 0 0 #071a0e,0 1.5px 0 #071a0e,0 -1.5px 0 #071a0e,1px 1px 0 #071a0e,-1px 1px 0 #071a0e,1px -1px 0 #071a0e,-1px -1px 0 #071a0e,0 3px 0 #071a0e;}
+#nnSwz .D{background:#000; padding:2px 8px; font-size:10.5px; font-weight:800; line-height:14px;}
+#nnSwz .bd{background:linear-gradient(rgb(19,74,44),rgb(14,58,34)); padding:6px 8px;}
+/* 入力の1行（左にラベル・右に入力） */
+#nnSwz .F{display:grid; grid-template-columns:auto 1fr; align-items:stretch; min-height:28px; margin:0 0 5px; background:#fff; border:1px solid rgb(7,26,14); border-radius:5px; overflow:hidden;}
+#nnSwz .F>label{display:flex; align-items:center; gap:3px; padding:0 6px; background:rgb(217,236,217); color:rgb(15,74,42); font-size:11px; font-weight:900; letter-spacing:.44px; white-space:nowrap;}
+#nnSwz .F>label em{font-style:normal; color:#d32f2f; font-size:9.5px;}
+#nnSwz .F input,#nnSwz .F select{width:100%; min-width:0; border:0; outline:0; background:#fff; color:rgb(10,63,191); font:900 13px "Zen Kaku Gothic New",sans-serif; padding:0 9px; height:26px; border-radius:0;}
+#nnSwz .F input.req{background:rgb(255,246,214);}
+#nnSwz .F input::placeholder{color:#9aa39d; font-weight:700;}
+#nnSwz .lb{font-size:11.5px; font-weight:900; color:#d9f5df; margin:7px 0 4px;}
+/* 候補・選ぶボタン（物件と同じ斜めの札） */
+#nnSwz .sug{display:flex; flex-wrap:wrap; gap:6px 8px; padding:1px 0 6px 4px;}
+#nnSwz .sug button{display:block; height:22px; padding:2px 10px; border:1px solid rgb(7,26,14); border-radius:5px; transform:skewX(-14deg);
+  background:linear-gradient(#fff,rgb(197,230,184)); box-shadow:0 2px 0 rgb(7,26,14); color:rgb(15,74,42); font:900 12px "Zen Kaku Gothic New",sans-serif; line-height:16px; cursor:pointer; white-space:nowrap;}
+#nnSwz .sug button.on{background:linear-gradient(rgb(255,242,122),rgb(255,194,31)); color:rgb(58,38,0);}
+#nnSwz .err{display:inline-block; margin:4px 0 2px; padding:3px 12px; background:#d01c1c; border:2px solid #fff; color:#fff; font-size:12px; font-weight:900;}
+#nnSwz .note{font-size:11px; font-weight:700; color:rgb(217,245,223); line-height:1.4; margin-top:2px;}
+/* ② 工法の絵 */
+#nnSwz .ics{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px;}
+#nnSwz .ics button{display:flex; flex-direction:column; align-items:center; gap:1px; padding:3px 2px 2px; background:#fff; border:2px solid rgb(7,26,14); border-radius:4px; cursor:pointer; color:rgb(15,74,42);}
+#nnSwz .ics button img{width:100%; height:40px; object-fit:contain;}
+#nnSwz .ics button i{display:flex; align-items:center; justify-content:center; height:40px; font-style:normal; font-size:12px; font-weight:900; color:#8a948d;}
+#nnSwz .ics button span{font-size:9.5px; font-weight:900; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;}
+#nnSwz .ics button.on{border-color:rgb(255,208,0); background:rgb(255,246,214); box-shadow:0 0 0 2px rgb(255,170,0);}
+/* ③ 工程 */
+#nnSwz .st{background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.18); border-radius:5px; padding:5px 5px 1px; margin-bottom:6px;}
+#nnSwz .st .r1{display:grid; grid-template-columns:24px 1fr 28px; gap:5px; align-items:center; margin-bottom:4px;}
+#nnSwz .st .no{display:flex; align-items:center; justify-content:center; height:22px; background:linear-gradient(rgb(255,242,122),rgb(255,194,31)); color:rgb(58,38,0); font-size:13px; font-weight:900; border:1px solid rgb(7,26,14); transform:skewX(-14deg);}
+#nnSwz .st .F{margin:0 0 4px;}
+#nnSwz .st .del{height:24px; border:1px solid rgb(7,26,14); border-radius:5px; background:linear-gradient(#fff,#d9d9d9); color:#c62828; font:900 13px Arial,sans-serif; cursor:pointer;}
+#nnSwz .st .u{display:grid; grid-template-columns:auto 1fr auto; }
+#nnSwz .st .u>b{display:flex; align-items:center; padding:0 7px; background:#eef0ea; color:#3c4440; font-size:11px;}
+#nnSwz .add{display:block; width:100%; height:28px; margin:2px 0 4px; border:1px solid rgb(7,26,14); border-radius:7px; background:linear-gradient(#fff,rgb(197,230,184)); box-shadow:0 2px 0 rgb(7,26,14);
+  color:rgb(15,74,42); font:900 13px "Zen Kaku Gothic New",sans-serif; cursor:pointer;}
+#nnSwz .cost{display:flex; align-items:baseline; gap:8px; margin-top:6px; padding-top:6px; border-top:1px dashed rgba(255,255,255,.3); font-size:12px; font-weight:900;}
+#nnSwz .cost b{font-size:17px; color:rgb(255,230,0); text-shadow:0 2px 0 rgb(7,26,14);}
+#nnSwz .cost small{font-size:10px; color:#cfe8d6; font-weight:700;}
+/* ④ 確認 */
+#nnSwz .fin{display:grid; grid-template-columns:76px 1fr; gap:9px; align-items:center;}
+#nnSwz .fin .pic{height:64px; background:#fff; border:2px solid rgb(7,26,14); display:flex; align-items:center; justify-content:center; color:#8a948d; font-size:11px; font-weight:900;}
+#nnSwz .fin .pic img{max-width:100%; max-height:100%;}
+#nnSwz .fin .nm{font-size:16px; font-weight:900; line-height:1.3; text-shadow:0 2px 0 rgb(7,26,14);}
+#nnSwz .fin .cd{display:inline-block; margin-bottom:3px; padding:1px 8px; background:#fff; color:rgb(15,74,42); font-size:11px; font-weight:900; border-radius:3px;}
+/* これまでに入れた内容（見るだけ） */
+#nnSwz .card{margin:16px 0 4px; background:rgb(223,226,228); border:1px solid rgb(139,149,157); box-shadow:0 0 0 1.5px rgb(7,26,14); color:#111;}
+#nnSwz .card h4{display:flex; align-items:center; gap:8px; margin:0; padding:2px 8px; background:linear-gradient(rgb(91,103,114),rgb(59,70,80)); color:#fff; font-size:11.5px; font-weight:900; letter-spacing:.9px; line-height:15px;}
+#nnSwz .card h4 small{font-size:9.5px; color:rgb(213,221,227); font-weight:700; letter-spacing:0;}
+#nnSwz .rw{display:flex; min-height:20px; background:rgb(236,238,240); border-top:1px dashed #b9c0c6; font-size:12.5px; font-weight:900;}
+#nnSwz .rw:first-of-type{border-top:0;}
+#nnSwz .rw i{flex:none; display:flex; align-items:center; width:84px; padding:0 2px 0 3px; background:rgb(207,212,216); color:rgb(55,66,75); font-style:normal; font-size:11.5px; line-height:13.8px;}
+#nnSwz .rw i::before{content:attr(data-n); display:grid; place-items:center; width:12px; height:12px; margin-right:2px; border-radius:50%; background:rgb(125,136,145); color:#fff; font-size:8.5px; line-height:1;}
+#nnSwz .rw.cur i{background:linear-gradient(rgb(255,242,122),rgb(255,210,31)); box-shadow:inset 4px 0 0 rgb(224,120,0); color:rgb(58,42,0); padding:0 6px 0 8px;}
+#nnSwz .rw.cur i::before,#nnSwz .rw.done i::before{display:none;}
+#nnSwz .rw.done i{background:rgb(217,236,217); color:rgb(15,74,42); padding-left:8px;}
+#nnSwz .rw span{flex:1; min-width:0; padding:2px 7px; color:rgb(10,63,191); font-size:12px; font-weight:800; line-height:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+/* 下の黒い帯（戻る／次へ） */
+#nnSwz .ft{flex:none; display:flex; align-items:center; gap:8px; height:44px; padding:0 10px; background:linear-gradient(rgb(26,26,26),#000); border-top:1px solid #fff;}
+#nnSwz .ft button{height:28px; border:1px solid rgb(7,26,14); border-radius:9px; cursor:pointer; font:900 14px "Zen Kaku Gothic New",sans-serif; line-height:14px; margin-top:3px;}
+#nnSwz .ft .pv{padding:0 12px; background:linear-gradient(#fff,rgb(201,201,201)); color:#111; box-shadow:0 0 0 1px #fff,0 3px 0 1px #555;}
+#nnSwz .ft .pv[disabled]{opacity:.35;}
+#nnSwz .ft .nx{margin-left:auto; padding:0 18px; font-size:16px; color:#fff; background:linear-gradient(rgb(255,143,122) 0%,rgb(238,59,43) 50%,rgb(191,27,18) 100%);
+  box-shadow:0 0 0 1px #fff,0 3px 0 1px rgb(107,12,8); text-shadow:0 2px 0 rgb(107,12,8);}
+#nnSwz .ft button:active{transform:translateY(2px); box-shadow:0 0 0 1px #fff;}
+</style>
+<div id="nnSwz" role="dialog" aria-label="新規仕様登録"></div>
+<script id="nn-swz-js">
+(function(){
+ 'use strict';
+ const root=document.getElementById('nnSwz'); if(!root) return;
+ const isPhone=()=>document.documentElement.getAttribute('data-nnphone')==='1';
+ const E=s=>(typeof esc==='function'?esc(s):String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+ const CATS=Object.keys(typeof CAT_SHORT!=='undefined'?CAT_SHORT:{'塗膜防水':1});
+ const SUG=['屋上','ベランダ','露出','断熱','改修','新築'];
+ const STEPS=[
+   {tag:'仕様の名前',H:'名前と防水の種類',D:'仕様の記号と名前を入れて、防水の種類を選んでください。'},
+   {tag:'工法の絵',H:'工法の絵を選ぶ',D:'選んだ絵は、現場記録帳の新規物件登録でこの仕様を選んだときに出ます。'},
+   {tag:'工程',H:'工程と材料・使用量',D:'上から順に工程を入れてください。材料は材料登録の品から選べます。'},
+   {tag:'確認',H:'確認して保存',D:'内容を確かめて「保存する」を押してください。作り方（3D）は保存後の画面で入れます。'}];
+ let S=null, step=0, err='';
+ const blankStep=n=>({no:String(n),w:'',matId:null,u:null});
+ function fresh(){ return {code:'',name:'',cat:'塗膜防水',icon:'',steps:[blankStep(1)]}; }
+ /* ページの幅（980）を画面の幅に縮めて見せている分を、窓だけ元に戻す（物件の窓と同じ大きさに見せる） */
+ function fitZoom(){ const de=document.documentElement;
+   const portrait=matchMedia('(orientation: portrait)').matches, dev=portrait?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
+   const k=dev>0?de.clientWidth/dev:1; root.style.zoom=k>1.05?k.toFixed(4):''; }
+ function iconUrl(k){ return './icons/kou_'+k+'.png'; }
+ function iconLabel(url){ const f=(typeof NN_SPEC_ICONS!=='undefined'?NN_SPEC_ICONS:[]).find(([k])=>iconUrl(k)===url); return f?f[1]:''; }
+ function matName(id){ if(!id) return ''; const c=(typeof catById!=='undefined'&&catById[id])||null; if(c) return c.n;
+   const m=(typeof materials!=='undefined'?materials:[]).find(x=>(x.catalogId||x.id)===id); return m?m.n:''; }
+ function isSheet(st){ const c=st.matId&&typeof catById!=='undefined'?catById[st.matId]:null; return !!(c&&c.cu==='㎡'); }
+ function costOf(){ let t=0,n=0,un=0; S.steps.forEach(st=>{ const c=(st.matId&&typeof stepCost==='function')?stepCost(st.matId,isSheet(st)&&st.u==null?null:st.u,isSheet(st)&&st.u==null?1.0:null):null;
+     if(c!=null){t+=c;n++;}else un++; }); return {t:n?t:null,n,un}; }
+ const filled=()=>S.steps.filter(st=>st.w.trim()||st.matId);
+ function body(){
+   if(step===0){
+     return `<div class="F"><label>記号</label><input data-k="code" value="${E(S.code)}" placeholder="例：U-1（空欄なら「自社仕様」）"></div>
+       <div class="F"><label>名称<em>必須</em></label><input class="req" data-k="name" value="${E(S.name)}" placeholder="例：ウレタン通気緩衝工法"></div>
+       <div class="sug">${SUG.map(w=>`<button type="button" data-sug="${E(w)}">${E(w)}</button>`).join('')}</div>
+       <div class="lb">■ 防水の種類</div>
+       <div class="sug">${CATS.map(c=>`<button type="button" data-cat="${E(c)}" class="${S.cat===c?'on':''}">${E(CAT_SHORT[c]||c)}</button>`).join('')}</div>
+       ${err?`<div class="err">${E(err)}</div>`:''}
+       <div class="note">※記号は空欄のままでも進めます（あとから直せます）</div>`;
+   }
+   if(step===1){
+     const cell=(url,lb)=>`<button type="button" data-ic="${E(url)}" class="${S.icon===url?'on':''}">${url?`<img src="${E(url)}?v=${typeof NN_VER!=='undefined'?NN_VER:''}" alt="">`:'<i>なし</i>'}<span>${E(lb)}</span></button>`;
+     return `<div class="ics">${cell('','なし')}${(typeof NN_SPEC_ICONS!=='undefined'?NN_SPEC_ICONS:[]).map(([k,lb])=>cell(iconUrl(k),lb)).join('')}</div>
+       <div class="note" style="margin-top:6px">※選ばなくても進めます（あとから選べます）</div>`;
+   }
+   if(step===2){
+     const rows=S.steps.map((st,i)=>{ const sh=isSheet(st);
+       return `<div class="st" data-i="${i}">
+         <div class="r1"><span class="no">${i+1}</span><div class="F" style="margin:0"><label>工程</label><input data-sk="w" value="${E(st.w)}" placeholder="例：プライマー塗り"></div><button type="button" class="del" data-del="${i}" title="この工程を消す">✕</button></div>
+         <div class="F"><label>材料</label><select data-sk="matId">${typeof matOptions==='function'?matOptions(st.matId):''}</select></div>
+         <div class="F u"><label>使用量</label><input type="number" step="any" min="0" inputmode="decimal" data-sk="u" value="${st.u??''}" placeholder="${sh?'シートは1㎡/㎡（空欄でよい）':'例：0.2'}"><b>${sh?'㎡/㎡':'kg/㎡'}</b></div>
+       </div>`; }).join('');
+     const c=costOf();
+     return rows+`<button type="button" class="add" data-add="1">＋ 工程を追加</button>
+       <div class="cost">㎡あたり概算材料費<b>${c.t!=null?'約'+(typeof yen==='function'?yen(c.t):Math.round(c.t)+'円'):'—'}</b><small>${c.n}工程計上／${c.un}工程未計上</small></div>
+       ${err?`<div class="err">${E(err)}</div>`:''}`;
+   }
+   const c=costOf();
+   return `<div class="fin"><div class="pic">${S.icon?`<img src="${E(S.icon)}?v=${typeof NN_VER!=='undefined'?NN_VER:''}" alt="">`:'絵なし'}</div>
+       <div><span class="cd">${E(S.code.trim()||'自社仕様')}</span><div class="nm">${E(S.name)}</div></div></div>
+     <div class="cost">${E(CAT_SHORT[S.cat]||S.cat)}・${filled().length}工程<b>${c.t!=null?'約'+(typeof yen==='function'?yen(c.t):Math.round(c.t)+'円')+'/㎡':'—'}</b></div>
+     <div class="note" style="margin-top:6px">※保存すると、いつもの仕様の画面が開きます。作り方（図面・積算の3D）やメモはそこで入れられます。</div>`;
+ }
+ function card(){
+   const R=(n,lb,val,own)=>`<div class="rw ${own===step?'cur':(own<step||val?'done':'todo')}"><i data-n="${own+1}">${E(lb)}</i><span>${E(val||'')}</span></div>`;
+   const fl=filled(), c=costOf();
+   return `<div class="card"><h4>新規仕様<small>これまでに入れた内容（見るだけ）</small></h4>
+     ${R(1,'記号',S.code.trim()||(step>0?'自社仕様':''),0)}${R(1,'名称',S.name,0)}${R(1,'防水の種類',step>0||S.cat?(CAT_SHORT[S.cat]||S.cat):'',0)}
+     ${R(2,'工法の絵',step>1?(iconLabel(S.icon)||'なし'):iconLabel(S.icon),1)}
+     ${R(3,'工程',fl.length?fl.length+'工程：'+fl.map(st=>st.w.trim()||matName(st.matId)).join('→'):'',2)}
+     ${R(3,'材料費/㎡',c.t!=null?'約'+(typeof yen==='function'?yen(c.t):Math.round(c.t)+'円'):'',2)}
+   </div>`;
+ }
+ function draw(keepScroll){
+   const B=root.querySelector('.swzB'), y=keepScroll&&B?B.scrollTop:0, T=STEPS[step];
+   root.innerHTML=`<div class="swzM">
+     <h3><img src="./icons/icon_shiyou.png?v=2026-10-29b" alt="" onerror="this.remove()"><span class="t">新規仕様登録</span></h3>
+     <button type="button" class="x" data-x="1" title="閉じる">✕</button>
+     <div class="swzB">
+       <div class="pg"><span>${step+1} / ${STEPS.length}</span><div class="bar">${STEPS.map((_,i)=>`<s class="${i===step?'n':(i<step?'d':'')}"></s>`).join('')}</div></div>
+       <div class="win"><div class="hd"><span class="tag">${E(T.tag)}</span><div class="H">${E(T.H)}</div></div><div class="D">${E(T.D)}</div><div class="bd">${body()}</div></div>
+       ${card()}
+     </div>
+     <div class="ft"><button type="button" class="pv" data-pv="1" ${step===0?'disabled':''}>◀︎ 戻る</button><button type="button" class="nx" data-nx="1">${step===STEPS.length-1?'保存する ▶︎':'次へ ▶︎'}</button></div>
+   </div>`;
+   const B2=root.querySelector('.swzB'); if(B2) B2.scrollTop=y;
+ }
+ function next(){
+   if(step===0){ if(!S.name.trim()){ err='名称を入れてください'; draw(true); const i=root.querySelector('input[data-k="name"]'); if(i) i.focus(); return; } }
+   if(step===2){ if(!filled().length){ err='工程を1つ以上入れてください'; draw(true); return; } }
+   err='';
+   if(step<STEPS.length-1){ step++; draw(); return; }
+   saveIt();
+ }
+ function saveIt(){
+   const steps=filled().map((st,i)=>{ const sh=isSheet(st);
+     return {no:String(i+1),w:st.w.trim(),matId:st.matId||null,matName:matName(st.matId),srcP:'',u:st.u,coef:(sh&&st.u==null)?1.0:null}; });
+   const it={id:uid(),presetId:null,code:S.code.trim()||'自社仕様',name:S.name.trim(),cat:S.cat,sub:'自社仕様',src:'自社',ap:'自社',note:'',
+     steps:steps.length?steps:[{no:'1',w:'',matId:null,matName:'',srcP:'',u:null,coef:null}],memo:'',icon:S.icon||'',createdAt:Date.now(),updatedAt:Date.now()};
+   if(!it.icon) delete it.icon;
+   mySpecs.push(it); save();
+   sel={type:'mine',id:it.id}; showViewKeepSel('mine'); selectAndShow(sel);
+   close(); S=null; step=0;
+   toast('仕様「'+it.name+'」を登録しました');
+ }
+ function open(){ if(!S) S=fresh(); step=0; err=''; fitZoom(); draw(); root.classList.add('open'); }
+ function close(){ root.classList.remove('open'); root.innerHTML=''; }
+ root.addEventListener('click',e=>{
+   const t=e.target.closest('button'); if(!t||!root.contains(t)) { if(e.target===root) close(); return; }
+   if(t.dataset.x){ close(); return; }
+   if(t.dataset.pv){ if(step>0){ step--; err=''; draw(); } return; }
+   if(t.dataset.nx){ next(); return; }
+   if(t.dataset.sug!=null){ const w=t.dataset.sug; S.name=(S.name.trim()?S.name.trim()+' ':'')+w; draw(true); return; }
+   if(t.dataset.cat!=null){ S.cat=t.dataset.cat; draw(true); return; }
+   if(t.dataset.ic!=null){ S.icon=t.dataset.ic; draw(true); return; }
+   if(t.dataset.add){ S.steps.push(blankStep(S.steps.length+1)); draw(true); const B=root.querySelector('.swzB'); if(B) B.scrollTop=B.scrollHeight; return; }
+   if(t.dataset.del!=null){ const i=+t.dataset.del; if(S.steps.length<=1){ S.steps[0]=blankStep(1); } else S.steps.splice(i,1); draw(true); return; }
+ });
+ root.addEventListener('input',e=>{ const t=e.target;
+   if(t.dataset.k){ S[t.dataset.k]=t.value; if(t.dataset.k==='name'&&err&&t.value.trim()){ err=''; const x=root.querySelector('.err'); if(x) x.remove(); } refresh(); return; }
+   if(t.dataset.sk&&t.tagName==='INPUT'){ const st=S.steps[+t.closest('.st').dataset.i]; if(!st) return;
+     if(t.dataset.sk==='u'){ const n=parseFloat(t.value); st.u=isNaN(n)?null:n; } else st.w=t.value;
+     refresh(); }
+ });
+ /* 打っている途中は窓を描き直さない（描き直すと、次に押したボタンが消えて空振りする）。金額と「これまでに入れた内容」だけ差し替える */
+ function refresh(){ const c=root.querySelector('.bd .cost'), cd=root.querySelector('.card');
+   if(c&&step===2){ const k=costOf(); c.innerHTML=`㎡あたり概算材料費<b>${k.t!=null?'約'+yen(k.t):'—'}</b><small>${k.n}工程計上／${k.un}工程未計上</small>`; }
+   if(cd){ const w=document.createElement('div'); w.innerHTML=card(); cd.replaceWith(w.firstElementChild); } }
+ root.addEventListener('change',e=>{ const t=e.target;
+   if(t.dataset.sk==='matId'){ const st=S.steps[+t.closest('.st').dataset.i]; if(!st) return; st.matId=t.value||null; err=''; draw(true); return; }
+   if(t.dataset.sk==='u'&&step===2){ refresh(); }
+ });
+ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&root.classList.contains('open')) close(); });
+ addEventListener('resize',()=>{ if(root.classList.contains('open')) fitZoom(); });
+ /* スマホの「＋新規仕様登録」だけこの窓にする（PC は今までどおりすぐ作って編集画面へ） */
+ const orig=window.createBlank;
+ if(typeof orig==='function') window.createBlank=function(){ if(isPhone()) open(); else return orig.apply(this,arguments); };
+ window.nnSpecWzOpen=open;
+})();
+</script>
 </body>
 </html>
 
