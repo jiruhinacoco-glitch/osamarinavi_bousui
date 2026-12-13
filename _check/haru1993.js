@@ -1,7 +1,7 @@
 /* §1993 納まり資料作成（shisaku_haru.html）スマホ縦：道具（戻る・進む・拡大・縮小）は写真の外／全体を下へ詰める
    ①道具4つが写真の枠と重ならない・写真のすぐ上・右寄り ②写真の枠は下の欄のすぐ上の案内に接し、案内は写真と重ならない ③写真の枠＝写真と同じ形（上下に余白なし）
    ④写真が下の欄のほうへ詰まる（上に余白をためる） ⑤案内の文が変わっても写真の場所が動かない ⑥縦長の写真でも全部が画面の中
-   ⑦ホーム画面起動で高さの申告が短いとき、下の欄が画面の本当の下はしまで届く ⑧スマホ横・PCは今までどおり道具が写真の上の左 ⑨エラーなし
+   ⑦ホーム画面起動で高さの申告が短いときも、下の欄が見える範囲からはみ出さない（§1994で逆にした） ⑧スマホ横・PCは今までどおり道具が写真の上の左 ⑨エラーなし
    使い方: node _check/haru1993.js [ページ]   ※直す前の版では★NG */
 const {chromium}=require('/opt/node22/lib/node_modules/playwright'); let ng=0;
 const ok=(c,t,x)=>{ if(!c)ng++; console.log((c?'○ ':'★NG ')+t+(x!==undefined?'  '+JSON.stringify(x).slice(0,260):'')); };
@@ -24,7 +24,7 @@ const geo=p=>p.evaluate(()=>{ const R=e=>{ const r=e.getBoundingClientRect(); re
   if(SHOT) await p.screenshot({path:SHOT+'_tate2.png'}); await c.close(); }
  { const c=await b.newContext({viewport:{width:390,height:785},isMobile:true,hasTouch:true,deviceScaleFactor:2}); await c.addInitScript(()=>{ Object.defineProperty(navigator,'standalone',{get:()=>true}); Object.defineProperty(screen,'height',{get:()=>844}); Object.defineProperty(screen,'width',{get:()=>390}); });
   const p=await c.newPage(); await p.goto(B+P+'?v=x'); await p.waitForFunction(()=>window.nnHaru); await load(p,1200,900); const g=await geo(p);
-  ok(Math.abs(g.pn.b-844)<1,'スマホ縦 ⑦ホーム画面起動で申告が59pt短いとき、欄は本当の下はし(844)まで',{pnb:g.pn.b,H:g.H}); await c.close(); }
+  ok(g.pn.b<=g.H+0.5,'スマホ縦 ⑦ホーム画面起動で高さの申告が短いときも、欄は見える範囲の中（§1994：画面の高さに無理に伸ばすと、いちばん下の段が切れた）',{pnb:g.pn.b,H:g.H}); await c.close(); }
  for(const v of [{n:'スマホ横 ',w:740,h:360,m:true},{n:'PC ',w:1366,h:768,m:false}]){ const c=await b.newContext({viewport:{width:v.w,height:v.h},isMobile:v.m,hasTouch:v.m}); const p=await c.newPage(); p.on('pageerror',e=>errs.push(e.message.slice(0,100)));
   await p.goto(B+P+'?v=x'); await p.waitForFunction(()=>window.nnHaru); await load(p,1200,900); const g=await geo(p);
   ok(g.tl.every(t=>t.l>=g.st.l&&t.r<=g.st.l+80&&t.t>=g.st.t&&t.b<=g.st.b)&&Math.abs((g.tl[0].t+g.tl[3].b)/2-(g.st.t+g.st.b)/2)<2&&Math.abs(g.gd.b-g.st.b)<1&&Math.abs(g.st.h-v.h)<1,v.n+'⑧今までどおり（道具は写真の上の左・真ん中の高さ／案内は写真の下はしに重ねる／写真は高さいっぱい）',{st:g.st,tl0:g.tl[0],gd:g.gd.b});

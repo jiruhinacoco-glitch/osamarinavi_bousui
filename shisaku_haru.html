@@ -108,6 +108,17 @@ button{font-family:inherit; cursor:pointer;}
   #tl{position:static; transform:none; flex:0 0 auto; flex-direction:row; justify-content:flex-end; gap:6px; padding:4px 6px 6px;}
   #gd{position:static; flex:0 0 auto; min-height:calc(2.8em + 10px);}
 }
+/* ★§1994 拡大の窓（#lp）：本人「（スマホ縦は）道具の左の空いた所にズーム写真を見せて。今の丸枠だと、どこに出るかわからない・指の位置と被る」「スマホ横・PCでも同様に」
+   指のそばを追いかける丸をやめ、いつも同じ場所の四角い窓に出す。出るのは動かしている間だけ（場所は先に取ってあるので、出入りで写真は動かない）。
+   スマホ縦＝写真の外（道具の左・写真のすぐ上）。スマホ横・PC＝写真の左上のすみ（道具の上）。打点がその下に入るときだけ右上のすみへ逃げる（.r） */
+#lp{position:absolute; left:6px; top:6px; z-index:4; width:170px; height:118px; display:block; visibility:hidden; pointer-events:none; background:#0b1f14;}
+#lp.on{visibility:visible;}
+#lp.r{left:auto; right:6px;}
+@media (orientation:landscape) and (max-height:499px){ #lp{width:112px; height:78px;} }
+@media (max-width:899.98px) and (min-height:500px), (orientation:portrait) and (max-height:499.98px){
+  #lp{width:140px; height:96px;}
+  #tl{min-height:106px; align-items:flex-end;}   /* 拡大の窓（96）＋上下のすき間のぶんの高さを、いつも取っておく */
+}
 /* 入口の窓（camera.html の #osChoose と同じ） */
 #osChoose{position:fixed; inset:0; z-index:5000; display:none; align-items:center; justify-content:center; background:rgba(20,32,24,.55); padding:16px;}
 #osChoose .ocb{width:100%; max-width:380px; background:#fff; border:3px solid #124a28; border-radius:6px; box-shadow:0 5px 0 #124a28; padding:16px; display:flex; flex-direction:column; gap:10px;}
@@ -123,7 +134,7 @@ button{font-family:inherit; cursor:pointer;}
 <body>
 <div id="mid">
   <div id="tl"><button type="button" id="bUndo" title="ひとつ戻す"><img src="./icons/btn_undo.png" alt=""><small>戻る</small></button><button type="button" id="bRedo" title="戻したものを進める"><img src="./icons/btn_redo.png" alt=""><small>進む</small></button><button type="button" id="bZin" title="大きくする"><span class="gl">＋</span><small>拡大</small></button><button type="button" id="bZout" title="小さくする"><span class="gl">－</span><small>縮小</small></button></div>
-  <div id="stage"><canvas id="cv"></canvas></div><div id="gd"></div><span id="vv"></span>
+  <div id="stage"><canvas id="cv"></canvas></div><div id="gd"></div><span id="vv"></span><canvas id="lp"></canvas>
 </div>
 <div id="pn">
   <div class="bar"><button type="button" class="wb" id="bMenu" title="カメラのメニューへ戻る"><img class="bic" src="./icons/btn_menu_grid.png" alt="">メニューへ</button><button type="button" class="wb" id="bCam"><img class="bic" src="./icons/btn_retake.png" alt="">撮り直す</button><button type="button" class="wb" id="bPic"><img class="bic" src="./icons/btn_pick.png" alt="">写真を選ぶ</button></div>
@@ -158,13 +169,8 @@ function blank(){ return {A:null,u:null,P:null,F:[],m:''}; }   /* A→u＝はじ
 function S(p){ return [p[0]*V.s+V.ox, p[1]*V.s+V.oy]; }
 function cl(p){ return [Math.min(Math.max(p[0],0),IW), Math.min(Math.max(p[1],0),IH)]; }
 function I(x,y){ return cl([(x-V.ox)/V.s,(y-V.oy)/V.s]); }   /* 写真の外には置けない */
-/* ★§1993 ホーム画面から起動した iPhone は、ページの高さを実際の画面より約60pt短く申告することがある（camera.html の pageH と同じ話・実機の写しで下に黒い帯）。
-   そのときは画面そのもの（screen）の高さに合わせて、下の欄を本当の下はしまで下げる。ブラウザで開いているときは下のバーの分だけ短いのが正しいので触らない */
-function fixH(){ var d=document.documentElement, w=d.clientWidth, h=d.clientHeight, b=document.body, st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
-  var sc=w>h?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
-  if(st&&sc>h+1&&sc<h*1.6){ b.style.bottom='auto'; b.style.height=sc+'px'; } else { b.style.bottom=''; b.style.height=''; } }
-function fit(){ fixH(); if(IMG&&IW) stage.style.setProperty('--ph',Math.round(stage.clientWidth*IH/IW)+'px'); else stage.style.removeProperty('--ph');   /* §1993 スマホ縦：写真の枠＝写真と同じ形 */
-  var r=stage.getBoundingClientRect(); V.dpr=Math.min(window.devicePixelRatio||1,2); V.w=r.width; V.h=r.height; cv.width=Math.round(r.width*V.dpr); cv.height=Math.round(r.height*V.dpr);
+function fit(){ if(IMG&&IW) stage.style.setProperty('--ph',Math.round(stage.clientWidth*IH/IW)+'px'); else stage.style.removeProperty('--ph');   /* §1993 スマホ縦：写真の枠＝写真と同じ形 */
+  lpPlace(); var r=stage.getBoundingClientRect(); V.dpr=Math.min(window.devicePixelRatio||1,2); V.w=r.width; V.h=r.height; cv.width=Math.round(r.width*V.dpr); cv.height=Math.round(r.height*V.dpr);
   if(IMG) place(); draw(); }
 /* ★§1966 本人「拡大縮小もない。操作しにくい」：2本指でつまむ＝拡大・縮小／2本指で動かす＝移動。左の「拡大」「縮小」でも。
    写真が画面より小さい向きは真ん中に、大きい向きは「写真のはしが画面の内がわへ入らない」所で止める。 */
@@ -204,15 +210,24 @@ function draw(){ g.setTransform(V.dpr,0,0,V.dpr,0,0); g.clearRect(0,0,V.w,V.h);
 function dot(p,c){ g.beginPath(); g.arc(p[0],p[1],7,0,7); g.lineWidth=2.4; g.strokeStyle='#fff'; g.stroke(); g.lineWidth=1.2; g.strokeStyle=c; g.stroke(); g.beginPath(); g.arc(p[0],p[1],1.6,0,7); g.fillStyle=c; g.fill(); }
 function plus(p){ g.beginPath(); g.arc(p[0],p[1],6,0,7); g.fillStyle='rgba(255,255,255,.92)'; g.fill(); g.lineWidth=1; g.strokeStyle='#1c6b3c'; g.stroke(); g.beginPath(); g.moveTo(p[0]-3.5,p[1]); g.lineTo(p[0]+3.5,p[1]); g.moveTo(p[0],p[1]-3.5); g.lineTo(p[0],p[1]+3.5); g.lineWidth=1.6; g.stroke(); }
 function tag(t,x,y,c){ g.font='700 11px sans-serif'; var w=g.measureText(t).width+8; g.fillStyle=c; g.fillRect(x-w/2,y-8,w,16); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,x,y+.5); }
-/* 指で動かしている間だけ、指の上に「拡大鏡」を出す（指にかくれる点の場所を、3倍に大きくして見せる）。上に出す場所が無いときは下に出す。 */
-function loupe(){ if(!DRAG||!DRAG.q||DRAG.all) return; var P=I(DRAG.q[0],DRAG.q[1]), R=54, Z=3, q=DRAG.q, cx=Math.min(Math.max(q[0],R+4),V.w-R-4), cy=q[1]-R-46; if(cy<R+4) cy=q[1]+R+46;
-  g.save(); g.beginPath(); g.arc(cx,cy,R,0,7); g.clip(); g.fillStyle='#0b1f14'; g.fillRect(cx-R,cy-R,R*2,R*2);
-  var sw=R*2/(V.s*Z); g.drawImage(IMG,P[0]-sw/2,P[1]-sw/2,sw,sw,cx-R,cy-R,R*2,R*2);
-  function T(p){ return [cx+(p[0]-P[0])*V.s*Z, cy+(p[1]-P[1])*V.s*Z]; }
+/* ★§1994 動かしている間だけ、決まった場所の「拡大の窓」（#lp）に、打点のまわりを3倍で見せる（前は指の上を追いかける丸＝どこに出るか分からない・指と被る）。
+   スマホ縦は写真の外なので場所は動かない。スマホ横・PCは写真の左上のすみ。打点がその下に入るときだけ右上のすみへ（lpPlace が決めた LPR を使う） */
+var lp=document.getElementById('lp'), LPR=null;
+function lpPlace(){ var out=getComputedStyle(document.getElementById('tl')).position==='static', m=document.getElementById('mid').getBoundingClientRect(), r=stage.getBoundingClientRect();   /* out＝スマホ縦（道具が写真の外） */
+  lp.style.top=out?Math.max(0,Math.round(r.top-m.top-6-lp.offsetHeight))+'px':'';
+  LPR=out?null:{w:lp.offsetWidth+6,h:lp.offsetHeight+6}; if(out) lp.classList.remove('r'); }
+function loupe(){ if(!DRAG||!DRAG.q||DRAG.all){ lp.classList.remove('on'); return; } var P=I(DRAG.q[0],DRAG.q[1]), Z=3, q=DRAG.q, w=lp.offsetWidth, h=lp.offsetHeight, d=V.dpr, L=lp.getContext('2d'), k=V.s*Z;
+  if(LPR){ var onR=lp.classList.contains('r'), pad=30; if(!onR&&q[0]<LPR.w+pad&&q[1]<LPR.h+pad) lp.classList.add('r'); else if(onR&&q[0]>V.w-LPR.w-pad&&q[1]<LPR.h+pad) lp.classList.remove('r'); }
+  if(lp.width!==Math.round(w*d)||lp.height!==Math.round(h*d)){ lp.width=Math.round(w*d); lp.height=Math.round(h*d); }
+  L.setTransform(d,0,0,d,0,0); L.fillStyle='#0b1f14'; L.fillRect(0,0,w,h);
+  L.save(); L.translate(w/2,h/2); L.scale(k,k); L.translate(-P[0],-P[1]); L.drawImage(IMG,0,0); L.restore();   /* 写真をまるごと置いて窓で切る（写真のはしの外は地色） */
+  function T(p){ return [w/2+(p[0]-P[0])*k, h/2+(p[1]-P[1])*k]; }
+  function sg(a,b,c){ L.lineCap='round'; L.strokeStyle='#fff'; L.lineWidth=LW+1; L.beginPath(); L.moveTo(a[0],a[1]); L.lineTo(b[0],b[1]); L.stroke(); L.strokeStyle=c; L.lineWidth=LW; L.stroke(); }
   var ub=CUR.u||(DRAG.aim===2?DRAG.p:null);
-  if(CUR.P) CUR.P.forEach(function(p,i){ seg(T(p),T(CUR.P[(i+1)%CUR.P.length]),'#ff8a00',LW); }); else if(CUR.A){ if(ub) seg(T(CUR.A),T(ub),AX.u.c,LW); if(DRAG.v) seg(T(CUR.A),T(DRAG.v),AX.v.c,LW); }
-  g.strokeStyle='rgba(255,255,255,.95)'; g.lineWidth=1; g.beginPath(); g.moveTo(cx-R,cy); g.lineTo(cx-5,cy); g.moveTo(cx+5,cy); g.lineTo(cx+R,cy); g.moveTo(cx,cy-R); g.lineTo(cx,cy-5); g.moveTo(cx,cy+5); g.lineTo(cx,cy+R); g.stroke();
-  g.restore(); g.beginPath(); g.arc(cx,cy,R,0,7); g.lineWidth=3; g.strokeStyle=DRAG.fold!=null?AX.f.c:DRAG.v?AX.v.c:(DRAG.u||DRAG.aim)?AX.u.c:'#f0b400'; g.stroke(); g.beginPath(); g.arc(cx,cy,R+2,0,7); g.lineWidth=1; g.strokeStyle='#fff'; g.stroke(); }
+  if(CUR.P) CUR.P.forEach(function(p,i){ sg(T(p),T(CUR.P[(i+1)%CUR.P.length]),'#ff8a00'); }); else if(CUR.A){ if(ub) sg(T(CUR.A),T(ub),AX.u.c); if(DRAG.v) sg(T(CUR.A),T(DRAG.v),AX.v.c); }
+  var cx=w/2, cy=h/2; L.strokeStyle='rgba(255,255,255,.95)'; L.lineWidth=1; L.beginPath(); L.moveTo(0,cy); L.lineTo(cx-5,cy); L.moveTo(cx+5,cy); L.lineTo(w,cy); L.moveTo(cx,0); L.lineTo(cx,cy-5); L.moveTo(cx,cy+5); L.lineTo(cx,h); L.stroke();
+  L.lineWidth=3; L.strokeStyle=DRAG.fold!=null?AX.f.c:DRAG.v?AX.v.c:(DRAG.u||DRAG.aim)?AX.u.c:'#f0b400'; L.strokeRect(1.5,1.5,w-3,h-3); L.lineWidth=1; L.strokeStyle='#fff'; L.strokeRect(.5,.5,w-1,h-1);
+  lp.classList.add('on'); }
 function ui(){ var t;
   if(!IMG) t='下の「撮り直す」か「写真を選ぶ」で、現場の写真を入れてください';
   else if(DRAG&&DRAG.aim) t=DRAG.aim===1?'「横」のはじめ：赤い丸を合わせて、指をはなす':'「横」の終わり：赤い丸を合わせて、指をはなす';

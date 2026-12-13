@@ -21,13 +21,13 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   const col=(xq,y0,y1)=>p.evaluate(([xq,y0,y1])=>{ const cv=document.getElementById('cv'), v=nnHaru.view(), x=Math.round((xq*v.s+v.ox)*v.dpr), g=cv.getContext('2d'), out=[];
     for(let y=Math.round((y0*v.s+v.oy)*v.dpr); y<=Math.round((y1*v.s+v.oy)*v.dpr); y++){ const d=g.getImageData(x,y,1,1).data; out.push([d[0],d[1],d[2]]); } return {out,dpr:v.dpr}; },[xq,y0,y1]);
   /* ③動かしている最中：指（横の線の先）の上、拡大鏡の輪（赤）がある */
-  const ring=()=>p.evaluate(()=>{ const cv=document.getElementById('cv'), v=nnHaru.view(), g=cv.getContext('2d'), u=nnHaru.cur.u; if(!u) return 0; const sx=u[0]*v.s+v.ox, sy=u[1]*v.s+v.oy; let n=0;
-    const d=g.getImageData(0,0,cv.width,Math.max(1,Math.round((sy-30)*v.dpr))).data; for(let i=0;i<d.length;i+=4) if(d[i]>190&&d[i+1]<70&&d[i+2]<70) n++; return n; });
+  /* ★§1994 拡大鏡は「指の上を追いかける丸」から「決まった場所の四角い窓（#lp）」に変わった → 窓が見えていて、ふちが赤（横の色）かを読む */
+  const ring=()=>p.evaluate(()=>{ const l=document.getElementById('lp'); if(!l||getComputedStyle(l).visibility!=='visible'||!l.width) return 0; const d=l.getContext('2d').getImageData(0,0,l.width,l.height).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]>190&&d[i+1]<70&&d[i+2]<70) n++; return n; });
   const n1=await ring();
-  ok('③指で動かしている間、指の上に拡大鏡の輪が出る', n1>150, n1);
+  ok('③指で動かしている間、拡大の窓が出る（ふちは横の色）', n1>150, n1);
   await T('touchEnd'); await p.waitForTimeout(150);
   const n2=await ring();
-  ok('④指をはなすと拡大鏡は消える', n2<20, n2);
+  ok('④指をはなすと拡大の窓は消える', n2<20, n2);
   const k=await col(450,560,640), red=k.out.filter(q=>q[0]>150&&q[1]<90&&q[2]<90).length/k.dpr, any=k.out.filter(q=>q[0]+q[1]+q[2]>90).length/k.dpr;
   ok('①横の線は細い（色の付いた所が2.5px以下・白いふち込みで4.5px以下）', red>0.5&&red<=2.5&&any<=4.5, {red,any});
   const m=await p.evaluate(()=>{ const cv=document.getElementById('cv'), v=nnHaru.view(), g=cv.getContext('2d'), u=nnHaru.cur.u, x=(u[0]*v.s+v.ox)*v.dpr, y=(u[1]*v.s+v.oy)*v.dpr; let dark=0,all=0;
