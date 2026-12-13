@@ -1653,7 +1653,7 @@ render();
     const _z=window.nnPZ||1;
     el.style.left=(x/_z)+'px'; el.style.top=(y/_z)+'px';
     document.body.appendChild(el);
-    setTimeout(()=>el.remove(), 600);
+    setTimeout(()=>el.remove(), 680);   /* §2003 光を .65秒に延ばしたので */
   }
 
   /* ---------- イベント委譲 ----------
@@ -1877,6 +1877,16 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    いまは 16px＋輪6px を1.45倍＝約42px（4割の大きさ）。消えるまでは .3秒→.55秒。 */
 .tapfx{width:16px !important; height:16px !important;}
 .tapfx::after{inset:-6px !important; border-width:2px !important;}
+/* ★§2003 本人「タッチしたときの光、もうすこしわかるように。あんまり気づけない」
+   16px の黄色は、クリーム色の背景と色が近く、指（約50px）の下に隠れて見えなかった。
+   → 芯 26px（白い芯を広く・ふちは濃い橙）＋輪は太さ3pxで、濃い茶の細いふち付き（明るい背景でも輪が見える）。指の外まで広がる。
+   ※108px まで広げると「押した場所が分からない」（2026-08-19b）ので、広がりきっても約90pxまで */
+@keyframes tapfx-glow3{0%{opacity:1; transform:translate(-50%,-50%) scale(.6);} 55%{opacity:.95;} 100%{opacity:0; transform:translate(-50%,-50%) scale(1.35);}}
+@keyframes tapfx-ring3{0%{opacity:1; transform:scale(.6);} 100%{opacity:0; transform:scale(1.45);}}
+.tapfx{width:26px !important; height:26px !important; animation:tapfx-glow3 .65s ease-out forwards !important;
+  background:radial-gradient(circle, #fff 0%, #fff 24%, rgba(255,214,60,.96) 46%, rgba(255,140,10,.8) 68%, transparent 74%) !important;}
+.tapfx::after{inset:-9px !important; border:3px solid #ffb21a !important; box-shadow:0 0 0 1.5px rgba(150,70,0,.6), inset 0 0 0 1.5px rgba(150,70,0,.45);
+  animation:tapfx-ring3 .65s ease-out forwards !important;}
 </style>
 <script>
 /* 下部ナビ オートハイド：5秒さわらないと自動で隠れて画面が広がる。右下の▲で再表示 */
@@ -1935,7 +1945,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-13t';
+const NN_VER='2026-12-13u';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -2920,12 +2930,37 @@ function make(){
 }
 function fit(){
   var r=cv.getBoundingClientRect();
-  /* ★2026-08-26b にじむ光なので等倍で十分。2倍だと描く画素が4倍になり、
-     指を置いている間ずっとその分の仕事が挟まっていた（ラグの一因）。 */
-  var d=1;
+  /* ★§2003 本人「カクカクしないように」：等倍(1)だとスマホ（画素3倍）で線のふちが階段に見える。2倍までにする。
+     （2026-08-26b に等倍へ下げたのは、にじみ計算 shadowBlur と1本ずつの線がきが重かったから。いまは1コマ3回の塗りだけなので2倍でも軽い） */
+  var d=Math.min(window.devicePixelRatio||1,2);
   var w=Math.round(r.width*d), h=Math.round(r.height*d);
   if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; }
-  return {r:r, k:cv.width/(r.width||1)};   /* k＝画面px→キャンバスpxの倍率（＝dpr） */
+  return {r:r, k:cv.width/(r.width||1)};   /* k＝画面px→キャンバスpxの倍率 */
+}
+/* ★§2003 指の通った点を「折れ線」ではなく「曲線」でつなぐ（点と点のまん中を通り、点そのものを曲がり角の引っぱり役にする）。約3pxごとに細かく刻んで返す */
+function smooth(){
+  var n=pts.length, S=[pts[0]], i, m0, m1;
+  function mid(a,b){ return {x:(a.x+b.x)/2, y:(a.y+b.y)/2, t:(a.t+b.t)/2}; }
+  function put(a,c,b){ var len=Math.abs(b.x-a.x)+Math.abs(b.y-a.y), st=Math.max(1,Math.min(24,Math.ceil(len/3)));
+    for(var s=1;s<=st;s++){ var u=s/st, v=1-u; S.push({x:v*v*a.x+2*v*u*c.x+u*u*b.x, y:v*v*a.y+2*v*u*c.y+u*u*b.y, t:v*v*a.t+2*v*u*c.t+u*u*b.t}); } }
+  if(n===2){ put(pts[0],mid(pts[0],pts[1]),pts[1]); return S; }
+  m0=mid(pts[0],pts[1]); put(pts[0],mid(pts[0],m0),m0);
+  for(i=1;i<n-1;i++){ m1=mid(pts[i],pts[i+1]); put(m0,pts[i],m1); m0=m1; }
+  put(m0,mid(m0,pts[n-1]),pts[n-1]); return S;
+}
+/* ★§2003 しっぽは「1本の帯」として1回で塗る（前は短い線を1本ずつ重ねていたので、つなぎ目が濃い粒になってカクカクに見えた）。
+   帯の半分の太さ W は、新しい所ほど太く・古い所ほど細い（先が細くなって消える） */
+function ribbon(S,now,k,W,col){
+  var n=S.length, L=[], R=[], i, w=0;
+  for(i=0;i<n;i++){ var a=S[i>0?i-1:i], b=S[i<n-1?i+1:i], dx=b.x-a.x, dy=b.y-a.y, d=Math.sqrt(dx*dx+dy*dy)||1;
+    var age=(now-S[i].t)/LIFE; if(age<0)age=0; if(age>1)age=1; w=W*Math.pow(1-age,.7)*k;
+    L.push(S[i].x*k-dy/d*w, S[i].y*k+dx/d*w); R.push(S[i].x*k+dy/d*w, S[i].y*k-dx/d*w); }
+  ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(L[0],L[1]);
+  for(i=2;i<L.length;i+=2) ctx.lineTo(L[i],L[i+1]);
+  for(i=R.length-2;i>=0;i-=2) ctx.lineTo(R[i],R[i+1]);
+  ctx.closePath();
+  var h=S[n-1]; if(w>0.2){ ctx.moveTo(h.x*k+w,h.y*k); ctx.arc(h.x*k,h.y*k,w,0,Math.PI*2,true); }   /* 頭は丸く（帯と同じ回り向きで足す＝重なっても穴があかない） */
+  ctx.fill();
 }
 function draw(){
   if(!cv){ raf=null; return; }
@@ -2934,41 +2969,34 @@ function draw(){
   /* 寿命の切れた点を落とす */
   while(pts.length && now-pts[0].t>LIFE) pts.shift();
   if(pts.length>=2){
-    /* しっぽ：新しいほど太く明るい */
-    ctx.lineCap='round'; ctx.lineJoin='round';
-    for(var i=1;i<pts.length;i++){
-      var a=pts[i-1], b=pts[i];
-      var age=(now-b.t)/LIFE; if(age<0)age=0; if(age>1)age=1;
-      var al=(1-age)*0.85;
-      /* ★2026-08-26b shadowBlur（にじみ）は1本ごとにぼかし計算が走って重いのでやめ、
-         「太く薄い線＋細く明るい線」の2度がきで同じ見え方にする */
-      ctx.strokeStyle='rgba(255,180,40,'+(al*0.30).toFixed(3)+')';
-      ctx.lineWidth=(7+12*(1-age))*k;
-      ctx.beginPath(); ctx.moveTo(a.x*k,a.y*k); ctx.lineTo(b.x*k,b.y*k); ctx.stroke();
-      ctx.strokeStyle='rgba(255,217,77,'+al.toFixed(3)+')';
-      ctx.lineWidth=(2.5+6*(1-age))*k;
-      ctx.beginPath(); ctx.moveTo(a.x*k,a.y*k); ctx.lineTo(b.x*k,b.y*k); ctx.stroke();
-    }
+    var S=smooth();
+    ribbon(S,now,k,10,'rgba(255,150,20,.36)');    /* 外：橙のにじみ */
+    ribbon(S,now,k,5,'rgba(255,214,60,.95)');     /* 中：黄 */
+    ribbon(S,now,k,1.8,'rgba(255,255,255,.9)');   /* 芯：白 */
   }
   /* 指の先の光 */
   if(active && pts.length){
     var p=pts[pts.length-1];
-    var gr=ctx.createRadialGradient(p.x*k,p.y*k,0, p.x*k,p.y*k,9*k);
+    var gr=ctx.createRadialGradient(p.x*k,p.y*k,0, p.x*k,p.y*k,12*k);
     gr.addColorStop(0,'rgba(255,255,255,.95)');
     gr.addColorStop(.45,'rgba(255,217,77,.80)');
     gr.addColorStop(1,'rgba(255,157,30,0)');
     ctx.fillStyle=gr;
-    ctx.beginPath(); ctx.arc(p.x*k,p.y*k,9*k,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x*k,p.y*k,12*k,0,7); ctx.fill();
   }
   if(active || pts.length){ raf=requestAnimationFrame(draw); }
   else { raf=null; ctx.clearRect(0,0,cv.width,cv.height); }
 }
 function add(e){
-  var now=performance.now();
-  if(now-lastT<8) return;          /* 詰めすぎない */
+  /* ★§2003 画面の1コマの間に指が通った点（getCoalescedEvents）も全部もらう。前は8ミリ秒に1点と間引いていたので、速くなぞると角ばった */
+  var now=performance.now(), L=null, i;
+  try{ L=e.getCoalescedEvents&&e.getCoalescedEvents(); }catch(_){ L=null; }
+  if(!L||!L.length) L=[e];
+  for(i=0;i<L.length;i++){ var q=pts[pts.length-1], x=L[i].clientX, y=L[i].clientY;
+    if(q&&(x-q.x)*(x-q.x)+(y-q.y)*(y-q.y)<2.25) continue;   /* 1.5px 未満しか動いていない点は足さない（同じ所に点がたまらない） */
+    pts.push({x:x, y:y, t:now}); }
   lastT=now;
-  pts.push({x:e.clientX, y:e.clientY, t:now});
-  if(pts.length>90) pts.shift();
+  if(pts.length>240) pts.splice(0,pts.length-240);
   if(!raf) raf=requestAnimationFrame(draw);
 }
 var downX=0, downY=0, movedOn=false;
