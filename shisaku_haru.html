@@ -263,10 +263,14 @@ cv.addEventListener('pointerdown',function(e){ if(!IMG) return; e.preventDefault
      1回目＝合わせて離す＝「横」のはじめ／2回目＝合わせて離す＝「横」の終わり。角・「＋」は、打点の位置でも指の位置でもつまめ、つまんだ瞬間の差を保つ（跳ばない）。マウスは今までどおりなぞる */
   var p=I(q[0],q[1]), fg=e.pointerType!=='mouse', ox=fg?AIM_DX:0, oy=fg?AIM_DY:0, qa=[q[0]+ox,q[1]+oy], pa=I(qa[0],qa[1]);
   function grab(s){ ox=s[0]-q[0]; oy=s[1]-q[1]; }
-  if(CUR.P){ var hv=nearV(qa,26,-1); if(hv<0) hv=nearV(q,26,-1);
+  /* ★§1996 本人（実機）「赤丸の点をタップしても反応しないで編集できない。打点の位置をずらしてるのが原因？」→ そのとおり。
+     前は「ずらした打点（指の右24・上36）の近くの角」を先に探していたので、触った角の右上26px以内に別の角があると、そちらをつかんでいた（触った角は動かせない）。
+     指で直接触ったもの（角→「＋」の順）を最優先にし、どれにも触っていないときだけ、ずらした打点の位置で探す */
+  function nearM(pp){ var hm=-1, lim=20; mids(CUR).forEach(function(m,i){ if(!longE(i)) return; var s=S(m), d=Math.hypot(s[0]-pp[0],s[1]-pp[1]); if(d<lim){ lim=d; hm=i; } }); return hm; }
+  if(CUR.P){ var hv=nearV(q,26,-1), hmq=(hv<0&&MODE!=='f')?nearM(q):-1; if(hv<0&&hmq<0) hv=nearV(qa,26,-1);
     if(MODE==='f'){ if(hv<0) return; DRAG={fold:hv}; grab(S(CUR.P[hv])); }
     else if(hv>=0){ SEL=hv; DRAG={i:hv}; grab(S(CUR.P[hv])); }
-    else{ var hm=-1, lim=20; [qa,q].forEach(function(pp){ if(hm>=0) return; mids(CUR).forEach(function(m,i){ if(!longE(i)) return; var s=S(m), d=Math.hypot(s[0]-pp[0],s[1]-pp[1]); if(d<lim){ lim=d; hm=i; } }); });
+    else{ var hm=hmq>=0?hmq:nearM(qa);
       if(hm>=0){ var mp=mids(CUR)[hm]; CUR.P.splice(hm+1,0,mp); CUR.F.forEach(function(f){ if(f[0]>hm) f[0]++; if(f[1]>hm) f[1]++; }); SEL=hm+1; DRAG={i:hm+1}; grab(S(mp)); }   /* 「＋」をつまむ＝そこに角を足して、そのまま動かす */
       else if(inPoly(p,CUR.P)){ DRAG={all:true,p0:p,o:JSON.parse(JSON.stringify(CUR.P))}; ox=oy=0; }   /* 形の中をつまむ＝形ごと動かす */
       else{ if(SEL>=0){ SEL=-1; draw(); } return; } } }
