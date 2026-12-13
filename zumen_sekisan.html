@@ -4770,7 +4770,7 @@ function init3D(){
       T.tz + T.r*Math.sin(T.phi)*Math.sin(T.theta));
     camera.lookAt(T.tx,0.4,T.tz);
     }
-    renderer.render(scene,camera);
+    if(!(window.nnAO&&window.nnAO(renderer,scene,camera))) renderer.render(scene,camera);   /* ★§1990 パソコンは「すき間の影」を重ねて描く（だめなら今までどおり） */
   })();
 }
 /* 同じ辺（両端点一致）を持つ他部位の最高レベルを返す（段差の外壁高さ自動化） */
@@ -7073,7 +7073,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-13e';
+const NN_VER='2026-12-13f';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -36357,3 +36357,61 @@ html[data-nnphone="1"] #nnYotoW .hd b.tt.lg{font-size:16px;}
   if(typeof window.nnZmFit==='function') window.nnZmFit();
 })();
 </script>
+<script id="nn-ao-1990">/* ★§1990 本人「すき間の影をパソコンだけに入れてみて」：3Dの「物と物が接する所がうっすら暗くなる」影（パソコンだけ）。
+   しくみ：①ふだんの絵を、画面ではなく一時の置き場（色＋奥行き）へ描く ②奥行きから「まわりがどれだけふさがっているか」を点ごとに出す ③ぼかして①の色に掛け、画面へ出す。
+   ・色はふだんと同じ（置き場へ描くときも、明るさの丸めと色の変換を材質の側でさせる＝isXRRenderTarget の印。置き場を作る瞬間だけ印を外す：印があると色の置き場の形式が合わず写せない）
+   ・奥行きは対数（§394）なので w=(far+1)^d−1 で距離に戻す
+   ・失敗したら二度と使わず、ふだんの描き方に戻る。切りたいときは window.NN_AO=false */
+(function(){
+  var ok=true, rt=null, ra=null, mA=null, mC=null, quad=null, qs=null, qc=null, v2=null, hooked=false;
+  function pc(){ return document.documentElement.getAttribute('data-nnphone')!=='1'; }
+  function drop(){ try{ if(rt){ if(rt.depthTexture) rt.depthTexture.dispose(); rt.dispose(); } if(ra) ra.dispose(); }catch(_){ } rt=ra=null; }
+  var VS='varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
+  var CM='precision highp float; uniform sampler2D tD; uniform vec2 px; uniform float lf; varying vec2 vUv;\nfloat W(vec2 u){ return exp2(texture2D(tD,u).x*lf)-1.0; }\n';
+  var FA=CM+['uniform vec4 pj; uniform float rad; uniform float hpx;',
+   'vec3 P(vec2 u,float w){ vec2 n=u*2.0-1.0; return vec3(w*(n.x+pj.z)/pj.x, w*(n.y+pj.w)/pj.y, -w); }',
+   'float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715)))); }',
+   'void main(){',
+   ' if(texture2D(tD,vUv).x>=0.99999){ gl_FragColor=vec4(1.0); return; }',
+   ' float w=W(vUv); vec3 p=P(vUv,w);',
+   ' vec2 ex=vec2(px.x,0.0), ey=vec2(0.0,px.y);',
+   ' vec3 pr=P(vUv+ex,W(vUv+ex)), pl=P(vUv-ex,W(vUv-ex)), pu=P(vUv+ey,W(vUv+ey)), pd=P(vUv-ey,W(vUv-ey));',
+   ' vec3 dx=(abs(pr.z-p.z)<abs(p.z-pl.z))?(pr-p):(p-pl);',
+   ' vec3 dy=(abs(pu.z-p.z)<abs(p.z-pd.z))?(pu-p):(p-pd);',
+   ' vec3 n=normalize(cross(dx,dy));',
+   ' float rp=clamp(rad*hpx/w,5.0,90.0); float re=rp*w/hpx;',
+   ' float a0=6.2831853*ign(gl_FragCoord.xy); float occ=0.0;',
+   ' for(int i=0;i<14;i++){ float t=(float(i)+0.5)/14.0; float a=a0+float(i)*2.3999632; vec2 u=vUv+vec2(cos(a),sin(a))*rp*sqrt(t)*px;',
+   '  if(u.x<0.0||u.x>1.0||u.y<0.0||u.y>1.0) continue;',
+   '  vec3 v=P(u,W(u))-p; float d2=dot(v,v); float d=sqrt(d2)+1e-5;',
+   '  occ+=max(0.0,dot(n,v)/d-0.14)*(1.0/(1.0+d2/(re*re)))*step(d,re*3.0); }',
+   ' gl_FragColor=vec4(vec3(clamp(1.0-occ/14.0*2.4,0.0,1.0)),1.0); }'].join('\n');
+  var FC=CM+['uniform sampler2D tC; uniform sampler2D tA; uniform float k;',
+   'void main(){ vec4 c=texture2D(tC,vUv); float w0=W(vUv); float s=0.0, ws=0.0;',
+   ' for(int j=0;j<4;j++){ for(int i=0;i<4;i++){ vec2 u=vUv+(vec2(float(i),float(j))-1.5)*px; float wt=1.0/(1.0+abs(W(u)-w0)/(0.01*w0+0.004)); s+=texture2D(tA,u).x*wt; ws+=wt; } }',
+   ' float ao=s/max(ws,1e-4); gl_FragColor=vec4(c.rgb*mix(1.0,ao,k),1.0); }'].join('\n');
+  window.nnAO=function(R,scene,cam){
+    if(!ok||window.NN_AO===false||!pc()) return false;
+    try{
+      if(!R.capabilities||!R.capabilities.isWebGL2) { ok=false; return false; }
+      if(!hooked){ hooked=true; R.domElement.addEventListener('webglcontextrestored',function(){ rt=ra=null; },false); }
+      if(!v2) v2=new THREE.Vector2(); R.getDrawingBufferSize(v2); var w=Math.max(2,v2.x|0), h=Math.max(2,v2.y|0);
+      if(!rt||rt.width!==w||rt.height!==h){ drop();
+        var dt=new THREE.DepthTexture(w,h); dt.type=THREE.UnsignedIntType; dt.minFilter=dt.magFilter=THREE.NearestFilter;
+        rt=new THREE.WebGLRenderTarget(w,h,{samples:4, depthBuffer:true, stencilBuffer:false, depthTexture:dt, minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter, generateMipmaps:false});
+        rt.texture.colorSpace=THREE.SRGBColorSpace;
+        ra=new THREE.WebGLRenderTarget(w,h,{depthBuffer:false, stencilBuffer:false, minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter, generateMipmaps:false}); }
+      if(!mA){ var o=function(fs,u){ return new THREE.ShaderMaterial({uniforms:u, vertexShader:VS, fragmentShader:fs, depthTest:false, depthWrite:false, toneMapped:false}); };
+        mA=o(FA,{tD:{value:null},px:{value:new THREE.Vector2()},lf:{value:1},pj:{value:new THREE.Vector4()},rad:{value:0.32},hpx:{value:1}});
+        mC=o(FC,{tD:{value:null},tC:{value:null},tA:{value:null},px:{value:new THREE.Vector2()},lf:{value:1},k:{value:0.85}});
+        quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mA); quad.frustumCulled=false; qs=new THREE.Scene(); qs.add(quad); qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1); }
+      var e=cam.projectionMatrix.elements, lf=Math.log(cam.far+1)/Math.LN2;
+      rt.isXRRenderTarget=false; R.setRenderTarget(rt); rt.isXRRenderTarget=true; R.render(scene,cam);
+      mA.uniforms.tD.value=rt.depthTexture; mA.uniforms.px.value.set(1/w,1/h); mA.uniforms.lf.value=lf; mA.uniforms.pj.value.set(e[0],e[5],e[8],e[9]); mA.uniforms.hpx.value=0.5*h*e[5];
+      quad.material=mA; R.setRenderTarget(ra); R.render(qs,qc);
+      mC.uniforms.tD.value=rt.depthTexture; mC.uniforms.tC.value=rt.texture; mC.uniforms.tA.value=ra.texture; mC.uniforms.px.value.set(1/w,1/h); mC.uniforms.lf.value=lf;
+      quad.material=mC; R.setRenderTarget(null); R.render(qs,qc);
+      return true;
+    }catch(err){ ok=false; try{ R.setRenderTarget(null); }catch(_){ } drop(); return false; }
+  };
+})();</script>
