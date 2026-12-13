@@ -235,7 +235,7 @@ function draw(){ g.setTransform(V.dpr,0,0,V.dpr,0,0); g.clearRect(0,0,V.w,V.h);
   if(IMG){ g.drawImage(IMG,V.ox,V.oy,IW*V.s,IH*V.s); g.save(); g.beginPath(); g.rect(V.ox,V.oy,IW*V.s,IH*V.s); g.clip(); DONE.forEach(function(o){ paint(g,o,S,1); }); paint(g,CUR,S,1); g.restore();   /* §1966 貼った形は写真の外へはみ出して描かない */
     if(CUR.P){ var P=CUR.P.map(S);
       if(!CUR.m){ P.forEach(function(p,i){ seg(p,P[(i+1)%P.length],'#ff8a00',LW); }); CUR.F.forEach(function(f){ seg(P[f[0]],P[f[1]],AX.f.c,LW); }); }   /* 材料を貼る前は、輪かくと折れ目を線で見せる */
-      if(DRAG&&DRAG.fold!=null) seg(P[DRAG.fold],DRAG.q,AX.f.c,LW);
+      if(DRAG&&DRAG.fold!=null&&DRAG.tg>=0) seg(P[DRAG.fold],P[DRAG.tg],AX.f.c,LW*1.6);   /* §1998 別の角に届いている間だけ、折れ目の線を見せる */
       if(MODE!=='f') mids(CUR).forEach(function(m,i){ if(longE(i)) plus(S(m)); });
       P.forEach(function(p,i){ dot(p,MODE==='f'?AX.f.c:i===SEL?'#d81e1e':'#f0b400'); }); }
     else if(CUR.A){ var a=S(CUR.A), b=CUR.u?S(CUR.u):(DRAG&&DRAG.aim===2)?S(DRAG.p):null; if(b){ seg(a,b,AX.u.c,LW); dot(b,AX.u.c); } if(DRAG&&DRAG.v){ seg(a,S(DRAG.v),AX.v.c,LW); dot(S(DRAG.v),AX.v.c); } dot(a,'#ff8a00');
@@ -266,11 +266,11 @@ function loupe(){ if(!DRAG||!DRAG.q||DRAG.all){ lp.classList.remove('on'); retur
 function ui(){ var t;
   if(!IMG) t='下の「撮り直す」か「写真を選ぶ」で、現場の写真を入れてください';
   else if(DRAG&&DRAG.aim) t=DRAG.aim===1?'「横」のはじめ：赤い丸を合わせて、指をはなす':'「横」の終わり：赤い丸を合わせて、指をはなす';
-  else if(DRAG) t=DRAG.fold!=null?'折れ目：もう片方の角まで指を動かして、はなす':DRAG.u?'「横」の長さまで指を動かして、はなす':DRAG.v?'「縦」の長さまで指を動かして、はなす':DRAG.all?'形ごと動かしています':'角を動かしています';
+  else if(DRAG) t=DRAG.fold!=null?(DRAG.tg>=0?'折れ目：ここではなすと折れ目が入る':'角を動かしています（別の角まで引くと折れ目）'):DRAG.u?'「横」の長さまで指を動かして、はなす':DRAG.v?'「縦」の長さまで指を動かして、はなす':DRAG.all?'形ごと動かしています':'角を動かしています';
   else if(!CUR.A&&!CUR.P) t=TOUCH?'① 貼りたい所の「横」のはじめに指を置き、丸を合わせてはなす':'① 貼りたい所の「横」を、端から端までなぞる';
   else if(!CUR.P&&!CUR.u) t='①「横」の終わりに指を置き、丸を合わせてはなす';
   else if(!CUR.P) t='②「縦」（高さ・幅）を、オレンジの丸から先へ指でなぞる';
-  else if(MODE==='f') t='折れ目：角から角へ指でなぞる（角が無い所は、先に「＋」で角を足す）';
+  else if(MODE==='f') t='折れ目：角を別の角まで引いてはなす（途中ではなすと角が動く）';
   else if(!CUR.m) t='③ 丸＝角を動かす／「＋」＝角を足す。形が合ったら下の「材料」を押す';
   else t='貼れました。丸＝角を動かす／「＋」＝角を足す／「折れ目」＝折る所に線';
   document.getElementById('gd').textContent=t;
@@ -297,9 +297,12 @@ cv.addEventListener('pointerdown',function(e){ if(!IMG) return; e.preventDefault
      指で直接触ったもの（角→「＋」の順）を最優先にし、どれにも触っていないときだけ、ずらした打点の位置で探す */
   function nearM(pp){ var hm=-1, lim=20; mids(CUR).forEach(function(m,i){ if(!longE(i)) return; var s=S(m), d=Math.hypot(s[0]-pp[0],s[1]-pp[1]); if(d<lim){ lim=d; hm=i; } }); return hm; }
   if(CUR.P){ var hv=nearV(q,26,-1), hmq=(hv<0&&MODE!=='f')?nearM(q):-1; if(hv<0&&hmq<0) hv=nearV(qa,26,-1);
-    if(MODE==='f'){ if(hv<0) return; DRAG={fold:hv}; grab(S(CUR.P[hv])); }
+    /* ★§1998 本人「折れ目を押したら今の頂点変更できないけど、できるようにして」：折れ目の番でも角を動かせる。
+       角をつまんで引く→ふつうは角が指に付いて動く。**別の角（折れ目にできる相手）の30px以内に来たら**、角は元の場所へ戻って折れ目の線が出る＝そこで離すと折れ目。
+       それ以外の所で離すと、角がそこへ動く。形の中をつまめば形ごと動かせる（「＋」は折れ目の番では出していないので効かない） */
+    if(MODE==='f'&&hv>=0){ DRAG={fold:hv,home:CUR.P[hv].slice(),tg:-1}; grab(S(CUR.P[hv])); }
     else if(hv>=0){ SEL=hv; DRAG={i:hv}; grab(S(CUR.P[hv])); }
-    else{ var hm=hmq>=0?hmq:nearM(qa);
+    else{ var hm=MODE==='f'?-1:hmq>=0?hmq:nearM(qa);
       if(hm>=0){ var mp=mids(CUR)[hm]; CUR.P.splice(hm+1,0,mp); CUR.F.forEach(function(f){ if(f[0]>hm) f[0]++; if(f[1]>hm) f[1]++; }); SEL=hm+1; DRAG={i:hm+1}; grab(S(mp)); }   /* 「＋」をつまむ＝そこに角を足して、そのまま動かす */
       else if(inPoly(p,CUR.P)){ DRAG={all:true,p0:p,o:JSON.parse(JSON.stringify(CUR.P))}; ox=oy=0; }   /* 形の中をつまむ＝形ごと動かす */
       else{ if(SEL>=0){ SEL=-1; draw(); } return; } } }
@@ -311,16 +314,19 @@ cv.addEventListener('pointermove',function(e){ if(PTS[e.pointerId]) PTS[e.pointe
   if(PIN){ var two=pts2(); if(!two) return; var d=Math.hypot(two[0][0]-two[1][0],two[0][1]-two[1][1])||1, m=[(two[0][0]+two[1][0])/2,(two[0][1]+two[1][1])/2];
     V.z=PIN.z*d/PIN.d; place(); V.px+=m[0]-(PIN.ip[0]*V.s+V.ox); V.py+=m[1]-(PIN.ip[1]*V.s+V.oy); place(); draw(); return; }
   if(!DRAG) return; var q=pos(e); q=[q[0]+DRAG.ox,q[1]+DRAG.oy]; var p=I(q[0],q[1]); DRAG.q=q;
-  if(DRAG.aim) DRAG.p=p; else if(DRAG.u) CUR.u=p; else if(DRAG.v) DRAG.v=p; else if(DRAG.i!=null) CUR.P[DRAG.i]=p;
+  if(DRAG.fold!=null){ CUR.P[DRAG.fold]=DRAG.home; DRAG.tg=foldTo(DRAG.fold,q); if(DRAG.tg<0) CUR.P[DRAG.fold]=p; }
+  else if(DRAG.aim) DRAG.p=p; else if(DRAG.u) CUR.u=p; else if(DRAG.v) DRAG.v=p; else if(DRAG.i!=null) CUR.P[DRAG.i]=p;
   else if(DRAG.all){ var dx=p[0]-DRAG.p0[0], dy=p[1]-DRAG.p0[1]; CUR.P=DRAG.o.map(function(a){ return [a[0]+dx,a[1]+dy]; }); }
   draw(); });
+/* 角 i から q（画面px）へ引いたとき、折れ目にできる相手の角（30px以内・となりどうしでない・同じ折れ目がまだ無い）。無ければ -1 */
+function foldTo(i,q){ var j=nearV(q,30,i), n=CUR.P.length; if(j<0) return -1; var a=Math.min(i,j), b=Math.max(i,j);
+  return (b-a>=2&&!(a===0&&b===n-1)&&!CUR.F.some(function(f){ return Math.min(f[0],f[1])===a&&Math.max(f[0],f[1])===b; }))?j:-1; }
 function up(cancel){ if(!DRAG) return; var d=DRAG; DRAG=null;
   if(d.aim){ if(!cancel){ if(d.aim===1){ CUR.A=d.p; CUR.u=null; MODE='u'; }   /* 1回目を離した＝「横」のはじめ */
       else{ var a0=S(CUR.A), b0=S(d.p); if(Math.hypot(a0[0]-b0[0],a0[1]-b0[1])>=12){ CUR.u=d.p; MODE='v'; } } } }   /* 2回目＝終わり（はじめのすぐそばは、まだ決めない） */
   else if(d.u){ var a=S(CUR.A), b=S(CUR.u); if(Math.hypot(a[0]-b[0],a[1]-b[1])<12){ CUR.A=CUR.u=null; } else MODE='v'; }   /* ちょんと押しただけは線にしない */
   else if(d.v){ var a2=S(CUR.A), b2=S(d.v); if(Math.hypot(a2[0]-b2[0],a2[1]-b2[1])>=12){ CUR.P=[CUR.A,CUR.u,cl([CUR.u[0]+d.v[0]-CUR.A[0],CUR.u[1]+d.v[1]-CUR.A[1]]),d.v]; CUR.A=CUR.u=null; MODE='x'; SEL=-1; } }   /* 横と縦がそろった＝四角（角4つ）にする */
-  else if(d.fold!=null){ var j=nearV(d.q,30,d.fold), n=CUR.P.length; if(j>=0){ var a3=Math.min(d.fold,j), b3=Math.max(d.fold,j);
-      if(b3-a3>=2&&!(a3===0&&b3===n-1)&&!CUR.F.some(function(f){ return Math.min(f[0],f[1])===a3&&Math.max(f[0],f[1])===b3; })) CUR.F.push([a3,b3]); } }   /* となりどうしの角（＝辺そのもの）と、同じ折れ目は足さない */
+  else if(d.fold!=null){ if(cancel) CUR.P[d.fold]=d.home; else if(d.tg>=0){ CUR.P[d.fold]=d.home; CUR.F.push([Math.min(d.fold,d.tg),Math.max(d.fold,d.tg)]); } }   /* §1998 別の角の上で離した＝折れ目／ほかの所＝角が動いたまま */
   draw(); snap(); }
 function pup(e){ delete PTS[e.pointerId]; if(PIN){ if(!Object.keys(PTS).length) PIN=null; return; } up(e.type==='pointercancel'); }   /* 2本指のあと、残った1本では線をかかない（指が全部はなれるまで） */
 cv.addEventListener('pointerup',pup); cv.addEventListener('pointercancel',pup);
