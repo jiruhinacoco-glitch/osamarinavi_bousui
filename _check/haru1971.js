@@ -12,9 +12,9 @@ let NG=0; const ok=(m,c,x)=>{console.log((c?'○ ':'★NG ')+m+(x!==undefined?' 
   await p.goto('http://localhost:8899/'+FILE+'?v=x'); await p.waitForTimeout(500);
   await p.evaluate(()=>{ const cv=document.createElement('canvas'); cv.width=1200; cv.height=900; const g=cv.getContext('2d'); g.fillStyle='#ccc'; g.fillRect(0,0,1200,900); nnHaru.loadUrl(cv.toDataURL('image/png')); });
   await p.waitForFunction(()=>window.nnHaruReady); await p.waitForTimeout(200);
-  const r=await p.evaluate(()=>{ const cv=document.getElementById('cv'), R=cv.getBoundingClientRect(), V=nnHaru.view();
-    const ev=(t,x,y,pt)=>cv.dispatchEvent(new PointerEvent(t,{clientX:R.left+x,clientY:R.top+y,pointerId:pt==='mouse'?1:7,pointerType:pt||'touch',bubbles:true,cancelable:true}));
-    const sc=q=>q&&[Math.round(q[0]*V.s+V.ox),Math.round(q[1]*V.s+V.oy)], o={};
+  const r=await p.evaluate(()=>{ const cv=document.getElementById('cv'), R=cv.getBoundingClientRect(), V=nnHaru.view(), D=163.25-V.oy;   /* ★§1993 スマホ縦は写真の枠＝写真と同じ形になった（前は枠の真ん中に写真・上に163pxの余白）。下の座標は前の画面のままなので、その差 D を引いて送り、読むとき足す */
+    const ev=(t,x,y,pt)=>cv.dispatchEvent(new PointerEvent(t,{clientX:R.left+x,clientY:R.top+y-D,pointerId:pt==='mouse'?1:7,pointerType:pt||'touch',bubbles:true,cancelable:true}));
+    const sc=q=>q&&[Math.round(q[0]*V.s+V.ox),Math.round(q[1]*V.s+V.oy+D)], o={};
     ev('pointerdown',100,400); o.down=sc(nnHaru.cur.A); ev('pointermove',120,380); ev('pointerup',120,380); o.A=sc(nnHaru.cur.A); o.u0=nnHaru.cur.u;
     ev('pointerdown',250,420); ev('pointermove',260,400); ev('pointerup',260,400); o.u=sc(nnHaru.cur.u); o.mode=nnHaru.mode;
     ev('pointerdown',120,300); ev('pointermove',130,290); ev('pointerup',130,290); o.n=nnHaru.cur.P&&nnHaru.cur.P.length;
