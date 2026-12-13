@@ -169,7 +169,7 @@ var cv=document.getElementById('cv'), g=cv.getContext('2d'), stage=document.getE
 var IMG=null, IW=0, IH=0, V={s:1,ox:0,oy:0,w:0,h:0,dpr:1,z:1,px:0,py:0};   /* z＝拡大の倍率（1〜8）、px/py＝ずらした量（画面px） */
 var AX={u:{n:'横',c:'#d81e1e'}, v:{n:'縦',c:'#1450d2'}, f:{n:'折れ目',c:'#0c8a3a'}};
 /* 材料ごとの色：折れ目で分かれた面を、明るい→暗いの順にぬり分ける */
-var MAT={dan:{n:'断熱材',c:['#8fb4c2','#b9d6df','#6f95a4'],e:'#3f6272'}, bou:{n:'防水層',c:['#5a6168','#7d858c','#42484e'],e:'#1f2326'}, uki:{n:'絶縁シート',c:['#c9a23a','#e6c766','#a5822a'],e:'#6b5210'}};
+var MAT={dan:{n:'断熱材',c:['#a9cfdc','#cbe6ee','#88afbd'],e:'#3f6272'}, bou:{n:'防水層',c:['#70777e','#8e969d','#585f66'],e:'#1f2326'}, uki:{n:'絶縁シート',c:['#e0b84a','#f3d778','#bd9634'],e:'#6b5210'}};   /* §1997 写真の明暗を掛け合わせると暗くなるので、地の色は前より明るめ */
 /* ★§1969 本人「奥行という概念をなくして。単純に（横と縦で作った形に）頂点の追加ができるように、かつ折れ目もつくように。複雑な形状でも施工イメージを」
    形は「角の並び P」と「折れ目 F（角の番号2つ）」だけ。はじめに横→縦をなぞると四角（角4つ）ができ、あとは角を動かす・足す・消す、折れ目を足す。 */
 var DONE=[], CUR=blank(), MODE='u', DRAG=null, SEL=-1, TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
@@ -194,8 +194,37 @@ function faces(o){ return pieces(o).map(function(q){ return {p:q.map(function(i)
 function mids(o){ return o.P?o.P.map(function(p,i){ var q=o.P[(i+1)%o.P.length]; return [(p[0]+q[0])/2,(p[1]+q[1])/2]; }):[]; }   /* 辺の真ん中＝角を足す「＋」の場所 */
 function longE(i){ var a=S(CUR.P[i]), b=S(CUR.P[(i+1)%CUR.P.length]); return Math.hypot(a[0]-b[0],a[1]-b[1])>=56; }   /* 短い辺には「＋」を出さない（となりの角の丸と指で押し分けられる長さ＝丸の当たり26pxの2倍より上。罠10） */
 function inPoly(p,P){ var c=false; for(var i=0,j=P.length-1;i<P.length;j=i++){ if((P[i][1]>p[1])!==(P[j][1]>p[1])&&p[0]<(P[j][0]-P[i][0])*(p[1]-P[i][1])/(P[j][1]-P[i][1])+P[i][0]) c=!c; } return c; }
-function paint(c,o,T,lw){ if(!o.m||!o.P) return; var M=MAT[o.m];
-  faces(o).forEach(function(f,n){ c.beginPath(); f.p.forEach(function(p,i){ var q=T(p); if(i) c.lineTo(q[0],q[1]); else c.moveTo(q[0],q[1]); }); c.closePath(); c.fillStyle=M.c[n%3]; c.fill(); });
+/* ★§1997 本人「防水の面がシンプルなべた塗りだと、あまりリアルではない。パワポでもできるよね？になる」→ 案A（材料らしい見た目）：
+   ①材料ごとの柄（防水層＝砂のつぶ／断熱材＝うすいムラ／絶縁シート＝点のならび）を面に敷く
+   ②継ぎ目の線（シート＝重ね目の線と重ね代の帯／断熱材＝板の目地を互い違いに）。本当の寸法は分からないので見た目用（面の短い辺を1枚の幅とみなす）
+   ③元の写真の明るい・暗い（影）を面に掛け合わせる。写真をごく小さく縮めたもの（＝ぼかした明暗）を使うので、写真の細かい物は透けない
+   ④ふちの下に、ぼかさない影を少しずらして敷く（紙ではなく物が置いてあるように見せる） */
+var TEX={}, SHD=null, SHDI=null;
+function tex(m){ if(TEX[m]) return TEX[m]; var t=document.createElement('canvas'); t.width=t.height=128; var x=t.getContext('2d'), sd=977+m.charCodeAt(0)*131, r=function(){ sd=(sd*1103515245+12345)&0x7fffffff; return sd/0x7fffffff; }, i;
+  if(m==='bou'){ for(i=0;i<3200;i++){ var a=.07+r()*.22, z=r()<.75?1:2; x.fillStyle=(i%2?'rgba(255,255,255,':'rgba(0,0,0,')+a.toFixed(3)+')'; x.fillRect(Math.floor(r()*128),Math.floor(r()*128),z,z); } }
+  else if(m==='dan'){ for(i=0;i<900;i++){ x.fillStyle=(i%2?'rgba(255,255,255,':'rgba(20,50,60,')+(.04+r()*.09).toFixed(3)+')'; var w=1+Math.floor(r()*3); x.fillRect(Math.floor(r()*128),Math.floor(r()*128),w,w); } }
+  else{ for(var yy=0;yy<128;yy+=8) for(var xx=0;xx<128;xx+=8){ x.fillStyle='rgba(70,48,0,.26)'; x.fillRect(xx+((yy/8)%2?4:0),yy,2,2); } for(i=0;i<700;i++){ x.fillStyle=(i%2?'rgba(255,255,255,':'rgba(0,0,0,')+(.03+r()*.08).toFixed(3)+')'; x.fillRect(Math.floor(r()*128),Math.floor(r()*128),1,1); } }
+  return TEX[m]=t; }
+function shade(){ if(SHDI===IMG&&SHD) return SHD; SHD=document.createElement('canvas'); SHD.width=48; SHD.height=Math.max(1,Math.round(48*IH/IW)); var x=SHD.getContext('2d'); x.drawImage(IMG,0,0,SHD.width,SHD.height);
+  try{ var d=x.getImageData(0,0,SHD.width,SHD.height), a=d.data, i, l; for(i=0;i<a.length;i+=4){ l=Math.min(255,Math.round((a[i]*.3+a[i+1]*.59+a[i+2]*.11)*1.12+18)); a[i]=a[i+1]=a[i+2]=l; } x.putImageData(d,0,0); }catch(_){}   /* 色は捨てて明るさだけ（写真の色が面に移らない）。少し持ち上げて、暗くなりすぎを防ぐ */
+  SHDI=IMG; return SHD; }
+function seams(c,Q,m,lw){ if(Q.length!==4) return; var L=function(a,b,t){ return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]; }, D=function(a,b){ return Math.hypot(a[0]-b[0],a[1]-b[1]); };
+  var lu=(D(Q[0],Q[1])+D(Q[3],Q[2]))/2, lv=(D(Q[1],Q[2])+D(Q[0],Q[3]))/2, ul=lu>=lv, long=ul?lu:lv, sh=Math.max(1,ul?lv:lu);
+  var pt=function(a,bb){ var u=ul?a:bb, v=ul?bb:a; return L(L(Q[0],Q[1],u),L(Q[3],Q[2],u),v); };   /* a＝長い向きの位置(0〜1)・bb＝短い向きの位置 */
+  var n=Math.max(2,Math.min(10,Math.round(long/sh))), i, ln=function(p,q){ c.beginPath(); c.moveTo(p[0],p[1]); c.lineTo(q[0],q[1]); c.stroke(); };
+  c.lineCap='butt';
+  for(i=1;i<n;i++){ var t=i/n;
+    if(m==='dan'){ c.strokeStyle='rgba(30,60,72,.6)'; c.lineWidth=lw*.9; ln(pt(t,0),pt(t,1)); }
+    else{ var t2=t+.14/n, a0=pt(t,0), a1=pt(t,1), b1=pt(t2,1), b0=pt(t2,0); c.beginPath(); c.moveTo(a0[0],a0[1]); c.lineTo(a1[0],a1[1]); c.lineTo(b1[0],b1[1]); c.lineTo(b0[0],b0[1]); c.closePath(); c.fillStyle='rgba(0,0,0,.13)'; c.fill();   /* 重ね代の帯 */
+      c.strokeStyle='rgba(0,0,0,.55)'; c.lineWidth=lw*.9; ln(a0,a1); c.strokeStyle='rgba(255,255,255,.16)'; c.lineWidth=lw*.6; ln(b0,b1); } }
+  if(m==='dan'){ c.strokeStyle='rgba(30,60,72,.6)'; c.lineWidth=lw*.9; for(i=0;i<n;i++){ var v=i%2?.36:.64; ln(pt(i/n,v),pt((i+1)/n,v)); } } }   /* 板の目地は互い違い */
+function paint(c,o,T,lw){ if(!o.m||!o.P) return; var M=MAT[o.m], o0=T([0,0]), o1=T([IW,IH]), kx=(o1[0]-o0[0])/IW*Math.max(IW,IH)/1500;   /* kx＝柄の1マスの大きさ（写真の長い辺の1/1500。拡大しても書き出しても写真に付いて動く） */
+  c.save(); c.translate(lw*1.3,lw*2); c.beginPath(); o.P.forEach(function(p,i){ var q=T(p); if(i) c.lineTo(q[0],q[1]); else c.moveTo(q[0],q[1]); }); c.closePath(); c.fillStyle='rgba(0,0,0,.38)'; c.fill(); c.restore();   /* ④下に敷く影 */
+  faces(o).forEach(function(f,n){ var Q=f.p.map(T), x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; c.save(); c.beginPath(); Q.forEach(function(q,i){ if(i) c.lineTo(q[0],q[1]); else c.moveTo(q[0],q[1]); x0=Math.min(x0,q[0]); y0=Math.min(y0,q[1]); x1=Math.max(x1,q[0]); y1=Math.max(y1,q[1]); }); c.closePath(); c.fillStyle=M.c[n%3]; c.fill(); c.clip();
+    c.save(); c.translate(o0[0],o0[1]); c.scale(kx,kx); c.fillStyle=c.createPattern(tex(o.m),'repeat'); c.fillRect((x0-o0[0])/kx-1,(y0-o0[1])/kx-1,(x1-x0)/kx+2,(y1-y0)/kx+2); c.restore();   /* ①柄 */
+    seams(c,Q,o.m,lw);   /* ②継ぎ目 */
+    if(IMG){ c.globalCompositeOperation='multiply'; c.globalAlpha=.62; c.imageSmoothingEnabled=true; c.drawImage(shade(),o0[0],o0[1],o1[0]-o0[0],o1[1]-o0[1]); c.globalAlpha=1; c.globalCompositeOperation='source-over'; }   /* ③写真の明暗 */
+    c.restore(); });
   c.beginPath(); o.P.forEach(function(p,i){ var q=T(p); if(i) c.lineTo(q[0],q[1]); else c.moveTo(q[0],q[1]); }); c.closePath(); c.lineWidth=lw; c.lineJoin='round'; c.strokeStyle=M.e; c.stroke();
   (o.F||[]).forEach(function(f){ var a=T(o.P[f[0]]), b=T(o.P[f[1]]); c.lineCap='butt'; c.beginPath(); c.moveTo(a[0],a[1]); c.lineTo(b[0],b[1]); c.lineWidth=lw*2.4; c.strokeStyle=M.e; c.stroke();   /* 折れ目：濃い線の上に、明るい点線 */
     c.setLineDash([lw*4,lw*3]); c.lineWidth=lw*.9; c.strokeStyle='rgba(255,255,255,.85)'; c.stroke(); c.setLineDash([]); }); }
