@@ -28766,3 +28766,16 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - **検査**：`_check/tapfx2006.js`（新規・`shiyo_toroku` `hacchu` で全部○／**直す前の版では★NG 3件**）。`tapfx2003` `tapfx2004` `tapfx_vv` `glowchk` 全部○。
   ★`tapfx2003` を `shiyo_toroku.html` で流すと③⑤が★NG＝**検査が縮めて見せるページを想定していない**（縮める前のpxで測る。画面の上では 214×0.4≒86px で正しい）。製品の不具合ではない。
   ★検査で踏んだ所：`devices['iPhone 13']` で開いても仕様登録は幅980（そういう作り）。`"a b".split()` は分かれない（`split(' ')`）。
+
+### 2007 仕様・材料（スマホ）の上の帯：題名を詰める・データ／新規仕様登録を1行に・「仕様一覧へ戻る」を小さく（2026-12-14・版 12-14a）
+- **本人**（スマホの仕様登録の画面写し）「仕様・材料の文字をもっと詰めて」「データと新規仕様登録を1行に」「仕様一覧へ戻るボタンもう少し小さく、上下の余白をもっと詰めて」。
+- **原因**：上の帯は折り返し（flex-wrap）の作りで、「⚙ データ」は題名の右に入り、「＋ 新規仕様登録」だけ2段目に落ちていた。題名は字の間 .06em＋中黒が全角幅で前後が空いていた。
+- **直し**：`shiyo_toroku.html` の末尾に `<style id="nn-hdr-1214">`（スマホのときだけ）。
+  ①題名：`palt`＋字の間 -.02em、中黒を `<span class="nnDot">` で包んで左右 -.28em（題名の幅 416→363・PCは見た目そのまま）。
+  ②帯に見えない区切り（`header::after` 幅100%・order:5）を入れ、データ・新規を order:6 で2段目に並べる。区切りの行で行間が2回入るので帯の row-gap を0にし、ボタンの上に同じ量（6px×--nnsaf）。
+  入口（body.nn-pick）はボタンを隠すので区切りも出さない（入口の帯の高さ 121 のまま）。
+  ③戻るボタン：文字 15→12.5px、上の余白は -6px、下 6px。
+- ★踏んだ所：帯のボタンは `phone_portrait.css` の `html:root body header:is(header,#topbar) :is(button,#panelBtn):not(.nn-back){margin:0 !important}`（#topbar で強い）。
+  同じ形の選び方に `[onclick=…]` を足さないと margin が効かない。帯の row-gap も `:is(header,#topbar)` を付けないと負ける。
+  題名の絵は下へはみ出すので、2段目のボタンは position:relative＋z-index:3 で前に出す（付けないと「データ」に絵がかぶる）。
+  戻るボタンは compact_buttons.js が上下の内側の余白を 2px !important で直書きするので、縦は文字の大きさでしか縮まない。
