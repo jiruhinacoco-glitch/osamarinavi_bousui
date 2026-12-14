@@ -72,6 +72,20 @@ const SPECS={v:1,items:[{id:'t2011',presetId:null,code:'ASI-T1',name:'検査用'
   ok('⑥五角形の平場＝80㎡・シートが割り付く',near(G.area,80,0.01)&&G.n>0,G.area+'㎡ '+G.n+'枚');
   ok('⑥入隅＝全周34.99m／出隅＝パラペットだけ24.99m',near(G.iri,34.9905,0.01)&&near(G.de,24.9905,0.01),G.iri+' / '+G.de);
   ok('⑥立上りのシート＝27.74㎡（自由断面は展開した長さ0.7mで数える）',near(G.areaT,27.7429,0.02),G.areaT+'㎡');
+  /* ⑦ §2016 実際の屋根の3Dの「見せ方」：①平らな面でラップの黄色が出る／ふつうに戻すと消える／②帯の面で立上りのシート（青）が出る */
+  const VW=await q2.evaluate(async()=>{ const E=()=>({h:400,w:250,k:'para'}); state.scaleM=1; state.specCode='U-9'; delete state.d3mkView;
+    state.polys=[{name:'六角形',lv:0,pts:[{x:0,y:0},{x:11,y:0},{x:14,y:4},{x:14,y:9},{x:5,y:9},{x:0,y:6}],holes:[],edges:[E(),E(),E(),E(),E(),E()]}]; state.parts=[]; state.active=0; try{recalc();}catch(_){ } setTab('d3');
+    const wait=ms=>new Promise(r=>setTimeout(r,ms)); await wait(1500); nnMkSet(4); await wait(1200);
+    const count=()=>{ let yel=0, blue=0, n=0; T.scene.traverse(o=>{ if(o.name!=='nnMkLayer'&&o.name!=='nnMkLayerSkel') return; const c=o.geometry.attributes.color; if(o.name==='nnMkLayer') n+=c.count;
+        for(let i=0;i<c.count;i++){ const r=c.getX(i),g=c.getY(i),b=c.getZ(i); if(o.name==='nnMkLayer'&&r>0.95&&Math.abs(g-0.8)<0.02&&b<0.02) yel++; if(o.name==='nnMkLayer'&&b>r+0.2&&b>0.5) blue++; } }); return {yel,blue,n}; };
+    const out={btn:document.querySelectorAll('#nnMkQty [data-vw]').length, normal:count()};
+    /* スマホは1つのボタンを押すたびに ふつう→色分け→①→②→③→ふつう と切り替わる */
+    const seq=[]; for(let i=0;i<5;i++){ document.querySelector('#nnMkQty [data-vw]').click(); await wait(1200); const k=state.d3mkView||''; seq.push(k); out[k||'back']=count(); } out.seq=seq.join('>'); out.view=state.d3mkView||''; return out; });
+  ok('⑦見せ方のボタンがあり、押すたびに 色分け→①→②→③→ふつう と切り替わる（スマホ）',VW.btn===1&&VW.seq==='all>flat>band>point>',JSON.stringify(VW));
+  ok('⑦ふつうの絵には黄色も青も無い',VW.normal.yel===0&&VW.normal.blue===0);
+  ok('⑦「①平らな面」でラップの黄色が出る',VW.flat.yel>0,VW.flat.yel+'頂点');
+  ok('⑦「②帯の面」で立上りのシート（青）とサイドラップの黄色が出る',VW.band.blue>0&&VW.band.yel>0,VW.band.blue+' / '+VW.band.yel);
+  ok('⑦「ふつう」に戻すと、もとの絵と同じ頂点の数に戻る',VW.back.n===VW.normal.n&&VW.back.yel===0&&VW.view==='',VW.normal.n+'→'+VW.back.n);
   await q2.close();
   // ③ 入れないに戻す
   await p.bringToFront(); await p.click('#osmPanel button'); await p.waitForFunction(()=>window.NN_OSM&&NN_OSM._three,null,{timeout:20000});
