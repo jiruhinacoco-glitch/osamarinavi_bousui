@@ -127,6 +127,8 @@ function ensureRoot(){
  });
  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&root.classList.contains('open')) close(); });
  addEventListener('resize',()=>{ if(root.classList.contains('open')){ fitZoom(); three&&three.resize(); } });
+ /* ★§2020 窓は固定：窓の上で指を動かしても、うしろのページが動かない（透け具合のつまみだけ通す。3Dは自分で指を受けている） */
+ root.addEventListener('touchmove',e=>{ if(e.target.closest&&e.target.closest('input[type=range]')) return; if(e.cancelable) e.preventDefault(); },{passive:false});
  /* 透け具合のつまみ：動かしている間もその場で変わる。納まりの窓では、透かしていなければ「防水層を透かす」も入れる（動かしたのに何も変わらない、を防ぐ） */
  root.addEventListener('input',e=>{ const t=e.target; if(!t.dataset||!t.dataset.al) return; alpha=Math.max(.05,Math.min(1,1-(+t.value)/100));
    const sb=root.querySelector('[data-see]'); if(sb&&!see&&alpha<1){ see=true; sb.classList.add('on'); } three&&three.rebuild(); });
@@ -150,7 +152,7 @@ function drawUi(){
 }
 function open(value,cb,opt){
  ensureRoot(); V=norm(value); onSave=cb; NA=(opt&&opt.na)||{}; cur=(FIELDS.find(f=>!NA[f.k])||FIELDS[0]).k; tab=PARTS.find(p=>p.f.some(f=>f.k===cur)).k; see=false;
- root.innerHTML=`<div class="oM"><h3>納まりを決める<small>3Dで見ながら選ぶ</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
+ root.innerHTML=`<div class="oM" data-nodrag="1"><h3>納まりを決める<small>3Dで見ながら選ぶ</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
   <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button><button type="button" data-zm="in" title="拡大">＋ 拡大</button><button type="button" data-zm="out" title="縮小">－ 縮小</button><button type="button" data-see="1">防水層を透かす</button></div><label class="al" title="右へ動かすほど透けます">透け具合<input type="range" min="0" max="95" step="5" value="${Math.round((1-alpha)*100)}" data-al="1"></label><div class="hint">指1本：回す／指2本：拡大・移動</div></div>
   <div class="oC"></div>
   <div class="ft"><button type="button" class="pv" data-cancel="1">やめる</button><button type="button" class="nx" data-ok="1">この納まりで決定 ▶︎</button></div></div>`;
@@ -285,7 +287,7 @@ let dmode='all', dinfo=null, DOPT={};
 /* opt＝{sw:シートの幅m, sl:巻の長さm, chidori:巻の切れ目を1列おきにずらす（既定 true）}。仕様の値を渡す */
 function openDemo(value,opt){
  DOPT=opt||{}; ensureRoot(); V=norm(value); onSave=null; NA={}; dmode='all'; see=false;
- root.innerHTML=`<div class="oM"><h3>複雑な形の数え方<small>3Dの見本</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
+ root.innerHTML=`<div class="oM" data-nodrag="1"><h3>複雑な形の数え方<small>3Dの見本</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
   <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button><button type="button" data-zm="in" title="拡大">＋ 拡大</button><button type="button" data-zm="out" title="縮小">－ 縮小</button></div><label class="al" title="右へ動かすほど透けます">透け具合<input type="range" min="0" max="95" step="5" value="${Math.round((1-alpha)*100)}" data-al="1"></label><div class="hint">指1本：回す／指2本：拡大</div></div>
   <div class="oC"></div>
   <div class="ft"><button type="button" class="pv" data-cancel="1">閉じる</button></div></div>`;
