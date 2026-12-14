@@ -1,0 +1,223 @@
+/* ★2026-12-14d §2010 納まりを3Dで決める（試作）。
+   本人「仕様登録の段階で、ドレン周り・立上り・出入隅のラップ幅や増し張りの有無を先に決めておけたら強い。
+   A-1 の3D見本のように、いろんな角度から見ながら 100mm／120mm／突きつけ、増し張りあり／なし を直感的に決めたい」
+   → 札で選ぶと3Dの形がその場で変わり、指で回して確かめる。決めた値は仕様（sp.osm）に入る。
+   ・模型は納まりナビが独自に作った説明用（メーカーの絵・決まりは入れていない）。入れる値はお客さんが決める。
+   ・厚みは見やすいように実物より厚く描いている。シート系の見本（塗膜は形だけ参考）。
+   ・試作の範囲：平場の継ぎ目／立上りの張り掛け／入隅・出隅の増し張り／ドレンの増し張り。数量への反映はまだ（§2010）。
+   使い方：NN_OSM.open(いまの値, 決定したときに呼ぶ関数)／NN_OSM.summary(値)／NN_OSM.DEF（はじめの値） */
+(function(){
+'use strict';
+const DEF={lap:100,kake:150,iri:200,de:200,drain:500};
+/* 部位ごとの選択肢。0＝なし（継ぎ目は突きつけ） */
+const PARTS=[
+ {k:'lap',  tab:'継ぎ目',   H:'平場の継ぎ目',       D:'となりのシートとの重ね幅を選んでください。',
+  opt:[[0,'突きつけ'],[50,'50mm'],[100,'100mm'],[120,'120mm'],[150,'150mm']], say:v=>v?'ラップ'+v+'mm':'突きつけ'},
+ {k:'kake', tab:'立上り',   H:'立上りの張り掛け',   D:'立上りのシートを平場へどれだけ張り掛けるかを選んでください。',
+  opt:[[100,'100mm'],[150,'150mm'],[200,'200mm']], say:v=>'張り掛け'+v+'mm'},
+ {k:'iri',  tab:'入隅',     H:'入隅の増し張り',     D:'入隅（床と立上りの角）に増し張りを入れるか、入れるなら幅を選んでください。',
+  opt:[[0,'入れない'],[100,'幅100mm'],[200,'幅200mm'],[300,'幅300mm']], say:v=>v?'増し張り'+v+'mm':'増し張りなし'},
+ {k:'de',   tab:'出隅',     H:'出隅の増し張り',     D:'出隅（立上りの上の角）に増し張りを入れるか、入れるなら幅を選んでください。',
+  opt:[[0,'入れない'],[100,'幅100mm'],[200,'幅200mm'],[300,'幅300mm']], say:v=>v?'増し張り'+v+'mm':'増し張りなし'},
+ {k:'drain',tab:'ドレン',   H:'ドレンまわりの増し張り', D:'ドレンのまわりに増し張りを入れるか、入れるなら大きさを選んでください。',
+  opt:[[0,'入れない'],[300,'300角'],[400,'400角'],[500,'500角']], say:v=>v?'増し張り'+v+'角':'増し張りなし'}];
+function norm(o){ const r=Object.assign({},DEF); if(o&&typeof o==='object') for(const p of PARTS){ const v=Number(o[p.k]); if(p.opt.some(x=>x[0]===v)) r[p.k]=v; } return r; }
+function summary(o){ if(!o||typeof o!=='object') return []; const v=norm(o); return PARTS.map(p=>[p.tab,p.say(v[p.k])]); }
+
+const CSS=`
+#nnOsm{display:none;}
+#nnOsm.open{display:block; position:fixed; inset:0; z-index:9100; background:rgba(0,0,0,.5);
+  font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,system-ui,sans-serif; -webkit-text-size-adjust:100%;}
+#nnOsm *{box-sizing:border-box;}
+#nnOsm .oM{position:absolute; left:12px; right:12px; top:calc(22px + env(safe-area-inset-top,0px)); bottom:calc(26px + env(safe-area-inset-bottom,0px));
+  max-width:760px; margin:0 auto; display:flex; flex-direction:column; color:#fff; overflow:hidden;
+  background:linear-gradient(rgb(23,83,48) 0%,rgb(24,79,47) 30%,rgb(29,65,44) 55%,rgb(33,52,41) 78%,rgb(37,41,39) 100%); border:3px solid #000; border-radius:12px;}
+#nnOsm h3{flex:none; display:flex; align-items:center; height:40px; margin:0; padding:0 46px 0 12px; background:rgb(84,186,114); box-shadow:0 3px 0 rgb(9,118,55);
+  font-size:21px; font-weight:900; letter-spacing:1px; color:#fff; position:relative; z-index:1;
+  text-shadow:1.5px 0 0 #606261,-1.5px 0 0 #606261,0 1.5px 0 #606261,0 -1.5px 0 #606261,1.1px 1.1px 0 #606261,-1.1px 1.1px 0 #606261,1.1px -1.1px 0 #606261,-1.1px -1.1px 0 #606261,0 3px 0 #3e403f;}
+#nnOsm h3 small{font-size:11px; margin-left:8px; text-shadow:none; color:#0d4a24; letter-spacing:0;}
+#nnOsm .x{position:absolute; right:9px; top:5px; width:30px; height:30px; border:0; border-radius:7px; background:rgba(0,0,0,.45); color:#fff; font:900 15px Arial,sans-serif; cursor:pointer; z-index:2;}
+#nnOsm .oV{position:relative; flex:1 1 auto; min-height:150px; background:#cfdde8; border-bottom:2px solid rgb(255,208,0); overflow:hidden;}
+#nnOsm .oV canvas{position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab;}
+#nnOsm .oV .msg{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:16px; text-align:center; color:#234; font-size:13px; font-weight:800;}
+#nnOsm .oV .hint{position:absolute; left:6px; bottom:5px; padding:1px 7px; background:rgba(0,0,0,.55); color:#fff; font-size:10px; font-weight:800; pointer-events:none;}
+#nnOsm .oV .vb{position:absolute; right:6px; top:6px; display:flex; flex-direction:column; gap:5px;}
+#nnOsm .oV .vb button{height:26px; padding:0 9px; border:1px solid rgb(7,26,14); border-radius:6px; background:linear-gradient(#fff,#d9d9d9); box-shadow:0 2px 0 rgb(7,26,14);
+  color:#111; font:900 11.5px "Zen Kaku Gothic New",sans-serif; cursor:pointer; white-space:nowrap;}
+#nnOsm .oV .vb button.on{background:linear-gradient(rgb(255,242,122),rgb(255,194,31));}
+#nnOsm .oC{flex:none; padding:6px 8px 4px;}
+#nnOsm .tabs{display:flex; gap:4px; margin-bottom:5px;}
+#nnOsm .tabs button{flex:1 1 0; min-width:0; height:38px; padding:2px 2px 1px; border:1px solid rgb(7,26,14); border-radius:6px 6px 0 0; background:linear-gradient(#e9efe9,#b9c6bb); cursor:pointer;
+  color:rgb(15,74,42); font:900 12.5px "Zen Kaku Gothic New",sans-serif; line-height:1.15; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+#nnOsm .tabs button small{font-size:9px; font-weight:800; color:#3d5546; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;}
+#nnOsm .tabs button.on{background:linear-gradient(rgb(255,242,122),rgb(255,194,31)); color:rgb(58,38,0); box-shadow:inset 0 -3px 0 rgb(224,120,0);}
+#nnOsm .tabs button.on small{color:rgb(90,42,0);}
+#nnOsm .win{background:rgb(14,58,34); border:2px solid rgb(255,208,0); box-shadow:0 0 0 1.5px rgb(7,26,14),0 3px 0 1.5px rgb(7,26,14);}
+#nnOsm .hd{display:flex; align-items:center; gap:8px; height:25px; padding-right:8px;
+  background:repeating-linear-gradient(-55deg,rgba(255,255,255,.07) 0 12px,transparent 12px 24px),linear-gradient(rgb(53,172,99),rgb(35,136,76));}
+#nnOsm .tag{display:block; height:24px; padding:4px 18px 4px 9px; font-size:12px; font-weight:900; line-height:16px; color:rgb(90,42,0); white-space:nowrap;
+  background:linear-gradient(rgb(255,242,122) 0%,rgb(255,208,0) 50%,rgb(255,174,0) 100%); clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);}
+#nnOsm .H{font-size:15px; font-weight:900; white-space:nowrap;
+  text-shadow:1.5px 0 0 #071a0e,-1.5px 0 0 #071a0e,0 1.5px 0 #071a0e,0 -1.5px 0 #071a0e,1px 1px 0 #071a0e,-1px 1px 0 #071a0e,1px -1px 0 #071a0e,-1px -1px 0 #071a0e,0 3px 0 #071a0e;}
+#nnOsm .D{background:#000; padding:2px 8px; font-size:10.5px; font-weight:800; line-height:14px;}
+#nnOsm .bd{padding:8px 8px 6px; background:linear-gradient(rgb(19,74,44),rgb(14,58,34));}
+#nnOsm .ops{display:flex; flex-wrap:wrap; gap:8px 10px; padding-left:4px;}
+#nnOsm .ops button{height:34px; min-width:62px; padding:2px 13px; border:1px solid rgb(7,26,14); border-radius:6px; transform:skewX(-14deg);
+  background:linear-gradient(#fff,rgb(197,230,184)); box-shadow:0 3px 0 rgb(7,26,14); color:rgb(15,74,42); font:900 14px "Zen Kaku Gothic New",sans-serif; cursor:pointer; white-space:nowrap;}
+#nnOsm .ops button.on{background:linear-gradient(rgb(255,242,122),rgb(255,194,31)); color:rgb(58,38,0); box-shadow:0 3px 0 rgb(7,26,14),0 0 0 2px #fff;}
+#nnOsm .note{margin-top:7px; font-size:10px; font-weight:700; color:rgb(217,245,223); line-height:1.4;}
+#nnOsm .ft{flex:none; display:flex; align-items:center; gap:8px; height:44px; padding:0 10px; background:linear-gradient(rgb(26,26,26),#000); border-top:1px solid #fff;}
+#nnOsm .ft button{height:28px; border:1px solid rgb(7,26,14); border-radius:9px; cursor:pointer; font:900 14px "Zen Kaku Gothic New",sans-serif; margin-top:3px;}
+#nnOsm .ft .pv{padding:0 12px; background:linear-gradient(#fff,rgb(201,201,201)); color:#111; box-shadow:0 0 0 1px #fff,0 3px 0 1px #555;}
+#nnOsm .ft .nx{margin-left:auto; padding:0 18px; font-size:16px; color:#fff; background:linear-gradient(rgb(255,143,122) 0%,rgb(238,59,43) 50%,rgb(191,27,18) 100%);
+  box-shadow:0 0 0 1px #fff,0 3px 0 1px rgb(107,12,8); text-shadow:0 2px 0 rgb(107,12,8);}
+#nnOsm .ft button:active{transform:translateY(2px); box-shadow:0 0 0 1px #fff;}
+`;
+let root=null, V=null, cur='lap', onSave=null, three=null, loading=null, see=false;
+function loadThree(){
+ if(window.THREE) return Promise.resolve();
+ if(loading) return loading;
+ loading=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='./vendor/three.min.js'; s.onload=res;
+   s.onerror=()=>{ s.remove(); loading=null; rej(new Error('3Dの部品を読み込めませんでした。通信を確かめて開き直してください。')); }; document.head.appendChild(s); });
+ return loading;
+}
+function ensureRoot(){
+ if(root) return root;
+ const st=document.createElement('style'); st.id='nn-osm-css'; st.textContent=CSS; document.head.appendChild(st);
+ root=document.createElement('div'); root.id='nnOsm'; root.setAttribute('role','dialog'); root.setAttribute('aria-label','納まりを3Dで決める'); document.body.appendChild(root);
+ root.addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
+   if(t.dataset.x||t.dataset.cancel){ close(); return; }
+   if(t.dataset.tab){ cur=t.dataset.tab; drawUi(); three&&three.focus(cur,true); return; }
+   if(t.dataset.v!=null){ V[cur]=Number(t.dataset.v); drawUi(); three&&three.rebuild(); return; }
+   if(t.dataset.see){ see=!see; t.classList.toggle('on',see); three&&three.rebuild(); return; }
+   if(t.dataset.all){ three&&three.focus('all',true); return; }
+   if(t.dataset.ok){ const f=onSave, v=Object.assign({},V); close(); if(typeof f==='function') f(v); return; }
+ });
+ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&root.classList.contains('open')) close(); });
+ addEventListener('resize',()=>{ if(root.classList.contains('open')){ fitZoom(); three&&three.resize(); } });
+ return root;
+}
+/* 幅980を縮めて見せるページ（仕様・材料など）では、窓だけ元の大きさに戻す */
+function fitZoom(){ const de=document.documentElement, ph=de.getAttribute('data-nnphone')==='1';
+ const portrait=matchMedia('(orientation: portrait)').matches, dev=portrait?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
+ const k=ph&&dev>0?de.clientWidth/dev:1; root.style.zoom=k>1.05?k.toFixed(4):''; }
+function drawUi(){
+ const P=PARTS.find(p=>p.k===cur);
+ root.querySelector('.oC').innerHTML=`<div class="tabs">${PARTS.map(p=>`<button type="button" data-tab="${p.k}" class="${p.k===cur?'on':''}">${p.tab}<small>${p.say(V[p.k]).replace('増し張り','').replace('張り掛け','').replace('ラップ','')||'—'}</small></button>`).join('')}</div>
+  <div class="win"><div class="hd"><span class="tag">${P.tab}</span><div class="H">${P.H}</div></div><div class="D">${P.D}</div>
+  <div class="bd"><div class="ops">${P.opt.map(([v,lb])=>`<button type="button" data-v="${v}" class="${V[cur]===v?'on':''}">${lb}</button>`).join('')}</div>
+  <div class="note">※入れる値は、自社の施工のやり方やメーカーの施工要領書を見て自社で決めてください。模型は説明用で、厚みは見やすいよう実物より厚く描いています。</div></div></div>`;
+}
+function open(value,cb){
+ ensureRoot(); V=norm(value); onSave=cb; cur='lap'; see=false;
+ root.innerHTML=`<div class="oM"><h3>納まりを決める<small>3Dで見ながら選ぶ</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
+  <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button><button type="button" data-see="1">防水層を透かす</button></div><div class="hint">指1本：回す／指2本：拡大・移動</div></div>
+  <div class="oC"></div>
+  <div class="ft"><button type="button" class="pv" data-cancel="1">やめる</button><button type="button" class="nx" data-ok="1">この納まりで決定 ▶︎</button></div></div>`;
+ fitZoom(); drawUi(); root.classList.add('open');
+ loadThree().then(()=>{ if(!root.classList.contains('open')) return; three=build(root.querySelector('.oV')); })
+  .catch(e=>{ const m=root.querySelector('.oV .msg'); if(m) m.textContent=e.message; });
+}
+function close(){ if(!root) return; three&&three.dispose(); three=null; root.classList.remove('open'); root.innerHTML=''; onSave=null; }
+
+/* ================= 3D ================= */
+function build(view){
+ const T=window.THREE, phone=document.documentElement.getAttribute('data-nnphone')==='1';
+ const msg=view.querySelector('.msg'); if(msg) msg.remove();
+ const renderer=new T.WebGLRenderer({antialias:true,alpha:false}); if('outputColorSpace' in renderer) renderer.outputColorSpace=T.SRGBColorSpace;
+ const canvas=renderer.domElement; view.prepend(canvas);
+ const scene=new T.Scene(); scene.background=new T.Color(0xcfdde8);
+ scene.add(new T.HemisphereLight(0xffffff,0x8a7a66,1.15));
+ const sun=new T.DirectionalLight(0xffffff,1.9); sun.position.set(1.5,4,3); scene.add(sun);
+ const camera=new T.PerspectiveCamera(42,1,.02,40), target=new T.Vector3();
+ let theta=1.15, phi=.95, dist=3.6, frame=0, dead=false, anim=null;
+ const model=new T.Group(); scene.add(model);
+ const mats={}, texs=[];
+ const M=(k,color,o)=>mats[k]||(mats[k]=new T.MeshStandardMaterial(Object.assign({color,roughness:.9,metalness:0},o||{})));
+ const conc=M('conc',0xb9bab6), steel=M('steel',0x7b8380,{roughness:.45,metalness:.5}), hole=M('hole',0x1c1f1e);
+ /* 寸法（m）：床は x -1.2〜1.2・z -0.8〜1.0、立上りは奥（z -1.0〜-0.8・高さ0.4）。厚み t は実物より厚く描く */
+ const X0=-1.2,X1=1.2,ZW=-.8,ZF=1.0,HT=.4,WT=.2,t=.007, DX=.55,DZ=-.15, ZS=.32;
+ const CUT1=-.72, CUT2=-.26;   /* 切り欠き：左から 増し張りだけ → 平場のシート → 立上りのシート と段々に見せる */
+ function box(x0,x1,y0,y1,z0,z1,mat,ro){ const m=new T.Mesh(new T.BoxGeometry(x1-x0,y1-y0,z1-z0),mat); m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); if(ro) m.renderOrder=ro; model.add(m); return m; }
+ /* 床に置く板（ドレンの穴あき）。形は (x, -z) でかいて、厚みを上へ */
+ function slab(x0,x1,z0,z1,y0,th,mat,holeR){ const s=new T.Shape(); s.moveTo(x0,-z0); s.lineTo(x1,-z0); s.lineTo(x1,-z1); s.lineTo(x0,-z1); s.closePath();
+   if(holeR&&DX>x0&&DX<x1&&DZ>z0&&DZ<z1){ const h=new T.Path(); h.absarc(DX,-DZ,holeR,0,Math.PI*2,true); s.holes.push(h); }
+   const g=new T.ExtrudeGeometry(s,{depth:th,bevelEnabled:false,curveSegments:24}); g.rotateX(-Math.PI/2); const m=new T.Mesh(g,mat); m.position.y=y0; model.add(m); return m; }
+ function label(text,x,y,z,big){ const c=document.createElement('canvas'), g=c.getContext('2d'); const fs=44; g.font='900 '+fs+'px "Zen Kaku Gothic New",sans-serif';
+   const w=Math.ceil(g.measureText(text).width)+36; c.width=w; c.height=64; g.font='900 '+fs+'px "Zen Kaku Gothic New",sans-serif';
+   g.fillStyle='#ffe600'; g.strokeStyle='#071a0e'; g.lineWidth=5; g.fillRect(2,2,w-4,60); g.strokeRect(2,2,w-4,60);
+   g.fillStyle='#3a2600'; g.textBaseline='middle'; g.textAlign='center'; g.fillText(text,w/2,34);
+   const tx=new T.CanvasTexture(c); if('colorSpace' in tx) tx.colorSpace=T.SRGBColorSpace; texs.push(tx);
+   const sp=new T.Sprite(new T.SpriteMaterial({map:tx,depthTest:false,transparent:true})); const h=(big?.085:.07); sp.scale.set(h*w/64,h,1); sp.position.set(x,y,z); sp.renderOrder=50; model.add(sp); return sp; }
+ function clear(){ model.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isSprite){ o.material.map&&o.material.map.dispose(); o.material.dispose(); } }); model.clear(); texs.length=0; }
+ function rebuild(){
+  clear();
+  const v=V, lap=v.lap/1000, kake=v.kake/1000, iri=v.iri/2000, de=v.de/2000, dr=v.drain/2000;
+  /* 透かす：増し張り（入隅・出隅・ドレン）を見ているときは上のシートを自動で薄く。ボタンでも切り替え */
+  const thin=see||cur==='iri'||cur==='de'||cur==='drain', op=thin?.28:1;
+  const sheetA=M('sheetA',0x4a5250), sheetB=M('sheetB',0x7d8783), sheetU=M('sheetU',0x2f3634);
+  for(const m of [sheetA,sheetB,sheetU]){ m.transparent=thin; m.opacity=op; m.depthWrite=!thin; m.needsUpdate=true; }
+  const mashi=k=>M('mashi_'+(cur===k?'on':'off'),cur===k?0xff8a1f:0xc98a4a,cur===k?{emissive:0x7a2c00,emissiveIntensity:.35}:null);
+  const zone=M('zone',0xffe600,{transparent:true,opacity:.6,emissive:0xffc400,emissiveIntensity:.5,depthWrite:false});
+  /* 下地（床・立上り）とドレン */
+  slab(X0,X1,ZW-WT,ZF,-.2,.2,conc,.045);
+  box(X0,X1,0,HT,ZW-WT,ZW,conc);
+  const fl=new T.Mesh(new T.RingGeometry(.045,.1,32),steel); fl.rotation.x=-Math.PI/2; fl.position.set(DX,.0015,DZ); model.add(fl);
+  const hl=new T.Mesh(new T.CircleGeometry(.045,24),hole); hl.rotation.x=-Math.PI/2; hl.position.set(DX,-.06,DZ); model.add(hl);
+  /* 増し張り（いちばん下の層） */
+  if(dr>0) slab(DX-dr,DX+dr,DZ-dr,DZ+dr,.002,t,mashi('drain'),.045);
+  if(iri>0){ box(X0,X1,.002,.002+t,ZW,ZW+iri,mashi('iri')); box(X0,X1,.002,iri,ZW,ZW+t,mashi('iri')); }
+  if(de>0){ box(X0,X1,HT-de,HT+t,ZW,ZW+t,mashi('de')); box(X0,X1,HT,HT+t,ZW-Math.min(de,WT),ZW+t,mashi('de')); }
+  /* 平場のシート2枚（継ぎ目は x 方向に通る）。奥＝A（先に張る）、手前＝B（あとから重ねる） */
+  const y1=.002+t+.001, y2=y1+t+.0005, y3=y2+t+.0005;
+  slab(CUT1,X1,ZW+t,ZS+lap,y1,t,sheetA,.045);
+  if(lap>0){ box(CUT1,X1,y2,y2+t,ZS,ZS+lap+.012,sheetB); box(CUT1,X1,y1,y1+t,ZS+lap+.012,ZF,sheetB);
+    if(cur==='lap') box(CUT1,X1,y2+t,y2+t+.002,ZS,ZS+lap,zone,5); }
+  else{ box(CUT1,X1,y1,y1+t,ZS+.004,ZF,sheetB); if(cur==='lap') box(CUT1,X1,y1+t,y1+t+.002,ZS-.012,ZS+.016,zone,5); }
+  /* 立上りのシート（平場へ張り掛け・立上り・天端） */
+  const zu=ZW+t+.001;
+  box(CUT2,X1,y2,y2+t,zu,ZW+kake,sheetU); box(CUT2,X1,y2,HT+t+.001+t,zu,zu+t,sheetU); box(CUT2,X1,HT+t+.001,HT+t+.001+t,ZW-.1,zu+t,sheetU);
+  if(cur==='kake') box(CUT2,X1,y2+t,y2+t+.002,zu+t,ZW+kake,zone,5);
+  /* 寸法の札（いま選んでいる部位だけ） */
+  if(cur==='lap') label(v.lap?'ラップ '+v.lap+'mm':'突きつけ（重ねなし）',CUT1+.3,.17,ZS+lap/2,true);
+  if(cur==='kake') label('張り掛け '+v.kake+'mm',CUT2+.32,.2,ZW+kake/2+.05,true);
+  if(cur==='iri') label(v.iri?'入隅の増し張り 幅'+v.iri+'mm':'入隅の増し張り なし',-.95,.26,ZW+.12,true);
+  if(cur==='de') label(v.de?'出隅の増し張り 幅'+v.de+'mm':'出隅の増し張り なし',-.95,HT+.2,ZW,true);
+  if(cur==='drain') label(v.drain?'ドレンの増し張り '+v.drain+'角':'ドレンの増し張り なし',DX,.26,DZ,true);
+  render();
+ }
+ const VIEW={ all:[0,.1,0,3.7,1.15,.95], lap:[CUT1+.12,.0,ZS+.06,.95,2.25,1.12], kake:[CUT2+.14,.06,ZW+.12,1.0,2.2,1.08],   /* 切り口の側から低めに見る（重なりの段差が見える） */
+   iri:[-.95,.05,ZW+.08,1.15,1.0,.95], de:[-.95,HT,ZW,1.15,1.0,.85], drain:[DX,0,DZ,1.25,1.3,.6] };
+ function focus(k,smooth){ const p=VIEW[k]||VIEW.all; if(k!=='all') rebuild();
+   const to={tx:p[0],ty:p[1],tz:p[2],d:p[3],th:p[4],ph:p[5]}, from={tx:target.x,ty:target.y,tz:target.z,d:dist,th:theta,ph:phi};
+   cancelAnimationFrame(anim); if(!smooth){ apply(to); return; }
+   const t0=performance.now(); (function step(now){ const u=Math.min(1,(now-t0)/320), e=u*(2-u), mix={}; for(const key in to) mix[key]=from[key]+(to[key]-from[key])*e; apply(mix); if(u<1&&!dead) anim=requestAnimationFrame(step); })(t0); }
+ function apply(s){ target.set(s.tx,s.ty,s.tz); dist=s.d; theta=s.th; phi=s.ph; render(); }
+ function render(){ if(dead||frame) return; frame=requestAnimationFrame(()=>{ frame=0; if(dead) return;
+   camera.position.set(target.x+dist*Math.sin(phi)*Math.cos(theta), target.y+dist*Math.cos(phi), target.z+dist*Math.sin(phi)*Math.sin(theta)); camera.lookAt(target); renderer.render(scene,camera); }); }
+ function resize(){ const w=view.clientWidth,h=view.clientHeight; if(!w||!h) return; renderer.setPixelRatio(Math.min(devicePixelRatio||1,phone?1.6:2)); renderer.setSize(w,h,false);
+   camera.aspect=w/h; camera.fov=w/h<1.2?50:42; camera.updateProjectionMatrix(); render(); }
+ /* 指1本＝回す／指2本＝拡大と移動／ホイール＝拡大 */
+ const pts=new Map(); let pinch=null;
+ canvas.addEventListener('contextmenu',e=>e.preventDefault());
+ canvas.addEventListener('pointerdown',e=>{ e.preventDefault(); cancelAnimationFrame(anim); try{canvas.setPointerCapture(e.pointerId);}catch(_){} pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); pinch=null; });
+ canvas.addEventListener('pointermove',e=>{ const last=pts.get(e.pointerId); if(!last) return; e.preventDefault(); const now={x:e.clientX,y:e.clientY}; pts.set(e.pointerId,now);
+   const k=(canvas.getBoundingClientRect().width/(view.clientWidth||1))||1;   /* 縮めて見せているページでは指の動きが大きく出るので割り戻す */
+   if(pts.size>=2){ const [a,b]=[...pts.values()], d=Math.hypot(a.x-b.x,a.y-b.y), mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+     if(pinch&&pinch.d>8&&d>8){ dist=Math.max(.35,Math.min(9,dist*pinch.d/d)); const dx=(mx-pinch.mx)/k, dy=(my-pinch.my)/k, s=dist*.0016;
+       /* 2本指で動かした分だけ、見ている点を画面の左右・上下へずらす */
+       target.x+=Math.sin(theta)*dx*s; target.z-=Math.cos(theta)*dx*s; target.y+=dy*s; }
+     pinch={d,mx,my}; }
+   else{ theta+=(now.x-last.x)/k*.008; phi=Math.max(.12,Math.min(1.52,phi-(now.y-last.y)/k*.006)); }
+   render(); });
+ const up=e=>{ pts.delete(e.pointerId); pinch=null; };
+ canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',up); canvas.addEventListener('lostpointercapture',up);
+ canvas.addEventListener('wheel',e=>{ e.preventDefault(); dist=Math.max(.35,Math.min(9,dist*(e.deltaY>0?1.12:1/1.12))); render(); },{passive:false});
+ const ro=new ResizeObserver(resize); ro.observe(view);
+ resize(); rebuild(); apply({tx:0,ty:.1,tz:0,d:3.7,th:1.15,ph:.95}); focus(cur,true);
+ return { rebuild, resize, focus,
+   dispose(){ dead=true; cancelAnimationFrame(frame); cancelAnimationFrame(anim); ro.disconnect(); clear(); for(const k in mats) mats[k].dispose(); renderer.dispose(); canvas.remove(); },
+   get state(){ return {theta,phi,dist,target:target.toArray(),meshes:model.children.length}; }, model };
+}
+window.NN_OSM={open,close,summary,norm,DEF,PARTS,get _three(){return three;}};
+})();
