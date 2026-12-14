@@ -1,0 +1,57 @@
+// ★§2011 3Dで決めた納まりが「作り方」（st.mk）に入り、図面・積算の数量（nnMkQty）に出る
+//   ①仕様・材料：3Dの窓で 継ぎ目120・張り掛け200・入隅300・出隅200・ドレン400角 を選んで決定 → 工程の mk に入る（sp.osm は残さない）
+//   ②図面・積算：10m×8m・四周パラペット（高さ300・天端250）・ドレン2か所 の屋根で、手で計算した値と合う
+//   ③「入れない」に戻すと、足した工程が消える
+// 使い方: node _check/osm2011.js [shiyo_toroku.html] [zumen_sekisan.html]
+const {chromium,devices}=require('/opt/node22/lib/node_modules/playwright');
+const F1=process.argv[2]||'shiyo_toroku.html', F2=process.argv[3]||'zumen_sekisan.html';
+let ng=0; const ok=(name,c,info)=>{ console.log((c?'○ ':'★NG ')+name+(info!==undefined?'　'+info:'')); if(!c) ng++; };
+const near=(a,b,e)=>Math.abs(a-b)<=(e||0.011);
+const SPECS={v:1,items:[{id:'t2011',presetId:null,code:'ASI-T1',name:'検査用',cat:'改質アスファルトシート防水',sub:'自社仕様',src:'自社',ap:'自社',note:'',memo:'',createdAt:1,updatedAt:1,
+  steps:[{no:'1',w:'プライマー塗り',matId:null,matName:'',srcP:'',u:0.2,coef:null,mk:{bu:'hira',how:'nuru'}},
+         {no:'2',w:'砂付ルーフィング張り',matId:null,matName:'',srcP:'',u:null,coef:null,mk:{bu:'hira',how:'kasane',sw:1,sl:10,lapS:100,lapL:100}}]}]};
+(async()=>{ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium',args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+ const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
+ await ctx.addInitScript(s=>{ if(!localStorage.getItem('nn_specs_v1')) localStorage.setItem('nn_specs_v1',s); },JSON.stringify(SPECS));
+ const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await p.goto('http://localhost:8899/'+F1); await p.waitForTimeout(1500);
+ const has=await p.evaluate(()=>{ document.body.classList.remove('nn-pick'); sel={type:'mine',id:'t2011'}; showViewKeepSel('mine'); selectAndShow(sel); return !!document.querySelector('#osmPanel button')&&typeof osmWrite==='function'; });
+ ok('①仕様の画面に「3Dで納まりを決める」がある（作り方に入れる版）',has);
+ if(has){
+  await p.click('#osmPanel button'); await p.waitForFunction(()=>window.NN_OSM&&NN_OSM._three,null,{timeout:20000});
+  const pick=async(tab,v)=>{ await p.click('#nnOsm [data-tab="'+tab+'"]'); await p.click('#nnOsm .ops [data-v="'+v+'"]'); };
+  await pick('lap',120); await pick('kake',200); await pick('iri',300); await pick('de',200); await pick('drain',400);
+  await p.click('#nnOsm [data-ok]'); await p.waitForTimeout(500);
+  const S=await p.evaluate(()=>{ const sp=JSON.parse(localStorage.getItem('nn_specs_v1')).items.find(x=>x.id==='t2011'); const at=k=>sp.steps.find(s=>s.mk&&s.mk.at===k); const sh=sp.steps.find(s=>s.mk&&s.mk.how==='kasane');
+    return {n:sp.steps.length, lapS:sh&&sh.mk.lapS, lapL:sh&&sh.mk.lapL, kake:sh&&sh.mk.kake, iri:at('iri')&&at('iri').mk.w, de:at('de')&&at('de').mk.w, dr:at('drain')&&at('drain').mk.w, osm:('osm' in sp), nos:sp.steps.map(s=>s.no).join(',')}; });
+  ok('①ラップ120が重ね張りの工程に入る',S.lapS===120&&S.lapL===120,JSON.stringify(S));
+  ok('①張り掛け200が入る',S.kake===200);
+  ok('①入隅300・出隅200・ドレン400角の工程ができる（2→5工程・番号は1から続き）',S.n===5&&S.iri===300&&S.de===200&&S.dr===400&&S.nos==='1,2,3,4,5',S.nos);
+  ok('①別の入れ物（sp.osm）を残さない',S.osm===false);
+  // ② 図面・積算
+  const q=await ctx.newPage(); q.on('pageerror',e=>errs.push(e.message));
+  await q.goto('http://localhost:8899/'+F2); await q.waitForTimeout(2500);
+  const Q=await q.evaluate(()=>{ const m=document.getElementById('nnZMenu'); if(m) m.remove(); document.body.classList.remove('nn-zmenu');
+    const R=(x0,y0,x1,y1)=>[{x:x0*2,y:y0*2},{x:x1*2,y:y0*2},{x:x1*2,y:y1*2},{x:x0*2,y:y1*2}], E=()=>({h:300,w:250,k:'para'});
+    state.specCode='ASI-T1'; state.scaleM=0.5; state.polys=[{name:'屋根A',lv:0,pts:R(2,2,12,10),edges:[E(),E(),E(),E()]}];
+    const D=(nnPartsLib()||[]).find(x=>x.kind==='drain'); state.parts=[{p:D.id,x:8,y:8},{p:D.id,x:20,y:16},{p:D.id,x:200,y:200}];   /* 3つ目は屋根の外 */
+    const r=nnMkQty('ASI-T1'); if(!r) return null; const by=k=>r.Q.find(x=>x.st.bu===k), sh=r.Q.find(x=>x.st.how==='kasane');
+    return {iri:by('iri')&&by('iri').len, iriA:by('iri')&&by('iri').marea, de:by('de')&&by('de').len, dn:by('drain')&&by('drain').n, dA:by('drain')&&by('drain').marea, lap:sh.st.lapS, kake:sh.st.kake, areaT:sh.areaT, area:sh.area}; });
+  ok('②図面・積算が作り方を読める',!!Q,JSON.stringify(Q));
+  if(Q){
+   ok('②入隅の増し張り＝四周36m・幅0.3＝10.8㎡',near(Q.iri,36)&&near(Q.iriA,10.8),Q.iri+'m '+Q.iriA+'㎡');
+   ok('②出隅の増し張り＝天端のあるパラペット36m',near(Q.de,36),Q.de+'m');
+   ok('②ドレンの増し張り＝屋根の中の2か所・0.4角×2＝0.32㎡',Q.dn===2&&near(Q.dA,0.32,0.001),Q.dn+'か所 '+Q.dA+'㎡');
+   ok('②ラップ0.12・張り掛け0.2で数える',near(Q.lap,0.12,1e-6)&&near(Q.kake,0.2,1e-6));
+   ok('②立上りのシート＝36m×（高さ0.3＋天端0.25＋張り掛け0.2）＝27㎡',near(Q.areaT,27,0.02),Q.areaT+'㎡');
+  }
+  // ③ 入れないに戻す
+  await p.bringToFront(); await p.click('#osmPanel button'); await p.waitForFunction(()=>window.NN_OSM&&NN_OSM._three,null,{timeout:20000});
+  await pick('de',0); await pick('drain',0); await pick('lap',0); await p.click('#nnOsm [data-ok]'); await p.waitForTimeout(500);
+  const S2=await p.evaluate(()=>{ const sp=JSON.parse(localStorage.getItem('nn_specs_v1')).items.find(x=>x.id==='t2011'); const sh=sp.steps.find(s=>/砂付/.test(s.w));
+    return {n:sp.steps.length, de:sp.steps.some(s=>s.mk&&s.mk.at==='de'), dr:sp.steps.some(s=>s.mk&&s.mk.at==='drain'), how:sh.mk.how, dir:sh.mk.dir}; });
+  ok('③出隅・ドレンを「入れない」にすると足した工程が消える（5→3工程）',S2.n===3&&!S2.de&&!S2.dr,JSON.stringify(S2));
+  ok('③継ぎ目を「突きつけ」にすると、やり方が突きつけ（長手も幅方向も）になる',S2.how==='tsuki'&&S2.dir==='both');
+ }
+ ok('ページのエラーなし',errs.length===0,errs.join(' / ').slice(0,200));
+ await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○'); process.exit(ng?1:0); })();

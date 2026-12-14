@@ -1341,7 +1341,7 @@ function nnMkPanel(sp){
       ${h==='tsuki'?`<span class="mkg"><i>突きつけ</i><select onchange="edMk(${i},'dir',this.value)" title="どの継ぎ目を突き付けるか">${sel([['L','長手だけ（幅方向は重ね）'],['both','長手も幅方向も']],m.dir||'L')}</select>${(m.dir||'L')==='L'?num(i,'lapS',m.lapS,'100','mm幅方向の重ね'):''}</span>`:''}
       ${h==='kasane'?`<span class="mkg"><i>ラップ</i>${num(i,'lapS',m.lapS,'100','mm短手')}${num(i,'lapL',m.lapL,'100','mm長手')}</span>`:''}
       ${(h==='kasane'||h==='tsuki')&&m.bu==='tachi'?`<span class="mkg"><i>平場へ</i>${num(i,'kake',m.kake,'100','mm張り掛け')}</span>`:''}
-      ${h==='mashi'?`<span class="mkg"><i>増し張り</i><select onchange="edMk(${i},'at',this.value)" title="どこに貼るか">${sel([['seam','下の層の突き付けの継ぎ目'],['iri','入隅（平場と立上りの境）']],m.at||'seam')}</select>${num(i,'w',m.w,'200','mm幅')}${(m.at||'seam')==='seam'?num(i,'pl',m.pl,'0','mm 1か所の長さ（0＝続けて）'):''}</span>`:''}
+      ${h==='mashi'?`<span class="mkg"><i>増し張り</i><select onchange="edMk(${i},'at',this.value)" title="どこに貼るか">${sel([['seam','下の層の突き付けの継ぎ目'],['iri','入隅（平場と立上りの境）'],['de','出隅（立上りの上の角）'],['drain','ドレンまわり（1辺の長さ）']],m.at||'seam')}</select>${num(i,'w',m.w,'200','mm幅')}${(m.at||'seam')==='seam'?num(i,'pl',m.pl,'0','mm 1か所の長さ（0＝続けて）'):''}</span>`:''}
     </div>`; }).join('');
   const any=sp.steps.some(st=>mkOf(st).how);
   return `<div class="panel mkpanel"><h4>作り方（図面・積算の3Dと数量に使う）<span class="sub">工程ごとに、どこに・どう施工するかを入れると、図面・積算の3Dで工程を押すだけで その建物の形に合わせた各工程の状態と数量が出ます（いまは平場）</span></h4>
@@ -1946,7 +1946,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-14d';
+const NN_VER='2026-12-14e';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -3868,16 +3868,49 @@ html[data-nnphone="1"] body .back-list{font-size:12.5px !important; padding:5px 
 .osmSum span b{padding:3px 9px; color:#0a3fbf;}
 .osmSum.none{color:#7a847d; font-size:13px; font-weight:700;}
 </style>
-<script src="./osamari3d.js?v=2026-12-14d"></script>
+<script src="./osamari3d.js?v=2026-12-14e"></script>
 <script id="nn-osm-panel-js">
-function nnOsmPanel(sp){
-  const rows=(window.NN_OSM&&sp.osm)?NN_OSM.summary(sp.osm):[];
-  return `<div class="panel" id="osmPanel"><h4>納まり（3Dで決める）<span class="sub">継ぎ目・立上り・入隅・出隅・ドレンの納まりを、3Dを見ながら先に決めておく（試作）</span></h4>
-    ${rows.length?`<div class="osmSum">${rows.map(([k,v])=>`<span><i>${esc(k)}</i><b>${esc(v)}</b></span>`).join('')}</div>`:`<div class="osmSum none">まだ決めていません</div>`}
-    <div class="actrow"><button class="btn-ghost" onclick="nnOsmOpen()">${rows.length?'3Dで納まりを直す':'3Dで納まりを決める'}</button></div></div>`;
+/* ★2026-12-14e §2011 3Dで決めた納まりは、前からある「作り方」（工程ごとの st.mk）に入れる。入れ物は1つ＝図面・積算の数量がそのまま変わる。
+   ・継ぎ目＝平場でいちばん上に張るシートの工程（重ねて張る／突きつけ）のラップ。0＝突きつけ（長手も幅方向も）
+   ・立上りの張り掛け＝立上りのシートの工程（あれば）と、平場の重ね張りの工程の kake
+   ・入隅／出隅／ドレン＝増し張りの工程（mk.at＝iri／de／drain）。無ければ工程を足す（osmAuto の印）。「入れない」にすると、足した工程は消し、もとからある工程は「使わない」にする */
+const OSM_AT={iri:['入隅の増し張り',200],de:['出隅の増し張り',200],drain:['ドレンまわりの増し張り',500]};
+function osmSheets(sp){ return sp.steps.filter(st=>{ const m=mkOf(st); return (m.how==='kasane'||m.how==='tsuki'); }); }
+function osmMain(sp){ const L=osmSheets(sp).filter(st=>mkOf(st).bu!=='tachi'); return L.filter(st=>mkOf(st).how==='kasane').pop()||L[L.length-1]||null; }
+function osmRead(sp){
+  const V={}, na={}, main=osmMain(sp), tachi=osmSheets(sp).filter(st=>mkOf(st).bu==='tachi'), n=(v,d)=>{ v=parseFloat(v); return isFinite(v)&&v>=0?v:d; };
+  const why='シートを張る工程がまだありません。「作り方」で、シートの工程のやり方を「重ねて張る」か「突きつけで張る」にすると選べます。';
+  if(main){ const m=mkOf(main); V.lap=(m.how==='tsuki'&&m.dir==='both')?0:n(m.lapS,100); } else na.lap=why;
+  if(tachi.length) V.kake=n(mkOf(tachi[0]).kake,100); else if(main&&mkOf(main).how==='kasane') V.kake=n(mkOf(main).kake,100); else na.kake=why.replace('シートを張る工程','立上りに張るシートの工程');
+  for(const k in OSM_AT){ const st=sp.steps.find(x=>mkOf(x).at===k&&(mkOf(x).how==='mashi'||!mkOf(x).how)), m=st?mkOf(st):null;
+    V[k]=(m&&m.how==='mashi')?n(m.w,OSM_AT[k][1]):((!m&&sp.osm&&+sp.osm[k]>0)?+sp.osm[k]:0); }
+  return {V,na};
 }
-function nnOsmOpen(){ const sp=curSpec(); if(!sp||!window.NN_OSM) return;
-  NN_OSM.open(sp.osm||null,function(v){ edSpec('osm',v); renderDetail(); toast('納まりを登録しました'); }); }
+function osmWrite(sp,V){
+  const main=osmMain(sp), tachi=osmSheets(sp).filter(st=>mkOf(st).bu==='tachi');
+  if(main&&V.lap!=null){ const m=main.mk;
+    if(V.lap>0){ if(m.how==='tsuki'&&m.dir!=='both'){ m.lapS=V.lap; } else { m.how='kasane'; delete m.dir; m.lapS=V.lap; m.lapL=V.lap; } }
+    else { m.how='tsuki'; m.dir='both'; delete m.lapS; delete m.lapL; } }
+  if(V.kake!=null){ tachi.forEach(st=>{ st.mk.kake=V.kake; }); if(main&&main.mk.how==='kasane') main.mk.kake=V.kake; }
+  for(const k in OSM_AT){ const v=+V[k]||0; let i=sp.steps.findIndex(x=>mkOf(x).at===k&&(mkOf(x).how==='mashi'||!mkOf(x).how));
+    if(v>0){
+      if(i>=0){ const m=sp.steps[i].mk; m.how='mashi'; m.w=v; if(!m.bu) m.bu='hira'; }
+      else { let at=sp.steps.findIndex(st=>{ const h=mkOf(st).how; return h==='tsuki'||h==='kasane'; }); if(at<0) at=Math.min(1,sp.steps.length);
+        const ref=(main||sp.steps[at]||sp.steps[0]||{}), rm=mkOf(ref);
+        sp.steps.splice(at,0,{no:'',w:OSM_AT[k][0],matId:ref.matId||null,matName:ref.matName||'',srcP:'',u:null,coef:null,osmAuto:1,mk:{bu:'hira',how:'mashi',at:k,w:v,sw:rm.sw||1,sl:rm.sl||10}}); } }
+    else if(i>=0){ if(sp.steps[i].osmAuto&&sp.steps.length>1) sp.steps.splice(i,1); else sp.steps[i].mk.how=''; } }
+  sp.steps.forEach((st,n)=>{ st.no=String(n+1); });
+  delete sp.osm; sp.updatedAt=Date.now(); save();
+}
+function nnOsmPanel(sp){
+  const R=osmRead(sp), P=(window.NN_OSM?NN_OSM.PARTS:[]);
+  const rows=P.map(p=>[p.tab, R.na[p.k]?'—（対象の工程なし）':p.say(R.V[p.k])]);
+  return `<div class="panel" id="osmPanel"><h4>納まり（3Dで決める）<span class="sub">3Dを見ながら選ぶと、上の「作り方」に入り、図面・積算の数量に反映されます</span></h4>
+    <div class="osmSum">${rows.map(([k,v])=>`<span><i>${esc(k)}</i><b>${esc(v)}</b></span>`).join('')}</div>
+    <div class="actrow"><button class="btn-ghost" onclick="nnOsmOpen()">3Dで納まりを決める</button></div></div>`;
+}
+function nnOsmOpen(){ const sp=curSpec(); if(!sp||!window.NN_OSM) return; const R=osmRead(sp);
+  NN_OSM.open(R.V,function(v){ osmWrite(sp,v); render(); toast('納まりを「作り方」に入れました（図面・積算の数量に反映されます）'); },{na:R.na}); }
 </script>
 </body>
 </html>

@@ -21,7 +21,8 @@ const PARTS=[
   opt:[[0,'入れない'],[100,'幅100mm'],[200,'幅200mm'],[300,'幅300mm']], say:v=>v?'増し張り'+v+'mm':'増し張りなし'},
  {k:'drain',tab:'ドレン',   H:'ドレンまわりの増し張り', D:'ドレンのまわりに増し張りを入れるか、入れるなら大きさを選んでください。',
   opt:[[0,'入れない'],[300,'300角'],[400,'400角'],[500,'500角']], say:v=>v?'増し張り'+v+'角':'増し張りなし'}];
-function norm(o){ const r=Object.assign({},DEF); if(o&&typeof o==='object') for(const p of PARTS){ const v=Number(o[p.k]); if(p.opt.some(x=>x[0]===v)) r[p.k]=v; } return r; }
+/* ★§2011 選択肢に無い値（作り方に手で入れた 130 など）もそのまま持つ */
+function norm(o){ const r=Object.assign({},DEF); if(o&&typeof o==='object') for(const p of PARTS){ const v=Number(o[p.k]); if(o[p.k]!=null&&isFinite(v)&&v>=0) r[p.k]=Math.round(v); } return r; }
 function summary(o){ if(!o||typeof o!=='object') return []; const v=norm(o); return PARTS.map(p=>[p.tab,p.say(v[p.k])]); }
 
 const CSS=`
@@ -73,7 +74,7 @@ const CSS=`
   box-shadow:0 0 0 1px #fff,0 3px 0 1px rgb(107,12,8); text-shadow:0 2px 0 rgb(107,12,8);}
 #nnOsm .ft button:active{transform:translateY(2px); box-shadow:0 0 0 1px #fff;}
 `;
-let root=null, V=null, cur='lap', onSave=null, three=null, loading=null, see=false;
+let root=null, V=null, cur='lap', onSave=null, three=null, loading=null, see=false, NA={};
 function loadThree(){
  if(window.THREE) return Promise.resolve();
  if(loading) return loading;
@@ -91,7 +92,7 @@ function ensureRoot(){
    if(t.dataset.v!=null){ V[cur]=Number(t.dataset.v); drawUi(); three&&three.rebuild(); return; }
    if(t.dataset.see){ see=!see; t.classList.toggle('on',see); three&&three.rebuild(); return; }
    if(t.dataset.all){ three&&three.focus('all',true); return; }
-   if(t.dataset.ok){ const f=onSave, v=Object.assign({},V); close(); if(typeof f==='function') f(v); return; }
+   if(t.dataset.ok){ const f=onSave, v=Object.assign({},V); for(const k in NA) v[k]=null; close(); if(typeof f==='function') f(v); return; }
  });
  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&root.classList.contains('open')) close(); });
  addEventListener('resize',()=>{ if(root.classList.contains('open')){ fitZoom(); three&&three.resize(); } });
@@ -103,13 +104,13 @@ function fitZoom(){ const de=document.documentElement, ph=de.getAttribute('data-
  const k=ph&&dev>0?de.clientWidth/dev:1; root.style.zoom=k>1.05?k.toFixed(4):''; }
 function drawUi(){
  const P=PARTS.find(p=>p.k===cur);
- root.querySelector('.oC').innerHTML=`<div class="tabs">${PARTS.map(p=>`<button type="button" data-tab="${p.k}" class="${p.k===cur?'on':''}">${p.tab}<small>${p.say(V[p.k]).replace('増し張り','').replace('張り掛け','').replace('ラップ','')||'—'}</small></button>`).join('')}</div>
+ root.querySelector('.oC').innerHTML=`<div class="tabs">${PARTS.map(p=>`<button type="button" data-tab="${p.k}" class="${p.k===cur?'on':''}">${p.tab}<small>${NA[p.k]?'—':(p.say(V[p.k]).replace('増し張り','').replace('張り掛け','').replace('ラップ','')||'—')}</small></button>`).join('')}</div>
   <div class="win"><div class="hd"><span class="tag">${P.tab}</span><div class="H">${P.H}</div></div><div class="D">${P.D}</div>
-  <div class="bd"><div class="ops">${P.opt.map(([v,lb])=>`<button type="button" data-v="${v}" class="${V[cur]===v?'on':''}">${lb}</button>`).join('')}</div>
+  <div class="bd">${NA[cur]?`<div class="note" style="font-size:12px;margin:0 0 4px">${NA[cur]}</div>`:`<div class="ops">${(P.opt.some(x=>x[0]===V[cur])?P.opt:P.opt.concat([[V[cur],V[cur]+(cur==='drain'?'角':'mm')+'（いまの値）']])).map(([v,lb])=>`<button type="button" data-v="${v}" class="${V[cur]===v?'on':''}">${lb}</button>`).join('')}</div>`}
   <div class="note">※入れる値は、自社の施工のやり方やメーカーの施工要領書を見て自社で決めてください。模型は説明用で、厚みは見やすいよう実物より厚く描いています。</div></div></div>`;
 }
-function open(value,cb){
- ensureRoot(); V=norm(value); onSave=cb; cur='lap'; see=false;
+function open(value,cb,opt){
+ ensureRoot(); V=norm(value); onSave=cb; NA=(opt&&opt.na)||{}; cur=PARTS.map(p=>p.k).find(k=>!NA[k])||'lap'; see=false;
  root.innerHTML=`<div class="oM"><h3>納まりを決める<small>3Dで見ながら選ぶ</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
   <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button><button type="button" data-see="1">防水層を透かす</button></div><div class="hint">指1本：回す／指2本：拡大・移動</div></div>
   <div class="oC"></div>
