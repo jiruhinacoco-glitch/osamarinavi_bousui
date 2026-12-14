@@ -15,7 +15,9 @@ css.textContent=
 +'.nn-lock-y{overflow-x:hidden !important; overscroll-behavior-x:none !important;}'
 +'html,body{overscroll-behavior-x:none;}'
 /* ★2026-12-14r §2022 画面全体が上下に引っぱれて（ゴムのように伸びて）空きが出るのを止める（全ページ共通・スマホだけ） */
-+'html,body{overscroll-behavior:none !important;}';
++'html{overscroll-behavior:none !important;}';
+/* ★§2023 body には付けない：body が「送れる箱の形（overflow:auto）で、実際に送るのは html」のページ（国交省仕様）では、
+   body に付けると body の所で送りが止まり、画面がまったく送れなくなる（12-14r で踏んだ）。body 自身が送る作りのページだけ、下の start() で付ける。 */
 (document.head||document.documentElement).appendChild(css);
 var SEL='div,section,main,aside,article,ul,ol,nav,form';
 var SEL_SCAN=SEL.split(',').map(function(t){ return t+':not(.nnoff *)'; }).join(',');
@@ -33,7 +35,16 @@ function scan(){
   var list=document.body.querySelectorAll(SEL_SCAN), acts=[];
   for(var i=0;i<list.length;i++){ var a=decide(list[i]); if(a) acts.push(a); }
   for(var j=0;j<acts.length;j++) acts[j]();
+  nobAll();
 }
+/* ★2026-12-14s §2023 縦に送れる箱のうち「いちばん外側」のものは、端で弾ませない（指をはじいて端に着いたときの空きを止める）。
+   内側の箱（送れる箱の中の送れる箱）は付けない：付けると、内側の端から外側へ続けて送れなくなる。
+   ページごとの指定（!important）に負けないよう、箱そのものに直接書く。 */
+function outerY(e){ for(var q=e.parentElement; q&&q!==document.documentElement; q=q.parentElement){ var c=getComputedStyle(q).overflowY; if((c==='auto'||c==='scroll')&&q.scrollHeight>q.clientHeight+1) return true; } return false; }
+function nobOne(e){ if(e.__nnNob||!e.clientHeight||e.scrollHeight<=e.clientHeight+1) return;
+  var oy=getComputedStyle(e).overflowY; if(oy!=='auto'&&oy!=='scroll') return;
+  if(outerY(e)) return; e.__nnNob=1; e.style.setProperty('overscroll-behavior-y','none','important'); e.setAttribute('data-nnnob','1'); }
+function nobAll(){ var l=document.querySelectorAll('.nn-lock-y'); for(var i=0;i<l.length;i++) nobOne(l[i]); }
 function judge(e){ var a=decide(e); if(a) a(); }
 /* 測るだけ。書き換えは返した関数で行う（scan がまとめて呼ぶ） */
 function decide(e){
@@ -58,10 +69,12 @@ function decide(e){
 var pending=false;
 function soon(){ if(!pending){ pending=true; setTimeout(scan,300); } }
 function start(){
+  try{ var hs=getComputedStyle(document.documentElement).overflowY, bo=getComputedStyle(document.body).overflowY;
+    if((hs==='hidden'||hs==='clip')&&(bo==='auto'||bo==='scroll')) document.body.style.setProperty('overscroll-behavior','none','important'); }catch(_){}
   scan();
   /* 指が触れた瞬間に、その場所を包む箱を必ず判定する（読み込み直後・描き直し直後でも取りこぼさない） */
   document.addEventListener('touchstart',function(ev){
-    for(var p=ev.target;p&&p.nodeType===1&&p!==document.body;p=p.parentElement){ if(p.matches&&p.matches(SEL)) judge(p); }
+    for(var p=ev.target;p&&p.nodeType===1&&p!==document.body;p=p.parentElement){ if(p.matches&&p.matches(SEL)){ judge(p); nobOne(p); } }
   },{capture:true,passive:true});
   window.addEventListener('load',function(){ setTimeout(scan,300); setTimeout(scan,2000); });
   new MutationObserver(soon).observe(document.body,{childList:true,subtree:true});

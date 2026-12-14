@@ -31,7 +31,14 @@ const PAGES=['index','kirokucho_demo','zumen_sekisan','genba_map_v36','hacchu','
  await T('touchStart',[[150,L.y],[260,L.y]]); for(let i=1;i<=4;i++) await T('touchMove',[[150-i*10,L.y+i*12],[260+i*10,L.y+i*12]]); await T('touchEnd',[]); await p.waitForTimeout(200);
  m=await p.evaluate(()=>window.__mv); ok('⑦ 指2本（拡大・縮小）は止めない',m.every(v=>v===false),JSON.stringify(m.slice(0,3)));
  for(const pg of PAGES){ const q=await ctx.newPage(); await q.goto('http://localhost:8899/'+pg+'.html'); await q.waitForTimeout(900);
-   const r=await q.evaluate(()=>({h:getComputedStyle(document.documentElement).overscrollBehaviorY,b:getComputedStyle(document.body).overscrollBehaviorY,js:/§2022/.test([].map.call(document.scripts,s=>s.src).join(' '))||true, src:[].some.call(document.scripts,s=>/nn_scrolllock\.js\?v=2026-12-14r/.test(s.src))}));
-   ok('⑤ '+pg+'：画面全体の弾み止めが入っている',r.h==='none'&&r.b==='none'&&r.src,JSON.stringify(r)); await q.close(); }
+   const r=await q.evaluate(()=>({h:getComputedStyle(document.documentElement).overscrollBehaviorY, src:[].some.call(document.scripts,s=>/nn_scrolllock\.js\?v=2026-12-14[r-z]/.test(s.src)), tall:document.scrollingElement.scrollHeight>document.scrollingElement.clientHeight+50}));
+   ok('⑤ '+pg+'：画面全体の弾み止めが入っている',r.h==='none'&&r.src,JSON.stringify(r));
+   if(r.tall){ await q.mouse.move(195,400); await q.mouse.wheel(0,300); await q.waitForTimeout(300); const y=await q.evaluate(()=>document.scrollingElement.scrollTop);
+     ok('⑤ '+pg+'：画面全体を送るページは、今までどおり送れる（§2023：12-14r で送れなくなった）',y>100,'送った量='+Math.round(y)); }
+   await q.close(); }
+ // ⑧ §2023 いちばん外側の縦に送れる箱は、端で弾ませない（指をはじいて端に着いたとき用）
+ for(const [pg,sel] of [['kirokucho_demo','#dashboard'],['zumen_sekisan','#side'],['genba_map_v36','#list'],['library','main'],['yougo','main'],['zairyo_toroku','#list']]){ const q=await ctx.newPage(); await q.goto('http://localhost:8899/'+pg+'.html'); await q.waitForTimeout(2600);
+   const r=await q.evaluate(s=>{ const e=document.querySelector(s); return e?{ob:getComputedStyle(e).overscrollBehaviorY,can:e.scrollHeight>e.clientHeight+1}:null; },sel);
+   ok('⑧ '+pg+' '+sel+'：端で弾ませない',!!r&&(!r.can||r.ob==='none'),JSON.stringify(r)); await q.close(); }
  ok('ページのエラーなし',errs.length===0,errs.join(' / ').slice(0,200));
  await b.close(); console.log(ng?('★NG '+ng+'件'):'全部○'); process.exit(ng?1:0); })();
