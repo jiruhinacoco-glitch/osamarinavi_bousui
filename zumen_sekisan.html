@@ -3182,7 +3182,7 @@ function closeShape(kind){
 }
 function setScale(v){ state.scaleM=+v; wfSel=null; renderWfSel(); saveState(); renderPolyList(); draw();
   try{ if(window.nnScaleLabel)nnScaleLabel(); }catch(e){} }
-function setSpec(c){ state.specCode=c; wfSel=null; renderWfSel(); saveState(); renderSpec(); draw(); }
+function setSpec(c){ state.specCode=c; try{ nnLapFromSpec(true); }catch(_){} wfSel=null; renderWfSel(); saveState(); renderSpec(); draw(); }
 /* ★2026-08-06k シートの流し方向は「部位ごと」に決められる。
    poly.dir が 'h'（横流し）／'v'（縦流し）／'short'（短手に流す）なら
    その部位だけその向き。未設定なら全体の設定（state.dir）に従う。
@@ -6560,6 +6560,17 @@ if(NN_PHONE)(function(){
 
 /* 起動 */
 loadState();
+/* ★§2013 平面図の割付のラップ（サイド state.lapMm／エンド state.endLapMm）に、仕様・材料の自社仕様で決めた値を入れる（重要課題A：仕様で決めたことを図面に出す）。
+   いまの仕様（記号が同じ自社仕様・作り方つき）の、平場でいちばん上の重ね張り／突きつけの工程から読む。
+   入れるのは「仕様を選び直したとき」と「その仕様が前に入れたときより新しく保存されているとき」だけ＝図面で手直しした値は、仕様を直すまで残る。 */
+function nnLapFromSpec(force){ var code=String(state.specCode||''), o=JSON.parse(localStorage.getItem('nn_specs_v1')||'null'), items=(o&&Array.isArray(o.items))?o.items:[];
+  var sp=items.filter(function(x){ return x&&String(x.code)===code&&Array.isArray(x.steps)&&x.steps.some(function(st){ return st&&st.mk&&st.mk.how; }); }).sort(function(a,b){ return (+b.updatedAt||0)-(+a.updatedAt||0); })[0];
+  if(!sp) return false; var key=code+'|'+(+sp.updatedAt||0); if(!force&&state.lapFrom===key) return false;
+  var L=sp.steps.map(function(st){ return st.mk; }).filter(function(m){ return m&&(m.how==='kasane'||m.how==='tsuki')&&m.bu!=='tachi'; }), m=L.filter(function(x){ return x.how==='kasane'; }).pop()||L[L.length-1]; if(!m) return false;
+  var n=function(v,d){ v=parseFloat(v); return (isFinite(v)&&v>=0)?v:d; };
+  state.lapMm=(m.how==='tsuki'&&m.dir==='both')?0:n(m.lapS,100); state.endLapMm=(m.how==='kasane')?n(m.lapL,100):0; state.lapFrom=key;
+  var a=document.getElementById('lapmm'), b=document.getElementById('endlapmm'); if(a) a.value=state.lapMm; if(b) b.value=state.endLapMm; return true; }
+try{ if(nnLapFromSpec(false)) saveState(); }catch(_){}
 document.getElementById('lapmm').value=state.lapMm;
 document.getElementById('endlapmm').value=state.endLapMm;
 document.getElementById('chidori').checked=state.chidori!==false;
@@ -7102,7 +7113,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-14f';
+const NN_VER='2026-12-14g';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -33482,6 +33493,9 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
         sw:num(m.sw,1)||1, sl:num(m.sl,10)||10,
         lapS:((how==='kasane'||(how==='tsuki'&&dir==='L'))?num(m.lapS,100):0)/1000,
         lapL:(how==='kasane'?num(m.lapL,100):0)/1000,
+        /* ★§2013 ラップの呼び名：lapS＝サイドラップ（長手の辺どうしの重ね＝となりの列との重ね）／lapL＝エンドラップ（短手の辺＝巻の切れ目の重ね）。
+           立上りは平場と別に持てる：lapST／lapLT（平場の重ね張りの工程を立上りにも張るときの値。未入力は平場と同じ）。立上り用の工程（bu:'tachi'）は自分の lapS／lapL。 */
+        lapST:(how==='kasane'?num(m.lapST,num(m.lapS,100)):0)/1000, lapLT:(how==='kasane'?num(m.lapLT,num(m.lapL,100)):0)/1000,
         mw:(num(m.w,200)||200)/1000, pl:num(m.pl,0)/1000, kake:num(m.kake,100)/1000,
         /* ★2026-11-28p 仕様・材料の工程に入っている使用量（u・単位 uu。既定 kg/㎡）と材料名。塗る工程の「面積×使用量」に使う（§1471） */
         u:(+st.u>0?+st.u:0), uu:String(st.uu||'kg/㎡'), mat:String(st.matName||st.srcP||''), matId:(st.matId||null)}; L.push(E);
@@ -33557,6 +33571,8 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
       out.push({a:a,b:b,L:Lm,h:e.h/1000,n:n,th:th, tw:(e.k==='para'&&!e.ago&&e.w>0)?e.w/1000:0}); } }); }catch(_){} return out; }   /* th＝壁の厚み（平面図の線から内側の面まで） */
   function polyArea(poly,s){ var A=function(pts){ var a=0; for(var i=0;i<pts.length;i++){ var p=pts[i], q=pts[(i+1)%pts.length]; a+=p.x*q.y-q.x*p.y; } return Math.abs(a/2)*s*s; };
     var a=A(poly.pts); (poly.holes||[]).forEach(function(h){ a-=A(h.pts); }); return Math.max(0,a); }
+  /* ★§2013 立上りの1枚の長さ：巻の長さより高い立上りは継ぎ足すので、継ぎ目ごとにエンドラップぶん長く要る（ふつうの高さでは hh のまま） */
+  function tachiLen(hh,sl,lapE){ if(!(hh>sl+1e-9)) return hh; var e=Math.max(sl-lapE,0.05), n=Math.ceil((hh-lapE)/e-1e-9); return hh+(n-1)*lapE; }
   /* 数量（全部の屋根を足す） */
   window.nnMkQty=function(code0, only){ var code=code0||curCode(), M=nnMkSteps(code); if(!M) return null; var s=state.scaleM;   /* ★2026-11-28p code0＝仕様の記号／only＝この屋根だけ（屋根の小窓・§1471） */
     var Q=M.L.map(function(st){ return {st:st, area:0, lens:[], len:0, n:0}; });
@@ -33582,13 +33598,13 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
               if(inPoly({x:+it.x,y:+it.y},poly.pts)) nd++; }); }catch(_){ nd=0; }
           q.n+=nd; q.len+=nd*st.mw; return; }
         if(st.bu==='tachi'){ WL.forEach(function(w){ var hh=w.h+st.kake; q.area+=w.L*(st.how==='nuru'?w.h:hh);
-            if(st.how!=='nuru'&&st.how!=='mashi'){ var eff=Math.max(st.sw-st.lapS,0.05), np=Math.ceil(w.L/eff-1e-9); for(var t=0;t<np;t++){ q.lens.push(hh); q.n++; } } }); return; }
+            if(st.how!=='nuru'&&st.how!=='mashi'){ var eff=Math.max(st.sw-st.lapS,0.05), np=Math.ceil(w.L/eff-1e-9), hx=tachiLen(hh,st.sl,st.lapL); for(var t=0;t<np;t++){ q.lens.push(hx); q.n++; } } }); return; }
         if(st.how==='nuru'){ q.area+=A; if(AT>0) q.areaT=(q.areaT||0)+AT; }
         else if(st.how==='ita'){ o.bands.forEach(function(b){ b.segs.forEach(function(sg){ sg.pieces.forEach(function(pc){ q.lens.push(pc.e-pc.s); q.n++; }); }); }); q.area+=A; }
         else if(st.how==='mashi'){ o.strips.forEach(function(sm){ var l=Math.hypot(sm.b[0]-sm.a[0],sm.b[1]-sm.a[1]); if(sm.k==='e'&&st.pl>0){ l=Math.max(l,st.pl); q.n++; } q.len+=l; }); }
         else { o.bands.forEach(function(b){ b.segs.forEach(function(sg){ sg.pieces.forEach(function(pc){ var l=pc.e-pc.s; q.lens.push(l); q.len+=l; q.n++; }); }); }); q.area+=A;
-          if(!hasTS&&st.how==='kasane'){ WL.forEach(function(w){ var hh=w.h+(w.tw||0)+st.kake, eff=Math.max(st.sw-st.lapS,0.05), np=Math.ceil(w.L/eff-1e-9);
-            q.areaT=(q.areaT||0)+w.L*hh; q.nT=(q.nT||0)+np; for(var t=0;t<np;t++) q.lens.push(hh); }); } }
+          if(!hasTS&&st.how==='kasane'){ WL.forEach(function(w){ var hh=w.h+(w.tw||0)+st.kake, eff=Math.max(st.sw-st.lapST,0.05), np=Math.ceil(w.L/eff-1e-9), hx=tachiLen(hh,st.sl,st.lapLT);   /* ★§2013 立上りは立上りのサイドラップ・エンドラップで */
+            q.areaT=(q.areaT||0)+w.L*hh; q.nT=(q.nT||0)+np; for(var t=0;t<np;t++) q.lens.push(hx); }); } }
       }); });
     Q.forEach(function(q){ var st=q.st;
       if(st.how==='nuru'&&st.u>0) q.kg=(q.area+(q.areaT||0))*st.u;      /* ★2026-11-28p 塗る工程の使用量＝面積×仕様・材料の使用量 */
@@ -33828,7 +33844,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
         else if(st.how==='mashi'&&st.bu==='drain'){ v=(q.n||0)+'か所（'+Math.round(st.mw*1000)+'角）'; m2=f2(q.marea)+'㎡・'+q.rolls+'巻'; }
         else if(st.how==='mashi'){ v=f2(q.len)+'m（幅'+Math.round(st.mw*1000)+'）'+(q.n?'・'+q.n+'か所':''); m2=f2(q.marea)+'㎡・'+q.rolls+'巻'; }
         else if(st.how==='ita'){ v=f2(q.area)+'㎡・厚'+Math.round(st.t*1000)+'mm'; m2=q.rolls+'枚（'+st.sw+'×'+st.sl+'m）'; }
-        else { v=f2(q.area)+'㎡・'+q.n+'枚'+(q.areaT>0&&st.how!=='nuru'?'＋立上り'+f2(q.areaT)+'㎡・'+(q.nT||0)+'枚':'')+(st.lapS||st.lapL?'（ラップ '+Math.round(st.lapS*1000)+'/'+Math.round(st.lapL*1000)+'）':'')+(st.bu==='tachi'&&st.kake?'・張り掛け'+Math.round(st.kake*1000):''); m2=q.rolls+'巻（'+st.sw+'×'+st.sl+'m＝'+f2(q.use)+'㎡）'; }
+        else { v=f2(q.area)+'㎡・'+q.n+'枚'+(q.areaT>0&&st.how!=='nuru'?'＋立上り'+f2(q.areaT)+'㎡・'+(q.nT||0)+'枚':'')+(st.lapS||st.lapL?'（サイド'+Math.round(st.lapS*1000)+'・エンド'+Math.round(st.lapL*1000)+((q.areaT>0&&(st.lapST!==st.lapS||st.lapLT!==st.lapL))?'／立上り サイド'+Math.round(st.lapST*1000)+'・エンド'+Math.round(st.lapLT*1000):'')+'）':'')+(st.bu==='tachi'&&st.kake?'・張り掛け'+Math.round(st.kake*1000):''); m2=q.rolls+'巻（'+st.sw+'×'+st.sl+'m＝'+f2(q.use)+'㎡）'; }
         return '<tr data-mk="'+k+'" class="'+(k===sel?'on':'')+'"><td><span class="sw" style="background:'+C[0]+'"></span>'+nnEsc(st.no)+'. '+nnEsc(st.w||'')+'</td><td>'+BU[st.bu]+'</td><td>'+HOW[st.how]+(st.how==='tsuki'?(st.dir==='both'?'（両方）':'（長手）'):'')+'</td><td class="n">'+v+'</td><td class="n">'+m2+'</td></tr>'; }).join('')
       +'</table><div class="nt">行を押すとその工程まで。値は 仕様・材料 → 自社仕様の「作り方」で変えられます</div>'; };
   window.nnMkSet=function(k){ try{ (state.polys||[]).forEach(function(p){ delete p.mk; });   /* ★2026-11-28b ここは全部の屋根まとめて。屋根ごとの工程は外す */

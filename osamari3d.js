@@ -8,20 +8,31 @@
    使い方：NN_OSM.open(いまの値, 決定したときに呼ぶ関数)／NN_OSM.summary(値)／NN_OSM.DEF（はじめの値） */
 (function(){
 'use strict';
-const DEF={lap:100,kake:150,iri:200,de:200,drain:500};
-/* 部位ごとの選択肢。0＝なし（継ぎ目は突きつけ） */
+const DEF={lap:100,lapE:100,kake:150,lapST:100,lapLT:100,iri:200,de:200,drain:500};
+/* ★§2013 部位（札）ごとに、決める項目（f）を1つ以上持つ。0＝なし（ラップは突きつけ）。
+   サイドラップ＝長手の辺どうしの重ね（となりの列との重ね）／エンドラップ＝短手の辺の重ね（巻の切れ目）。平場と立上りで別々に持つ。 */
+const mmS=v=>v?v+'mm':'突きつけ';
 const PARTS=[
- {k:'lap',  tab:'継ぎ目',   H:'平場の継ぎ目',       D:'となりのシートとの重ね幅を選んでください。',
-  opt:[[0,'突きつけ'],[50,'50mm'],[100,'100mm'],[120,'120mm'],[150,'150mm']], say:v=>v?'ラップ'+v+'mm':'突きつけ'},
- {k:'kake', tab:'立上り',   H:'立上りの張り掛け',   D:'立上りのシートを平場へどれだけ張り掛けるかを選んでください。',
-  opt:[[100,'100mm'],[150,'150mm'],[200,'200mm']], say:v=>'張り掛け'+v+'mm'},
- {k:'iri',  tab:'入隅',     H:'入隅の増し張り',     D:'入隅（床と立上りの角）に増し張りを入れるか、入れるなら幅を選んでください。',
-  opt:[[0,'入れない'],[100,'幅100mm'],[200,'幅200mm'],[300,'幅300mm']], say:v=>v?'増し張り'+v+'mm':'増し張りなし'},
- {k:'de',   tab:'出隅',     H:'出隅の増し張り',     D:'出隅（立上りの上の角）に増し張りを入れるか、入れるなら幅を選んでください。',
-  opt:[[0,'入れない'],[100,'幅100mm'],[200,'幅200mm'],[300,'幅300mm']], say:v=>v?'増し張り'+v+'mm':'増し張りなし'},
- {k:'drain',tab:'ドレン',   H:'ドレンまわりの増し張り', D:'ドレンのまわりに増し張りを入れるか、入れるなら大きさを選んでください。',
-  opt:[[0,'入れない'],[300,'300角'],[400,'400角'],[500,'500角']], say:v=>v?'増し張り'+v+'角':'増し張りなし'}];
+ {k:'hira', ic:'lap', tab:'平場', H:'平場のラップ', D:'平場のシートの重ね幅を、サイドとエンドで選んでください。',
+  f:[{k:'lap', lb:'サイドラップ', sub:'長手の辺どうしの重ね', opt:[[0,'突きつけ'],[50,'50'],[100,'100'],[120,'120'],[150,'150']], say:v=>'サイド'+mmS(v)},
+     {k:'lapE',lb:'エンドラップ', sub:'短手の辺（巻の切れ目）の重ね', opt:[[0,'突きつけ'],[100,'100'],[120,'120'],[150,'150'],[200,'200']], say:v=>'エンド'+mmS(v)}]},
+ {k:'tachi',ic:'kake',tab:'立上り', H:'立上りの張り掛けとラップ', D:'立上りのシートの、平場への張り掛けと、重ね幅を選んでください。',
+  f:[{k:'kake', lb:'張り掛け', sub:'平場へ張り掛ける長さ', opt:[[100,'100'],[150,'150'],[200,'200']], say:v=>'張り掛け'+v+'mm'},
+     {k:'lapST',lb:'サイドラップ', sub:'となりのシートとの重ね', opt:[[50,'50'],[100,'100'],[120,'120'],[150,'150']], say:v=>'サイド'+mmS(v)},
+     {k:'lapLT',lb:'エンドラップ', sub:'上へ継ぎ足すときの重ね', opt:[[100,'100'],[120,'120'],[150,'150'],[200,'200']], say:v=>'エンド'+mmS(v)}]},
+ {k:'iri',  ic:'iri',  tab:'入隅', H:'入隅の増し張り', D:'入隅（床と立上りの角）に増し張りを入れるか、入れるなら幅を選んでください。',
+  f:[{k:'iri', lb:'増し張り', sub:'角を中心にした幅', opt:[[0,'入れない'],[100,'幅100'],[200,'幅200'],[300,'幅300']], say:v=>v?'増し張り'+v+'mm':'増し張りなし'}]},
+ {k:'de',   ic:'de',   tab:'出隅', H:'出隅の増し張り', D:'出隅（立上りの上の角）に増し張りを入れるか、入れるなら幅を選んでください。',
+  f:[{k:'de', lb:'増し張り', sub:'角を中心にした幅', opt:[[0,'入れない'],[100,'幅100'],[200,'幅200'],[300,'幅300']], say:v=>v?'増し張り'+v+'mm':'増し張りなし'}]},
+ {k:'drain',ic:'drain',tab:'ドレン', H:'ドレンまわりの増し張り', D:'ドレンのまわりに増し張りを入れるか、入れるなら大きさを選んでください。',
+  f:[{k:'drain', lb:'増し張り', sub:'四角の1辺', opt:[[0,'入れない'],[300,'300角'],[400,'400角'],[500,'500角']], say:v=>v?'増し張り'+v+'角':'増し張りなし'}]}];
+const FIELDS=[].concat(...PARTS.map(p=>p.f));
 /* ★§2011 選択肢に無い値（作り方に手で入れた 130 など）もそのまま持つ */
+function norm(o){ const r=Object.assign({},DEF); if(o&&typeof o==='object') for(const f of FIELDS){ const v=Number(o[f.k]); if(o[f.k]!=null&&isFinite(v)&&v>=0) r[f.k]=Math.round(v); } return r; }
+/* 一覧用：[札の名前, 文, 絵記号の名前] */
+function summary(o,na){ if(!o||typeof o!=='object') return []; const v=norm(o); na=na||{};
+  return PARTS.map(p=>{ const L=p.f.filter(f=>!na[f.k]).map(f=>f.say(v[f.k])); return [p.tab, L.length?L.join('・'):'—（対象の工程なし）', p.ic]; }); }
+
 /* ★§2012 部位ごとの絵記号（本人「文字だけでなく絵の記号を。視認性は入力するしないに直結する」）。納まりナビが独自にかいた断面の記号。
    灰＝下地（床・立上り）／濃い線＝防水のシート／オレンジ＝その部位で決めるところ。ドレンだけ真上から見た絵。 */
 const IC_C='#aeb4b0', IC_S='#2c3431', IC_O='#ff7a00';
@@ -32,8 +43,6 @@ const ICON={
  de:`<path d="M2 27h28v-4H16V9H2z" fill="${IC_C}"/><path d="M6 7.5h11.5V18" stroke="${IC_O}" stroke-width="4" fill="none" stroke-linejoin="miter"/><path d="M17.5 18v3.5H30" stroke="${IC_S}" stroke-width="3" fill="none"/>`,
  drain:`<rect x="2" y="3" width="28" height="26" fill="${IC_C}"/><rect x="7" y="7" width="18" height="18" fill="${IC_O}"/><circle cx="16" cy="16" r="5.2" fill="#fff" stroke="${IC_S}" stroke-width="2"/><circle cx="16" cy="16" r="2" fill="${IC_S}"/>`};
 function icon(k,px){ return ICON[k]?`<svg class="osmIc" viewBox="0 0 32 32" width="${px||24}" height="${px||24}" aria-hidden="true" style="flex:none;display:block">${ICON[k]}</svg>`:''; }
-function norm(o){ const r=Object.assign({},DEF); if(o&&typeof o==='object') for(const p of PARTS){ const v=Number(o[p.k]); if(o[p.k]!=null&&isFinite(v)&&v>=0) r[p.k]=Math.round(v); } return r; }
-function summary(o){ if(!o||typeof o!=='object') return []; const v=norm(o); return PARTS.map(p=>[p.tab,p.say(v[p.k])]); }
 
 const CSS=`
 #nnOsm{display:none;}
@@ -72,9 +81,14 @@ const CSS=`
   text-shadow:1.5px 0 0 #071a0e,-1.5px 0 0 #071a0e,0 1.5px 0 #071a0e,0 -1.5px 0 #071a0e,1px 1px 0 #071a0e,-1px 1px 0 #071a0e,1px -1px 0 #071a0e,-1px -1px 0 #071a0e,0 3px 0 #071a0e;}
 #nnOsm .D{background:#000; padding:2px 8px; font-size:10.5px; font-weight:800; line-height:14px;}
 #nnOsm .bd{padding:8px 8px 6px; background:linear-gradient(rgb(19,74,44),rgb(14,58,34));}
-#nnOsm .ops{display:flex; flex-wrap:wrap; gap:8px 10px; padding-left:4px;}
-#nnOsm .ops button{height:34px; min-width:62px; padding:2px 13px; border:1px solid rgb(7,26,14); border-radius:6px; transform:skewX(-14deg);
-  background:linear-gradient(#fff,rgb(197,230,184)); box-shadow:0 3px 0 rgb(7,26,14); color:rgb(15,74,42); font:900 14px "Zen Kaku Gothic New",sans-serif; cursor:pointer; white-space:nowrap;}
+#nnOsm .frow{display:grid; grid-template-columns:104px 1fr; gap:6px; align-items:center; padding:3px 0 5px; border-bottom:1px dashed rgba(255,255,255,.22);}
+#nnOsm .frow:last-of-type{border-bottom:0;}
+#nnOsm .frow.cur .fl{background:linear-gradient(rgb(255,242,122),rgb(255,194,31)); color:rgb(58,38,0);}
+#nnOsm .fl{display:block; width:100%; text-align:left; border:1px solid rgb(7,26,14); border-radius:4px; background:rgb(217,236,217); color:rgb(15,74,42); padding:2px 5px; cursor:pointer; font:900 12px "Zen Kaku Gothic New",sans-serif; line-height:1.2;}
+#nnOsm .fl small{display:block; font-size:8.5px; font-weight:800; opacity:.85; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+#nnOsm .ops{display:flex; flex-wrap:wrap; gap:6px 7px; padding-left:4px;}
+#nnOsm .ops button{height:30px; min-width:40px; padding:2px 9px; border:1px solid rgb(7,26,14); border-radius:6px; transform:skewX(-14deg);
+  background:linear-gradient(#fff,rgb(197,230,184)); box-shadow:0 3px 0 rgb(7,26,14); color:rgb(15,74,42); font:900 13px "Zen Kaku Gothic New",sans-serif; cursor:pointer; white-space:nowrap;}
 #nnOsm .ops button.on{background:linear-gradient(rgb(255,242,122),rgb(255,194,31)); color:rgb(58,38,0); box-shadow:0 3px 0 rgb(7,26,14),0 0 0 2px #fff;}
 #nnOsm .note{margin-top:7px; font-size:10px; font-weight:700; color:rgb(217,245,223); line-height:1.4;}
 #nnOsm .ft{flex:none; display:flex; align-items:center; gap:8px; height:44px; padding:0 10px; background:linear-gradient(rgb(26,26,26),#000); border-top:1px solid #fff;}
@@ -84,7 +98,7 @@ const CSS=`
   box-shadow:0 0 0 1px #fff,0 3px 0 1px rgb(107,12,8); text-shadow:0 2px 0 rgb(107,12,8);}
 #nnOsm .ft button:active{transform:translateY(2px); box-shadow:0 0 0 1px #fff;}
 `;
-let root=null, V=null, cur='lap', onSave=null, three=null, loading=null, see=false, NA={};
+let root=null, V=null, tab='hira', cur='lap', onSave=null, three=null, loading=null, see=false, NA={};
 function loadThree(){
  if(window.THREE) return Promise.resolve();
  if(loading) return loading;
@@ -98,8 +112,9 @@ function ensureRoot(){
  root=document.createElement('div'); root.id='nnOsm'; root.setAttribute('role','dialog'); root.setAttribute('aria-label','納まりを3Dで決める'); document.body.appendChild(root);
  root.addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
    if(t.dataset.x||t.dataset.cancel){ close(); return; }
-   if(t.dataset.tab){ cur=t.dataset.tab; drawUi(); three&&three.focus(cur,true); return; }
-   if(t.dataset.v!=null){ V[cur]=Number(t.dataset.v); drawUi(); three&&three.rebuild(); return; }
+   if(t.dataset.tab){ tab=t.dataset.tab; const P=PARTS.find(p=>p.k===tab); cur=(P.f.find(f=>!NA[f.k])||P.f[0]).k; drawUi(); three&&three.focus(cur,true); return; }
+   if(t.dataset.v!=null){ const was=cur; cur=t.dataset.f; V[cur]=Number(t.dataset.v); drawUi(); if(three){ if(was!==cur) three.focus(cur,true); else three.rebuild(); } return; }
+   if(t.dataset.look){ cur=t.dataset.look; drawUi(); three&&three.focus(cur,true); return; }
    if(t.dataset.see){ see=!see; t.classList.toggle('on',see); three&&three.rebuild(); return; }
    if(t.dataset.all){ three&&three.focus('all',true); return; }
    if(t.dataset.ok){ const f=onSave, v=Object.assign({},V); for(const k in NA) v[k]=null; close(); if(typeof f==='function') f(v); return; }
@@ -113,14 +128,19 @@ function fitZoom(){ const de=document.documentElement, ph=de.getAttribute('data-
  const portrait=matchMedia('(orientation: portrait)').matches, dev=portrait?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
  const k=ph&&dev>0?de.clientWidth/dev:1; root.style.zoom=k>1.05?k.toFixed(4):''; }
 function drawUi(){
- const P=PARTS.find(p=>p.k===cur);
- root.querySelector('.oC').innerHTML=`<div class="tabs">${PARTS.map(p=>`<button type="button" data-tab="${p.k}" class="${p.k===cur?'on':''}">${icon(p.k,26)}${p.tab}<small>${NA[p.k]?'—':(p.say(V[p.k]).replace('増し張り','').replace('張り掛け','').replace('ラップ','')||'—')}</small></button>`).join('')}</div>
-  <div class="win"><div class="hd"><span class="tag">${P.tab}</span><div class="H">${P.H}</div><span style="margin-left:auto;background:#fff;border:1px solid #071a0e;padding:0 1px">${icon(P.k,22)}</span></div><div class="D">${P.D}</div>
-  <div class="bd">${NA[cur]?`<div class="note" style="font-size:12px;margin:0 0 4px">${NA[cur]}</div>`:`<div class="ops">${(P.opt.some(x=>x[0]===V[cur])?P.opt:P.opt.concat([[V[cur],V[cur]+(cur==='drain'?'角':'mm')+'（いまの値）']])).map(([v,lb])=>`<button type="button" data-v="${v}" class="${V[cur]===v?'on':''}">${lb}</button>`).join('')}</div>`}
-  <div class="note">※入れる値は、自社の施工のやり方やメーカーの施工要領書を見て自社で決めてください。模型は説明用で、厚みは見やすいよう実物より厚く描いています。</div></div></div>`;
+ const P=PARTS.find(p=>p.k===tab), unit=f=>(f.k==='drain'?'角':'mm');
+ const short=p=>{ const L=p.f.filter(f=>!NA[f.k]).map(f=>V[f.k]||'×'); return L.length?L.join('/'):'—'; };
+ const row=f=>NA[f.k]?`<div class="frow"><span class="fl" style="opacity:.6">${f.lb}<small>${f.sub}</small></span><div class="note" style="margin:0">対象の工程がありません</div></div>`
+   :`<div class="frow${f.k===cur?' cur':''}"><button type="button" class="fl" data-look="${f.k}" title="3Dでこの場所を見る">${f.lb}<small>${f.sub}</small></button>
+     <div class="ops">${(f.opt.some(x=>x[0]===V[f.k])?f.opt:f.opt.concat([[V[f.k],V[f.k]+unit(f)+'（いま）']])).map(([v,lb])=>`<button type="button" data-f="${f.k}" data-v="${v}" class="${V[f.k]===v?'on':''}">${lb}</button>`).join('')}</div></div>`;
+ const naAll=P.f.every(f=>NA[f.k]);
+ root.querySelector('.oC').innerHTML=`<div class="tabs">${PARTS.map(p=>`<button type="button" data-tab="${p.k}" class="${p.k===tab?'on':''}">${icon(p.ic,26)}${p.tab}<small>${short(p)}</small></button>`).join('')}</div>
+  <div class="win"><div class="hd"><span class="tag">${P.tab}</span><div class="H">${P.H}</div><span style="margin-left:auto;background:#fff;border:1px solid #071a0e;padding:0 1px">${icon(P.ic,22)}</span></div><div class="D">${P.D}</div>
+  <div class="bd">${naAll?`<div class="note" style="font-size:12px;margin:0 0 4px">${NA[P.f[0].k]}</div>`:P.f.map(row).join('')}
+  <div class="note">※値は自社の施工のやり方やメーカーの施工要領書を見て自社で決めてください（単位mm）。模型は説明用で、厚みは実物より厚く描いています。</div></div></div>`;
 }
 function open(value,cb,opt){
- ensureRoot(); V=norm(value); onSave=cb; NA=(opt&&opt.na)||{}; cur=PARTS.map(p=>p.k).find(k=>!NA[k])||'lap'; see=false;
+ ensureRoot(); V=norm(value); onSave=cb; NA=(opt&&opt.na)||{}; cur=(FIELDS.find(f=>!NA[f.k])||FIELDS[0]).k; tab=PARTS.find(p=>p.f.some(f=>f.k===cur)).k; see=false;
  root.innerHTML=`<div class="oM"><h3>納まりを決める<small>3Dで見ながら選ぶ</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
   <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button><button type="button" data-see="1">防水層を透かす</button></div><div class="hint">指1本：回す／指2本：拡大・移動</div></div>
   <div class="oC"></div>
@@ -147,7 +167,7 @@ function build(view){
  const M=(k,color,o)=>mats[k]||(mats[k]=new T.MeshStandardMaterial(Object.assign({color,roughness:.9,metalness:0},o||{})));
  const conc=M('conc',0xb9bab6), steel=M('steel',0x7b8380,{roughness:.45,metalness:.5}), hole=M('hole',0x1c1f1e);
  /* 寸法（m）：床は x -1.2〜1.2・z -0.8〜1.0、立上りは奥（z -1.0〜-0.8・高さ0.4）。厚み t は実物より厚く描く */
- const X0=-1.2,X1=1.2,ZW=-.8,ZF=1.0,HT=.4,WT=.2,t=.007, DX=.55,DZ=-.15, ZS=.32;
+ const X0=-1.2,X1=1.2,ZW=-.8,ZF=1.0,HT=.4,WT=.2,t=.007, DX=.55,DZ=-.15, ZS=.32, XE=.1, XU=.2, XJ=.72, YJ=.11;
  const CUT1=-.72, CUT2=-.26;   /* 切り欠き：左から 増し張りだけ → 平場のシート → 立上りのシート と段々に見せる */
  function box(x0,x1,y0,y1,z0,z1,mat,ro){ const m=new T.Mesh(new T.BoxGeometry(x1-x0,y1-y0,z1-z0),mat); m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); if(ro) m.renderOrder=ro; model.add(m); return m; }
  /* 床に置く板（ドレンの穴あき）。形は (x, -z) でかいて、厚みを上へ */
@@ -163,11 +183,11 @@ function build(view){
  function clear(){ model.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isSprite){ o.material.map&&o.material.map.dispose(); o.material.dispose(); } }); model.clear(); texs.length=0; }
  function rebuild(){
   clear();
-  const v=V, lap=v.lap/1000, kake=v.kake/1000, iri=v.iri/2000, de=v.de/2000, dr=v.drain/2000;
+  const v=V, lap=v.lap/1000, lapE=v.lapE/1000, kake=v.kake/1000, lapST=v.lapST/1000, lapLT=Math.min(v.lapLT/1000,HT-YJ-.02), iri=v.iri/2000, de=v.de/2000, dr=v.drain/2000;
   /* 透かす：増し張り（入隅・出隅・ドレン）を見ているときは上のシートを自動で薄く。ボタンでも切り替え */
   const thin=see||cur==='iri'||cur==='de'||cur==='drain', op=thin?.28:1;
-  const sheetA=M('sheetA',0x4a5250), sheetB=M('sheetB',0x7d8783), sheetU=M('sheetU',0x2f3634);
-  for(const m of [sheetA,sheetB,sheetU]){ m.transparent=thin; m.opacity=op; m.depthWrite=!thin; m.needsUpdate=true; }
+  const sheetA=M('sheetA',0x4a5250), sheetB=M('sheetB',0x7d8783), sheetU=M('sheetU',0x2f3634), sheetB2=M('sheetB2',0x9aa39f), sheetU2=M('sheetU2',0x565f5c);
+  for(const m of [sheetA,sheetB,sheetU,sheetB2,sheetU2]){ m.transparent=thin; m.opacity=op; m.depthWrite=!thin; m.needsUpdate=true; }
   const mashi=k=>M('mashi_'+(cur===k?'on':'off'),cur===k?0xff8a1f:0xc98a4a,cur===k?{emissive:0x7a2c00,emissiveIntensity:.35}:null);
   const zone=M('zone',0xffe600,{transparent:true,opacity:.6,emissive:0xffc400,emissiveIntensity:.5,depthWrite:false});
   /* 下地（床・立上り）とドレン */
@@ -179,18 +199,29 @@ function build(view){
   if(dr>0) slab(DX-dr,DX+dr,DZ-dr,DZ+dr,.002,t,mashi('drain'),.045);
   if(iri>0){ box(X0,X1,.002,.002+t,ZW,ZW+iri,mashi('iri')); box(X0,X1,.002,iri,ZW,ZW+t,mashi('iri')); }
   if(de>0){ box(X0,X1,HT-de,HT+t,ZW,ZW+t,mashi('de')); box(X0,X1,HT,HT+t,ZW-Math.min(de,WT),ZW+t,mashi('de')); }
-  /* 平場のシート2枚（継ぎ目は x 方向に通る）。奥＝A（先に張る）、手前＝B（あとから重ねる） */
-  const y1=.002+t+.001, y2=y1+t+.0005, y3=y2+t+.0005;
+  /* 平場のシート（長手は x 方向）。奥＝A（先に張る列）、手前＝B（となりの列。A にサイドラップで重なる）。
+     B は途中（x=XE）で巻が切れて、B2 が B1 にエンドラップで重なる */
+  const y1=.002+t+.001, y2=y1+t+.0005, y3=y2+t+.0005, g=.012;
   slab(CUT1,X1,ZW+t,ZS+lap,y1,t,sheetA,.045);
-  if(lap>0){ box(CUT1,X1,y2,y2+t,ZS,ZS+lap+.012,sheetB); box(CUT1,X1,y1,y1+t,ZS+lap+.012,ZF,sheetB);
-    if(cur==='lap') box(CUT1,X1,y2+t,y2+t+.002,ZS,ZS+lap,zone,5); }
-  else{ box(CUT1,X1,y1,y1+t,ZS+.004,ZF,sheetB); if(cur==='lap') box(CUT1,X1,y1+t,y1+t+.002,ZS-.012,ZS+.016,zone,5); }
-  /* 立上りのシート（平場へ張り掛け・立上り・天端） */
-  const zu=ZW+t+.001;
-  box(CUT2,X1,y2,y2+t,zu,ZW+kake,sheetU); box(CUT2,X1,y2,HT+t+.001+t,zu,zu+t,sheetU); box(CUT2,X1,HT+t+.001,HT+t+.001+t,ZW-.1,zu+t,sheetU);
-  if(cur==='kake') box(CUT2,X1,y2+t,y2+t+.002,zu+t,ZW+kake,zone,5);
+  const Bp=(x0,x1,dy,mat)=>{ if(x1-x0<1e-4) return; if(lap>0){ box(x0,x1,y2+dy,y2+t+dy,ZS,ZS+lap+g,mat); box(x0,x1,y1+dy,y1+t+dy,ZS+lap+g,ZF,mat); } else box(x0,x1,y1+dy,y1+t+dy,ZS+.004,ZF,mat); };
+  if(lapE>0){ Bp(CUT1,XE+lapE,0,sheetB); Bp(XE,XE+lapE+g,t+.0005,sheetB2); Bp(XE+lapE+g,X1,0,sheetB2); }
+  else { Bp(CUT1,XE-.002,0,sheetB); Bp(XE+.002,X1,0,sheetB2); }
+  if(cur==='lap'){ if(lap>0) box(CUT1,X1,y3+t,y3+t+.002,ZS,ZS+lap,zone,5); else box(CUT1,X1,y1+t,y1+t+.002,ZS-.012,ZS+.016,zone,5); }
+  if(cur==='lapE'){ if(lapE>0) box(XE,XE+lapE,y3+t,y3+t+.002,ZS,ZF,zone,5); else box(XE-.014,XE+.014,y2+t,y2+t+.002,ZS,ZF,zone,5); }
+  /* 立上りのシート（平場へ張り掛け・立上り・天端）。U1 と U2 はとなりどうし（サイドラップ）。右のほう（XJ〜）は、上へ継ぎ足した形（エンドラップ）を見せる */
+  const zu=ZW+t+.001, d1=t+.0005, yT=HT+t+.001;
+  const Up=(x0,x1,dz,mat,split)=>{ if(x1-x0<1e-4) return; box(x0,x1,y2+dz,y2+t+dz,zu,ZW+kake,mat);
+    if(split){ box(x0,x1,y2,YJ+lapLT,zu,zu+t,mat); box(x0,x1,YJ,yT+t+d1,zu+d1,zu+d1+t,sheetU2); box(x0,x1,yT+d1,yT+t+d1,ZW-.1,zu+d1+t,sheetU2); }
+    else { box(x0,x1,y2+dz,yT+t+dz,zu+dz,zu+dz+t,mat); box(x0,x1,yT+dz,yT+t+dz,ZW-.1,zu+dz+t,mat); } };
+  Up(CUT2,XU+lapST,0,sheetU,false); Up(XU,XU+lapST+g,d1,sheetU2,false); Up(XU+lapST+g,XJ,0,sheetU2,false); Up(XJ,X1,0,sheetU,true);
+  if(cur==='kake') box(CUT2,X1,y3+t,y3+t+.002,zu+t,ZW+kake,zone,5);
+  if(cur==='lapST') box(XU,XU+lapST,y3,yT+t,zu+d1+t,zu+d1+t+.002,zone,5);
+  if(cur==='lapLT') box(XJ,X1,YJ,YJ+lapLT,zu+d1+t,zu+d1+t+.002,zone,5);
   /* 寸法の札（いま選んでいる部位だけ） */
-  if(cur==='lap') label(v.lap?'ラップ '+v.lap+'mm':'突きつけ（重ねなし）',CUT1+.3,.17,ZS+lap/2,true);
+  if(cur==='lap') label(v.lap?'サイドラップ '+v.lap+'mm':'サイド：突きつけ',CUT1+.3,.09,ZS+lap/2,true);
+  if(cur==='lapE') label(v.lapE?'エンドラップ '+v.lapE+'mm':'エンド：突きつけ',XE+lapE/2,.17,ZS+.35,true);
+  if(cur==='lapST') label('立上りサイドラップ '+v.lapST+'mm',XU+lapST/2,HT+.07,ZW+.05,true);
+  if(cur==='lapLT') label('立上りエンドラップ '+v.lapLT+'mm',(XJ+X1)/2-.08,HT+.07,ZW+.05,true);
   if(cur==='kake') label('張り掛け '+v.kake+'mm',CUT2+.32,.2,ZW+kake/2+.05,true);
   if(cur==='iri') label(v.iri?'入隅の増し張り 幅'+v.iri+'mm':'入隅の増し張り なし',-.95,.26,ZW+.12,true);
   if(cur==='de') label(v.de?'出隅の増し張り 幅'+v.de+'mm':'出隅の増し張り なし',-.95,HT+.2,ZW,true);
@@ -198,7 +229,8 @@ function build(view){
   render();
  }
  const VIEW={ all:[0,.1,0,3.7,1.15,.95], lap:[CUT1+.12,.0,ZS+.06,.95,2.25,1.12], kake:[CUT2+.14,.06,ZW+.12,1.0,2.2,1.08],   /* 切り口の側から低めに見る（重なりの段差が見える） */
-   iri:[-.95,.05,ZW+.08,1.15,1.0,.95], de:[-.95,HT,ZW,1.15,1.0,.85], drain:[DX,0,DZ,1.25,1.3,.6] };
+   iri:[-.95,.05,ZW+.08,1.15,1.0,.95], de:[-.95,HT,ZW,1.15,1.0,.85], drain:[DX,0,DZ,1.25,1.3,.6],
+   lapE:[XE+.05,0,ZS+.4,1.15,1.05,.95], lapST:[XU+.06,.27,ZW+.05,1.15,1.45,1.2], lapLT:[(XJ+X1)/2,.27,ZW+.05,1.15,1.7,1.2] };
  function focus(k,smooth){ const p=VIEW[k]||VIEW.all; if(k!=='all') rebuild();
    const to={tx:p[0],ty:p[1],tz:p[2],d:p[3],th:p[4],ph:p[5]}, from={tx:target.x,ty:target.y,tz:target.z,d:dist,th:theta,ph:phi};
    cancelAnimationFrame(anim); if(!smooth){ apply(to); return; }
