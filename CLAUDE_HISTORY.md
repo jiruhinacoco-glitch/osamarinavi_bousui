@@ -29038,3 +29038,11 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - **本人の言葉**：§2026 の残りを聞いて「それも消して」
 - **直し**：`hacchu.html` の `#nnPick .nnPk .nnYoto:active{transform:translateY(1px)}` を消し、かわりに `#nnPick .nnPk:active,#nnPick .nnPk .nnYoto:active{filter:none;}` を置いた。
   暗くなるのはページ全体の `button:active,[onclick]:active{filter:brightness(.94)}`（ほかのボタンにも効いている）なので、**全体の決まりは変えず、発注の看板と用途ボタンだけ打ち消した**。
+
+### 2028. ほかのページの入口の看板も、押す演出を全部消した（2026-12-14w）
+- **本人の言葉**：§2026・§2027（発注）のあと「他のページの看板も押す演出を消して」
+- **看板のあるページ**（「用途」ボタンつきの入口）：`shiyo_toroku`（`#nnPick .nnPk`）・`zumen_sekisan`（`#nnZMenu .zmPk`）・`kirokucho_demo`（`#nnKMenu .nnKm`）・`camera`（`#nnEntry .nnEnCard`）。
+- **公開版で実測した押す演出**（`:active` を class に書きかえて、押す前と後の見た目を比べた）：
+  暗くなる＝4ページ全部／5px 沈む＝仕様・材料と図面・積算／枠の下の影が細くなる＝仕様・材料・図面・積算・記録帳／用途ボタンの1px の沈み（と影の変化）＝仕様・材料・図面・積算・カメラ。
+- **直し**：看板の `:active`（沈む・`::before` の影）の行を消し、用途の `:active` の行を `◯ .看板:active,◯ .看板 .nnYoto:active{filter:none;}` に置きかえた。全ページ共通の「押すと暗くなる」は変えていない（看板だけ打ち消し）。
+- ★カメラの `.nnEnCard:active`（1645・1666行の背景・沈み）は、`#nnEntry .nnEnCard` の指定のほうが強くて**実測で見た目に出ていなかった**ので触っていない。
