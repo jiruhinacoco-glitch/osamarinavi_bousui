@@ -1616,6 +1616,19 @@ const spec=()=>SPECS.find(s=>s.code===state.specCode)||SPECS[0];
 const specOfPoly=p=>(p&&p.spec)?(SPECS.find(sx=>sx.code===p.spec)||spec()):spec();
 window.specOfPoly=specOfPoly;
 /* ★2026-08-23j 立上り・天端の仕様。p.specT が無ければ平場（p.spec）と同じ */
+/* ★2026-12-14m §2018 ラップは屋根ごと（その屋根の仕様）で決める。前は図面に1組（state.lapMm／endLapMm）で、屋根ごとに仕様を変えても同じ値だった。
+   ・図面全体の仕様（state.specCode）の屋根＝図面の値（仕様の値は nnLapFromSpec が入れる。図面で手直しできる）
+   ・ほかの仕様の屋根＝その仕様（仕様・材料の自社仕様・作り方つき）の平場のいちばん上のシートの値。作り方が無い仕様は図面の値
+   返す値は mm（s＝サイド／e＝エンド）。自社仕様はページを開いたときに1回読む（SPECS と同じ） */
+function nnLapOf(code){ code=String(code||''); const d={s:+state.lapMm||0, e:+state.endLapMm||0};
+  if(!code||code===String(state.specCode||'')) return d;
+  if(!nnLapOf._m){ const M={}; try{ const o=JSON.parse(localStorage.getItem('nn_specs_v1')||'null'), items=(o&&Array.isArray(o.items))?o.items:[];
+      items.filter(x=>x&&Array.isArray(x.steps)).sort((a,b)=>(+a.updatedAt||0)-(+b.updatedAt||0)).forEach(sp=>{
+        const L=sp.steps.map(st=>st&&st.mk).filter(m=>m&&(m.how==='kasane'||m.how==='tsuki')&&m.bu!=='tachi'), m=L.filter(x=>x.how==='kasane').pop()||L[L.length-1]; if(!m) return;
+        const n=(v,dd)=>{ v=parseFloat(v); return (isFinite(v)&&v>=0)?v:dd; };
+        M[String(sp.code)]={s:(m.how==='tsuki'&&m.dir==='both')?0:n(m.lapS,100), e:(m.how==='kasane')?n(m.lapL,100):0}; }); }catch(_){}
+    nnLapOf._m=M; }
+  return nnLapOf._m[code]||d; }
 const specTOfPoly=p=>(p&&p.specT)?(SPECS.find(sx=>sx.code===p.specT)||specOfPoly(p)):specOfPoly(p);
 window.specTOfPoly=specTOfPoly;
 
@@ -2789,7 +2802,7 @@ function drawBands(poly, pi, sp){
   const PDIR=dirOf(poly);
   /* ★§1573 斜めの屋根は 流す向きの座標（-WA 回した座標）で割り付け、描くときにキャンバスを WA 回す */
   const WA=nnWariAng(poly), ptsR=ptsM.map(q=>nnWRot(q,-WA)), holesR=holesM.map(h=>h.map(q=>nnWRot(q,-WA)));
-  const lay=wari(ptsR, holesR, sp.sheetW, state.lapMm/1000, state.endLapMm/1000, sp.rollLen, PDIR, state.chidori);
+  const lay=wari(ptsR, holesR, sp.sheetW, nnLapOf(sp.code).s/1000, nnLapOf(sp.code).e/1000, sp.rollLen, PDIR, state.chidori);
   const H=PDIR==='h';
   const toX=v=>gx2px(v/s), toY=v=>gy2px(v/s);
   ctx.save();
@@ -4336,7 +4349,7 @@ function wariAgg(){
     const ptsM=p.pts.map(q=>({x:q.x*s,y:q.y*s}));
     const holesM=(p.holes||[]).map(hh=>hh.pts.map(q=>({x:q.x*s,y:q.y*s})));
     const WA=nnWariAng(p);   /* ★§1573 */
-    const lay=wari(ptsM.map(q=>nnWRot(q,-WA)), holesM.map(h=>h.map(q=>nnWRot(q,-WA))), sp.sheetW, state.lapMm/1000, state.endLapMm/1000, sp.rollLen, dirOf(p), state.chidori);
+    const lay=wari(ptsM.map(q=>nnWRot(q,-WA)), holesM.map(h=>h.map(q=>nnWRot(q,-WA))), sp.sheetW, nnLapOf(sp.code).s/1000, nnLapOf(sp.code).e/1000, sp.rollLen, dirOf(p), state.chidori);
     let b=idx[sp.code]; if(!b){ b=idx[sp.code]={sp:sp, code:sp.code, lens:[], nPieces:0, totalLen:0, rolls:0}; by.push(b); }
     b.lens=b.lens.concat(lay.lens); b.nPieces+=lay.nPieces; b.totalLen+=lay.totalLen;
     nPieces+=lay.nPieces; totalLen+=lay.totalLen;
@@ -5407,7 +5420,7 @@ function build3D(){
       const holesM=(poly.holes||[]).map(hh=>hh.pts.map(q=>({x:q.x*s,y:q.y*s})));
       /* ★§1573 斜めの屋根：流す向きの座標（-WA 回す）で割り付け・継目の位置を出し、置くときに WA 回し戻す（棒も向きを回す） */
       const WA=nnWariAng(poly), RW=q=>nnWRot(q,-WA);
-      const lay=wari(ptsM.map(RW), holesM.map(h=>h.map(RW)), sp.sheetW, state.lapMm/1000, state.endLapMm/1000, sp.rollLen, dirOf(poly), state.chidori);
+      const lay=wari(ptsM.map(RW), holesM.map(h=>h.map(RW)), sp.sheetW, nnLapOf(sp.code).s/1000, nnLapOf(sp.code).e/1000, sp.rollLen, dirOf(poly), state.chidori);
       const dkYR=WA?((x,z)=>{ const w=nnWRot({x:x,y:z},WA); return dkY(w.x,w.y); }):dkY;
       const seamBeadR=WA?((len,ax,cx,cy,cz,dh)=>{ const w=nnWRot({x:cx,y:cz},WA); const m=seamBead(len,ax,w.x,cy,w.y,dh); if(m){ m.rotation.order='YXZ'; m.rotation.y=-WA; } return m; }):seamBead;
       /* ★2026-08-12d 継目を描く範囲は「立上りのシートが貼りかかる線」まで。
@@ -7117,7 +7130,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-14k';
+const NN_VER='2026-12-14m';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -8360,7 +8373,7 @@ header button.nn-back.nn-backimg::after{
         rows.push([nm0+'（'+psp.code+'）', '—', '—', '—', '—', f1(quantities(poly,sM).hira)]);
         return; }
       const WA=nnWariAng(poly);   /* ★§1573 斜めの屋根：流す向きの座標で割り付け、帯の絵だけ WA 回す（外形・切り抜きは回さない） */
-      const lay=wari(ptsM.map(q=>nnWRot(q,-WA)), holesM.map(h=>h.map(q=>nnWRot(q,-WA))), psp.sheetW, sideLap, endLap, psp.rollLen, dir, state.chidori);
+      const lay=wari(ptsM.map(q=>nnWRot(q,-WA)), holesM.map(h=>h.map(q=>nnWRot(q,-WA))), psp.sheetW, nnLapOf(psp.code).s/1000, nnLapOf(psp.code).e/1000, psp.rollLen, dir, state.chidori);
       defs.push('<clipPath id="wc'+pi+'" clip-rule="evenodd"><path d="'+d+'"/></clipPath>');
       A.S.push('<g clip-path="url(#wc'+pi+')">');
       if(WA) A.S.push('<g transform="rotate('+A.r2(WA*180/Math.PI)+' '+A.r2(X(0))+' '+A.r2(Y(0))+')">');
@@ -33512,7 +33525,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
        ・下の層は、いちばん上から数えて1つおきに半分ずらす（half） */
     var hs=L.filter(function(x){ return x.bu==='hira'&&(x.how==='kasane'||x.how==='tsuki')&&!x.lay2; });
     hs.forEach(function(x,i){ var j=hs.length-1-i; if(j===0){ x.topS=1; } if(j%2===1) x.half=1; });
-    var tp=hs[hs.length-1]; if(tp){ try{ var sm=state.lapMm, em=state.endLapMm; if(sm>=0&&isFinite(sm)) tp.lapS=sm/1000; if(em>=0&&isFinite(em)) tp.lapL=em/1000;
+    var tp=hs[hs.length-1]; if(tp){ try{ var lp=nnLapOf(String(sp.code)), sm=lp.s, em=lp.e; if(sm>=0&&isFinite(sm)) tp.lapS=sm/1000; if(em>=0&&isFinite(em)) tp.lapL=em/1000;   /* §2018 屋根ごと（その仕様）のラップ */
         var se=SPECS.filter(function(x){ return x.code===String(sp.code); })[0]; if(se&&se.type==='sheet'){ if(+se.sheetW>0) tp.sw=+se.sheetW; if(+se.rollLen>0) tp.sl=+se.rollLen; } }catch(_){} }
     return L.length?{sp:sp, L:L}:null; };
   var COL={nuru:['#7e838c','#7e838c'], tsuki:['#4e5458','#61686c'], mashi:['#d9822b','#c87420'], kasane:['#8f8c78','#a19e88'], ita:['#f1ebc6','#f1ebc6'], shiage:['#b4b9bd','#b4b9bd']};
@@ -33622,14 +33635,16 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
         if(st.how==='nuru'){ q.area+=A; if(AT>0) q.areaT=(q.areaT||0)+AT; }
         else if(st.how==='ita'){ o.bands.forEach(function(b){ b.segs.forEach(function(sg){ sg.pieces.forEach(function(pc){ q.lens.push(pc.e-pc.s); q.n++; }); }); }); q.area+=A; }
         else if(st.how==='mashi'){ o.strips.forEach(function(sm){ var l=Math.hypot(sm.b[0]-sm.a[0],sm.b[1]-sm.a[1]); if(sm.k==='e'&&st.pl>0){ l=Math.max(l,st.pl); q.n++; } q.len+=l; }); }
-        else { o.bands.forEach(function(b){ b.segs.forEach(function(sg){ sg.pieces.forEach(function(pc){ var l=pc.e-pc.s; q.lens.push(l); q.len+=l; q.n++; }); }); }); q.area+=A;
+        else { o.bands.forEach(function(b){ b.segs.forEach(function(sg){ sg.pieces.forEach(function(pc){ var l=pc.e-pc.s; q.lens.push(l); (q.lensH=q.lensH||[]).push(l); q.len+=l; q.n++; }); }); }); q.area+=A;
           if(!hasTS&&st.how==='kasane'){ WL.forEach(function(w){ var hh=w.h+(w.tw||0)+st.kake, eff=Math.max(st.sw-st.lapST,0.05), np=Math.ceil(w.L/eff-1e-9), hx=tachiLen(hh,st.sl,st.lapLT);   /* ★§2013 立上りは立上りのサイドラップ・エンドラップで */
             q.areaT=(q.areaT||0)+w.L*hh; q.nT=(q.nT||0)+np; for(var t=0;t<np;t++) q.lens.push(hx); }); } }
       }); });
     Q.forEach(function(q){ var st=q.st;
       if(st.how==='nuru'&&st.u>0) q.kg=(q.area+(q.areaT||0))*st.u;      /* ★2026-11-28p 塗る工程の使用量＝面積×仕様・材料の使用量 */
       if(st.how==='mashi'){ q.marea=q.len*st.mw; var per=Math.max(1,Math.floor(st.sw/st.mw+1e-9)); q.rolls=q.len?Math.ceil(q.len/(st.sl*per)-1e-9):0; }
-      else if(st.how!=='nuru'){ q.rolls=q.lens.length?ffdRolls(q.lens, st.sl):0; q.use=q.rolls*st.sw*st.sl; } });   /* 板（ita）も同じ：長さの切り物は残りを回す（rolls＝板の枚数） */
+      else if(st.how!=='nuru'){ q.rolls=q.lens.length?ffdRolls(q.lens, st.sl):0; q.use=q.rolls*st.sw*st.sl;
+        /* ★§2018 平場だけの巻数（rollsH）。平面図の割付の巻数（wariAgg の rolls）と同じ数え方。rolls は立上りの切り物も合わせた巻数 */
+        q.rollsH=(q.lensH&&q.lensH.length)?ffdRolls(q.lensH, st.sl):q.rolls; } });   /* 板（ita）も同じ：長さの切り物は残りを回す（rolls＝板の枚数） */
     return {M:M, Q:Q}; };
   /* ★2026-11-28s 材料費の目安（§1474）。工程ごとの数量（nnMkQty）× 材料登録（nn_materials_v1）の単価。
      ・屋根ごとの仕様で数える（図面にある仕様の記号ごとに nnMkQty）。
@@ -33895,7 +33910,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
         else if(st.how==='mashi'&&st.bu==='drain'){ v=(q.n||0)+'か所（'+Math.round(st.mw*1000)+'角）'; m2=f2(q.marea)+'㎡・'+q.rolls+'巻'; }
         else if(st.how==='mashi'){ v=f2(q.len)+'m（幅'+Math.round(st.mw*1000)+'）'+(q.n?'・'+q.n+'か所':''); m2=f2(q.marea)+'㎡・'+q.rolls+'巻'; }
         else if(st.how==='ita'){ v=f2(q.area)+'㎡・厚'+Math.round(st.t*1000)+'mm'; m2=q.rolls+'枚（'+st.sw+'×'+st.sl+'m）'; }
-        else { v=f2(q.area)+'㎡・'+q.n+'枚'+(q.areaT>0&&st.how!=='nuru'?'＋立上り'+f2(q.areaT)+'㎡・'+(q.nT||0)+'枚':'')+(st.lapS||st.lapL?'（サイド'+Math.round(st.lapS*1000)+'・エンド'+Math.round(st.lapL*1000)+((q.areaT>0&&(st.lapST!==st.lapS||st.lapLT!==st.lapL))?'／立上り サイド'+Math.round(st.lapST*1000)+'・エンド'+Math.round(st.lapLT*1000):'')+'）':'')+(st.bu==='tachi'&&st.kake?'・張り掛け'+Math.round(st.kake*1000):''); m2=q.rolls+'巻（'+st.sw+'×'+st.sl+'m＝'+f2(q.use)+'㎡）'; }
+        else { v=f2(q.area)+'㎡・'+q.n+'枚'+(q.areaT>0&&st.how!=='nuru'?'＋立上り'+f2(q.areaT)+'㎡・'+(q.nT||0)+'枚':'')+(st.lapS||st.lapL?'（サイド'+Math.round(st.lapS*1000)+'・エンド'+Math.round(st.lapL*1000)+((q.areaT>0&&(st.lapST!==st.lapS||st.lapLT!==st.lapL))?'／立上り サイド'+Math.round(st.lapST*1000)+'・エンド'+Math.round(st.lapLT*1000):'')+'）':'')+(st.bu==='tachi'&&st.kake?'・張り掛け'+Math.round(st.kake*1000):''); m2=q.rolls+'巻（'+st.sw+'×'+st.sl+'m＝'+f2(q.use)+'㎡）'+((q.nT||0)>0&&q.rollsH!=null?'　うち平場だけ '+q.rollsH+'巻':''); }
         return '<tr data-mk="'+k+'" class="'+(k===sel?'on':'')+'"><td><span class="sw" style="background:'+C[0]+'"></span>'+nnEsc(st.no)+'. '+nnEsc(st.w||'')+'</td><td>'+BU[st.bu]+'</td><td>'+HOW[st.how]+(st.how==='tsuki'?(st.dir==='both'?'（両方）':'（長手）'):'')+'</td><td class="n">'+v+'</td><td class="n">'+m2+'</td></tr>'; }).join('')
       +'</table><div class="nt">行を押すとその工程まで。値は 仕様・材料 → 自社仕様の「作り方」で変えられます</div>'; };
   window.nnMkSet=function(k){ try{ (state.polys||[]).forEach(function(p){ delete p.mk; });   /* ★2026-11-28b ここは全部の屋根まとめて。屋根ごとの工程は外す */
@@ -34837,7 +34852,7 @@ function flatCtx(pi, hp){
   var S=state, s=S.scaleM||0.5, poly=S.polys[pi], ok=sheetOk(poly); if(ok.err) return ok;
   var ptsM=poly.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }), holesM=(poly.holes||[]).map(function(hh){ return hh.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }); });
   var WA=nnWariAng(poly), RW=function(q){ return nnWRot(q,-WA); };   /* ★§1573 斜めの屋根は流す向きの座標で */
-  var dir=dirOf(poly), lay=wari(ptsM.map(RW), holesM.map(function(h){ return h.map(RW); }), ok.sp.sheetW, (S.lapMm||100)/1000, (S.endLapMm||100)/1000, ok.sp.rollLen, dir, S.chidori), y0=hp?hp.y:(+poly.lv||0);
+  var dir=dirOf(poly), lay=wari(ptsM.map(RW), holesM.map(function(h){ return h.map(RW); }), ok.sp.sheetW, nnLapOf(ok.sp.code).s/1000, nnLapOf(ok.sp.code).e/1000, ok.sp.rollLen, dir, S.chidori), y0=hp?hp.y:(+poly.lv||0);
   var C=baseInfo(poly,pi,ok,'平場'); C.pi=pi; C.part='平場'; C.title+='　平場のシート'; C.dir=dir; C.wa=WA; C.list=listOf(lay.bands,false); C.p=hp;
   /* ★§1564 高さの基準は 屋根の床の高さの計算（nnDeckHFn・勾配込み）。そこから5cm以内の面だけ採る（壁の下の角が天端を拾って斜めに浮かないように） */
   var DK=null; try{ DK=window.nnDeckHFn?nnDeckHFn(poly):null; }catch(_){}

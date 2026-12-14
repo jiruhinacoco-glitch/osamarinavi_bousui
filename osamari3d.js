@@ -273,9 +273,10 @@ const DM=[{k:'all',tab:'全体',H:'どんな形も3種類に分けて数えま�
  {k:'flat',tab:'①平らな面',H:'平場：1列ずつ並べて数える',D:'何角形でも同じ。列の間隔＝シート幅−サイドラップ。巻の切れ目ごとにエンドラップ。'},
  {k:'band',tab:'②帯の面',H:'立上り：辺の長さ×展開した長さ',D:'展開した長さ＝高さ＋天端＋張り掛け。段つき・斜めは、上がりと出を足します。'},
  {k:'point',tab:'③点もの',H:'役物：個数×1個あたり',D:'ドレンのまわりの増し張りなど。数は図面に置いた部品から数えます。'}];
-let dmode='all', dinfo=null;
-function openDemo(value){
- ensureRoot(); V=norm(value); onSave=null; NA={}; dmode='all'; see=false;
+let dmode='all', dinfo=null, DOPT={};
+/* opt＝{sw:シートの幅m, sl:巻の長さm, chidori:巻の切れ目を1列おきにずらす（既定 true）}。仕様の値を渡す */
+function openDemo(value,opt){
+ DOPT=opt||{}; ensureRoot(); V=norm(value); onSave=null; NA={}; dmode='all'; see=false;
  root.innerHTML=`<div class="oM"><h3>複雑な形の数え方<small>3Dの見本</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
   <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button></div><div class="hint">指1本：回す／指2本：拡大</div></div>
   <div class="oC"></div>
@@ -323,7 +324,7 @@ function buildDemo(view){
    const tx=new T.CanvasTexture(c); if('colorSpace' in tx) tx.colorSpace=T.SRGBColorSpace; const sp=new T.Sprite(new T.SpriteMaterial({map:tx,depthTest:false,transparent:true})); const h=sc||.55; sp.scale.set(h*w/64,h,1); sp.position.set(x,y,z); sp.renderOrder=50; model.add(sp); }
  function clear(){ model.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isSprite){ o.material.map&&o.material.map.dispose(); o.material.dispose(); } }); model.clear(); mats.splice(0).forEach(m=>m.dispose()); }
  function rebuild(){
-  clear(); const v=V, sw=1, sl=10, lap=v.lap/1000, lapE=v.lapE/1000, kake=v.kake/1000, lapST=v.lapST/1000;
+  clear(); const v=V, sw=(DOPT.sw>0?+DOPT.sw:1), sl=(DOPT.sl>0?+DOPT.sl:10), chid=(DOPT.chidori!==false), lap=v.lap/1000, lapE=v.lapE/1000, kake=v.kake/1000, lapST=v.lapST/1000;
   const on=k=>dmode==='all'||dmode===k, tr=k=>on(k)?{}:{transparent:true,opacity:.13,depthWrite:false};
   const conc=mk(0xb9bab6), F=[mk(0x566260,tr('flat')),mk(0x7f8a86,tr('flat'))], B=[mk(0x2a6ea8,tr('band')),mk(0x4f97d1,tr('band'))], Pm=mk(0xff8a1f,Object.assign({emissive:0x7a2c00,emissiveIntensity:.3},tr('point')));
   const zone=mk(0xffe600,{transparent:true,opacity:.75,emissive:0xffc400,emissiveIntensity:.5,depthWrite:false});
@@ -336,13 +337,22 @@ function buildDemo(view){
   /* ③点もの：ドレンの増し張り（四角）・入隅の増し張り（辺に沿う帯）は、いちばん下の層 */
   if(v.drain>0){ const r=v.drain/2000; DR.forEach(d=>flat([[d[0]-r,d[1]-r],[d[0]+r,d[1]-r],[d[0]+r,d[1]+r],[d[0]-r,d[1]+r]],dmode==='point'?.075:.012,.01,Pm,4)); }
   if(v.iri>0&&dmode==='point'){ const w2=v.iri/2000; E.forEach(e=>{ const d0=e.step?.2:0; quad(pt(e,0,d0,.08),pt(e,1,d0,.08),pt(e,1,d0+w2,.08),pt(e,0,d0+w2,.08),Pm,4); quad(pt(e,0,d0+.012,.02),pt(e,1,d0+.012,.02),pt(e,1,d0+.012,w2),pt(e,0,d0+.012,w2),Pm,4); }); }
-  /* ①平らな面：z の向きに 1列ずつ（列の間隔＝幅−サイドラップ）。列の中は巻の長さごとに切って、エンドラップで重ねる。1列おきに半分ずらす */
-  const eff=Math.max(sw-lap,.05), z0=0, zMax=9; let rows=0, pieces=0, ends=0, lab1=null, lab2=null;
-  for(let r=0,z=z0; z<zMax-1e-6; r++,z+=eff){ const strip=rect(P,-1,20,z,Math.min(z+sw,zMax)); if(strip.length<3) continue; rows++;
-    const xs=strip.map(p=>p[0]), xa=Math.min(...xs), xb=Math.max(...xs), y=.02+(r%2)*.012; let x=xa, first=(r%2)?sl/2:sl, n=0;
-    while(x<xb-1e-6&&n<50){ const len=n?sl:first, x1=Math.min(x+len,xb), pc=rect(strip,x,x1,-1,20); flat(pc,y+(n%2)*.006,.01,F[(r+n)%2]); pieces++;
-      if(x1<xb-1e-6){ ends++; if(on('flat')&&dmode!=='all'&&lapE>0){ flat(rect(strip,x1-lapE,x1,-1,20),y+.03,.004,zone,5); if(!lab2&&r>=3) lab2=[x1-lapE/2,z+sw/2]; } x=x1-lapE; } else x=x1; n++; }
-    if(r>0&&dmode==='flat'&&lap>0){ flat(rect(P,-1,20,z,z+lap),y+.03,.004,zone,5); if(!lab1&&r>=2) lab1=[xa+2.2,z+lap/2]; } }
+  /* ①平らな面：z の向きに 1列ずつ（列の間隔＝幅−サイドラップ）。
+     ★§2018 数え方は図面・積算の割付（wari）と同じにしてある：列のまん中の高さ（yc）で形を切って長さを出す／中抜き（ハト小屋）で列が分かれる／
+       列の中は巻の長さごとに切ってエンドラップで重ねる（split＝splitPieces と同じ）／1列おきに最初の1枚を半分にする（千鳥）。
+       `_check/kazoe3.js` が、この見本の数と図面・積算の数を同じ形で突き合わせる。絵は列の本当の形（斜めの辺で切れた形）で描く */
+  const eff=Math.max(sw-lap,.05), zMin=0, zMax=9, EPS=1e-4; let rows=0, pieces=0, ends=0, lab1=null, lab2=null;
+  const split=(L,roll,eL,first)=>{ roll=Math.max(.5,+roll||10); eL=Math.min(Math.max(0,+eL||0),roll*.9); const f=Math.min(first||roll,roll); if(L<=f+1e-9) return [[0,L]];
+    const adv=Math.max(roll-eL,.5), out=[[0,f]]; let st=f-eL, n=0; while(st<L-1e-9&&n<4000){ const en=Math.min(st+roll,L); out.push([st,en]); if(en>=L-1e-9) break; st+=adv; n++; } return out; };
+  const scan=yc=>{ const xs=[]; P.forEach((a,i)=>{ const b=P[(i+1)%P.length]; if((a[1]>yc)!==(b[1]>yc)) xs.push(a[0]+(b[0]-a[0])*(yc-a[1])/(b[1]-a[1])); }); if(xs.length<2) return [];
+    const xa=Math.min(...xs), xb=Math.max(...xs); return (yc>HUT[1]&&yc<HUT[3]&&HUT[0]>xa&&HUT[2]<xb)?[[xa,HUT[0]],[HUT[2],xb]]:[[xa,xb]]; };
+  for(let bi=0,z=zMin; z<zMax-EPS; bi++,z+=eff){ const yc=Math.min(z+eff/2,zMax-EPS)+1e-6, segs=scan(yc).filter(sg=>sg[1]-sg[0]>EPS); if(!segs.length) continue; rows++;
+    const z1=Math.min(z+sw,zMax), strip=rect(P,-1,30,z,z1), y=.02+(bi%2)*.012, fl=(chid&&bi%2===1)?sl/2:sl; let n=0;
+    segs.forEach((sg,si)=>{ const pcs=split(sg[1]-sg[0],sl,lapE,fl); pcs.forEach((pc,pi)=>{ pieces++;
+        const xl=(pi===0)?(si===0?-1:sg[0]):sg[0]+pc[0], xr=(pi===pcs.length-1)?(si===segs.length-1?30:sg[1]):sg[0]+pc[1];
+        flat(rect(strip,xl,xr,-1,30),y+(n%2)*.006,.01,F[(bi+n)%2]); n++;
+        if(pi>0){ ends++; if(dmode==='flat'&&lapE>0){ flat(rect(strip,sg[0]+pc[0],sg[0]+pc[0]+lapE,-1,30),y+.03,.004,zone,5); if(!lab2&&bi>=3) lab2=[sg[0]+pc[0]+lapE/2,z+sw/2]; } } }); });
+    if(bi>0&&dmode==='flat'&&lap>0){ flat(rect(P,-1,30,z,z+lap),y+.03,.004,zone,5); if(!lab1&&bi>=2) lab1=[segs[0][0]+2.2,z+lap/2]; } }
   if(dmode==='flat'){ if(lab1) label('サイドラップ '+v.lap+'mm',lab1[0],.9,lab1[1],1.05); if(lab2) label('エンドラップ '+v.lapE+'mm',lab2[0],.9,lab2[1],1.05); }
   /* ②帯の面：辺ごとに、幅−立上りサイドラップ の間隔で1枚ずつ。段つきは 上がり→出→上がり の順に折って張る */
   let bandN=0, bandA=0, Lp=0, Ls=0, Lh=0;
