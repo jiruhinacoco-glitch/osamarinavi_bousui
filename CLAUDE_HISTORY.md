@@ -29033,3 +29033,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - **原因**：`hacchu.html` の看板 `#nnPick .nnPk:active{transform:translateY(5px)}` と、押している間だけ枠の下の影を細くする `:active::before` の指定（ふつう用・スマホ用・PC用の3つ）。
 - **直し**：その4行を消しただけ。看板の形・影・色はそのまま。ボタン全体に効いている「押すと少し暗くなる」（`[onclick]:active{filter:brightness(.94)}`）と、黄緑の「用途」ボタンの1px の沈みは**残した**（本人が言ったのは看板が下に動くこと）。
 - ★ファイルの改行は CRLF。Git Bash の grep は `\r` を見せないので、perl で消すときは `"…\r\n"` で探すこと（`\n` だけだと0件になる）。
+
+### 2027. 発注の入口：押している間に暗くなる動き・「用途」ボタンの沈みも消した（2026-12-14v）
+- **本人の言葉**：§2026 の残りを聞いて「それも消して」
+- **直し**：`hacchu.html` の `#nnPick .nnPk .nnYoto:active{transform:translateY(1px)}` を消し、かわりに `#nnPick .nnPk:active,#nnPick .nnPk .nnYoto:active{filter:none;}` を置いた。
+  暗くなるのはページ全体の `button:active,[onclick]:active{filter:brightness(.94)}`（ほかのボタンにも効いている）なので、**全体の決まりは変えず、発注の看板と用途ボタンだけ打ち消した**。
