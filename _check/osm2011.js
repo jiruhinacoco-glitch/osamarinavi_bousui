@@ -87,6 +87,24 @@ const SPECS={v:1,items:[{id:'t2011',presetId:null,code:'ASI-T1',name:'検査用'
   ok('⑦「②帯の面」で立上りのシート（青）とサイドラップの黄色が出る',VW.band.blue>0&&VW.band.yel>0,VW.band.blue+' / '+VW.band.yel);
   ok('⑦「ふつう」に戻すと、もとの絵と同じ頂点の数に戻る',VW.back.n===VW.normal.n&&VW.back.yel===0&&VW.view==='',VW.normal.n+'→'+VW.back.n);
   await q2.close();
+  /* ⑧ §2019 拡大・縮小のボタンと、透け具合のつまみ（納まりの窓・見本・図面積算の見せ方） */
+  await p.bringToFront(); await p.click('#osmPanel button'); await p.waitForFunction(()=>window.NN_OSM&&NN_OSM._three,null,{timeout:20000}); await p.waitForTimeout(600);
+  const Z8=await p.evaluate(async()=>{ const w=ms=>new Promise(r=>setTimeout(r,ms)), st=()=>NN_OSM._three.state, d0=st().dist;
+    document.querySelector('#nnOsm [data-zm="in"]').click(); await w(150); const d1=st().dist; document.querySelector('#nnOsm [data-zm="out"]').click(); document.querySelector('#nnOsm [data-zm="out"]').click(); await w(150); const d2=st().dist;
+    const sl=document.querySelector('#nnOsm input[data-al]'), see0=st().see; sl.value='80'; sl.dispatchEvent(new Event('input',{bubbles:true})); await w(150);
+    let op=1; NN_OSM._three.model.traverse(o=>{ if(o.isMesh&&o.material.transparent&&o.material.opacity<0.5&&o.material.opacity>0.1) op=o.material.opacity; });
+    const r={d0,d1,d2,see0,see1:st().see,alpha:st().alpha,op}; document.querySelector('#nnOsm [data-x]').click(); return r; });
+  ok('⑧納まりの窓：＋拡大で近づき、－縮小で離れる',Z8.d1<Z8.d0&&Z8.d2>Z8.d1,JSON.stringify(Z8));
+  ok('⑧納まりの窓：透け具合を80にすると、透かしが入り、シートの見え具合が0.2になる',!Z8.see0&&Z8.see1&&Math.abs(Z8.alpha-0.2)<0.001&&Math.abs(Z8.op-0.2)<0.001);
+  { const q3=await ctx.newPage(); q3.on('pageerror',e=>errs.push(e.message)); await q3.goto('http://localhost:8899/'+F2); await q3.waitForTimeout(2500);
+    const A8=await q3.evaluate(async()=>{ const m=document.getElementById('nnZMenu'); if(m) m.remove(); document.body.classList.remove('nn-zmenu'); const w=ms=>new Promise(r=>setTimeout(r,ms)), E=()=>({h:400,w:250,k:'para'});
+      state.scaleM=1; state.parts=[]; delete state.d3mkAlpha; state.polys=[{name:'A',lv:0,pts:[{x:0,y:0},{x:10,y:0},{x:10,y:8},{x:0,y:8}],holes:[],edges:[E(),E(),E(),E()]}]; state.active=0; setSpec('U-9'); try{recalc();}catch(_){ } setTab('d3'); await w(1500);
+      state.d3mkView='band'; nnMkSet(4); await w(1200);
+      const op=()=>{ let v=null; T.scene.traverse(o=>{ if(o.name==='nnMkLayerSkel') v=o.material.opacity; }); return v; }, o0=op(), sl=document.querySelector('#nnMkQty input.al'); if(!sl) return {sl:false,o0};
+      sl.value='90'; sl.dispatchEvent(new Event('input',{bubbles:true})); await w(100); const o1=op(); sl.dispatchEvent(new Event('change',{bubbles:true})); await w(1200); const o2=op();
+      const r={sl:true,o0,o1,o2,saved:state.d3mkAlpha}; delete state.d3mkView; delete state.d3mkAlpha; nnMkSet(4); return r; });
+    ok('⑧図面・積算の見せ方：透け具合のつまみがあり、90にすると見え具合が0.4→0.1になる（作り直しても残る）',A8.sl&&Math.abs(A8.o0-0.4)<0.001&&Math.abs(A8.o1-0.1)<0.001&&Math.abs(A8.o2-0.1)<0.001,JSON.stringify(A8));
+    await q3.close(); }
   // ③ 入れないに戻す
   await p.bringToFront(); await p.click('#osmPanel button'); await p.waitForFunction(()=>window.NN_OSM&&NN_OSM._three,null,{timeout:20000});
   await pick('de','de',0); await pick('drain','drain',0); await pick('hira','lapE',0); await p.click('#nnOsm [data-ok]'); await p.waitForTimeout(500);

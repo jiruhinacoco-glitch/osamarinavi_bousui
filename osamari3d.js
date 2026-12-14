@@ -65,6 +65,8 @@ const CSS=`
 #nnOsm .oV .vb button{height:26px; padding:0 9px; border:1px solid rgb(7,26,14); border-radius:6px; background:linear-gradient(#fff,#d9d9d9); box-shadow:0 2px 0 rgb(7,26,14);
   color:#111; font:900 11.5px "Zen Kaku Gothic New",sans-serif; cursor:pointer; white-space:nowrap;}
 #nnOsm .oV .vb button.on{background:linear-gradient(rgb(255,242,122),rgb(255,194,31));}
+#nnOsm .oV .al{position:absolute; right:6px; bottom:5px; display:flex; align-items:center; gap:5px; padding:2px 7px; background:rgba(0,0,0,.6); color:#fff; font-size:10.5px; font-weight:800; border-radius:3px;}
+#nnOsm .oV .al input{width:96px; height:22px; margin:0; accent-color:#ffd94d; touch-action:pan-x;}
 #nnOsm .oC{flex:none; padding:6px 8px 4px;}
 #nnOsm .tabs{display:flex; gap:4px; margin-bottom:5px;}
 #nnOsm .tabs button{flex:1 1 0; min-width:0; height:62px; padding:3px 2px 1px; border:1px solid rgb(7,26,14); border-radius:6px 6px 0 0; background:linear-gradient(#e9efe9,#b9c6bb); cursor:pointer;
@@ -98,6 +100,8 @@ const CSS=`
   box-shadow:0 0 0 1px #fff,0 3px 0 1px rgb(107,12,8); text-shadow:0 2px 0 rgb(107,12,8);}
 #nnOsm .ft button:active{transform:translateY(2px); box-shadow:0 0 0 1px #fff;}
 `;
+/* ★§2019 本人「ズームできて、透明化できて、透明の具合も変えられるように」→ ＋拡大／－縮小 のボタンと、透け具合のつまみ（alpha＝見え具合 0.05〜1。小さいほど透ける） */
+let alpha=.25;
 let root=null, V=null, tab='hira', cur='lap', onSave=null, three=null, loading=null, see=false, NA={};
 function loadThree(){
  if(window.THREE) return Promise.resolve();
@@ -117,11 +121,15 @@ function ensureRoot(){
    if(t.dataset.v!=null){ const was=cur; cur=t.dataset.f; V[cur]=Number(t.dataset.v); drawUi(); if(three){ if(was!==cur) three.focus(cur,true); else three.rebuild(); } return; }
    if(t.dataset.look){ cur=t.dataset.look; drawUi(); three&&three.focus(cur,true); return; }
    if(t.dataset.see){ see=!see; t.classList.toggle('on',see); three&&three.rebuild(); return; }
+   if(t.dataset.zm){ three&&three.zoom(t.dataset.zm==='in'?1/1.3:1.3); return; }
    if(t.dataset.all){ if(three&&three.model&&dinfo&&!onSave&&root.querySelector('[data-dm]')){ three.focus(dmode==='all'?'all':'all',true); return; } three&&three.focus('all',true); return; }
    if(t.dataset.ok){ const f=onSave, v=Object.assign({},V); for(const k in NA) v[k]=null; close(); if(typeof f==='function') f(v); return; }
  });
  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&root.classList.contains('open')) close(); });
  addEventListener('resize',()=>{ if(root.classList.contains('open')){ fitZoom(); three&&three.resize(); } });
+ /* 透け具合のつまみ：動かしている間もその場で変わる。納まりの窓では、透かしていなければ「防水層を透かす」も入れる（動かしたのに何も変わらない、を防ぐ） */
+ root.addEventListener('input',e=>{ const t=e.target; if(!t.dataset||!t.dataset.al) return; alpha=Math.max(.05,Math.min(1,1-(+t.value)/100));
+   const sb=root.querySelector('[data-see]'); if(sb&&!see&&alpha<1){ see=true; sb.classList.add('on'); } three&&three.rebuild(); });
  return root;
 }
 /* 幅980を縮めて見せるページ（仕様・材料など）では、窓だけ元の大きさに戻す */
@@ -143,7 +151,7 @@ function drawUi(){
 function open(value,cb,opt){
  ensureRoot(); V=norm(value); onSave=cb; NA=(opt&&opt.na)||{}; cur=(FIELDS.find(f=>!NA[f.k])||FIELDS[0]).k; tab=PARTS.find(p=>p.f.some(f=>f.k===cur)).k; see=false;
  root.innerHTML=`<div class="oM"><h3>納まりを決める<small>3Dで見ながら選ぶ</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
-  <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button><button type="button" data-see="1">防水層を透かす</button></div><div class="hint">指1本：回す／指2本：拡大・移動</div></div>
+  <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button><button type="button" data-zm="in" title="拡大">＋ 拡大</button><button type="button" data-zm="out" title="縮小">－ 縮小</button><button type="button" data-see="1">防水層を透かす</button></div><label class="al" title="右へ動かすほど透けます">透け具合<input type="range" min="0" max="95" step="5" value="${Math.round((1-alpha)*100)}" data-al="1"></label><div class="hint">指1本：回す／指2本：拡大・移動</div></div>
   <div class="oC"></div>
   <div class="ft"><button type="button" class="pv" data-cancel="1">やめる</button><button type="button" class="nx" data-ok="1">この納まりで決定 ▶︎</button></div></div>`;
  fitZoom(); drawUi(); root.classList.add('open');
@@ -186,7 +194,7 @@ function build(view){
   clear();
   const v=V, lap=v.lap/1000, lapE=v.lapE/1000, kake=v.kake/1000, lapST=v.lapST/1000, lapLT=Math.min(v.lapLT/1000,HT-YJ-.02), iri=v.iri/2000, de=v.de/2000, dr=v.drain/2000;
   /* 透かす：増し張り（入隅・出隅・ドレン）を見ているときは上のシートを自動で薄く。ボタンでも切り替え */
-  const thin=see||cur==='iri'||cur==='de'||cur==='drain', op=thin?.28:1;
+  const thin=see||cur==='iri'||cur==='de'||cur==='drain', op=thin?alpha:1;
   const sheetA=M('sheetA',0x4a5250), sheetB=M('sheetB',0x7d8783), sheetU=M('sheetU',0x2f3634), sheetB2=M('sheetB2',0x9aa39f), sheetU2=M('sheetU2',0x565f5c);
   for(const m of [sheetA,sheetB,sheetU,sheetB2,sheetU2]){ m.transparent=thin; m.opacity=op; m.depthWrite=!thin; m.needsUpdate=true; }
   const mashi=k=>M('mashi_'+(cur===k?'on':'off'),cur===k?0xff8a1f:0xc98a4a,cur===k?{emissive:0x7a2c00,emissiveIntensity:.35}:null);
@@ -259,9 +267,9 @@ function build(view){
  canvas.addEventListener('wheel',e=>{ e.preventDefault(); dist=Math.max(.35,Math.min(9,dist*(e.deltaY>0?1.12:1/1.12))); render(); },{passive:false});
  const ro=new ResizeObserver(resize); ro.observe(view);
  resize(); rebuild(); apply({tx:0,ty:.1,tz:0,d:3.7,th:1.15,ph:.95}); focus(cur,true);
- return { rebuild, resize, focus,
+ return { rebuild, resize, focus, zoom(f){ cancelAnimationFrame(anim); dist=Math.max(.35,Math.min(9,dist*f)); render(); },
    dispose(){ dead=true; cancelAnimationFrame(frame); cancelAnimationFrame(anim); ro.disconnect(); clear(); for(const k in mats) mats[k].dispose(); renderer.dispose(); canvas.remove(); },
-   get state(){ return {theta,phi,dist,target:target.toArray(),meshes:model.children.length}; }, model };
+   get state(){ return {theta,phi,dist,alpha,see,target:target.toArray(),meshes:model.children.length}; }, model };
 }
 
 /* ================= ★§2015 複雑な形の数え方を3Dで見せる見本 =================
@@ -278,7 +286,7 @@ let dmode='all', dinfo=null, DOPT={};
 function openDemo(value,opt){
  DOPT=opt||{}; ensureRoot(); V=norm(value); onSave=null; NA={}; dmode='all'; see=false;
  root.innerHTML=`<div class="oM"><h3>複雑な形の数え方<small>3Dの見本</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
-  <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button></div><div class="hint">指1本：回す／指2本：拡大</div></div>
+  <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button><button type="button" data-zm="in" title="拡大">＋ 拡大</button><button type="button" data-zm="out" title="縮小">－ 縮小</button></div><label class="al" title="右へ動かすほど透けます">透け具合<input type="range" min="0" max="95" step="5" value="${Math.round((1-alpha)*100)}" data-al="1"></label><div class="hint">指1本：回す／指2本：拡大</div></div>
   <div class="oC"></div>
   <div class="ft"><button type="button" class="pv" data-cancel="1">閉じる</button></div></div>`;
  fitZoom(); drawDemoUi(); root.classList.add('open');
@@ -325,7 +333,7 @@ function buildDemo(view){
  function clear(){ model.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isSprite){ o.material.map&&o.material.map.dispose(); o.material.dispose(); } }); model.clear(); mats.splice(0).forEach(m=>m.dispose()); }
  function rebuild(){
   clear(); const v=V, sw=(DOPT.sw>0?+DOPT.sw:1), sl=(DOPT.sl>0?+DOPT.sl:10), chid=(DOPT.chidori!==false), lap=v.lap/1000, lapE=v.lapE/1000, kake=v.kake/1000, lapST=v.lapST/1000;
-  const on=k=>dmode==='all'||dmode===k, tr=k=>on(k)?{}:{transparent:true,opacity:.13,depthWrite:false};
+  const on=k=>dmode==='all'||dmode===k, tr=k=>on(k)?{}:{transparent:true,opacity:alpha,depthWrite:false};
   const conc=mk(0xb9bab6), F=[mk(0x566260,tr('flat')),mk(0x7f8a86,tr('flat'))], B=[mk(0x2a6ea8,tr('band')),mk(0x4f97d1,tr('band'))], Pm=mk(0xff8a1f,Object.assign({emissive:0x7a2c00,emissiveIntensity:.3},tr('point')));
   const zone=mk(0xffe600,{transparent:true,opacity:.75,emissive:0xffc400,emissiveIntensity:.5,depthWrite:false});
   /* 下地：床・立上り・ハト小屋・ドレン */
@@ -386,8 +394,8 @@ function buildDemo(view){
  const up=e=>{ pts.delete(e.pointerId); pinch=null; }; canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',up); canvas.addEventListener('lostpointercapture',up);
  canvas.addEventListener('wheel',e=>{ e.preventDefault(); dist=Math.max(1.5,Math.min(45,dist*(e.deltaY>0?1.12:1/1.12))); render(); },{passive:false});
  const ro=new ResizeObserver(resize); ro.observe(view); resize(); rebuild(); apply({tx:7,ty:0,tz:4.5,d:22,th:1.15,ph:.8});
- return { rebuild, resize, focus, dispose(){ dead=true; cancelAnimationFrame(frame); cancelAnimationFrame(anim); ro.disconnect(); clear(); renderer.dispose(); canvas.remove(); },
-   get state(){ return {theta,phi,dist,meshes:model.children.length,info:dinfo}; }, model };
+ return { rebuild, resize, focus, zoom(f){ cancelAnimationFrame(anim); dist=Math.max(1.5,Math.min(45,dist*f)); render(); }, dispose(){ dead=true; cancelAnimationFrame(frame); cancelAnimationFrame(anim); ro.disconnect(); clear(); renderer.dispose(); canvas.remove(); },
+   get state(){ return {theta,phi,dist,alpha,meshes:model.children.length,info:dinfo}; }, model };
 }
 window.NN_OSM={open,openDemo,close,summary,norm,DEF,PARTS,icon,get _three(){return three;}};
 })();

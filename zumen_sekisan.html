@@ -7130,7 +7130,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-14m';
+const NN_VER='2026-12-14n';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -33692,6 +33692,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
     return {items:items, miss:miss, none:none, total:total, ext:(ext&&extN)?{at:+ext.at||0, n:extN}:null}; };
   /* ---- 3D ---- */
   var MAT=null, MAT2=null;
+  function nnMkAlpha(){ var a=+state.d3mkAlpha; return (a>=0.05&&a<=0.95)?a:0.4; }
   function mat(){ if(!MAT&&typeof THREE!=='undefined') MAT=new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide});   /* 光に左右されない（立上りの縦の面が暗く沈んで見分けられなかった） */ return MAT; }
   function hexRGB(h){ var n=parseInt(String(h).slice(1),16); return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255]; }
   window.nnMkDraw=function(c){
@@ -33832,6 +33833,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
     PT=pos; CT=col;
     if(pos2.length&&mat()){ if(!MAT2){ MAT2=new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide, transparent:true, opacity:0.4, depthWrite:false}); MAT2.userData.nnShared=1; }
       var g2=new THREE.BufferGeometry(); g2.setAttribute('position',new THREE.Float32BufferAttribute(pos2,3)); g2.setAttribute('color',new THREE.Float32BufferAttribute(col2,3));
+      MAT2.opacity=VW?nnMkAlpha():0.4;   /* ★§2019 見せ方のとき、選んでいない種類の透け具合（state.d3mkAlpha＝見え具合 0.05〜0.95）。断熱材の「透かす」は今までどおり 0.4 */
       var m2=new THREE.Mesh(g2,MAT2); m2.name='nnMkLayerSkel'; m2.renderOrder=4; c.g.add(m2); }
     if(!pos.length||!mat()) return;
     var geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); geo.computeVertexNormals();
@@ -33872,7 +33874,8 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
         if(e.target.closest('.cl')){ nnMkSet(-1); return; } if(e.target.closest('.mn')){ MIN=!MIN; nnMkPanel(); return; } if(e.target.closest('.op')) nnMkSet(0); }); }
     if(!b._pg){ b._pg=1;
       b.addEventListener('input',function(e){ var rg=e.target.closest('.pg input'); if(!rg) return; var o=b.querySelector('.pg b'); if(o) o.textContent=rg.value; });
-      b.addEventListener('change',function(e){ var ts=e.target.closest('.pg select'); if(ts){ var R2=nnMkQty(), q2=R2&&R2.Q[Math.min(+state.d3mk,R2.Q.length-1)], tv=+ts.value;
+      b.addEventListener('input',function(e){ var al=e.target.closest('input.al'); if(!al) return; state.d3mkAlpha=Math.max(0.05,Math.min(0.95,1-(+al.value)/100)); if(MAT2){ MAT2.opacity=nnMkAlpha(); try{ if(typeof render3D==='function') render3D(); else if(typeof nnRender==='function') nnRender(); }catch(_){} } });   /* §2019 動かしている間は材質だけ変える（作り直さない） */
+      b.addEventListener('change',function(e){ var al=e.target.closest('input.al'); if(al){ try{ saveState(); }catch(_){} nnMkSet(+state.d3mk); return; } var ts=e.target.closest('.pg select'); if(ts){ var R2=nnMkQty(), q2=R2&&R2.Q[Math.min(+state.d3mk,R2.Q.length-1)], tv=+ts.value;
           if(q2&&(tv===0||(tv>=5&&tv<=300))){ if(!state.d3mkT||typeof state.d3mkT!=='object'||Array.isArray(state.d3mkT)) state.d3mkT={};
             var k1=String(R2.M.sp.code)+'|'+q2.st.i, k2=k1+'|2', had2=(+state.d3mkT[k2]>0), sel2=+state.d3mk, nk=sel2;
             if(ts.dataset.k==='2'){   /* 2枚目：0＝なし。行が増減するので、選んでいる工程の番号を合わせる（2枚目の行を選んでいて消したら1枚目へ） */
@@ -33891,11 +33894,13 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
     b.innerHTML='<h5><span>作り方：'+nnEsc(String(R.M.sp.code))+' '+(MIN?nnEsc(R.Q[sel].st.no)+'. '+nnEsc(R.Q[sel].st.w):'工程ごとの数量')+'</span>'+(MIN?'<button type="button" data-mk="'+Math.max(0,sel-1)+'" title="前の工程">◀</button><button type="button" data-mk="'+Math.min(R.Q.length-1,sel+1)+'" title="次の工程">▶</button>':'')+'<button type="button" class="pl" title="角をめくって、下の層を1枚ずつ見せる（もう一度押すと戻る）">'+(state.d3mkPeel?'■ めくらない':'◢ めくる')+'</button>'+(R.Q.some(function(q){ return q.st.how==='ita'; })?'<button type="button" class="sk" title="断熱材を透かして、下の層を見せる（もう一度押すと戻る）">'+(state.d3mkSkel?'■ 透かさない':'◇ 透かす')+'</button>':'')+'<button type="button" class="mn" title="'+(MIN?'表を出す':'表をたたむ')+'">'+(MIN?'▲ 表':'▼ たたむ')+'</button><button type="button" class="cl" title="作り方の表示をやめる">✕</button></h5>'
       +(function(){ var vw=String(state.d3mkView||''), top0=null; R.Q.forEach(function(q){ if(q.st.bu==='hira'&&(q.st.how==='kasane'||q.st.how==='tsuki')) top0=q.st; });
           var B=function(k,lb,tt){ return '<button type="button" data-vw="'+k+'" title="'+tt+'" style="font:800 11.5px inherit;padding:2px 8px;border:1.5px solid #124a28;border-radius:3px;cursor:pointer;white-space:nowrap;'+(vw===k?'background:#ffd94d;color:#3a2600;':'background:#fff;color:#124a28;')+'">'+lb+'</button>'; };
+          /* §2019 透け具合のつまみ（①②③を選んでいるときだけ。右へ動かすほど透ける） */
+          var SL=(vw==='flat'||vw==='band'||vw==='point')?'<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:900;color:#124a28;white-space:nowrap" title="選んでいない種類の透け具合。右へ動かすほど透けます">透け具合<input type="range" class="al" min="5" max="95" step="5" value="'+Math.round((1-nnMkAlpha())*100)+'" style="width:90px;height:18px;margin:0;accent-color:#1c6b3c"></label>':'';
           var lg=!vw?'':(vw==='flat'&&top0?'黄＝ラップ（サイド'+Math.round(top0.lapS*1000)+'・エンド'+Math.round(top0.lapL*1000)+'mm）':(vw==='band'&&top0?'青＝立上り／黄＝サイドラップ'+Math.round(top0.lapST*1000)+'mm':(vw==='point'?'オレンジ＝ドレンまわり':'灰＝平らな面／青＝帯の面／オレンジ＝点もの')));
           /* スマホ（表をたたんでいるとき）は1行だけ：押すたびに ふつう→色分け→①→②→③ と切り替わるボタン（5つ並べると表が模型にかぶる） */
           if(MIN){ var OR=['','all','flat','band','point'], NM={'':'ふつう',all:'色分け',flat:'①平らな面',band:'②帯の面',point:'③点もの'}, nx=OR[(OR.indexOf(vw)+1)%OR.length];
-            return '<div class="vw" style="display:flex;align-items:center;gap:6px;padding:3px 8px;background:#eef6ef;border-bottom:1px solid #c3d0be"><button type="button" data-vw="'+nx+'" title="押すたびに見せ方が切り替わります" style="font:800 11.5px inherit;padding:2px 8px;border:1.5px solid #124a28;border-radius:3px;cursor:pointer;white-space:nowrap;'+(vw?'background:#ffd94d;color:#3a2600;':'background:#fff;color:#124a28;')+'">見せ方：'+NM[vw]+' ▶</button>'+(lg?'<span style="font-size:10px;font-weight:800;color:#5a4a00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+lg+'</span>':'')+'</div>'; }
-          return '<div class="vw" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;padding:4px 8px;background:#eef6ef;border-bottom:1px solid #c3d0be"><span style="font-size:11px;font-weight:900;color:#124a28">見せ方</span>'+B('','ふつう','今までどおりの絵')+B('all','色分け','平らな面・帯の面・点ものを色で分ける')+B('flat','①平らな面','平場だけ濃く。サイドラップ・エンドラップを黄色で')+B('band','②帯の面','立上り・入隅や出隅の増し張りだけ濃く。立上りのサイドラップを黄色で')+B('point','③点もの','ドレンまわりの増し張りだけ濃く')+(lg?'<span style="font-size:10.5px;font-weight:800;color:#5a4a00">'+lg+'</span>':'')+'</div>'; })()
+            return '<div class="vw" style="display:flex;align-items:center;gap:6px;padding:3px 8px;background:#eef6ef;border-bottom:1px solid #c3d0be"><button type="button" data-vw="'+nx+'" title="押すたびに見せ方が切り替わります" style="font:800 11.5px inherit;padding:2px 8px;border:1.5px solid #124a28;border-radius:3px;cursor:pointer;white-space:nowrap;'+(vw?'background:#ffd94d;color:#3a2600;':'background:#fff;color:#124a28;')+'">見せ方：'+NM[vw]+' ▶</button>'+(SL||(lg?'<span style="font-size:10px;font-weight:800;color:#5a4a00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+lg+'</span>':''))+'</div>'; }
+          return '<div class="vw" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;padding:4px 8px;background:#eef6ef;border-bottom:1px solid #c3d0be"><span style="font-size:11px;font-weight:900;color:#124a28">見せ方</span>'+B('','ふつう','今までどおりの絵')+B('all','色分け','平らな面・帯の面・点ものを色で分ける')+B('flat','①平らな面','平場だけ濃く。サイドラップ・エンドラップを黄色で')+B('band','②帯の面','立上り・入隅や出隅の増し張りだけ濃く。立上りのサイドラップを黄色で')+B('point','③点もの','ドレンまわりの増し張りだけ濃く')+SL+(lg?'<span style="font-size:10.5px;font-weight:800;color:#5a4a00">'+lg+'</span>':'')+'</div>'; })()
       +(function(){ var q=R.Q[sel], st=q.st; if(!(st.bu==='hira'&&(st.how==='ita'||st.how==='tsuki'||st.how==='kasane')&&q.n>0)) return '';
           var dn=+state.d3mkN, cur=(dn>=0&&isFinite(dn))?Math.min(q.n,Math.round(dn)):q.n;
           return '<div class="pg" title="この工程の途中の様子。つまみを動かすと、置いた数だけ3Dに出ます"><span>途中 <b>'+cur+'</b>／'+q.n+'枚</span><button type="button" class="pm" data-d="-1" title="1枚へらす">−</button><input type="range" min="0" max="'+q.n+'" step="1" value="'+cur+'" aria-label="置いた数"><button type="button" class="pm" data-d="1" title="1枚ふやす">＋</button><button type="button" class="pm" data-d="all" title="この工程を全部終えた状態">全部</button>'
