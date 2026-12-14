@@ -1238,6 +1238,24 @@ const SPECS=[
   color:'#6f8560', fill:'#9db38f',
   prices:{hira:5200, tachi:6300, tenba:6500}, sheetName:'（塗膜工法）'},
 ];
+/* ★2026-12-14f §2012 自社仕様（仕様・材料で登録した nn_specs_v1）を、この一覧に足す。
+   これまでは国交省の記号だけだったので、記号が「U-1」「自社1」など独自の自社仕様は図面・積算で選べず、
+   仕様登録で決めた作り方・納まり（ラップ・増し張り）が平面図・3D・数量に出なかった（本人「ここが反映されないと価値がなくなる」）。
+   ・記号が国交省と同じ自社仕様は今までどおり（国交省の行に、自社の作り方が効く）。足すのは記号が一覧に無いものだけ。同じ記号が複数あれば新しいほう。
+   ・色・単価などは、防水の種類が同じ国交省仕様のものを借りる（単価は仮。図面・積算の単価の設定で直す）。シートの幅・巻の長さは作り方の値。 */
+(function(){ try{
+  var o=JSON.parse(localStorage.getItem('nn_specs_v1')||'null'), items=(o&&Array.isArray(o.items))?o.items:(Array.isArray(o)?o:[]);
+  var BASE={'アスファルト防水':'A-1','改質アスファルトシート防水':'AS-T1','合成高分子系ルーフィングシート防水':'S-F1','塗膜防水':'X-1','セメント系防水':'X-1'};
+  items.filter(function(sp){ return sp&&typeof sp==='object'&&Array.isArray(sp.steps); }).sort(function(x,y){ return (+y.updatedAt||0)-(+x.updatedAt||0); }).forEach(function(sp){
+    var code=String(sp.code||'').trim(); if(!code||SPECS.some(function(x){ return x.code===code; })) return;
+    var base=SPECS.filter(function(x){ return x.code===BASE[sp.cat]; })[0]||SPECS[0], e={}; for(var k in base) e[k]=base[k];
+    e.prices={}; for(var k2 in base.prices) e.prices[k2]=base.prices[k2];
+    e.code=code; e.name=String(sp.name||'自社仕様'); e.grp='自社仕様（仕様・材料で登録）'; e.mine=1;
+    var ic=/kou_([a-z_]+)\.png/.exec(String(sp.icon||'')); if(ic) e.kou=ic[1];
+    var sh=null; sp.steps.forEach(function(st){ var m=st&&st.mk; if(m&&(m.how==='kasane'||m.how==='tsuki')&&m.bu!=='tachi') sh=m; });
+    if(sh&&e.type==='sheet'){ if(+sh.sw>0) e.sheetW=+sh.sw; if(+sh.sl>0) e.rollLen=+sh.sl; e.sheetName=e.name+' '+e.sheetW+'m×'+e.rollLen+'m'; }
+    SPECS.push(e); });
+}catch(_){} })();
 
 /* ============================================================
    状態
@@ -7084,7 +7102,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-14e';
+const NN_VER='2026-12-14f';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -33687,7 +33705,11 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
       if(st.ck==='nuru'){ c0=L3(c0); c1=L3(c1); }   /* ★2026-11-24d 下塗りは現場写真の下地の色（#7e838c）がそのまま画面に出るように逆算 */
       PK=null; if(peel&&k>0){ var n=k, pa=PR.a+PR.sa*PR.dA*n, pc=PR.c+PR.sc*PR.D; PK=[Math.min(PR.a,pa)-1,Math.max(PR.a,pa)+0, Math.min(PR.c,pc),Math.max(PR.c,pc)];
         if(PR.sa>0){ PK[0]=PR.a-1; PK[1]=pa; } else { PK[0]=pa; PK[1]=PR.a+1; } if(PR.sc>0) PK[2]=PR.c-1; else PK[3]=PR.c+1; }
-      if(st.bu==='de'||st.bu==='drain') return;   /* ★§2011 数量だけ（絵はまだ） */
+      /* ★§2012 出隅・ドレンの増し張りも絵に出す。出隅＝天端のあるパラペットの上の角（立上りの上のはし hw＋天端へ hw）／ドレン＝部品のドレンのまわりに1辺 mw の四角 */
+      if(st.bu==='de'){ var hw2=st.mw/2; WL.forEach(function(w){ if(w.share||!(w.tw>0)) return; if(w.h>lift) wall(w,0,1,Math.max(lift,w.h-hw2),w.h,off,c0); flat(w,0,1,-Math.min(hw2,w.tw),0,w.h+0.004+k*0.002,c0); }); return; }
+      if(st.bu==='drain'){ try{ var LIB2=(window.nnPartsLib?nnPartsLib():[])||[], r2=st.mw/2;
+          (state.parts||[]).forEach(function(it){ var P0=LIB2.find(function(x){ return x.id===it.p; }); if(!P0||P0.kind!=='drain'||!inPoly({x:+it.x,y:+it.y},c.poly.pts)) return;
+            var cx=+it.x*s, cy=+it.y*s; put([[cx-r2,cy-r2],[cx+r2,cy-r2],[cx+r2,cy+r2],[cx-r2,cy+r2]].map(function(q){ return [q[0], c.dkY(q[0],q[1])+h, q[1]]; }),c0); }); }catch(_){} return; }
       if(st.bu==='iri'){ var hw=st.mw/2; WL.forEach(function(w){ flat(w,0,1,0,hw,h,c0); if(w.h>lift) wall(w,0,1,lift,Math.min(lift+hw,w.h),off,c0); }); return; }
       if(st.bu==='tachi'){ WL.forEach(function(w){ if(!(w.h>lift)) return;
           if(st.how==='nuru'||st.how==='mashi'){ wall(w,0,1,lift,w.h,off,c0); return; }

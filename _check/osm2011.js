@@ -45,6 +45,15 @@ const SPECS={v:1,items:[{id:'t2011',presetId:null,code:'ASI-T1',name:'検査用'
    ok('②ラップ0.12・張り掛け0.2で数える',near(Q.lap,0.12,1e-6)&&near(Q.kake,0.2,1e-6));
    ok('②立上りのシート＝36m×（高さ0.3＋天端0.25＋張り掛け0.2）＝27㎡',near(Q.areaT,27,0.02),Q.areaT+'㎡');
   }
+  // ④ §2012 記号が国交省に無い自社仕様（U-9）も、図面・積算の一覧に出て、作り方で数えられる
+  await p.evaluate(()=>{ const o=JSON.parse(localStorage.getItem('nn_specs_v1')); const c=JSON.parse(JSON.stringify(o.items.find(x=>x.id==='t2011'))); c.id='t2012'; c.code='U-9'; c.name='自社の記号の仕様'; c.updatedAt=Date.now(); o.items.push(c); localStorage.setItem('nn_specs_v1',JSON.stringify(o)); });
+  const q2=await ctx.newPage(); q2.on('pageerror',e=>errs.push(e.message)); await q2.goto('http://localhost:8899/'+F2); await q2.waitForTimeout(2500);
+  const U=await q2.evaluate(()=>{ const R=(x0,y0,x1,y1)=>[{x:x0*2,y:y0*2},{x:x1*2,y:y0*2},{x:x1*2,y:y1*2},{x:x0*2,y:y1*2}], E=()=>({h:300,w:250,k:'para'});
+    const inList=SPECS.some(x=>x.code==='U-9'); state.specCode='U-9'; state.scaleM=0.5; state.polys=[{name:'屋根A',lv:0,pts:R(2,2,12,10),edges:[E(),E(),E(),E()]}]; state.parts=[];
+    const r=inList?nnMkQty('U-9'):null, by=k=>r&&r.Q.find(x=>x.st.bu===k); return {inList, code:spec().code, iri:by('iri')&&by('iri').len, n:r?r.Q.length:0}; });
+  ok('④自社の記号（U-9）の仕様が図面・積算の一覧にあり、選べる',U.inList&&U.code==='U-9',JSON.stringify(U));
+  ok('④その仕様の作り方で数えられる（入隅36m・5工程）',near(U.iri||0,36)&&U.n===5);
+  await q2.close();
   // ③ 入れないに戻す
   await p.bringToFront(); await p.click('#osmPanel button'); await p.waitForFunction(()=>window.NN_OSM&&NN_OSM._three,null,{timeout:20000});
   await pick('de',0); await pick('drain',0); await pick('lap',0); await p.click('#nnOsm [data-ok]'); await p.waitForTimeout(500);

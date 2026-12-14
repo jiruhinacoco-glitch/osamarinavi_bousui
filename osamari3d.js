@@ -22,6 +22,16 @@ const PARTS=[
  {k:'drain',tab:'ドレン',   H:'ドレンまわりの増し張り', D:'ドレンのまわりに増し張りを入れるか、入れるなら大きさを選んでください。',
   opt:[[0,'入れない'],[300,'300角'],[400,'400角'],[500,'500角']], say:v=>v?'増し張り'+v+'角':'増し張りなし'}];
 /* ★§2011 選択肢に無い値（作り方に手で入れた 130 など）もそのまま持つ */
+/* ★§2012 部位ごとの絵記号（本人「文字だけでなく絵の記号を。視認性は入力するしないに直結する」）。納まりナビが独自にかいた断面の記号。
+   灰＝下地（床・立上り）／濃い線＝防水のシート／オレンジ＝その部位で決めるところ。ドレンだけ真上から見た絵。 */
+const IC_C='#aeb4b0', IC_S='#2c3431', IC_O='#ff7a00';
+const ICON={
+ lap:`<path d="M2 20h28v6H2z" fill="${IC_C}"/><path d="M2 18.5h17" stroke="${IC_S}" stroke-width="3"/><path d="M12 15h18" stroke="${IC_S}" stroke-width="3"/><path d="M12 15h7" stroke="${IC_O}" stroke-width="3.4"/><path d="M12 9v3M19 9v3M12 10.5h7" stroke="${IC_O}" stroke-width="1.6" fill="none"/>`,
+ kake:`<path d="M2 22h28v5H2zM2 4h7v18H2z" fill="${IC_C}"/><path d="M2 20.5h28" stroke="${IC_S}" stroke-width="3"/><path d="M10.5 3v15.5" stroke="${IC_S}" stroke-width="3"/><path d="M9 17.5h13" stroke="${IC_O}" stroke-width="3.4"/><path d="M12 12v3M22 12v3M12 13.5h10" stroke="${IC_O}" stroke-width="1.6" fill="none"/>`,
+ iri:`<path d="M2 22h28v5H2zM2 4h7v18H2z" fill="${IC_C}"/><path d="M11 9v11.5h11" stroke="${IC_O}" stroke-width="4" fill="none" stroke-linejoin="miter"/><circle cx="20" cy="9" r="1.6" fill="${IC_O}"/>`,
+ de:`<path d="M2 27h28v-4H16V9H2z" fill="${IC_C}"/><path d="M6 7.5h11.5V18" stroke="${IC_O}" stroke-width="4" fill="none" stroke-linejoin="miter"/><path d="M17.5 18v3.5H30" stroke="${IC_S}" stroke-width="3" fill="none"/>`,
+ drain:`<rect x="2" y="3" width="28" height="26" fill="${IC_C}"/><rect x="7" y="7" width="18" height="18" fill="${IC_O}"/><circle cx="16" cy="16" r="5.2" fill="#fff" stroke="${IC_S}" stroke-width="2"/><circle cx="16" cy="16" r="2" fill="${IC_S}"/>`};
+function icon(k,px){ return ICON[k]?`<svg class="osmIc" viewBox="0 0 32 32" width="${px||24}" height="${px||24}" aria-hidden="true" style="flex:none;display:block">${ICON[k]}</svg>`:''; }
 function norm(o){ const r=Object.assign({},DEF); if(o&&typeof o==='object') for(const p of PARTS){ const v=Number(o[p.k]); if(o[p.k]!=null&&isFinite(v)&&v>=0) r[p.k]=Math.round(v); } return r; }
 function summary(o){ if(!o||typeof o!=='object') return []; const v=norm(o); return PARTS.map(p=>[p.tab,p.say(v[p.k])]); }
 
@@ -48,7 +58,7 @@ const CSS=`
 #nnOsm .oV .vb button.on{background:linear-gradient(rgb(255,242,122),rgb(255,194,31));}
 #nnOsm .oC{flex:none; padding:6px 8px 4px;}
 #nnOsm .tabs{display:flex; gap:4px; margin-bottom:5px;}
-#nnOsm .tabs button{flex:1 1 0; min-width:0; height:38px; padding:2px 2px 1px; border:1px solid rgb(7,26,14); border-radius:6px 6px 0 0; background:linear-gradient(#e9efe9,#b9c6bb); cursor:pointer;
+#nnOsm .tabs button{flex:1 1 0; min-width:0; height:62px; padding:3px 2px 1px; border:1px solid rgb(7,26,14); border-radius:6px 6px 0 0; background:linear-gradient(#e9efe9,#b9c6bb); cursor:pointer;
   color:rgb(15,74,42); font:900 12.5px "Zen Kaku Gothic New",sans-serif; line-height:1.15; display:flex; flex-direction:column; align-items:center; justify-content:center;}
 #nnOsm .tabs button small{font-size:9px; font-weight:800; color:#3d5546; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;}
 #nnOsm .tabs button.on{background:linear-gradient(rgb(255,242,122),rgb(255,194,31)); color:rgb(58,38,0); box-shadow:inset 0 -3px 0 rgb(224,120,0);}
@@ -104,8 +114,8 @@ function fitZoom(){ const de=document.documentElement, ph=de.getAttribute('data-
  const k=ph&&dev>0?de.clientWidth/dev:1; root.style.zoom=k>1.05?k.toFixed(4):''; }
 function drawUi(){
  const P=PARTS.find(p=>p.k===cur);
- root.querySelector('.oC').innerHTML=`<div class="tabs">${PARTS.map(p=>`<button type="button" data-tab="${p.k}" class="${p.k===cur?'on':''}">${p.tab}<small>${NA[p.k]?'—':(p.say(V[p.k]).replace('増し張り','').replace('張り掛け','').replace('ラップ','')||'—')}</small></button>`).join('')}</div>
-  <div class="win"><div class="hd"><span class="tag">${P.tab}</span><div class="H">${P.H}</div></div><div class="D">${P.D}</div>
+ root.querySelector('.oC').innerHTML=`<div class="tabs">${PARTS.map(p=>`<button type="button" data-tab="${p.k}" class="${p.k===cur?'on':''}">${icon(p.k,26)}${p.tab}<small>${NA[p.k]?'—':(p.say(V[p.k]).replace('増し張り','').replace('張り掛け','').replace('ラップ','')||'—')}</small></button>`).join('')}</div>
+  <div class="win"><div class="hd"><span class="tag">${P.tab}</span><div class="H">${P.H}</div><span style="margin-left:auto;background:#fff;border:1px solid #071a0e;padding:0 1px">${icon(P.k,22)}</span></div><div class="D">${P.D}</div>
   <div class="bd">${NA[cur]?`<div class="note" style="font-size:12px;margin:0 0 4px">${NA[cur]}</div>`:`<div class="ops">${(P.opt.some(x=>x[0]===V[cur])?P.opt:P.opt.concat([[V[cur],V[cur]+(cur==='drain'?'角':'mm')+'（いまの値）']])).map(([v,lb])=>`<button type="button" data-v="${v}" class="${V[cur]===v?'on':''}">${lb}</button>`).join('')}</div>`}
   <div class="note">※入れる値は、自社の施工のやり方やメーカーの施工要領書を見て自社で決めてください。模型は説明用で、厚みは見やすいよう実物より厚く描いています。</div></div></div>`;
 }
@@ -220,5 +230,5 @@ function build(view){
    dispose(){ dead=true; cancelAnimationFrame(frame); cancelAnimationFrame(anim); ro.disconnect(); clear(); for(const k in mats) mats[k].dispose(); renderer.dispose(); canvas.remove(); },
    get state(){ return {theta,phi,dist,target:target.toArray(),meshes:model.children.length}; }, model };
 }
-window.NN_OSM={open,close,summary,norm,DEF,PARTS,get _three(){return three;}};
+window.NN_OSM={open,close,summary,norm,DEF,PARTS,icon,get _three(){return three;}};
 })();
