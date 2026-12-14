@@ -61,6 +61,17 @@ const SPECS={v:1,items:[{id:'t2011',presetId:null,code:'ASI-T1',name:'検査用'
   /* ⑤ §2013 平面図の割付のラップ（サイド state.lapMm／エンド state.endLapMm）に、仕様で決めた値が入る（U-9 を選び直したとき） */
   const W=await q2.evaluate(()=>{ state.lapMm=100; state.endLapMm=100; setSpec('U-9'); return [state.lapMm,state.endLapMm,document.getElementById('lapmm').value,document.getElementById('endlapmm').value]; });
   ok('⑤平面図の割付のラップが、仕様の サイド120・エンド150 になる',W[0]===120&&W[1]===150&&String(W[2])==='120'&&String(W[3])==='150',JSON.stringify(W));
+  /* ⑥ §2014 複雑な形：五角形の屋根（斜めの辺あり）＋1辺は自由断面（上がり400・出300＝展開0.7m）。手計算と合う
+       頂点(m)：(0,0)(10,0)(12,4)(6,9)(0,6)。面積＝靴ひもの式で80㎡。辺＝10／√20＝4.4721／√61＝7.8102／√45＝6.7082／6 → 周長34.9905m
+       入隅＝全周34.9905m（自由断面の辺も床との角はある）／出隅＝天端のあるパラペットだけ＝24.9905m
+       立上りのシート＝24.9905×（0.3＋0.25＋張り掛け0.2）＋10×（0.7＋0.2）＝18.7429＋9＝27.7429㎡ */
+  const G=await q2.evaluate(()=>{ const E=()=>({h:300,w:250,k:'para'}); state.scaleM=1; state.specCode='U-9';
+    state.polys=[{name:'五角形',lv:0,pts:[{x:0,y:0},{x:10,y:0},{x:12,y:4},{x:6,y:9},{x:0,y:6}],holes:[],edges:[{k:'profile',h:0,w:0,profile:{steps:[{up:400,out:300}]}},E(),E(),E(),E()]}]; state.parts=[];
+    const r=nnMkQty('U-9'), by=k=>r.Q.find(x=>x.st.bu===k), sh=r.Q.find(x=>x.st.how==='kasane'); return {area:sh.area, iri:by('iri').len, de:by('de').len, areaT:sh.areaT, n:sh.n, prof:!!ek(state.polys[0].edges[0]).profile}; });
+  ok('⑥自由断面の辺として読めている（検査の前提）',G.prof,JSON.stringify(G));
+  ok('⑥五角形の平場＝80㎡・シートが割り付く',near(G.area,80,0.01)&&G.n>0,G.area+'㎡ '+G.n+'枚');
+  ok('⑥入隅＝全周34.99m／出隅＝パラペットだけ24.99m',near(G.iri,34.9905,0.01)&&near(G.de,24.9905,0.01),G.iri+' / '+G.de);
+  ok('⑥立上りのシート＝27.74㎡（自由断面は展開した長さ0.7mで数える）',near(G.areaT,27.7429,0.02),G.areaT+'㎡');
   await q2.close();
   // ③ 入れないに戻す
   await p.bringToFront(); await p.click('#osmPanel button'); await p.waitForFunction(()=>window.NN_OSM&&NN_OSM._three,null,{timeout:20000});

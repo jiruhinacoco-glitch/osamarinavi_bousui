@@ -7113,7 +7113,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-14g';
+const NN_VER='2026-12-14h';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -33561,12 +33561,16 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
     var ptsM=poly.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }), holes=(poly.holes||[]).map(function(hh){ return hh.pts.map(function(q){ return {x:q.x*s,y:q.y*s}; }); });
     var inside=function(q){ return inPoly(q,ptsM)&&!holes.some(function(h){ return inPoly(q,h); }); };
     ringsOf(poly).forEach(function(ring){ var R=ring.pts; for(var i=0;i<R.length;i++){
-      var e=ek(ring.edges[i]); if(!e||e.profile) continue;
-      var own=((e.k==='para'||e.k==='kabe')&&e.h>0), shr=(!own&&withShare&&+e.sh>0); if(!own&&!shr) continue;
+      var e=ek(ring.edges[i]); if(!e) continue;
+      /* ★§2014 自由断面（辺の形を変えた立上り・斜めや段々の立上り）も数量に入れる。前はここで飛ばしていて、作り方の数量から抜けていた。
+         高さの代わりに「展開した長さ」＝段ごとの（上がり＋出）の合計（積算 quantities と同じ数え方。斜めの面は少し多めに出る＝足りなくならない側）。絵には出さない（prof） */
+      var prof=!!e.profile; if(prof&&!withShare) continue;
+      var own=(!prof&&(e.k==='para'||e.k==='kabe')&&e.h>0), shr=(!prof&&!own&&withShare&&+e.sh>0); if(!prof&&!own&&!shr) continue;
       var a={x:R[i].x*s,y:R[i].y*s}, b={x:R[(i+1)%R.length].x*s,y:R[(i+1)%R.length].y*s}, Lm=Math.hypot(b.x-a.x,b.y-a.y); if(Lm<0.02) continue;
       var n={x:-(b.y-a.y)/Lm, y:(b.x-a.x)/Lm}, mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
       if(!inside({x:mid.x+n.x*0.05,y:mid.y+n.y*0.05})){ n={x:-n.x,y:-n.y}; }
       var th=0; try{ th=(typeof nnWallTh==='function')?(+nnWallTh(e)||0):0; }catch(_){}
+      if(prof){ var dv=0; try{ (e.profile.steps||[]).forEach(function(q){ dv+=Math.abs(+q.up||0)+Math.abs(+q.out||0); }); }catch(_){ dv=0; } if(dv>0) out.push({a:a,b:b,L:Lm,h:dv/1000,n:n,th:0,tw:0,share:1,prof:1}); continue; }
       if(shr){ out.push({a:a,b:b,L:Lm,h:Math.min(30000,+e.sh)/1000,n:n,th:0,tw:0,share:1}); continue; }   /* 相手の壁へ立ち上げる。天端は相手の屋根の側で数える */
       out.push({a:a,b:b,L:Lm,h:e.h/1000,n:n,th:th, tw:(e.k==='para'&&!e.ago&&e.w>0)?e.w/1000:0}); } }); }catch(_){} return out; }   /* th＝壁の厚み（平面図の線から内側の面まで） */
   function polyArea(poly,s){ var A=function(pts){ var a=0; for(var i=0;i<pts.length;i++){ var p=pts[i], q=pts[(i+1)%pts.length]; a+=p.x*q.y-q.x*p.y; } return Math.abs(a/2)*s*s; };
@@ -33670,7 +33674,7 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
     var M=nnMkSteps(pc); if(!M||!M.L.length) return;
     sel=Math.min(sel,M.L.length-1);
     var poly=c.poly, s=c.s, cutPts=nnInsetOutline(poly, poly.pts, poly.edges, s, 0.12), cutH=(poly.holes||[]).map(function(hh){ return nnInsetOutline(poly, hh.pts, hh.edges, s, 0.12); });
-    var LL=M.L.slice(0,sel+1), X=layOf(poly,s,LL,{pts:cutPts, holes:cutH}), dir=X.R.length?X.R[0].dir:'h', WL=wallsOf(poly,s,true);   /* ★2026-11-28w 「壁1枚を共有」の側の立上りにも工程の絵をかく（入隅の増し張り・立上りの工程）§1478 */
+    var LL=M.L.slice(0,sel+1), X=layOf(poly,s,LL,{pts:cutPts, holes:cutH}), dir=X.R.length?X.R[0].dir:'h', WL=wallsOf(poly,s,true).filter(function(w){ return !w.prof; });   /* ★2026-11-28w 「壁1枚を共有」の側の立上りにも工程の絵をかく（入隅の増し張り・立上りの工程）§1478 */
     var W2P=function(a,c2){ return nnWRot(dir==='v'?{x:c2,y:a}:{x:a,y:c2}, X.WA||0); };   /* ★§1573 帯の座標→図面（m） */
     var pos=[], col=[], pos2=[], col2=[], PT=pos, CT=col, skel=!!state.d3mkSkel;   /* ★2026-11-24f 透かす（state.d3mkSkel）：板（断熱材）の面だけ別の形にして半透明で描く */
     var put=function(V,rgb){ [0,1,2,0,2,3].forEach(function(k){ PT.push(V[k][0],V[k][1],V[k][2]); CT.push(rgb[0],rgb[1],rgb[2]); }); };
