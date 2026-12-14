@@ -112,11 +112,12 @@ function ensureRoot(){
  root=document.createElement('div'); root.id='nnOsm'; root.setAttribute('role','dialog'); root.setAttribute('aria-label','納まりを3Dで決める'); document.body.appendChild(root);
  root.addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
    if(t.dataset.x||t.dataset.cancel){ close(); return; }
+   if(t.dataset.dm){ dmode=t.dataset.dm; if(three){ three.focus(dmode,true); } drawDemoUi(); return; }
    if(t.dataset.tab){ tab=t.dataset.tab; const P=PARTS.find(p=>p.k===tab); cur=(P.f.find(f=>!NA[f.k])||P.f[0]).k; drawUi(); three&&three.focus(cur,true); return; }
    if(t.dataset.v!=null){ const was=cur; cur=t.dataset.f; V[cur]=Number(t.dataset.v); drawUi(); if(three){ if(was!==cur) three.focus(cur,true); else three.rebuild(); } return; }
    if(t.dataset.look){ cur=t.dataset.look; drawUi(); three&&three.focus(cur,true); return; }
    if(t.dataset.see){ see=!see; t.classList.toggle('on',see); three&&three.rebuild(); return; }
-   if(t.dataset.all){ three&&three.focus('all',true); return; }
+   if(t.dataset.all){ if(three&&three.model&&dinfo&&!onSave&&root.querySelector('[data-dm]')){ three.focus(dmode==='all'?'all':'all',true); return; } three&&three.focus('all',true); return; }
    if(t.dataset.ok){ const f=onSave, v=Object.assign({},V); for(const k in NA) v[k]=null; close(); if(typeof f==='function') f(v); return; }
  });
  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&root.classList.contains('open')) close(); });
@@ -262,5 +263,121 @@ function build(view){
    dispose(){ dead=true; cancelAnimationFrame(frame); cancelAnimationFrame(anim); ro.disconnect(); clear(); for(const k in mats) mats[k].dispose(); renderer.dispose(); canvas.remove(); },
    get state(){ return {theta,phi,dist,target:target.toArray(),meshes:model.children.length}; }, model };
 }
-window.NN_OSM={open,close,summary,norm,DEF,PARTS,icon,get _three(){return three;}};
+
+/* ================= ★§2015 複雑な形の数え方を3Dで見せる見本 =================
+   本人「言葉では伝わりにくい。複雑な形の3Dモデルで、全体と、部分のラップ幅を、部分的に透明にして、いろんな角度から見せたほうが分かりやすい」
+   → 六角形の屋根（斜めの辺2つ）＋段つきの立上り1辺＋ハト小屋＋ドレン2つ の見本。数え方の3種類（§2014）を色で分けて切り替える。
+     ①平らな面＝灰（1列ずつ並べる。サイド・エンドのラップを黄色で）②帯の面＝青（辺の長さ×展開した長さ）③点もの＝オレンジ（個数×1個あたり）
+   ラップ・張り掛け・増し張りは、その仕様でいま決めてある値（V）で描き、数もその値で数える。寸法は実物どおり（厚みだけ厚く）。 */
+const DM=[{k:'all',tab:'全体',H:'どんな形も3種類に分けて数えます',D:'灰＝平らな面／青＝帯の面／オレンジ＝点もの。下の札で1種類ずつ見られます。'},
+ {k:'flat',tab:'①平らな面',H:'平場：1列ずつ並べて数える',D:'何角形でも同じ。列の間隔＝シート幅−サイドラップ。巻の切れ目ごとにエンドラップ。'},
+ {k:'band',tab:'②帯の面',H:'立上り：辺の長さ×展開した長さ',D:'展開した長さ＝高さ＋天端＋張り掛け。段つき・斜めは、上がりと出を足します。'},
+ {k:'point',tab:'③点もの',H:'役物：個数×1個あたり',D:'ドレンのまわりの増し張りなど。数は図面に置いた部品から数えます。'}];
+let dmode='all', dinfo=null;
+function openDemo(value){
+ ensureRoot(); V=norm(value); onSave=null; NA={}; dmode='all'; see=false;
+ root.innerHTML=`<div class="oM"><h3>複雑な形の数え方<small>3Dの見本</small></h3><button type="button" class="x" data-x="1" title="閉じる">✕</button>
+  <div class="oV"><div class="msg">3Dを読み込み中…</div><div class="vb"><button type="button" data-all="1">全体を見る</button></div><div class="hint">指1本：回す／指2本：拡大</div></div>
+  <div class="oC"></div>
+  <div class="ft"><button type="button" class="pv" data-cancel="1">閉じる</button></div></div>`;
+ fitZoom(); drawDemoUi(); root.classList.add('open');
+ loadThree().then(()=>{ if(!root.classList.contains('open')) return; three=buildDemo(root.querySelector('.oV')); drawDemoUi(); })
+  .catch(e=>{ const m=root.querySelector('.oV .msg'); if(m) m.textContent=e.message; });
+}
+function drawDemoUi(){
+ const P=DM.find(p=>p.k===dmode), I=dinfo, f1=x=>(Math.round(x*10)/10).toLocaleString('ja-JP');
+ const rows=!I?[]:dmode==='flat'?[['面積',f1(I.area)+'㎡（多角形の面積−ハト小屋）'],['列',I.rows+'列（'+I.sw+'m幅−サイド'+V.lap+'mm＝'+f1((I.sw-V.lap/1000)*1000)+'mmごと）'],['枚数',I.pieces+'枚（巻'+I.sl+'m・切れ目'+I.ends+'か所にエンド'+V.lapE+'mm）']]
+   :dmode==='band'?[['ふつうの立上り',f1(I.Lp)+'m ×（高さ0.4＋天端0.15＋張り掛け'+V.kake/1000+'）'],['段つきの立上り',f1(I.Ls)+'m ×（上がり0.25＋出0.2＋上がり0.25＋張り掛け'+V.kake/1000+'）'],['ハト小屋のまわり',f1(I.Lh)+'m ×（高さ0.3＋張り掛け'+V.kake/1000+'）'],['合計',f1(I.bandA)+'㎡・'+I.bandN+'枚（サイド'+V.lapST+'mmで辺ごとに切り上げ）']]
+   :dmode==='point'?[['ドレン',I.drains+'か所 × '+(V.drain?V.drain+'角＝'+f1(I.drains*V.drain*V.drain/1e6*10)/10+'㎡':'増し張りなし')],['入隅の増し張り',V.iri?f1(I.Lall)+'m × 幅'+V.iri+'mm':'なし'],['出隅の増し張り',V.de?f1(I.Lp)+'m × 幅'+V.de+'mm（天端のある辺だけ）':'なし']]
+   :[['①平らな面','平場 '+f1(I.area)+'㎡・'+I.pieces+'枚'],['②帯の面','立上り '+f1(I.bandA)+'㎡・'+I.bandN+'枚'],['③点もの','ドレン '+I.drains+'か所']];
+ root.querySelector('.oC').innerHTML=`<div class="tabs">${DM.map(p=>`<button type="button" data-dm="${p.k}" class="${p.k===dmode?'on':''}" style="height:40px;font-size:12px">${p.tab}</button>`).join('')}</div>
+  <div class="win"><div class="hd"><span class="tag">${P.tab}</span><div class="H" style="font-size:13.5px">${P.H}</div></div><div class="D">${P.D}</div>
+  <div class="bd">${rows.map(([a,b])=>`<div class="frow" style="grid-template-columns:96px 1fr"><span class="fl" style="cursor:default">${a}</span><div style="font-size:12px;font-weight:800;line-height:1.35">${b}</div></div>`).join('')}
+  <div class="note">※この見本の形での数え方です。ラップ・張り掛け・増し張りは、この仕様でいま決めてある値です。厚みは見やすいよう厚く描いています。</div></div></div>`;
+}
+function buildDemo(view){
+ const T=window.THREE, phone=document.documentElement.getAttribute('data-nnphone')==='1';
+ const msg=view.querySelector('.msg'); if(msg) msg.remove();
+ const renderer=new T.WebGLRenderer({antialias:true,alpha:false}); if('outputColorSpace' in renderer) renderer.outputColorSpace=T.SRGBColorSpace;
+ const canvas=renderer.domElement; view.prepend(canvas);
+ const scene=new T.Scene(); scene.background=new T.Color(0xcfdde8);
+ scene.add(new T.HemisphereLight(0xffffff,0x8a7a66,1.15)); const sun=new T.DirectionalLight(0xffffff,1.8); sun.position.set(6,14,10); scene.add(sun);
+ const camera=new T.PerspectiveCamera(42,1,.1,160), target=new T.Vector3();
+ let theta=1.15, phi=.8, dist=22, frame=0, dead=false, anim=null;
+ const model=new T.Group(); scene.add(model); const mats=[];
+ const mk=(color,o)=>{ const m=new T.MeshStandardMaterial(Object.assign({color,roughness:.9,metalness:0,side:T.DoubleSide},o||{})); mats.push(m); return m; };
+ /* 見本の形（m）。x,z の平面。六角形：下の辺と右上が斜め */
+ const P=[[0,0],[11,0],[14,4],[14,9],[5,9],[0,6]], STEP=3, HUT=[6,3.5,8,5], DR=[[2.5,2],[11.5,6.5]], H=.4, WT=.15;
+ const cen=[P.reduce((a,p)=>a+p[0],0)/P.length,P.reduce((a,p)=>a+p[1],0)/P.length];
+ const E=P.map((a,i)=>{ const b=P[(i+1)%P.length], L=Math.hypot(b[0]-a[0],b[1]-a[1]); let n=[-(b[1]-a[1])/L,(b[0]-a[0])/L]; if(n[0]*(cen[0]-a[0])+n[1]*(cen[1]-a[1])<0) n=[-n[0],-n[1]]; return {a,b,L,n,step:i===STEP}; });
+ const HE=[[HUT[0],HUT[1],HUT[2],HUT[1]],[HUT[2],HUT[1],HUT[2],HUT[3]],[HUT[2],HUT[3],HUT[0],HUT[3]],[HUT[0],HUT[3],HUT[0],HUT[1]]].map(q=>{ const a=[q[0],q[1]],b=[q[2],q[3]],L=Math.hypot(b[0]-a[0],b[1]-a[1]), hc=[(HUT[0]+HUT[2])/2,(HUT[1]+HUT[3])/2]; let n=[-(b[1]-a[1])/L,(b[0]-a[0])/L]; if(n[0]*(hc[0]-a[0])+n[1]*(hc[1]-a[1])>0) n=[-n[0],-n[1]]; return {a,b,L,n,hut:1}; });
+ const clip=(poly,ax,val,ge)=>{ const out=[]; for(let i=0;i<poly.length;i++){ const p=poly[i], q=poly[(i+1)%poly.length], ip=ge?p[ax]>=val:p[ax]<=val, iq=ge?q[ax]>=val:q[ax]<=val;
+   if(ip) out.push(p); if(ip!==iq){ const u=(val-p[ax])/(q[ax]-p[ax]); out.push([p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u]); } } return out; };
+ const rect=(poly,x0,x1,z0,z1)=>clip(clip(clip(clip(poly,1,z0,true),1,z1,false),0,x0,true),0,x1,false);
+ function flat(pts,y,th,mat,ro){ if(pts.length<3) return; const s=new T.Shape(); pts.forEach((p,i)=>i?s.lineTo(p[0],-p[1]):s.moveTo(p[0],-p[1])); s.closePath();
+   const g=new T.ExtrudeGeometry(s,{depth:th,bevelEnabled:false}); g.rotateX(-Math.PI/2); const m=new T.Mesh(g,mat); m.position.y=y; if(ro) m.renderOrder=ro; model.add(m); }
+ function quad(A,B,C,D,mat,ro){ const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute([].concat(A,B,C,A,C,D),3)); g.computeVertexNormals(); const m=new T.Mesh(g,mat); if(ro) m.renderOrder=ro; model.add(m); }
+ const pt=(e,t,d,y)=>[e.a[0]+(e.b[0]-e.a[0])*t+e.n[0]*d, y, e.a[1]+(e.b[1]-e.a[1])*t+e.n[1]*d];
+ function label(text,x,y,z,sc){ const c=document.createElement('canvas'), g=c.getContext('2d'); g.font='900 44px "Zen Kaku Gothic New",sans-serif'; const w=Math.ceil(g.measureText(text).width)+36; c.width=w; c.height=64; g.font='900 44px "Zen Kaku Gothic New",sans-serif';
+   g.fillStyle='#ffe600'; g.strokeStyle='#071a0e'; g.lineWidth=5; g.fillRect(2,2,w-4,60); g.strokeRect(2,2,w-4,60); g.fillStyle='#3a2600'; g.textBaseline='middle'; g.textAlign='center'; g.fillText(text,w/2,34);
+   const tx=new T.CanvasTexture(c); if('colorSpace' in tx) tx.colorSpace=T.SRGBColorSpace; const sp=new T.Sprite(new T.SpriteMaterial({map:tx,depthTest:false,transparent:true})); const h=sc||.55; sp.scale.set(h*w/64,h,1); sp.position.set(x,y,z); sp.renderOrder=50; model.add(sp); }
+ function clear(){ model.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isSprite){ o.material.map&&o.material.map.dispose(); o.material.dispose(); } }); model.clear(); mats.splice(0).forEach(m=>m.dispose()); }
+ function rebuild(){
+  clear(); const v=V, sw=1, sl=10, lap=v.lap/1000, lapE=v.lapE/1000, kake=v.kake/1000, lapST=v.lapST/1000;
+  const on=k=>dmode==='all'||dmode===k, tr=k=>on(k)?{}:{transparent:true,opacity:.13,depthWrite:false};
+  const conc=mk(0xb9bab6), F=[mk(0x566260,tr('flat')),mk(0x7f8a86,tr('flat'))], B=[mk(0x2a6ea8,tr('band')),mk(0x4f97d1,tr('band'))], Pm=mk(0xff8a1f,Object.assign({emissive:0x7a2c00,emissiveIntensity:.3},tr('point')));
+  const zone=mk(0xffe600,{transparent:true,opacity:.75,emissive:0xffc400,emissiveIntensity:.5,depthWrite:false});
+  /* 下地：床・立上り・ハト小屋・ドレン */
+  flat(P,-.25,.25,conc);
+  E.forEach(e=>{ const box=(d0,d1,h)=>{ const m=new T.Mesh(new T.BoxGeometry(e.L+.3,h,d1-d0),conc); const mid=pt(e,.5,(d0+d1)/2,h/2); m.position.set(mid[0],mid[1],mid[2]); m.rotation.y=-Math.atan2(e.b[1]-e.a[1],e.b[0]-e.a[0]); model.add(m); };
+    if(e.step){ box(-WT,.2,.25); box(-WT,0,.5); } else box(-WT,0,H); });
+  { const m=new T.Mesh(new T.BoxGeometry(HUT[2]-HUT[0],1,HUT[3]-HUT[1]),conc); m.position.set((HUT[0]+HUT[2])/2,.5,(HUT[1]+HUT[3])/2); model.add(m); }
+  DR.forEach(d=>{ const c=new T.Mesh(new T.CylinderGeometry(.09,.09,.02,20),mk(0x1c1f1e)); c.position.set(d[0],.075,d[1]); c.renderOrder=6; model.add(c); });
+  /* ③点もの：ドレンの増し張り（四角）・入隅の増し張り（辺に沿う帯）は、いちばん下の層 */
+  if(v.drain>0){ const r=v.drain/2000; DR.forEach(d=>flat([[d[0]-r,d[1]-r],[d[0]+r,d[1]-r],[d[0]+r,d[1]+r],[d[0]-r,d[1]+r]],dmode==='point'?.075:.012,.01,Pm,4)); }
+  if(v.iri>0&&dmode==='point'){ const w2=v.iri/2000; E.forEach(e=>{ const d0=e.step?.2:0; quad(pt(e,0,d0,.08),pt(e,1,d0,.08),pt(e,1,d0+w2,.08),pt(e,0,d0+w2,.08),Pm,4); quad(pt(e,0,d0+.012,.02),pt(e,1,d0+.012,.02),pt(e,1,d0+.012,w2),pt(e,0,d0+.012,w2),Pm,4); }); }
+  /* ①平らな面：z の向きに 1列ずつ（列の間隔＝幅−サイドラップ）。列の中は巻の長さごとに切って、エンドラップで重ねる。1列おきに半分ずらす */
+  const eff=Math.max(sw-lap,.05), z0=0, zMax=9; let rows=0, pieces=0, ends=0, lab1=null, lab2=null;
+  for(let r=0,z=z0; z<zMax-1e-6; r++,z+=eff){ const strip=rect(P,-1,20,z,Math.min(z+sw,zMax)); if(strip.length<3) continue; rows++;
+    const xs=strip.map(p=>p[0]), xa=Math.min(...xs), xb=Math.max(...xs), y=.02+(r%2)*.012; let x=xa, first=(r%2)?sl/2:sl, n=0;
+    while(x<xb-1e-6&&n<50){ const len=n?sl:first, x1=Math.min(x+len,xb), pc=rect(strip,x,x1,-1,20); flat(pc,y+(n%2)*.006,.01,F[(r+n)%2]); pieces++;
+      if(x1<xb-1e-6){ ends++; if(on('flat')&&dmode!=='all'&&lapE>0){ flat(rect(strip,x1-lapE,x1,-1,20),y+.03,.004,zone,5); if(!lab2&&r>=3) lab2=[x1-lapE/2,z+sw/2]; } x=x1-lapE; } else x=x1; n++; }
+    if(r>0&&dmode==='flat'&&lap>0){ flat(rect(P,-1,20,z,z+lap),y+.03,.004,zone,5); if(!lab1&&r>=2) lab1=[xa+2.2,z+lap/2]; } }
+  if(dmode==='flat'){ if(lab1) label('サイドラップ '+v.lap+'mm',lab1[0],.9,lab1[1],1.05); if(lab2) label('エンドラップ '+v.lapE+'mm',lab2[0],.9,lab2[1],1.05); }
+  /* ②帯の面：辺ごとに、幅−立上りサイドラップ の間隔で1枚ずつ。段つきは 上がり→出→上がり の順に折って張る */
+  let bandN=0, bandA=0, Lp=0, Ls=0, Lh=0;
+  const band=(e)=>{ const dev=e.hut?.3:(e.step?.7:H+WT), ef=Math.max(sw-lapST,.05), np=Math.ceil(e.L/ef-1e-9); bandN+=np; bandA+=e.L*(dev+kake); if(e.hut) Lh+=e.L; else if(e.step) Ls+=e.L; else Lp+=e.L;
+    for(let i=0;i<np;i++){ const t0=i*ef/e.L, t1=Math.min(1,(i*ef+sw)/e.L), m=B[i%2], o=.012+(i%2)*.006, yf=.05+(i%2)*.006;
+      const seg=(d0,y0,d1,y1)=>quad(pt(e,t0,d0+o,y0),pt(e,t1,d0+o,y0),pt(e,t1,d1+o,y1),pt(e,t0,d1+o,y1),m,3);
+      if(e.step){ quad(pt(e,t0,.2+kake,yf),pt(e,t1,.2+kake,yf),pt(e,t1,.2,yf),pt(e,t0,.2,yf),m,3); seg(.2,yf,.2,.25+o); seg(.2,.25+o,0,.25+o); seg(0,.25+o,0,.5+o); }
+      else if(e.hut){ quad(pt(e,t0,kake,yf),pt(e,t1,kake,yf),pt(e,t1,0,yf),pt(e,t0,0,yf),m,3); seg(0,yf,0,.3); }
+      else { quad(pt(e,t0,kake,yf),pt(e,t1,kake,yf),pt(e,t1,0,yf),pt(e,t0,0,yf),m,3); seg(0,yf,0,H+o); quad(pt(e,t0,o,H+o),pt(e,t1,o,H+o),pt(e,t1,-WT,H+o),pt(e,t0,-WT,H+o),m,3); }
+      if(i>0&&dmode==='band'&&lapST>0){ const t2=Math.min(1,(i*ef+lapST)/e.L), top=e.hut?.3:(e.step?.25:H); quad(pt(e,t0,(e.step?.2:0)+.03,yf),pt(e,t2,(e.step?.2:0)+.03,yf),pt(e,t2,(e.step?.2:0)+.03,top),pt(e,t0,(e.step?.2:0)+.03,top),zone,5); } } };
+  E.forEach(band); HE.forEach(band);
+  if(dmode==='band'){ const e=E[STEP]; const q=pt(e,.5,.1,1.25); label('段つき：上がり＋出を足す',q[0],q[1],q[2],.45); const e2=E[1], q2=pt(e2,.5,.3,1.15); label('斜めの辺も 長さ×展開した長さ',q2[0],q2[1],q2[2],.45); }
+  if(dmode==='point'){ label('ドレン：個数×1個あたり',DR[0][0],.8,DR[0][1]); }
+  /* 面積（靴ひもの式）−ハト小屋 */
+  let A=0; P.forEach((p,i)=>{ const q=P[(i+1)%P.length]; A+=p[0]*q[1]-q[0]*p[1]; }); A=Math.abs(A/2)-(HUT[2]-HUT[0])*(HUT[3]-HUT[1]);
+  dinfo={area:A,rows,pieces,ends,sw,sl,bandN,bandA,Lp,Ls,Lh,Lall:Lp+Ls,drains:DR.length};
+  render();
+ }
+ const VIEW={all:[7,0,4.5,22,1.15,.8], flat:[6,0,4.5,17,1.35,.5], band:[10.5,.3,8.3,6.2,1.0,1.05], point:[3.2,0,2.4,7,1.2,.7]};
+ function apply(s){ target.set(s.tx,s.ty,s.tz); dist=s.d; theta=s.th; phi=s.ph; render(); }
+ function focus(k,smooth){ const p=VIEW[k]||VIEW.all; rebuild(); const to={tx:p[0],ty:p[1],tz:p[2],d:p[3],th:p[4],ph:p[5]}, from={tx:target.x,ty:target.y,tz:target.z,d:dist,th:theta,ph:phi};
+   cancelAnimationFrame(anim); if(!smooth){ apply(to); return; } const t0=performance.now(); (function step(now){ const u=Math.min(1,(now-t0)/350), e=u*(2-u), mix={}; for(const key in to) mix[key]=from[key]+(to[key]-from[key])*e; apply(mix); if(u<1&&!dead) anim=requestAnimationFrame(step); })(t0); }
+ function render(){ if(dead||frame) return; frame=requestAnimationFrame(()=>{ frame=0; if(dead) return; camera.position.set(target.x+dist*Math.sin(phi)*Math.cos(theta),target.y+dist*Math.cos(phi),target.z+dist*Math.sin(phi)*Math.sin(theta)); camera.lookAt(target); renderer.render(scene,camera); }); }
+ function resize(){ const w=view.clientWidth,h=view.clientHeight; if(!w||!h) return; renderer.setPixelRatio(Math.min(devicePixelRatio||1,phone?1.6:2)); renderer.setSize(w,h,false); camera.aspect=w/h; camera.fov=w/h<1.2?50:42; camera.updateProjectionMatrix(); render(); }
+ const pts=new Map(); let pinch=null;
+ canvas.addEventListener('contextmenu',e=>e.preventDefault());
+ canvas.addEventListener('pointerdown',e=>{ e.preventDefault(); cancelAnimationFrame(anim); try{canvas.setPointerCapture(e.pointerId);}catch(_){} pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); pinch=null; });
+ canvas.addEventListener('pointermove',e=>{ const last=pts.get(e.pointerId); if(!last) return; e.preventDefault(); const now={x:e.clientX,y:e.clientY}; pts.set(e.pointerId,now); const k=(canvas.getBoundingClientRect().width/(view.clientWidth||1))||1;
+   if(pts.size>=2){ const [a,b]=[...pts.values()], d=Math.hypot(a.x-b.x,a.y-b.y); if(pinch&&pinch>8&&d>8) dist=Math.max(1.5,Math.min(45,dist*pinch/d)); pinch=d; }
+   else{ theta+=(now.x-last.x)/k*.008; phi=Math.max(.12,Math.min(1.5,phi-(now.y-last.y)/k*.006)); } render(); });
+ const up=e=>{ pts.delete(e.pointerId); pinch=null; }; canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',up); canvas.addEventListener('lostpointercapture',up);
+ canvas.addEventListener('wheel',e=>{ e.preventDefault(); dist=Math.max(1.5,Math.min(45,dist*(e.deltaY>0?1.12:1/1.12))); render(); },{passive:false});
+ const ro=new ResizeObserver(resize); ro.observe(view); resize(); rebuild(); apply({tx:7,ty:0,tz:4.5,d:22,th:1.15,ph:.8});
+ return { rebuild, resize, focus, dispose(){ dead=true; cancelAnimationFrame(frame); cancelAnimationFrame(anim); ro.disconnect(); clear(); renderer.dispose(); canvas.remove(); },
+   get state(){ return {theta,phi,dist,meshes:model.children.length,info:dinfo}; }, model };
+}
+window.NN_OSM={open,openDemo,close,summary,norm,DEF,PARTS,icon,get _three(){return three;}};
 })();
