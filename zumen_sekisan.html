@@ -1247,7 +1247,11 @@ const SPECS=[
   var o=JSON.parse(localStorage.getItem('nn_specs_v1')||'null'), items=(o&&Array.isArray(o.items))?o.items:(Array.isArray(o)?o:[]);
   var BASE={'アスファルト防水':'A-1','改質アスファルトシート防水':'AS-T1','合成高分子系ルーフィングシート防水':'S-F1','塗膜防水':'X-1','セメント系防水':'X-1'};
   items.filter(function(sp){ return sp&&typeof sp==='object'&&Array.isArray(sp.steps); }).sort(function(x,y){ return (+y.updatedAt||0)-(+x.updatedAt||0); }).forEach(function(sp){
-    var code=String(sp.code||'').trim(); if(!code||SPECS.some(function(x){ return x.code===code; })) return;
+    var code=String(sp.code||'').trim(); if(!code) return;
+    /* ★§2017 国交省と同じ記号の自社仕様（作り方つき）：一覧の行はそのまま、シートの幅・巻の長さだけ自社の作り方の値にする（割付と作り方の数量を同じ幅・巻で数えるため）。新しいほうを1回だけ */
+    var ex=SPECS.filter(function(x){ return x.code===code; })[0];
+    if(ex){ if(!ex.mine&&!ex.mkSync&&ex.type==='sheet'){ var sh0=null; sp.steps.forEach(function(st){ var m=st&&st.mk; if(m&&(m.how==='kasane'||m.how==='tsuki')&&m.bu!=='tachi') sh0=m; });
+        if(sh0){ ex.mkSync=1; if(+sh0.sw>0) ex.sheetW=+sh0.sw; if(+sh0.sl>0) ex.rollLen=+sh0.sl; } } return; }
     var base=SPECS.filter(function(x){ return x.code===BASE[sp.cat]; })[0]||SPECS[0], e={}; for(var k in base) e[k]=base[k];
     e.prices={}; for(var k2 in base.prices) e.prices[k2]=base.prices[k2];
     e.code=code; e.name=String(sp.name||'自社仕様'); e.grp='自社仕様（仕様・材料で登録）'; e.mine=1;
@@ -7113,7 +7117,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-14j';
+const NN_VER='2026-12-14k';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -33502,15 +33506,25 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
       /* ★2026-11-24g 断熱材の2枚重ね（50＋50・35＋40 など。本人）：2枚目の厚み state.d3mkT['記号|工程|2']（mm・この図面だけ）があれば、同じ板の工程をもう1つ並べる。
          2枚目は目地が1枚目と重ならないように、列を板の幅の半分・板の割りを長さの1/4 ずらす（lay2） */
       if(how==='ita'){ try{ var t2=state.d3mkT&&+state.d3mkT[String(sp.code)+'|'+i+'|2']; if(t2>=5&&t2<=300){ var E2={}; for(var kk in E) E2[kk]=E[kk]; E2.no=E.no+'-2'; E2.w=E.w+'（2枚目）'; E2.t=t2/1000; E2.lay2=1; L.push(E2); } }catch(_){} } });
+    /* ★§2017 数える仕組みを1つにそろえる：平場のいちばん上のシート（topS）は、平面図の割付（wariAgg）と同じ値で数える。
+       ・ラップ＝図面の値（state.lapMm＝サイド／state.endLapMm＝エンド）。仕様の値は nnLapFromSpec が図面へ入れる（§2013）ので、ふだんは仕様の値と同じ。図面で手直ししたら両方がその値になる
+       ・幅・巻の長さ＝この図面の仕様の一覧（SPECS）の値。自社仕様は SPECS のほうを作り方の値に合わせてある（§2012・下の §2017）
+       ・下の層は、いちばん上から数えて1つおきに半分ずらす（half） */
+    var hs=L.filter(function(x){ return x.bu==='hira'&&(x.how==='kasane'||x.how==='tsuki')&&!x.lay2; });
+    hs.forEach(function(x,i){ var j=hs.length-1-i; if(j===0){ x.topS=1; } if(j%2===1) x.half=1; });
+    var tp=hs[hs.length-1]; if(tp){ try{ var sm=state.lapMm, em=state.endLapMm; if(sm>=0&&isFinite(sm)) tp.lapS=sm/1000; if(em>=0&&isFinite(em)) tp.lapL=em/1000;
+        var se=SPECS.filter(function(x){ return x.code===String(sp.code); })[0]; if(se&&se.type==='sheet'){ if(+se.sheetW>0) tp.sw=+se.sheetW; if(+se.rollLen>0) tp.sl=+se.rollLen; } }catch(_){} }
     return L.length?{sp:sp, L:L}:null; };
   var COL={nuru:['#7e838c','#7e838c'], tsuki:['#4e5458','#61686c'], mashi:['#d9822b','#c87420'], kasane:['#8f8c78','#a19e88'], ita:['#f1ebc6','#f1ebc6'], shiage:['#b4b9bd','#b4b9bd']};
-  function bandsOf(P, HS, W, sideLap, endLap, rollLen, y0, minY, maxY){
+  /* ★§2017 top＝平場のいちばん上のシート。平面図の割付（wari）と**同じ数え方**にする：形を切る高さ（yc）を wari と同じにし、chid＝巻の切れ目を1列おきに半分ずらす（千鳥） */
+  function bandsOf(P, HS, W, sideLap, endLap, rollLen, y0, minY, maxY, top, chid){
     var eff=Math.max(W-sideLap,0.05), out=[], EPS=1e-4, n=0;
     for(var y=y0; y<maxY-EPS&&n<6000; y+=eff, n++){
       var lo=Math.max(y,minY), hi=Math.min(y+W,maxY); if(hi-lo<EPS) continue;
-      var yc=Math.min(Math.max((lo+Math.min(y+eff,maxY))/2,minY+EPS),maxY-EPS);
+      var yc=top?(Math.min(y+eff/2,maxY-EPS)+1e-6):Math.min(Math.max((lo+Math.min(y+eff,maxY))/2,minY+EPS),maxY-EPS);
       var raw=scanSegsH(P,HS,yc).filter(function(sg){ return sg[1]-sg[0]>EPS; }); if(!raw.length) continue;
-      out.push({lo:lo, hi:hi, y:y, segs:raw.map(function(sg){ return {a:sg[0], b:sg[1], pieces:splitPieces(sg[1]-sg[0], rollLen, endLap, rollLen).map(function(pc){ return {s:sg[0]+pc.s, e:sg[0]+pc.e}; })}; })});
+      var fl=(chid&&n%2===1)?rollLen/2:rollLen;
+      out.push({lo:lo, hi:hi, y:y, segs:raw.map(function(sg){ return {a:sg[0], b:sg[1], pieces:splitPieces(sg[1]-sg[0], rollLen, endLap, fl).map(function(pc){ return {s:sg[0]+pc.s, e:sg[0]+pc.e}; })}; })});
     }
     return out; }
   /* 平場の層（帯の座標）。R は L と同じ並び（平場でない工程は空） */
@@ -33538,8 +33552,10 @@ window.nnVeilPan=function(under, phase, e, dx, dy){
             sg.pieces=pcs; }); });
       }
       else if(st.how==='tsuki'||st.how==='kasane'){
-        var off=(lastSheet)?st.sw/2:0;   /* 上下の層の継ぎ目を重ねない（国交省：2層の場合は接合部が重ならないように） */
-        o.bands=bandsOf(P,HS,st.sw,st.lapS,st.lapL,st.sl,minY-off,mnC,mxC);
+        /* 上下の層の継ぎ目を重ねない（国交省：2層の場合は接合部が重ならないように）。
+           ★§2017 いちばん上のシートは平面図の割付と同じ位置（ずらさない）。その下の層を半分ずらす（st.half）。前は上の層をずらしていて、割付図と枚数が合わなかった */
+        var off=st.half?st.sw/2:0;
+        o.bands=bandsOf(P,HS,st.sw,st.lapS,st.lapL,st.sl,minY-off,mnC,mxC,!!st.topS,!!(st.topS&&state.chidori));
         /* 継ぎ目：帯の境目（幅方向）・巻の切れ目（長手）。bt＝突き付け（増し張りの対象） */
         o.bands.forEach(function(b,bi){
           if(bi>0) scanSegsH(P,HS,b.lo+1e-5).forEach(function(sg){ if(sg[1]-sg[0]>0.05) o.seams.push({k:'s', bt:(st.how==='tsuki'&&st.dir==='both'), a:[sg[0],b.lo], b:[sg[1],b.lo]}); });

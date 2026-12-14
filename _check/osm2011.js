@@ -34,7 +34,7 @@ const SPECS={v:1,items:[{id:'t2011',presetId:null,code:'ASI-T1',name:'検査用'
   await q.goto('http://localhost:8899/'+F2); await q.waitForTimeout(2500);
   const Q=await q.evaluate(()=>{ const m=document.getElementById('nnZMenu'); if(m) m.remove(); document.body.classList.remove('nn-zmenu');
     const R=(x0,y0,x1,y1)=>[{x:x0*2,y:y0*2},{x:x1*2,y:y0*2},{x:x1*2,y:y1*2},{x:x0*2,y:y1*2}], E=()=>({h:300,w:250,k:'para'});
-    state.specCode='ASI-T1'; state.scaleM=0.5; state.polys=[{name:'屋根A',lv:0,pts:R(2,2,12,10),edges:[E(),E(),E(),E()]}];
+    state.scaleM=0.5; state.polys=[{name:'屋根A',lv:0,pts:R(2,2,12,10),edges:[E(),E(),E(),E()]}]; state.chidori=true; setSpec('ASI-T1');   /* ★§2017 仕様は画面と同じ入口（setSpec）で選ぶ＝仕様のラップが図面に入る */
     const D=(nnPartsLib()||[]).find(x=>x.kind==='drain'); state.parts=[{p:D.id,x:8,y:8},{p:D.id,x:20,y:16},{p:D.id,x:200,y:200}];   /* 3つ目は屋根の外 */
     const r=nnMkQty('ASI-T1'); if(!r) return null; const by=k=>r.Q.find(x=>x.st.bu===k), sh=r.Q.find(x=>x.st.how==='kasane');
     return {iri:by('iri')&&by('iri').len, iriA:by('iri')&&by('iri').marea, de:by('de')&&by('de').len, dn:by('drain')&&by('drain').n, dA:by('drain')&&by('drain').marea, lap:sh.st.lapS, lapE:sh.st.lapL, kake:sh.st.kake, areaT:sh.areaT, area:sh.area, nT:sh.nT, n:sh.n}; });
@@ -46,8 +46,8 @@ const SPECS={v:1,items:[{id:'t2011',presetId:null,code:'ASI-T1',name:'検査用'
    ok('②サイド0.12・エンド0.15・張り掛け0.2で数える',near(Q.lap,0.12,1e-6)&&near(Q.lapE,0.15,1e-6)&&near(Q.kake,0.2,1e-6));
    /* 手計算：立上りは1m幅をサイド50重ね＝0.95mごと。10m→11枚・8m→9枚 ×2面ずつ＝40枚（平場の120で数えると 0.88mごと＝12・10で44枚になる） */
    ok('②立上りの枚数は、立上りのサイドラップ50で数える＝40枚（§2013）',Q.nT===40,Q.nT+'枚');
-   /* 手計算：平場 10m×8m。列は 0.88mごと（8÷0.88＝9.09→10列）。1列10m＝巻10mちょうど1枚 → 10枚 */
-   ok('②平場の枚数は、平場のサイドラップ120で数える＝10枚',Q.n===10,Q.n+'枚');
+   /* 手計算：平場 10m×8m。列は 0.88mごと（8÷0.88＝9.09→10列）。巻10m・切れ目を1列おきに半分ずらす（千鳥・§2017）＝2・4・6・8・10列目が 5m＋5m の2枚 → 10＋5＝15枚 */
+   ok('②平場の枚数は、平場のサイドラップ120で数える＝15枚（10列・1列おきに2枚）',Q.n===15,Q.n+'枚');
    ok('②立上りのシート＝36m×（高さ0.3＋天端0.25＋張り掛け0.2）＝27㎡',near(Q.areaT,27,0.02),Q.areaT+'㎡');
   }
   // ④ §2012 記号が国交省に無い自社仕様（U-9）も、図面・積算の一覧に出て、作り方で数えられる
