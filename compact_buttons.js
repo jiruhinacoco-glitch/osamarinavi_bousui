@@ -160,3 +160,69 @@
  addEventListener('resize',later); addEventListener('orientationchange',()=>setTimeout(even,350));
  document.addEventListener('load',e=>{ if(e.target&&e.target.tagName==='IMG'&&e.target.closest&&e.target.closest('nav')) later(); },true);
 })();
+
+/* ★2026-12-14q §2021 指でなぞったボタンが反応する（全ページ共通・スマホゲームと同じ）
+   本人「指をなぞったとき、なめらかに対象のボタンが反応してほしい。すべてのボタンに同じように」。
+   ・ボタンの上に指を置いて、そのまま別のボタンへなぞる → 指の下のボタンが光る（.nn-slide-on）。指を離した所のボタンが押される。
+   ・ふつうのタップ（12px 動かさずに離す）は今までどおり（ここでは何もしない）。
+   ・なぞりか画面の送り（スクロール）かは、最初に指が動いた向きで決める：送れる箱の中で、送れる向き（一覧なら縦）に動かしたら送り。それ以外はなぞり。一覧を指で送っても誤って押さない。
+   ・対象外：入力欄・3D（canvas）・自分で指の動きを受ける所（touch-action:none、つまみ＝cursor が move/grab）・data-noslide を付けた所。
+   ・押すのは click で動くボタン（onclick など）。指を置いた瞬間に動く作りのボタン（数字のボタンなど）は、なぞっても押されない。
+   ・窓をつかんで動かす仕組み（nn_dragwin.js）は、指のときはボタンの上からは動かさない（なぞりを優先）。 */
+(function(){
+ 'use strict';
+ if(window.__nnSlide) return; window.__nnSlide=1;
+ var SEL='button,a[href],[onclick],[role="button"],summary,label[for],.ni,[data-nnslide]';
+ var NO='input,select,textarea,canvas,video,iframe,[data-noslide],[contenteditable="true"],.nn-col-grip,.nn-row-grip,.nn-layout-grip,[data-nngrip],[draggable="true"]';
+ try{ var st=document.createElement('style'); st.id='nn-slide-css';
+   st.textContent='.nn-slide-on{filter:brightness(1.14) saturate(1.2) !important; outline:3px solid #ffd94d !important; outline-offset:-3px !important;}';
+   (document.head||document.documentElement).appendChild(st); }catch(_){}
+ function pressable(el){ for(; el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement; el=el.parentElement){
+     if(el.matches(NO)) return null;
+     if(el.matches(SEL)) return (el.disabled||el.getAttribute('aria-disabled')==='true')?null:el; } return null; }
+ function ownGesture(el){ for(; el&&el.nodeType===1&&el!==document.documentElement; el=el.parentElement){ var cs=getComputedStyle(el), c=cs.cursor||'';
+     if(cs.touchAction==='none'||c==='move'||c==='grab'||c==='grabbing'||/-resize$/.test(c)) return true; } return false; }
+ var S=null;
+ function off(){ if(S&&S.cur){ try{ S.cur.classList.remove('nn-slide-on'); }catch(_){} } }
+ /* 指を置いた所が「送れる箱」の中なら、その箱が送れる向き（縦・横）を調べておく */
+ function scrollDirs(el){ var v=false,h=false; for(; el&&el.nodeType===1; el=el.parentElement){ var cs=getComputedStyle(el), oy=cs.overflowY, ox=cs.overflowX, root=(el===document.documentElement||el===document.body);
+     if((root||oy==='auto'||oy==='scroll')&&el.scrollHeight>el.clientHeight+2&&oy!=='hidden') v=true;
+     if((root||ox==='auto'||ox==='scroll')&&el.scrollWidth>el.clientWidth+2&&ox!=='hidden') h=true; } return {v:v,h:h}; }
+ addEventListener('touchstart',function(e){ off(); S=null; if(!e.touches||e.touches.length!==1) return;
+   var p=pressable(e.target); if(!p||ownGesture(e.target)) return; var t=e.touches[0]; S={cur:null,x:t.clientX,y:t.clientY,slid:false,dirs:scrollDirs(e.target)}; },{passive:true,capture:true});
+ /* ★なぞりか、画面の送りかは、最初に指が動いた向きで決める：送れる箱の中で、その箱が送れる向きに動いたら「送り」（何もしない）。それ以外は「なぞり」（送りを止める）。
+    止めるには最初の touchmove で preventDefault が要るので、この受け口は passive にしない（指を置いたのがボタンのときだけ働く） */
+ addEventListener('touchmove',function(e){ if(!S) return;
+   if(e.touches.length!==1){ off(); S=null; return; }
+   var t=e.touches[0], dx=t.clientX-S.x, dy=t.clientY-S.y;
+   if(!S.slid){ if(e.cancelable===false){ S=null; return; }                                        /* もう送りが始まっている */
+     if(Math.hypot(dx,dy)<4) return;
+     var vert=Math.abs(dy)>=Math.abs(dx); if((vert&&S.dirs.v)||(!vert&&S.dirs.h)){ S=null; return; }   /* 送れる向き＝画面の送りに任せる */
+     S.slid=true; }
+   if(e.cancelable) e.preventDefault();
+   var u=document.elementFromPoint(t.clientX,t.clientY), p=u?pressable(u):null;
+   if(p!==S.cur){ off(); S.cur=p; if(p) p.classList.add('nn-slide-on'); } },{passive:false,capture:true});
+ addEventListener('touchend',function(e){ var s=S; off(); S=null; if(!s||!s.slid) return;       /* ふつうのタップはブラウザに任せる */
+   var t=e.changedTouches&&e.changedTouches[0]; if(!t) return;
+   if(Math.hypot(t.clientX-s.x,t.clientY-s.y)<12) return;                                          /* ほとんど動いていない＝ふつうのタップ */
+   var u=document.elementFromPoint(t.clientX,t.clientY), p=u?pressable(u):null;
+   if(e.cancelable) e.preventDefault();                                                            /* 動かしたあとの本来の click は止めて、指を離した所のボタンを押す */
+   if(p){ try{ p.click(); }catch(_){} } },{passive:false,capture:true});
+ addEventListener('touchcancel',function(){ off(); S=null; },{passive:true,capture:true});
+})();
+
+/* ★2026-12-14q §2021 用途の窓（#nnYotoW）は、絵がそろってからパッと出す。
+   本人（カメラの画面写し）「開こうとするとパッと開かずにこうなる」＝開いた瞬間に絵を読みに行くので、絵が届くまで絵の所が空っぽの小さい窓が出ていた。
+   各ページの nnYotoOpen を包み、開いた直後は見えなくしておいて、窓の中の絵が読み終わったら見せる（最長1.2秒。読めない絵があっても出す）。5ページ共通。 */
+(function(){
+ 'use strict';
+ function wrap(){ var o=window.nnYotoOpen; if(typeof o!=='function'||o.__nnWait) return;
+   var f=function(){ var r=o.apply(this,arguments); try{ var w=document.getElementById('nnYotoW'); if(!w||w.hidden) return r;
+       var ims=[].filter.call(w.querySelectorAll('img'),function(im){ return !im.hidden&&im.getAttribute('src')&&!im.complete; }); if(!ims.length) return r;
+       w.style.visibility='hidden'; var n=ims.length, done=false, fin=function(){ if(done) return; done=true; w.style.visibility=''; };
+       ims.forEach(function(im){ var one=function(){ im.removeEventListener('load',one); im.removeEventListener('error',one); if(--n<=0) fin(); }; im.addEventListener('load',one); im.addEventListener('error',one); });
+       setTimeout(fin,1200); }catch(_){} return r; };
+   f.__nnWait=1; window.nnYotoOpen=f; }
+ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',wrap); else wrap();
+ addEventListener('load',function(){ wrap(); setTimeout(wrap,800); });
+})();

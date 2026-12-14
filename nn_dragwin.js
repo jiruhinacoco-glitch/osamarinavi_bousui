@@ -41,6 +41,8 @@
     return null;
   }
   function skip(t, box, touch){
+    /* ★§2021 指のときは、ボタンの上からは窓を動かさない（指でなぞったボタンが反応する仕組み＝compact_buttons.js を優先）。マウスは今までどおりボタンの上からでもつかめる */
+    if(touch){ for(var e0=t; e0 && e0!==box.parentElement; e0=e0.parentElement){ if(e0.matches && e0.matches('button,a[href],[onclick],[role="button"],summary,label[for],.ni')) return true; } }
     if(touch){                                     /* 指：幕そのものがスクロールする窓は、スクロールを優先 */
       var v=box.parentElement, vs=getComputedStyle(v);
       if((vs.overflowY==='auto'||vs.overflowY==='scroll') && v.scrollHeight>v.clientHeight+2) return true;
