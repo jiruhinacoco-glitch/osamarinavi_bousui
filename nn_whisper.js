@@ -47,6 +47,7 @@
         // 見張り：音が3秒届かない／10秒たった、のどちらでも必ず止める（「聞いています」のまま止まらないのを防ぐ）
         r.tm = setInterval(function () {
             if (r.done) { clearInterval(r.tm); return; }
+            if (o.partial) partial(r);
             var t = Date.now() - r.t0;
             if (!r.chunks.length && t > 3500) { r.noAudio = true; stop(); }
             else if (t > 10500) stop();
@@ -66,10 +67,10 @@
                 var sec = d.length / ctx.sampleRate;
                 // 周りの音の大きさ（いちばん静かなとき）を覚えて、それより十分大きい音を「話している」とみなす
                 r.fl = Math.min(rms, r.fl * 1.01 + 0.0001);
-                var thr = Math.max(0.015, r.fl * 3);
+                var thr = Math.max(0.008, r.fl * 3);   // ★§2034 小さめの声でも拾う（0.015 → 0.008）
                 if (rms > thr) { r.spoke = true; r.quiet = 0; } else if (r.spoke) r.quiet += sec;
                 if ((r.spoke && r.quiet > 1.0) || Date.now() - r.t0 > 10000) stop();
-                else if (!r.spoke && Date.now() - r.t0 > 6000) stop();
+                else if (!r.spoke && Date.now() - r.t0 > 8000) stop();   // ★§2034 声が出るまで8秒待つ
             };
             r.src.connect(r.node);
             r.node.connect(ctx.destination);
@@ -96,12 +97,11 @@
             if (o.onEnd) o.onEnd();
             return;
         }
-        var all = new Float32Array(n), p = 0;
-        r.chunks.forEach(function (c) { all.set(c, p); p += c.length; });
+        var all = joinChunks(r.chunks, n);
         if (o.onStatus) o.onStatus(asr ? '文字にしています…' : '音声の準備中（初回のみ）… ' + pct + '%');
         var w = function (m) { if (o.onStatus) o.onStatus(m || '文字にしています…'); };
         watchers.push(w);
-        to16k(all, rate).then(function (pcm) {
+        (r.pv || Promise.resolve()).then(function () { return to16k(all, rate); }).then(function (pcm) {   // 途中の文字起こしが動いていたら、終わるのを待つ
             return prepare().then(function (a) {
                 if (o.onStatus) o.onStatus('文字にしています…');
                 return a(pcm, { language: 'japanese', task: 'transcribe', chunk_length_s: 30 });
@@ -116,6 +116,28 @@
             watchers = watchers.filter(function (x) { return x !== w; });
             if (o.onEnd) o.onEnd();
         });
+    }
+
+    function joinChunks(ch, n) {
+        if (n == null) { n = 0; ch.forEach(function (c) { n += c.length; }); }
+        var all = new Float32Array(n), p = 0;
+        ch.forEach(function (c) { all.set(c, p); p += c.length; });
+        return all;
+    }
+    // ★§2034 途中の文字（本人「言葉が出た瞬間に変換して」）：話し始めたら、ここまでの声を文字にして見せる。
+    // 部品の読み込みが済んでいて、前の途中の文字起こしが終わっているときだけ（重ならない）
+    function partial(r) {
+        if (!asr || r.busy || !r.spoke || r.done) return;
+        var n = 0; r.chunks.forEach(function (c) { n += c.length; });
+        if (n < r.ctx.sampleRate * 0.8 || n === r.lastN) return;
+        r.busy = true; r.lastN = n;
+        var all = joinChunks(r.chunks.slice(), n), rate = r.ctx.sampleRate;
+        r.pv = to16k(all, rate).then(function (pcm) {
+            return asr(pcm, { language: 'japanese', task: 'transcribe' });
+        }).then(function (res) {
+            var t = (res && res.text || '').replace(/^\s+|\s+$/g, '');
+            if (t && !r.done && r.o.onText) r.o.onText(t, false);
+        }, function () {}).then(function () { r.busy = false; });
     }
 
     // 16kHz にそろえる（Whisper の決まり）

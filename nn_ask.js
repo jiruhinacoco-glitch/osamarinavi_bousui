@@ -1319,6 +1319,7 @@ function mic(){
   stopSpeak();
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var pwa=(isIOS() && isStandalone());
+  if(srDeaf()) useW=true;   /* ★§2034 前に「聞き取りが動かない」と分かった端末（iPhoneのホーム画面アプリ）は、最初から録音方式 */
   if(useW && !useCloud() && whisperOk()){ whisperRec(); return; }   /* 一度切り替えたら、そのあとも録音方式 */
   /* ★§2033 iPhoneのホーム画面アプリでも、まず聞き取りを使う（ナスタPRサイトと同じ）＝話している途中から文字が出る。
      聞こえない端末だけ、下の deaf で「録音して文字にする方式」へ切り替える */
@@ -1341,7 +1342,11 @@ function mic(){
     var me=rec, heard=false, t0=0;
     var oldRes=rec.onresult; rec.onresult=function(e){ heard=true; if(micNr){ clearTimeout(micNr); micNr=0; } oldRes(e); };
     /* ★§2031 iPhone：文字が1つも来ないまま、すぐ終わった／断られた＝Safari が聞こえなくなった → 録音して文字にする方式へ */
-    var deaf=function(){ if(rec!==me) return; micReset(); if(whisperOk()||useCloud()){ useW=true; if(whisperOk()) NNWhisper.prepare().catch(function(){});
+    var deaf=function(){ if(rec!==me) return; micReset();
+        /* ★§2034 もう使わない聞き取りは止めてマイクを手放させる（つかんだままだと録音に音が来ない＝すぐ「聞こえない」で戻っていた） */
+        try{ me.abort(); }catch(_){}
+        if(isIOS()&&isStandalone()) try{ localStorage.setItem(SRDEAF, String(Date.now())); }catch(_){}   /* この端末は次から最初から録音方式 */
+        if(whisperOk()||useCloud()){ useW=true; if(whisperOk()) NNWhisper.prepare().catch(function(){});
         setLive('聞き取れませんでした。録音して文字にする方式に切り替えました','もう一度🎤を押して話してください'); } else micFallback(); };
     rec.onerror=function(e){ if(rec!==me) return; if(isIOS()&&!heard&&(whisperOk()||useCloud())){ deaf(); return; }
       var ec=e&&e.error; micReset();
@@ -1355,7 +1360,7 @@ function mic(){
       setLive('マイクを準備しています…','');
       /* 見張り：始まった合図（onstart）が来なければ「動かない端末」とみなして次の道へ。PWAは短め */
       var wait=(window.NN_ASK_MICWAIT>0)?window.NN_ASK_MICWAIT:6000;
-      micT=setTimeout(function(){ if(!micGot){ micReset(); micFallback(true); } else { micT=0; } }, wait);
+      micT=setTimeout(function(){ if(!micGot){ if(isIOS()&&(whisperOk()||useCloud())){ deaf(); return; } micReset(); micFallback(true); } else { micT=0; } }, wait);
       /* iPhone：始めて8秒、何も文字が来なければ「聞こえなくなった」とみなす */
       if(isIOS()) micNr=setTimeout(function(){ if(!heard) deaf(); }, 8000); };
     btn.classList.add('rec');
@@ -1369,14 +1374,18 @@ function mic(){
    iPhone のホーム画面アプリ（音声認識が使えない）や、Safari が聞こえなくなったときに使う。 */
 function whisperOk(){ return !!(window.NNWhisper && NNWhisper.ok); }
 function ensureWhisper(cb){ if(window.NNWhisper||document.getElementById('nnAskWh')){ cb&&cb(); return; }
-  var s=document.createElement('script'); s.id='nnAskWh'; s.src='./nn_whisper.js?v=2026-12-16b'; s.onload=function(){ cb&&cb(); }; s.onerror=function(){ cb&&cb(); }; document.head.appendChild(s); }
+  var s=document.createElement('script'); s.id='nnAskWh'; s.src='./nn_whisper.js?v=2026-12-16e'; s.onload=function(){ cb&&cb(); }; s.onerror=function(){ cb&&cb(); }; document.head.appendChild(s); }
+var SRDEAF='nn_ask_srdeaf_v1';   /* ★§2034 この端末のホーム画面アプリでは聞き取りが動かなかった（覚えておく・30日） */
+function srDeaf(){ if(!(isIOS()&&isStandalone())) return false; var t=+(ls(SRDEAF)||0); return t>0 && Date.now()-t<30*864e5; }
 function whisperRec(){
   var btn=box.querySelector('#nnAskMic'), my=++wMy, err='';
   wOn=true; btn.classList.add('rec'); setLive('マイクを準備しています…','');
-  NNWhisper.record({
+  NNWhisper.record({ partial:true,   /* ★§2034 録りながら、途中の文字も出す */
     onStart:function(){ if(my===wMy) setLive('聞いています…　話し終わると自動で止まります（押しても止まります）',''); },
     onStatus:function(m){ if(my===wMy&&m) setLive(m,''); },
-    onText:function(t){ if(my!==wMy) return; t=String(t||'').trim(); if(!t) return; inEl.value=t; wOn=false; btn.classList.remove('rec'); ask(t); },
+    onText:function(t,fin){ if(my!==wMy) return; t=String(t||'').trim(); if(!t) return;
+      if(fin===false){ if(wOn) setLive('聞いています…　話し終わると自動で止まります', t, true); return; }   /* 途中の文字：その場で欄に出す */
+      inEl.value=t; wOn=false; btn.classList.remove('rec','wait'); ask(t); },
     onError:function(c){ if(my!==wMy) return;
       err=(c==='not-allowed')?'マイクが使えません。設定でマイクを許可してください':c==='no-speech'?'声が聞こえませんでした。もう一度🎤を押して話してください'
         :c==='no-audio'?'マイクの音が届きませんでした。もう一度🎤を押してください':c==='whisper-failed'?'文字にできませんでした。電波の良いところで、もう一度押してください':'聞き取れませんでした。もう一度🎤を押してください'; },
@@ -1469,7 +1478,7 @@ function transcribe(blob, type){
 function open(q){
   build(); box.classList.add('on');
   ensureYomi(); ensureWhisper(function(){ var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(whisperOk() && !useCloud() && (!SR || useW)){ try{ NNWhisper.prepare().catch(function(){}); }catch(_){} } });
+    if(whisperOk() && !useCloud() && (!SR || useW || srDeaf())){ try{ NNWhisper.prepare().catch(function(){}); }catch(_){} } });
   ensureBukken(function(){ ensureYomi(function(){
     if(!bodyEl.children.length){
       renderTip();

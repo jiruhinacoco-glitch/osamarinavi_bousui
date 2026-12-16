@@ -32,7 +32,7 @@ function isStandalone(){ try{ return navigator.standalone===true || (window.matc
 /* 録音して文字にする部品（小さい。文字にする本体は初めて使うときだけ読み込む）。押した瞬間に録音を始めるため、先に読んでおく */
 function wOk(){ return !!(window.NNWhisper && NNWhisper.ok); }
 (function(){ if(window.NNWhisper||document.getElementById('nnAskWh')) return;
-  var sc=document.createElement('script'); sc.id='nnAskWh'; sc.src='./nn_whisper.js?v=2026-12-16b'; document.head.appendChild(sc); })();
+  var sc=document.createElement('script'); sc.id='nnAskWh'; sc.src='./nn_whisper.js?v=2026-12-16e'; document.head.appendChild(sc); })();
 var useW=false;   /* 一度「聞こえなくなった」iPhone は、そのあと録音方式 */
 function cue(go){
   var ss=window.speechSynthesis, U=window.SpeechSynthesisUtterance, done=false;
