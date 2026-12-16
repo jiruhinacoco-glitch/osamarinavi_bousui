@@ -311,7 +311,37 @@ function matIntent(q){
   return 'price';
 }
 var LISTW=/一覧|何件|どれ|全部|リスト|ある\?|ある？|ありますか|教えて$|どの現場|どこの現場|現場は|現場を|物件は|物件を|まとめ/;
-var STW={kou:/施工中|工事中|やってる|進行中/, keiyaku:/契約済|受注済|受注した/, mit:/見積済|見積中|見積り中|見積もり中/, chosa:/調査済/, hikiai:/引合|引き合い|引合い/, kan:/完成済|完成した|終わった|完了した/};
+var STW={kou:/施工中|工事中|やってる|進行中/, keiyaku:/契約済|受注済|受注した/, mit:/見積済|見積中|見積り中|見積もり中|見積(?:もり|り)?(?:の|段階の|だけの|中の)?(?:現場|物件|案件)/, chosa:/調査済/, hikiai:/引合|引き合い|引合い/, kan:/完成済|完成した|終わった|完了した/};
+/* ★§2035 金額で絞る（本人「3000万円の請負金額の現場は何件？」に答えられなかった）
+   「3000万円以上」「30,000,000円以上」「三千万円くらい」「3000万円台」「1億円以下」「500万未満」→ 範囲 [lo, hi] */
+var KN={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+function numGroup(t){ t=String(t||'').replace(/[,，]/g,''); if(!t) return 0;
+  if(/^\d+(\.\d+)?$/.test(t)) return parseFloat(t);
+  var tot=0, cur=null, U={'十':10,'百':100,'千':1000}, i, c;
+  for(i=0;i<t.length;i++){ c=t[i];
+    if(/\d/.test(c)){ var m=t.slice(i).match(/^\d+(\.\d+)?/); cur=parseFloat(m[0]); i+=m[0].length-1; }
+    else if(KN[c]!=null) cur=(cur&&cur>=1&&cur<10&&!/\./.test(String(cur))?cur*10:0)+KN[c];
+    else if(U[c]){ tot+=(cur==null?1:cur)*U[c]; cur=null; } }
+  return tot+(cur||0); }
+function yenVal(t){ var v=0, r=String(t);
+  var oku=r.split('億'); if(oku.length>1){ v+=numGroup(oku[0])*1e8; r=oku[1]; }
+  var man=r.split('万'); if(man.length>1){ v+=numGroup(man[0])*1e4; r=man[1]; }
+  return v+numGroup(r); }
+function okuMan(v){ v=Math.round(v); if(v<1e8) return man(v); var o=Math.floor(v/1e8), r=Math.round((v-o*1e8)/1e4); return o+'億'+(r?r.toLocaleString('ja-JP')+'万':'')+'円'; }
+function amountFilter(q){
+  var m=String(q).match(/([0-9０-９,，.〇零一二三四五六七八九十百千万億]+?)(円|万円|億円|万|億)(?![a-zA-Zぁ-ん]*単価)/); if(!m) return null;
+  var raw=(m[1]+m[2]).replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); }).replace(/円$/,'');
+  if(!/[0-9〇零一二三四五六七八九]/.test(raw)) return null;
+  var v=yenVal(raw); if(!(v>=10000)) return null;            /* 1万円より小さい額は現場の金額ではない（単価など） */
+  var after=String(q).slice(m.index+m[0].length, m.index+m[0].length+6), before=String(q).slice(Math.max(0,m.index-3), m.index);
+  var lab=okuMan(v), lo=0, hi=Infinity, how;
+  if(/^\s*(以上)/.test(after)){ lo=v; how='以上'; }
+  else if(/^\s*(超|を超|より(上|大き|高|多))/.test(after)){ lo=v+1; how='を超える'; }
+  else if(/^\s*(以下)/.test(after)){ hi=v; how='以下'; }
+  else if(/^\s*(未満|より(下|小さ|安|少))/.test(after)){ hi=v-1; how='未満'; }
+  else if(/^\s*台/.test(after)){ var st=Math.pow(10,Math.floor(Math.log10(v))); lo=v; hi=v+st-1; how='台'; }
+  else { lo=Math.round(v*0.8); hi=Math.round(v*1.2); how='前後'; }   /* 「3000万円の現場」「くらい」「約」＝前後（±2割） */
+  return {lo:lo, hi:hi, v:v, label:'請負金額 '+lab+how, sayLabel:'請負金額'+lab+how, how:how}; }
 function stName(k){ return {kan:'完成済',kou:'施工中',keiyaku:'契約済',mit:'見積済',chosa:'見積済(調査済)',hikiai:'引合い'}[k]||k; }
 
 /* 質問の中の地名（〇〇市／〇〇区／〇〇町）。いちばん長いものを採る */
@@ -382,6 +412,9 @@ function answer(q){
   /* --- 状態・地名（一覧の質問） --- */
   var stK=null; for(var k in STW){ if(STW[k].test(q)){ stK=k; break; } }
   var area=areaOf(q);
+  /* ★§2035 金額で絞る一覧（「3000万円以上の物件は？」）：現場名に化けさせず、先に一覧で答える */
+  var amtF=amountFilter(q);
+  if(amtF && !codeM){ var lam=listAnswer(q, B, {stK:stK, area:area, moto:motoN, fi:null, amt:amtF}); if(lam) return lam; }
 
   /* ① 連絡先 */
   if(/電話|連絡先|連絡|担当者|担当|メール|tel/i.test(q) && !/入金|着工|完成/.test(q)) return contactAnswer(q, qN0, bk, motoN);
@@ -675,17 +708,34 @@ function listAnswer(q, B, o){
     sp=(desc.length?desc.join('、')+'で、':'')+(monthF?((monthF[1]+1)+'月に'):'これから')+lab+'の現場は'+arr.length+'件です。'+(arr[0]?('いちばん近いのは'+sdate(arr[0][key]||arr[0].fb)+'、'+arr[0].name+'です。'):'');
     return {ok:arr.length>0, head:head, sub:desc.join('・'), lines:L.length?L:['該当する現場はありません'], speak:sp};
   }
+  if(o.amt){ arr=arr.filter(function(b){ var a=+b.amt||0; return a>0 && a>=o.amt.lo && a<=o.amt.hi; }); desc.push(o.amt.label); }
+  /* ★§2035 「全部で何件？」「物件は何件ありますか」＝絞り込みなしの件数も答える */
+  if(!desc.length && /何件|全部|全体|すべて|総数|合計/.test(q) && /現場|物件|案件/.test(q)) desc.push('登録している全部');
   if(!desc.length && !/現場|物件/.test(q)) return null;      /* 絞り込みが無い「一覧」は答えない */
   if(!desc.length) return null;
-  if(!arr.length) return {ok:false, head:desc.join('・')+'の現場はありません', lines:[], speak:desc.join('、')+'の現場は登録にありません。'};
+  if(!arr.length){ var L0=[];
+    if(o.amt){ var all=B.filter(function(b){ return +b.amt>0; }).sort(function(a,b){ return b.amt-a.amt; });
+      if(all[0]) L0.push('登録でいちばん大きいのは '+all[0].name+'　'+yen(all[0].amt)); }
+    return {ok:false, head:desc.join('・')+'の現場はありません', lines:L0, speak:desc.join('、')+'の現場は登録にありません。'}; }
   var cnt={}; arr.forEach(function(b){ cnt[b.st]=(cnt[b.st]||0)+1; });
   var tot=0; arr.forEach(function(b){ if(b.stk==='kou'||b.stk==='kan'||b.stk==='keiyaku') tot+=(+b.amt||0); });
   head=desc.join('・')+'の現場 '+arr.length+'件';
   if(!o.stK) L.push(Object.keys(cnt).map(function(k){ return k+' '+cnt[k]+'件'; }).join('／'));
   var ord={kou:0,keiyaku:1,mit:2,chosa:3,hikiai:4,kan:5};
-  arr.sort(function(a,b){ return (ord[a.stk]||9)-(ord[b.stk]||9); });
+  if(o.amt){   /* 金額で絞ったときは、金額の大きい順・金額つき */
+    arr.sort(function(a,b){ return (+b.amt||0)-(+a.amt||0); });
+    var asum=0; arr.forEach(function(b){ asum+=(+b.amt||0); });
+    arr.slice(0,10).forEach(function(b){ L.push(yen(b.amt)+'　'+b.name+'　'+b.st+(b.moto?('　'+b.moto):'')); });
+    if(arr.length>10) L.push('ほか '+(arr.length-10)+'件');
+    L.push('合計 '+yen(asum));
+    sp=desc.join('、')+'の現場は'+arr.length+'件です。'
+      +arr.slice(0,3).map(function(b){ return b.name.split(/[ 　]/)[0]+'が'+manS(b.amt); }).join('、')+(arr.length>3?'、ほか'+(arr.length-3)+'件です。':'です。');
+    return {ok:true, head:head, sub:o.amt.how==='前後'?'「前後」は ±2割（'+okuMan(o.amt.lo)+'〜'+okuMan(o.amt.hi)+'）で数えています':'', lines:L, speak:sp, list:arr.slice(0,10).map(function(b){ return b.code; })};
+  }
+  arr.sort(function(a,b){ return (ord[a.stk]!=null?ord[a.stk]:9)-(ord[b.stk]!=null?ord[b.stk]:9); });   /* ★§2035 施工中（0）が後ろに回っていた */
   arr.slice(0,10).forEach(function(b){ L.push(b.st+'　'+b.name+(b.stk==='kou'&&b.p!==''?('　進捗'+b.p+'%'):'')+(isDate(b.cb)&&b.stk==='keiyaku'?('　着工 '+jdate(b.cb)):'')); });
   if(arr.length>10) L.push('ほか '+(arr.length-10)+'件');
+  if(desc[0]==='登録している全部') return {ok:true, head:head, lines:L, speak:'登録している現場は、全部で'+arr.length+'件です。'+Object.keys(cnt).map(function(k){ return k.replace(/^見積済\((.*?)\)$/,'$1')+'が'+cnt[k]+'件'; }).join('、')+'です。'};
   sp=desc.join('、')+'の現場は'+arr.length+'件です。'+(o.stK?'':(cnt['施工中']?('施工中が'+cnt['施工中']+'件、'):''))
     +arr.slice(0,3).map(function(b){ return b.name; }).join('、')+(arr.length>3?'、ほか'+(arr.length-3)+'件です。':'です。');
   return {ok:true, head:head, lines:L, speak:sp};
@@ -1509,5 +1559,5 @@ else mountHeader();
 
 window.nnAskOpen=open;
 window.nnAskClose=close;
-window.NN_ASK={ _fixHeard:fixHeard, _whisperOk:whisperOk, _genbaWord:genbaWord, _ypick:ypick, _motoCore:motoCore, _ytok:ytok, _bestAlt:bestAlt, _sttPrompt:sttPrompt, _ensureYomi:ensureYomi, answer:answer, open:open, close:close, _norm:norm, _score:score, _chunks:chunks, _rankVoice:rankVoice, _areaOf:areaOf, _fieldIntent:fieldIntent };
+window.NN_ASK={ _fixHeard:fixHeard, _whisperOk:whisperOk, _genbaWord:genbaWord, _ypick:ypick, _motoCore:motoCore, _ytok:ytok, _bestAlt:bestAlt, _sttPrompt:sttPrompt, _ensureYomi:ensureYomi, answer:answer, open:open, close:close, _norm:norm, _score:score, _chunks:chunks, _rankVoice:rankVoice, _areaOf:areaOf, _fieldIntent:fieldIntent, _amountFilter:amountFilter };
 })();
