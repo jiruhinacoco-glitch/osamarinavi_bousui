@@ -84,10 +84,10 @@ ok('⑯設定は別の小窓（✕で閉じると質問の場に戻る）', awai
 const cats=await p.evaluate(()=>[...document.querySelectorAll('#nnAskCats button')].map(b=>b.textContent));
 ok('⑰例の分野（お金・日程・現場・材料・連絡先）', cats.join(',')==='お金,日程,現場,材料,連絡先', cats.join(','));
 await p.click('#nnAskCats button:nth-child(2)'); await p.waitForTimeout(150);
-ok('⑰分野を押すと例が入れ替わる', (await p.evaluate(()=>document.querySelector('#nnAskEx button').textContent)).indexOf('着工')>=0);
+ok('⑰分野を押すと例が入れ替わる', (await p.evaluate(()=>document.querySelector('#nnAskExs button').textContent)).indexOf('着工')>=0);
 /* ボタンの大きさ（指で押せる） */
 const sz=await p.evaluate(()=>['#nnAskMic','#nnAskGo','#nnAskX','#nnAskSpk','#nnAskSetBtn'].map(s=>{const r=document.querySelector(s).getBoundingClientRect(); return Math.min(r.width,r.height);}));
-ok('⑱ボタンは全部 36px以上（マイクは72px）', sz.every(x=>x>=36) && sz[0]>=64, sz.join(','));
+ok('⑱ボタンは全部 34px以上（§2033 マイクは横いっぱいの「押して話す」・高さ50px以上）', sz.every(x=>x>=34) && sz[0]>=50, sz.join(','));
 ok('⑱横にはみ出さない', await p.evaluate(()=>document.querySelector('#nnAskBox').scrollWidth<=document.querySelector('#nnAskBox').clientWidth+1));
 /* 他のページ（物件一覧をまだ読んでいない）からも、開けば読んで答える */
 await p.goto('http://localhost:8899/hacchu.html'); await p.waitForTimeout(700);

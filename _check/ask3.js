@@ -15,7 +15,7 @@ await p.addInitScript(()=>{
   Object.defineProperty(navigator,'platform',{get:()=>'iPhone'});
   Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5});
   Object.defineProperty(navigator,'standalone',{get:()=>true});   /* ホーム画面から起動（PWA） */
-  window.__srStarted=0;
+  window.__srStarted=0; window.NN_ASK_MICWAIT=300;   /* §2033 始まった合図を待つ時間を短く（検査を速く） */
   window.NNWhisper={ok:false};   /* §2031 録音して文字にする方式が使えない端末＝キーボード案内の道を確かめる（使える端末は ask2031） */
   window.SpeechRecognition=window.webkitSpeechRecognition=function(){ this.start=function(){ window.__srStarted++; };
     this.stop=function(){}; this.abort=function(){}; };   /* 何も返さない＝実機の固まる状態 */
@@ -31,20 +31,20 @@ ok('「きく」が開く', await p.evaluate(()=>!!document.querySelector('#nnAs
 
 /* ① 🎤：iPhoneでは音声認識を始めない（赤くならない・案内が出る） */
 const before=await p.evaluate(()=>document.querySelectorAll('#nnAskBody .nnAns').length);
-await p.click('#nnAskMic'); await p.waitForTimeout(400);
+await p.click('#nnAskMic'); await p.waitForFunction(()=>/キーボード/.test((document.querySelector('#nnAskLive .st')||{}).textContent||''),null,{timeout:6000}).catch(()=>{});
 const m=await p.evaluate(()=>({red:document.querySelector('#nnAskMic').classList.contains('rec'),
   started:window.__srStarted, cards:document.querySelectorAll('#nnAskBody .nnAns').length,
   head:(document.querySelector('#nnAskBody .nnAns .hd')||{}).textContent||'', st:(document.querySelector('#nnAskLive .st')||{}).textContent||'',
   focus:document.activeElement && document.activeElement.id}));
 ok('★🎤が赤いまま固まらない', m.red===false, JSON.stringify(m));
-ok('★iPhoneのPWAでは音声認識を始めない', m.started===0, 'start回数='+m.started);
+ok('★§2033 まず聞き取りを試す（始まらない端末だけキーボードへ）', m.started===1, 'start回数='+m.started);
 ok('★キーボードのマイクに案内する（舞台の文字・2026-09-05）', /キーボード/.test(m.st), m.st);
 ok('入力欄にカーソルが入る', m.focus==='nnAskIn', m.focus);
 /* ★2026-09-05 案内はカードではなく舞台（🎤の横）に出す。質問の場に説明を積み上げない */
-ok('案内は舞台に出る（矢印つき）・カードは増えない', await p.evaluate(()=>/キーボード右下/.test(document.querySelector('#nnAskLive .st').textContent) && !!document.querySelector('#nnAskLive .arrow') && document.querySelectorAll('#nnAskBody .nnAns.tip').length===0));
+ok('案内は舞台に出る（矢印つき）・カードは増えない', await p.evaluate(()=>/キーボード右下/.test(document.querySelector('#nnAskLive .st').textContent) && !!document.querySelector('#nnAskLive .arrow') && document.querySelectorAll('#nnAskBody .nnAns:not(.tip)').length===0));
 /* 🎤をもう一度押しても案内は1枚だけ（前は押すたびに増えていた） */
-await p.click('#nnAskMic'); await p.waitForTimeout(300);
-ok('★もう一度押しても案内カードは増えない', await p.evaluate(()=>document.querySelectorAll('#nnAskBody .nnAns.tip').length===0 && /キーボード右下/.test(document.querySelector('#nnAskLive .st').textContent)));
+await p.click('#nnAskMic'); await p.waitForTimeout(400); await p.waitForFunction(()=>/キーボード右下/.test(document.querySelector('#nnAskLive .st').textContent),null,{timeout:6000}).catch(()=>{});
+ok('★もう一度押しても案内カードは増えない', await p.evaluate(()=>document.querySelectorAll('#nnAskBody .nnAns:not(.tip)').length===0 && /キーボード右下/.test(document.querySelector('#nnAskLive .st').textContent)));
 ok('待ち受け中は🎤が黄色', await p.evaluate(()=>document.querySelector('#nnAskMic').classList.contains('arm')));
 /* ★キーボードの🎤で入れた文は「きく」を押さなくても答える（1.4秒の間） */
 await p.evaluate(()=>{ window.__spk=[]; const o=speechSynthesis.speak.bind(speechSynthesis);

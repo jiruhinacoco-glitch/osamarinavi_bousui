@@ -925,111 +925,128 @@ try{
 }catch(_){}
 
 /* ============================================================
-   画面（音声が主役・ソシャゲの作法＝押す所がはっきり・状態が色で分かる）
+   ★§2033 画面を作り直した（本人「きくは客がお金を払う部分。全力で」）
+   ナスタPRサイトの音声画面の作り：暗い画面・大きな緑の「押して話す」・話したそばから文字が出る・青い候補。
+   ・話している途中から、文字は入力欄に大きく出る（聞き違いの直しも、その場でかける）
+   ・話している途中から、答えの下書き（どの現場か・答え）を出す＝言い終わる前に分かる
+   ・言い終わったら答えを確定し、声で読む。答えは金額・日付を大きく、続けて聞く項目はボタンで
    ============================================================ */
 var CSS = ''
-+'#nnAsk{position:fixed; inset:0; z-index:100000; background:rgba(12,20,14,.58); display:none; align-items:flex-start; justify-content:center;}'
++'#nnAsk{position:fixed; inset:0; z-index:100000; background:rgba(6,8,11,.62); display:none; align-items:flex-start; justify-content:center;}'
 +'#nnAsk.on{display:flex;}'
-+'#nnAskBox{background:#f2f3ec; width:100%; max-width:600px; height:100%; display:flex; flex-direction:column;'
-+'  font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif; color:#22301f;'
-+'  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); box-shadow:0 0 40px rgba(0,0,0,.35);}'
-+'#nnAskHd{display:flex; align-items:center; gap:8px; padding:8px 10px 8px 14px; background:linear-gradient(180deg,#22804a,#1c6b3c); color:#fff; flex:none; border-bottom:2px solid #124a28;}'
-+'#nnAskHd .ttl{display:flex; flex-direction:column; line-height:1.15;}'
-+'#nnAskHd b{font-size:17px; font-weight:900; letter-spacing:.06em;}'
-+'#nnAskHd small{font-size:10.5px; opacity:.85; font-weight:700;}'
-+'#nnAskHd .sp{margin-left:auto; display:flex; align-items:center; gap:6px;}'
-+'#nnAskHd button{font:inherit; font-size:12px; font-weight:800; padding:0 10px; border-radius:8px; min-height:36px; min-width:36px; white-space:nowrap;'
-+'  display:inline-flex; align-items:center; justify-content:center; gap:4px; border:1.5px solid rgba(255,255,255,.55); background:rgba(255,255,255,.08); color:#fff; cursor:pointer;}'
-+'#nnAskHd button.on{background:linear-gradient(180deg,#ffe873 0%,#ffe873 46%,#ffd23e 47%,#ffd23e 100%); border-color:#a87f00; color:#153f25;}'
-+'#nnAskHd .x{font-size:20px; padding:0; min-width:40px; min-height:40px; line-height:1;}'
-/* 上の舞台：大きなマイク＋いまの状態 */
-+'#nnAskStage{flex:none; display:flex; align-items:center; gap:14px; padding:12px 14px 10px; background:#e7efe6; border-bottom:1px solid #cfd8cb;}'
-+'#nnAskMic{position:relative; flex:none; width:72px; height:72px; border-radius:50%; border:0; cursor:pointer; font-size:30px; color:#fff;'
-+'  background:radial-gradient(circle at 35% 30%,#3fb56f,#1c6b3c 70%); box-shadow:0 4px 0 #124a28, 0 6px 14px rgba(0,0,0,.25); -webkit-tap-highlight-color:transparent;}'
-+'#nnAskMic:active{transform:translateY(2px); box-shadow:0 2px 0 #124a28, 0 4px 10px rgba(0,0,0,.25);}'
-+'#nnAskMic.rec{background:radial-gradient(circle at 35% 30%,#ff6b5b,#c0392b 70%); box-shadow:0 4px 0 #7a1f15, 0 6px 14px rgba(192,57,43,.35);}'
-+'#nnAskMic.arm{background:radial-gradient(circle at 35% 30%,#ffe873,#f0b400 70%); color:#153f25; box-shadow:0 4px 0 #a87f00, 0 6px 14px rgba(240,180,0,.35);}'
-+'#nnAskMic.rec::after,#nnAskMic.arm::after{content:""; position:absolute; inset:-6px; border-radius:50%; border:3px solid currentColor; opacity:.55; animation:nnAskPulse 1.2s ease-out infinite;}'
-+'#nnAskMic.rec::after{border-color:#ff8a7a;} #nnAskMic.arm::after{border-color:#f0b400;}'
-+'@keyframes nnAskPulse{0%{transform:scale(.92); opacity:.7} 100%{transform:scale(1.25); opacity:0}}'
-+'#nnAskLive{flex:1; min-width:0;}'
-+'#nnAskLive .st{font-size:15px; font-weight:900; color:#1c6b3c; line-height:1.3;}'
-+'#nnAskLive .tx{font-size:13px; color:#3d4f3f; margin-top:3px; line-height:1.5; min-height:1.5em; word-break:break-all;}'
-+'#nnAskLive .tx.live{color:#a3281a; font-weight:800;}'
-+'#nnAskLive .hint{font-size:11px; color:#6a786c; margin-top:2px;}'
-+'#nnAskLive .lv{display:none; height:8px; margin-top:6px; background:#d6e0d4; border-radius:4px; overflow:hidden;}'
-+'#nnAskLive .lv i{display:block; height:100%; width:0; background:linear-gradient(90deg,#3fb56f,#ffd23e,#ff6b5b); transition:width .08s;}'
-+'#nnAskStage.recd #nnAskLive .lv{display:block;}'
-+'#nnAskLive .arrow{display:inline-block; font-size:22px; line-height:1; margin-left:6px; animation:nnAskArrow 1s ease-in-out infinite; color:#a3281a;}'
-+'@keyframes nnAskArrow{0%,100%{transform:translate(0,0)} 50%{transform:translate(4px,4px)}}'
-/* 答えのカード */
-+'#nnAskBody{flex:1; overflow-y:auto; padding:12px 12px 8px; -webkit-overflow-scrolling:touch;}'
-+'.nnAns{background:#fff; border:1.5px solid #cfd8cb; border-radius:10px; padding:12px 14px 12px; margin-bottom:10px; box-shadow:0 2px 0 #cfd8cb;}'
-+'.nnAns.ng{border-color:#e0b4ad;} .nnAns.tip{background:#fbf7e3; border-color:#e0c86a;}'
-+'.nnAns .q{font-size:12.5px; color:#3d4f3f; margin-bottom:8px; display:flex; gap:6px; align-items:flex-start;}'
-+'.nnAns .q::before{content:"あなた"; flex:none; font-size:10px; font-weight:900; color:#fff; background:#6a786c; border-radius:4px; padding:2px 6px; margin-top:1px;}'
-+'.nnAns .who{display:flex; align-items:center; gap:6px; font-size:10.5px; font-weight:900; color:#1c6b3c; margin-bottom:4px;}'
-+'.nnAns .who .bars{display:inline-flex; gap:2px; align-items:flex-end; height:12px; visibility:hidden;}'
++'#nnAskBox{--bg:#14181e; --pn:#1d2229; --cd:#262c35; --ln:#3a424d; --tx:#eef1f5; --mu:#9aa3ae; --bl:#3d6fb8; --bl2:#9cc0f5; --gr:#2f8a4c; --gr2:#3fae63; --rd:#c9473a; --am:#e0a630;'
++'  background:var(--bg); width:100%; max-width:600px; height:100%; display:flex; flex-direction:column; color:var(--tx);'
++'  font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;'
++'  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);}'
++'#nnAskBox button{font-family:inherit; -webkit-tap-highlight-color:transparent;}'
+/* 上の帯 */
++'#nnAskHd{flex:none; display:flex; align-items:center; gap:8px; padding:7px 8px 7px 14px; background:var(--pn); border-bottom:1px solid var(--ln);}'
++'#nnAskHd .ttl{display:flex; align-items:baseline; gap:8px; min-width:0;}'
++'#nnAskHd .ttl b{font-size:19px; font-weight:900; letter-spacing:.08em;}'
++'#nnAskHd .ttl small{font-size:11px; color:var(--mu); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}'
++'#nnAskHd .sp{margin-left:auto; display:flex; gap:6px; flex:none;}'
++'#nnAskHd .sp button{height:34px; min-width:34px; padding:0 9px; border:1px solid var(--ln); background:transparent; color:var(--tx); border-radius:6px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;}'
++'#nnAskHd #nnAskSpk.on{background:var(--bl); border-color:var(--bl); color:#fff;}'
++'#nnAskHd .x{font-size:18px; line-height:1;}'
+/* 話す場所（舞台）：押して話す → 話した文字 → 状態 */
++'#nnAskStage{flex:none; padding:10px 12px 8px; background:var(--pn); border-bottom:1px solid var(--ln);}'
++'#nnAskMic{position:relative; width:100%; height:54px; border:0; border-radius:8px; cursor:pointer; color:#fff; font-size:17px; font-weight:900; letter-spacing:.06em;'
++'  display:flex; align-items:center; justify-content:center; gap:10px; background:var(--gr); box-shadow:0 3px 0 #1b5a31;}'
++'#nnAskMic:active{transform:translateY(2px); box-shadow:0 1px 0 #1b5a31;}'
++'#nnAskMic svg{width:22px; height:22px; fill:none; stroke:#fff; stroke-width:2.2; stroke-linecap:round;}'
++'#nnAskMic svg rect{fill:#fff; stroke:none;}'
++'#nnAskMic .l1,#nnAskMic .l2,#nnAskMic .l3{display:none;}'
++'#nnAskMic.rec{background:var(--rd); box-shadow:0 3px 0 #7d241b;} #nnAskMic.rec .l0{display:none;} #nnAskMic.rec .l1{display:inline;}'
++'#nnAskMic.wait{background:var(--am); color:#241a05; box-shadow:0 3px 0 #8a6312;} #nnAskMic.wait .l0,#nnAskMic.wait .l1{display:none;} #nnAskMic.wait .l2{display:inline;}'
++'#nnAskMic.wait svg{stroke:#241a05;} #nnAskMic.wait svg rect{fill:#241a05;}'
++'#nnAskMic.arm{background:var(--am); color:#241a05; box-shadow:0 3px 0 #8a6312;} #nnAskMic.arm .l0{display:none;} #nnAskMic.arm .l3{display:inline;}'
++'#nnAskMic .eq{display:none; gap:3px; align-items:center; height:20px;}'
++'#nnAskMic.rec .eq{display:inline-flex;} #nnAskMic.rec svg{display:none;}'
++'#nnAskMic .eq i{display:block; width:4px; height:6px; background:#fff; border-radius:2px; animation:nnAskEq .9s ease-in-out infinite;}'
++'#nnAskMic .eq i:nth-child(2){animation-delay:.12s} #nnAskMic .eq i:nth-child(3){animation-delay:.24s} #nnAskMic .eq i:nth-child(4){animation-delay:.36s} #nnAskMic .eq i:nth-child(5){animation-delay:.48s}'
++'@keyframes nnAskEq{0%,100%{height:5px} 50%{height:19px}}'
++'#nnAskRow{display:flex; gap:6px; align-items:stretch; margin-top:8px;}'
++'#nnAskIn{flex:1; min-width:0; resize:none; height:62px; font-family:inherit; font-size:19px; font-weight:900; line-height:1.4; padding:7px 10px;'
++'  border:1px solid var(--ln); border-radius:6px; background:#0e1216; color:var(--tx); -webkit-appearance:none;}'
++'#nnAskIn::placeholder{color:#5f6874; font-weight:700; font-size:15px;}'
++'#nnAskIn:focus{outline:none; border-color:var(--bl2);}'
++'#nnAskIn.live{border-color:var(--rd); background:#1a1012;}'
++'#nnAskGo{flex:none; width:64px; border:0; border-radius:6px; background:var(--bl); color:#fff; font-size:15px; font-weight:900; cursor:pointer; box-shadow:0 3px 0 #23467d;}'
++'#nnAskGo:active{transform:translateY(2px); box-shadow:0 1px 0 #23467d;}'
++'#nnAskLive{margin-top:6px; min-height:18px; display:flex; gap:6px; align-items:baseline; flex-wrap:wrap;}'
++'#nnAskLive.e{display:none;}'
++'#nnAskLive .st{font-size:12.5px; font-weight:900; color:var(--bl2);}'
++'#nnAskLive .tx{font-size:12px; color:var(--mu); font-weight:700;}'
++'#nnAskLive .arrow{display:inline-block; margin-left:4px; animation:nnAskArrow 1s ease-in-out infinite; color:var(--am);}'
++'@keyframes nnAskArrow{0%,100%{transform:translate(0,0)} 50%{transform:translate(3px,3px)}}'
+/* 話している途中の下書き */
++'#nnAskPv{display:none; margin-top:8px; padding:8px 10px; border:1px dashed var(--bl2); border-radius:6px; background:#18202b;}'
++'#nnAskPv.on{display:block;}'
++'#nnAskPv .k{font-size:10.5px; font-weight:900; color:var(--bl2); letter-spacing:.06em;}'
++'#nnAskPv .s{font-size:12.5px; font-weight:800; color:var(--mu); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}'
++'#nnAskPv .h{font-size:20px; font-weight:900; color:var(--tx); line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}'
++'#nnAskPv .c{display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-top:5px;}'
+/* 候補（ナスタの品番候補と同じ形：太字の名前＋小さく補足） */
++'.nnCand{display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:8px;}'
++'.nnCand .lab{grid-column:1/-1; font-size:11px; font-weight:900; color:var(--mu);}'
++'.nnCand button,#nnAskPv .c button{display:flex; flex-direction:column; align-items:flex-start; min-width:0; text-align:left; padding:5px 8px; border:1px solid var(--bl); background:#1f2b3d; color:var(--bl2); border-radius:6px; cursor:pointer; font-size:13.5px; font-weight:900;}'
++'.nnCand button b,#nnAskPv .c button b{max-width:100%; font-weight:900; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-all;}'
++'.nnCand button small,#nnAskPv .c button small{max-width:100%; font-size:10px; color:var(--mu); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}'
+/* 答え */
++'#nnAskBody{flex:1; min-height:0; overflow-y:auto; padding:10px 12px 12px; -webkit-overflow-scrolling:touch;}'
++'.nnAns{background:var(--cd); border:1px solid var(--ln); border-left:5px solid var(--bl); border-radius:6px; padding:10px 12px; margin-bottom:10px;}'
++'.nnAns.ng{border-left-color:var(--am);}'
++'.nnAns .q{font-size:12.5px; color:var(--mu); font-weight:700; margin-bottom:6px;}'
++'.nnAns .q::before{content:"聞いたこと　"; font-size:10px; font-weight:900; color:#6f7884;}'
++'.nnAns .who{display:flex; align-items:center; gap:6px; font-size:10.5px; font-weight:900; color:var(--bl2);}'
++'.nnAns .who .bars{display:inline-flex; gap:2px; align-items:flex-end; height:11px; visibility:hidden;}'
 +'.nnAns.speaking .who .bars{visibility:visible;}'
-+'.nnAns .who .bars i{display:block; width:3px; height:4px; background:#1c6b3c; border-radius:1px; animation:nnAskBar .9s ease-in-out infinite;}'
++'.nnAns .who .bars i{display:block; width:3px; height:4px; background:var(--bl2); animation:nnAskBar .9s ease-in-out infinite;}'
 +'.nnAns .who .bars i:nth-child(2){animation-delay:.15s} .nnAns .who .bars i:nth-child(3){animation-delay:.3s} .nnAns .who .bars i:nth-child(4){animation-delay:.45s}'
-+'@keyframes nnAskBar{0%,100%{height:4px} 50%{height:12px}}'
-+'.nnAns .say{font-size:15.5px; line-height:1.75; color:#17301f; font-weight:700; min-height:1.75em; white-space:pre-wrap;}'
-+'.nnAns .say .cur{display:inline-block; width:2px; height:1em; background:#1c6b3c; vertical-align:-2px; margin-left:1px; animation:nnAskCur .8s steps(2) infinite;}'
++'@keyframes nnAskBar{0%,100%{height:4px} 50%{height:11px}}'
++'.nnAns .sub{font-size:13px; font-weight:900; color:var(--bl2); margin-top:4px;}'
++'.nnAns .hd{font-size:27px; font-weight:900; color:var(--tx); line-height:1.25; word-break:break-all; margin-top:1px;}'
++'.nnAns.ng .hd{font-size:17px; color:#ffcf7a;}'
++'.nnAns .say{font-size:13.5px; line-height:1.65; color:#cfd6de; font-weight:700; margin-top:5px; white-space:pre-wrap;}'
++'.nnAns .say .cur{display:inline-block; width:2px; height:1em; background:var(--bl2); vertical-align:-2px; margin-left:1px; animation:nnAskCur .8s steps(2) infinite;}'
 +'@keyframes nnAskCur{0%{opacity:1} 100%{opacity:0}}'
-+'.nnAns .dtl{margin-top:9px; padding-top:9px; border-top:1px dashed #cfd8cb; opacity:0; max-height:0; overflow:hidden; transition:opacity .35s, max-height .35s;}'
-+'.nnAns.done .dtl{opacity:1; max-height:1200px;}'
-+'.nnAns.tip .dtl,.nnAns.now .dtl{opacity:1; max-height:none;}'
-+'.nnAns.tip .dtl{margin-top:0; padding-top:0; border-top:0;}'
-+'.nnAns .hd{font-size:26px; font-weight:900; color:#17301f; line-height:1.25; letter-spacing:.01em; word-break:break-all;}'
-+'.nnAns.ng .hd{font-size:17px; color:#a3281a;}'
-+'.nnAns.tip .hd{font-size:15.5px; color:#2f4a36;}'
-+'.nnAns .sub{font-size:13px; font-weight:800; color:#2f4a36; margin-top:2px;}'
-+'.nnAns ul{margin:8px 0 0; padding-left:1.1em;}'
-+'.nnAns li{font-size:13px; line-height:1.8; color:#33402f;}'
-+'.nnCand{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px;}'
-+'.nnCand button{font:inherit; font-size:12px; font-weight:700; padding:6px 11px; border:1.5px solid #1c6b3c; background:#fff; color:#1c6b3c; border-radius:999px; cursor:pointer; min-height:32px;}'
-+'.nnAns .more{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}'
-+'.nnAns .more button{font:inherit; font-size:11.5px; font-weight:800; padding:5px 10px; border:1px solid #b9c2b6; background:#f2f3ec; color:#2f4a36; border-radius:999px; cursor:pointer;}'
-/* 下：例と文字入力 */
-+'#nnAskFoot{flex:none; border-top:1px solid #cfd6cb; background:#fff; padding:8px 10px 10px;}'
-+'#nnAskCats{display:flex; gap:5px; overflow-x:auto; padding-bottom:6px; -webkit-overflow-scrolling:touch; scrollbar-width:none;}'
++'.nnAns ul{margin:7px 0 0; padding:7px 0 0 1.1em; border-top:1px solid var(--ln);}'
++'.nnAns li{font-size:13px; line-height:1.7; color:#d6dce3;}'
++'.nnAns .more{display:flex; flex-wrap:wrap; gap:5px; margin-top:8px;}'
++'.nnAns .more::before{content:"続けて聞く"; width:100%; font-size:10.5px; font-weight:900; color:var(--mu);}'
++'.nnAns .more button{padding:5px 10px; border:1px solid var(--ln); background:var(--pn); color:var(--tx); border-radius:6px; font-size:12px; font-weight:800; cursor:pointer;}'
++'.nnAns.old{opacity:.62; border-left-color:var(--ln);} .nnAns.old .hd{font-size:18px;} .nnAns.old ul,.nnAns.old .more,.nnAns.old .say{display:none;}'
+/* はじめの画面：聞けること・例 */
++'.nnAns.tip{border-left-color:var(--am); background:#22252b;}'
++'.nnAns.tip .hd{font-size:15px; color:#ffd88a;}'
++'.nnAns.tip li{font-size:12px; line-height:1.6; color:var(--mu);}'
++'#nnAskEx{margin-top:2px;}'
++'.nnAns.tip.mini{background:transparent; border:0; padding:4px 0 0;} .nnAns.tip.mini .hd,.nnAns.tip.mini ul{display:none;}'
++'.nnAns.tip.mini #nnAskEx::before{content:"ほかの聞き方"; display:block; font-size:10.5px; font-weight:900; color:var(--mu); margin-bottom:3px;}'
++'#nnAskCats{display:flex; gap:5px; overflow-x:auto; padding:2px 0 6px; scrollbar-width:none;}'
 +'#nnAskCats::-webkit-scrollbar{display:none}'
-+'#nnAskCats button{font:inherit; font-size:11.5px; font-weight:900; padding:5px 11px; border:1.5px solid #b9c2b6; background:#f2f3ec; color:#3d4f3f; border-radius:999px; white-space:nowrap; cursor:pointer; flex:none;}'
-+'#nnAskCats button.on{background:#1c6b3c; border-color:#1c6b3c; color:#fff;}'
-+'#nnAskEx{display:flex; flex-wrap:wrap; gap:6px; padding:0 0 8px;}'
-+'#nnAskEx button{font:inherit; font-size:12px; font-weight:700; padding:6px 10px; border:1px solid #cfd8cb; background:#fff; color:#22301f; border-radius:8px; white-space:nowrap; cursor:pointer; flex:none; box-shadow:0 1px 0 #cfd8cb;}'
-+'#nnAskRow{display:flex; gap:6px; align-items:center;}'
-+'#nnAskIn{flex:1; min-width:0; font:inherit; font-size:16px; padding:10px 12px; border:1.5px solid #b9c2b6; border-radius:10px; background:#fff; color:#22301f;}'
-+'#nnAskIn:focus{outline:2px solid #3fb56f; border-color:#1c6b3c;}'
-+'#nnAskGo{height:44px; padding:0 16px; font:inherit; font-size:14px; font-weight:900; border:0; border-radius:10px; background:linear-gradient(180deg,#22804a,#1c6b3c); color:#fff; cursor:pointer; box-shadow:0 2px 0 #124a28; flex:none;}'
-/* 設定 */
-/* ★2026-09-05 設定は別の小窓（質問の画面を占領しない）。下からせり上がる */
-+'#nnAskSet{display:none; position:fixed; inset:0; z-index:100001; background:rgba(12,20,14,.62); align-items:flex-end; justify-content:center;}'
++'#nnAskCats button{flex:none; padding:5px 12px; border:1px solid var(--ln); background:transparent; color:var(--mu); border-radius:6px; font-size:12px; font-weight:900; cursor:pointer;}'
++'#nnAskCats button.on{background:var(--tx); border-color:var(--tx); color:var(--bg);}'
++'#nnAskExs{display:grid; grid-template-columns:1fr 1fr; gap:5px;}'
++'#nnAskExs button{min-width:0; text-align:left; padding:7px 9px; border:1px solid var(--ln); background:var(--cd); color:var(--tx); border-radius:6px; font-size:12.5px; font-weight:800; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}'
++'#nnAskExs button::before{content:"▶ "; color:var(--bl2); font-size:10px;}'
+/* 設定（下からの小窓） */
++'#nnAskSet{display:none; position:fixed; inset:0; z-index:100001; background:rgba(6,8,11,.66); align-items:flex-end; justify-content:center;}'
 +'#nnAskSet.on{display:flex;}'
-+'#nnAskSet .pnl{background:#fff; color:#22301f; width:100%; max-width:600px; max-height:86%; overflow-y:auto; border-radius:16px 16px 0 0;'
-+'  padding:12px 16px calc(18px + env(safe-area-inset-bottom,0px)); font-size:12.5px; box-shadow:0 -6px 30px rgba(0,0,0,.35);}'
-+'#nnAskSet .ph{display:flex; align-items:center; gap:8px; margin-bottom:6px;}'
-+'#nnAskSet .ph b{font-size:15px; font-weight:900; color:#1c6b3c;}'
-+'#nnAskSet .ph .x{margin-left:auto; min-width:40px; min-height:40px; font-size:20px; border:0; background:#eef2ec; border-radius:50%; cursor:pointer;}'
-+'#nnAskSet h4{font-size:12.5px; font-weight:900; color:#2f4a36; margin:14px 0 4px; padding-top:10px; border-top:1px dashed #cfd8cb;}'
++'#nnAskSet .pnl{background:var(--pn,#1d2229); color:#eef1f5; width:100%; max-width:600px; max-height:86%; overflow-y:auto; border-radius:10px 10px 0 0; border-top:1px solid #3a424d;'
++'  padding:10px 14px calc(16px + env(safe-area-inset-bottom,0px)); font-size:12.5px; font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN",sans-serif;}'
++'#nnAskSet .ph{display:flex; align-items:center; gap:8px; margin-bottom:4px;}'
++'#nnAskSet .ph b{font-size:15px; font-weight:900;}'
++'#nnAskSet .ph .x{margin-left:auto; width:36px; height:36px; font-size:18px; border:1px solid #3a424d; background:transparent; color:#eef1f5; border-radius:6px; cursor:pointer;}'
++'#nnAskSet h4{font-size:12.5px; font-weight:900; color:#9cc0f5; margin:12px 0 4px; padding-top:9px; border-top:1px solid #3a424d;}'
 +'#nnAskSet h4:first-of-type{border-top:0; padding-top:0; margin-top:4px;}'
 +'#nnAskSet .row{display:flex; align-items:center; gap:8px; margin:6px 0; flex-wrap:wrap;}'
-+'#nnAskSet .row>b{flex:none; width:92px; font-size:12px; color:#2f4a36;}'
-+'#nnAskSet select,#nnAskSet input[type=text],#nnAskSet input[type=password]{font:inherit; font-size:13px; padding:6px 8px; border:1px solid #b9c2b6; border-radius:6px; background:#fff; color:#22301f; flex:1; min-width:0;}'
++'#nnAskSet .row>b{flex:none; width:84px; font-size:12px; color:#9aa3ae;}'
++'#nnAskSet select,#nnAskSet input[type=text],#nnAskSet input[type=password]{font:inherit; font-size:13px; padding:6px 8px; border:1px solid #3a424d; border-radius:6px; background:#0e1216; color:#eef1f5; flex:1; min-width:0;}'
 +'#nnAskSet input[type=range]{flex:1;}'
-+'#nnAskSet small{display:block; color:#6a786c; font-size:11px; line-height:1.5; margin-top:2px;}'
-+'#nnAskSet button{font:inherit; font-size:12px; font-weight:800; padding:6px 12px; border:1px solid #1c6b3c; background:#fff; color:#1c6b3c; border-radius:8px; cursor:pointer;}'
-+'@media (prefers-color-scheme:dark){'
-+' #nnAskBox{background:#161a15; color:#e6ebe2;} #nnAskStage{background:#1b241c; border-color:#39423a;}'
-+' #nnAskLive .st{color:#9ed8b3;} #nnAskLive .tx{color:#cfd8cb;} #nnAskLive .hint{color:#9aa896;}'
-+' .nnAns{background:#1f251e; border-color:#39423a; box-shadow:0 2px 0 #39423a;} .nnAns.tip{background:#2a2a1a; border-color:#8a7a2a;}'
-+' .nnAns .hd{color:#e6ebe2;} .nnAns.tip .hd{color:#ffe38a;} .nnAns.ng .hd{color:#ff9a86;} .nnAns .sub{color:#9ed8b3;} .nnAns li{color:#cfd8cb;} .nnAns .q{color:#cfd8cb;}'
-+' .nnAns .say{color:#e6ebe2;} .nnAns .dtl{border-color:#39423a;}'
-+' #nnAskFoot{background:#1f251e; border-color:#39423a;} #nnAskIn{background:#131a14; color:#e6ebe2; border-color:#3f4a40;}'
-+' #nnAskEx button{background:#1b241c; color:#e6ebe2; border-color:#3f4a40; box-shadow:none;} #nnAskCats button{background:#1b241c; color:#cfd8cb; border-color:#3f4a40;}'
-+' .nnCand button{background:#1b241c; color:#9ed8b3; border-color:#3f6a4a;} .nnAns .more button{background:#1b241c; color:#cfd8cb; border-color:#3f4a40;}'
-+' #nnAskSet .pnl{background:#1f251e; color:#e6ebe2;} #nnAskSet .ph b{color:#9ed8b3;} #nnAskSet .ph .x{background:#2a332b; color:#e6ebe2;} #nnAskSet h4{color:#9ed8b3; border-color:#39423a;} #nnAskSet .row>b{color:#9ed8b3;} #nnAskSet select,#nnAskSet input[type=text],#nnAskSet input[type=password]{background:#131a14; color:#e6ebe2; border-color:#3f4a40;}}';
++'#nnAskSet small{display:block; color:#9aa3ae; font-size:11px; line-height:1.5; margin-top:2px;}'
++'#nnAskSet button{font:inherit; font-size:12px; font-weight:800; padding:6px 12px; border:1px solid #3d6fb8; background:#1f2b3d; color:#9cc0f5; border-radius:6px; cursor:pointer;}'
++'html[data-nnphone="1"] #nnAskHd .ttl small{display:none;}';
 
 /* 例の質問（分野ごと）。★どれも端末の中の実データで答えられるものだけ */
 var EXS={
@@ -1039,7 +1056,8 @@ var EXS={
   '材料':['サン太平のプライマー いくら？','プライマーの通常単価は？','サン太平の発注は？','サン太平の図面ある？'],
   '連絡先':['丸彦渡辺建設の連絡先','北王リビングサービスの支払条件は？','大和ライフネクストの担当者は？']
 };
-var box=null, bodyEl=null, inEl=null, liveEl=null, rec=null, curCat='お金';
+var box=null, bodyEl=null, inEl=null, liveEl=null, pvEl=null, rec=null, curCat='お金';
+var MICSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg>';
 
 function build(){
   if(box) return;
@@ -1048,31 +1066,30 @@ function build(){
   box=document.createElement('div'); box.id='nnAsk';
   box.innerHTML=''
    +'<div id="nnAskBox">'
-   +'  <div id="nnAskHd"><span class="ttl"><b>きく</b><small>納まりナビに登録したことは、声で聞けます</small></span>'
-   +'    <span class="sp"><button id="nnAskSpk" type="button" title="答えを声で読み上げる">🔊</button>'
+   +'  <div id="nnAskHd"><span class="ttl"><b>きく</b><small>登録したことを、声で調べる</small></span>'
+   +'    <span class="sp"><button id="nnAskSpk" type="button">🔊</button>'
    +'    <button id="nnAskSetBtn" type="button" title="声の設定" aria-label="設定">⚙</button>'
    +'    <button class="x" id="nnAskX" type="button" aria-label="閉じる">✕</button></span></div>'
    +'  <div id="nnAskSet"><div class="pnl"></div></div>'
    +'  <div id="nnAskStage">'
-   +'    <button id="nnAskMic" type="button" aria-label="話す">🎤</button>'
-   +'    <div id="nnAskLive"><div class="st">タップして、話してください</div><div class="tx"></div><div class="lv"><i></i></div><div class="hint">例：「サン太平の入金日は？」「施工中の現場は？」「札幌市西区の現場」</div></div>'
-   +'  </div>'
-   +'  <div id="nnAskBody"></div>'
-   +'  <div id="nnAskFoot">'
-   +'    <div id="nnAskCats"></div><div id="nnAskEx"></div>'
+   +'    <button id="nnAskMic" type="button" aria-label="押して話す">'+MICSVG+'<span class="eq"><i></i><i></i><i></i><i></i><i></i></span>'
+   +'      <span class="l0">押して話す</span><span class="l1">聞いています</span><span class="l2">文字にしています…</span><span class="l3">キーボードの🎤で話す</span></button>'
    +'    <div id="nnAskRow">'
-   +'      <input id="nnAskIn" type="text" inputmode="text" autocomplete="off" placeholder="文字で聞くときはここに">'
+   +'      <textarea id="nnAskIn" rows="2" autocomplete="off" placeholder="話すと、ここにすぐ文字が出ます（文字で打ってもOK）"></textarea>'
    +'      <button id="nnAskGo" type="button">きく</button>'
    +'    </div>'
+   +'    <div id="nnAskLive"><span class="st"></span><span class="tx"></span></div>'
+   +'    <div id="nnAskPv"></div>'
    +'  </div>'
+   +'  <div id="nnAskBody"></div>'
    +'</div>';
   document.body.appendChild(box);
-  bodyEl=box.querySelector('#nnAskBody'); inEl=box.querySelector('#nnAskIn'); liveEl=box.querySelector('#nnAskLive');
+  bodyEl=box.querySelector('#nnAskBody'); inEl=box.querySelector('#nnAskIn'); liveEl=box.querySelector('#nnAskLive'); pvEl=box.querySelector('#nnAskPv');
   box.querySelector('#nnAskX').onclick=close;
   box.addEventListener('pointerdown',function(e){ unlockAudio(); if(e.target===box) close(); });
   box.querySelector('#nnAskGo').onclick=function(){ ask(inEl.value); };
-  inEl.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); ask(inEl.value); } });
-  inEl.addEventListener('input', onInputForVoice);
+  inEl.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); ask(inEl.value); } });
+  inEl.addEventListener('input', function(){ onInputForVoice(); if(!voiceArmed) preview(inEl.value); });
   spkBtn();
   box.querySelector('#nnAskSpk').onclick=function(){
     speakOn=!speakOn; spkBtn();
@@ -1083,27 +1100,71 @@ function build(){
   box.querySelector('#nnAskSetBtn').onclick=function(){ var s=box.querySelector('#nnAskSet'); s.classList.toggle('on'); if(s.classList.contains('on')) renderSet(); };
   box.querySelector('#nnAskSet').addEventListener('pointerdown',function(e){ if(e.target===this) this.classList.remove('on'); });
   box.querySelector('#nnAskMic').onclick=mic;
-  renderCats();
+  setLive('',''); 
   document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&box.classList.contains('on')) close(); });
 }
-function spkBtn(){ var b=box.querySelector('#nnAskSpk'); b.classList.toggle('on',speakOn); b.textContent = speakOn?'🔊 声あり':'🔈 声なし'; b.title=speakOn?'答えを声で読み上げています（押すと止める）':'読み上げは止めています（押すと声で答える）'; }
+function spkBtn(){ var b=box.querySelector('#nnAskSpk'); b.classList.toggle('on',speakOn); b.textContent = speakOn?'🔊 声で答える':'🔈 声なし'; b.title=speakOn?'答えを声で読み上げています（押すと止める）':'読み上げは止めています（押すと声で答える）'; }
+/* はじめの画面：聞けることと例（押すとそのまま聞ける） */
+function renderTip(){
+  var d=document.createElement('div'); d.className='nnAns tip';
+  d.innerHTML='<div class="dtl"><div class="hd">緑のボタンを押して、そのまま話してください</div>'
+   +'<ul><li>話したそばから文字が出て、言い終わる前に答えを探し始めます</li>'
+   +'<li>日程・お金・工法・元請・住所・材料の単価・発注・図面・不具合——登録したことなら答えます</li>'
+   +'<li>答えは端末の中の記録だけから。推測はしません。無いときは「登録がありません」と出ます</li></ul>'
+   +'<div id="nnAskEx"><div id="nnAskCats"></div><div id="nnAskExs"></div></div></div>';
+  bodyEl.appendChild(d); renderCats();
+}
 function renderCats(){
-  var c=box.querySelector('#nnAskCats'), ex=box.querySelector('#nnAskEx'); c.innerHTML=''; ex.innerHTML='';
+  var c=box.querySelector('#nnAskCats'), ex=box.querySelector('#nnAskExs'); if(!c||!ex) return; c.innerHTML=''; ex.innerHTML='';
   Object.keys(EXS).forEach(function(k){ var b=document.createElement('button'); b.type='button'; b.textContent=k; b.className=(k===curCat?'on':'');
     b.onclick=function(){ curCat=k; renderCats(); }; c.appendChild(b); });
   (EXS[curCat]||[]).forEach(function(t){ var b=document.createElement('button'); b.type='button'; b.textContent=t; b.onclick=function(){ unlockAudio(); ask(t); }; ex.appendChild(b); });
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+/* 状態の1行。live＝話している途中の文字（入力欄に大きく出し、答えの下書きも作る） */
 function setLive(st, tx, live){
-  try{ liveEl.querySelector('.st').textContent=st||''; var t=liveEl.querySelector('.tx'); t.textContent=tx||''; t.classList.toggle('live',!!live); }catch(_){}
+  try{
+    if(live){ var v=fixHeard(String(tx||'')); inEl.value=v; inEl.classList.add('live'); preview(v); }
+    else inEl.classList.remove('live');
+    liveEl.querySelector('.st').textContent=st||'';
+    liveEl.querySelector('.tx').textContent=live?'':(tx||'');
+    liveEl.classList.toggle('e', !st && (live||!tx));
+    var m=box.querySelector('#nnAskMic'); m.classList.toggle('wait', /文字にしています|音声の準備中/.test(st||''));
+  }catch(_){}
 }
-/* 説明の1行（例：…）は、最初の答えが出たら隠す（質問の場を広く使う） */
-function hideHint(){ try{ var h=liveEl.querySelector('.hint'); if(h) h.style.display='none'; }catch(_){} }
+/* 説明の文は最初の1回だけ。例のボタンは答えの下に残す（続けて聞きやすい） */
+function hideHint(){ try{ bodyEl.querySelectorAll('.nnAns.tip').forEach(function(e){ e.classList.add('mini'); }); }catch(_){} }
+/* 話している途中の下書き：いまの言葉で答えを引いてみて、どの現場か・答えを先に見せる（声は出さない） */
+var pvT=0, pvLast='';
+function preview(t){
+  t=String(t||'').trim();
+  if(pvT){ clearTimeout(pvT); pvT=0; }
+  if(t.length<2){ pvLast=''; pvEl.classList.remove('on'); pvEl.innerHTML=''; return; }
+  pvT=setTimeout(function(){ pvT=0; if(t===pvLast) return; pvLast=t;
+    var a=null; try{ a=answer(t); }catch(_){}
+    if(!a||(!a.ok&&!(a.cands&&a.cands.length))){ pvEl.classList.add('on'); pvEl.innerHTML='<div class="k">探しています…</div><div class="s">'+esc(t)+'</div>'; return; }
+    var h='<div class="k">いまの言葉で見つかったもの</div>';
+    if(a.sub) h+='<div class="s">'+esc(a.sub)+'</div>';
+    if(a.ok&&!a.weak) h+='<div class="h">'+esc(a.head)+'</div>';
+    pvEl.innerHTML=h; pvEl.classList.add('on'); hideHint();
+    if(a.cands&&a.cands.length>1||a.weak){ var c=document.createElement('div'); c.className='c';
+      (a.cands||[]).slice(0,4).forEach(function(o){ c.appendChild(candBtn(o,t)); }); pvEl.appendChild(c); }
+  }, 90);
+}
+function clearPreview(){ if(pvT){ clearTimeout(pvT); pvT=0; } pvLast=''; if(pvEl){ pvEl.classList.remove('on'); pvEl.innerHTML=''; } }
+/* 候補のボタン（太字の現場名＋小さく元請・状態） */
+function candBtn(o,q){
+  var b=document.createElement('button'); b.type='button';
+  var nm=o.name||o.n||'', sm=[o.moto, o.stk?stName(o.stk):''].filter(Boolean).join('・');
+  b.innerHTML='<b>'+esc(nm)+'</b>'+(sm?'<small>'+esc(sm)+'</small>':'');
+  b.onclick=function(){ var w=genbaWord(q); if(w&&o.name) learnG(w,o.name);   /* ★§2030 選んだ現場を、その言い方で覚える（次からは迷わない） */
+    ask(nm+' '+String(q||'').replace(/^.*?の/,'')); };
+  return b;
+}
 
 /* ---------- 設定（声の種類・速さ・高品質音声） ---------- */
 function renderVoiceSel(){
   var s=box&&box.querySelector('#nnAskVoice'); if(!s) return;
-  var cur=jaVoice?jaVoice.voiceURI:'';
   s.innerHTML='<option value="">自動（いちばん自然な声）</option>'+voices.slice().sort(function(a,b){return rankVoice(b)-rankVoice(a);}).map(function(v){
     return '<option value="'+esc(v.voiceURI)+'"'+(ls(VKEY)===v.voiceURI?' selected':'')+'>'+esc(v.name)+(rankVoice(v)>=45?'（自然）':'')+'</option>'; }).join('');
   var n=box.querySelector('#nnAskVoiceNow'); if(n) n.textContent='いま：'+(jaVoice?jaVoice.name:'（日本語の声がありません）')+(useCloud()?'／高品質音声を使用':'');
@@ -1116,12 +1177,11 @@ function renderSet(){
    +'<div class="row"><b>声</b><select id="nnAskVoice"></select></div><small id="nnAskVoiceNow"></small>'
    +'<small>★iPhoneで声が機械っぽいとき：設定 → アクセシビリティ → 読み上げコンテンツ → 声 → 日本語 で「Kyoko（拡張）」や「Siri」の声を追加すると、ここに出て自然になります。</small>'
    +'<div class="row"><b>速さ</b><input id="nnAskRate" type="range" min="0.7" max="1.4" step="0.05" value="'+rate()+'"><span id="nnAskRateV">'+rate().toFixed(2)+'</span></div>'
-   +'<h4>OpenAIの鍵（任意）＝ 最新AIの声で答える ＋ アプリの🎤で聞き取れる</h4>'
+   +'<h4>OpenAIの鍵（任意）＝ 最新AIの声で答える</h4>'
    +'<div class="row"><b>APIキー</b><input id="nnAskKey" type="password" placeholder="sk-… を貼り付け" value="'+esc(c.key||'')+'"></div>'
    +'<div class="row"><b>声の種類</b><select id="nnAskCV"><option value="nova">nova（女性・落ち着き）</option><option value="shimmer">shimmer（女性・明るい）</option><option value="alloy">alloy（中性）</option><option value="onyx">onyx（男性・低い）</option><option value="echo">echo（男性）</option></select>'
    +'<button id="nnAskKeySave" type="button">保存</button><button id="nnAskKeyTest" type="button">試す</button></div>'
-   +'<small>★鍵は端末の中にだけ保存されます。送るのは「答えの文」（声にするため）と「話した声」（文字にするため）だけ。数字を作るのはこれまでどおり端末の検索＝推測しません。通信できないときは端末の声・キーボードの🎤に戻ります。料金は利用者のOpenAIアカウントに約1〜2円／回。</small>'
-   +'<small>★iPhoneのホーム画面から起動したアプリでは、Appleの決まりでこのアプリの🎤が直接は聞き取れません。鍵を入れると、録音して文字にする道でアプリの🎤が使えます。鍵が無いときはキーボードの🎤で話してください。</small>';
+   +'<small>★鍵は端末の中にだけ保存されます。送るのは「答えの文」（声にするため）だけ。数字を作るのはこれまでどおり端末の検索＝推測しません。</small>';
   s.querySelector('#nnAskSetX').onclick=function(){ w.classList.remove('on'); };
   renderVoiceSel();
   var cv=s.querySelector('#nnAskCV'); cv.value=c.voice||'nova';
@@ -1132,75 +1192,76 @@ function renderSet(){
   s.querySelector('#nnAskKeyTest').onclick=function(){ unlockAudio(); speak('こんにちは。納まりナビです。この声で答えます。'); };
   cv.onchange=function(){ var k=s.querySelector('#nnAskKey').value.trim(); try{ localStorage.setItem(TKEY, JSON.stringify({key:k, voice:cv.value, model:'gpt-4o-mini-tts'})); }catch(_){} };
 }
-function toastLive(t){ setLive(t,''); setTimeout(function(){ if(!rec&&!voiceArmed) setLive('タップして、話してください',''); },1800); }
+function toastLive(t){ setLive(t,''); setTimeout(function(){ if(!rec&&!voiceArmed) setLive('',''); },1800); }
 
-/* ---------- 答えのカード（声と同時に文字が流れる） ---------- */
+/* ---------- 答えのカード（いちばん上に新しい答え。前の答えは小さく残す） ---------- */
 function render(q,a){
   var d=document.createElement('div');
-  d.className='nnAns'+(a.ok?'':' ng')+(a.tip?' tip':'');
+  d.className='nnAns'+(a.ok?'':' ng');
   var h='';
-  if(q) h+='<div class="q">'+esc(q)+'</div>';
-  if(!a.tip) h+='<div class="who">納まりナビ <span class="bars"><i></i><i></i><i></i><i></i></span></div><div class="say"></div>';
-  h+='<div class="dtl"><div class="hd">'+esc(a.head)+'</div>';
+  if(q) h+='<div class="q">'+esc(fixHeard(q))+'</div>';
+  h+='<div class="who">納まりナビの答え <span class="bars"><i></i><i></i><i></i><i></i></span></div>';
+  h+='<div class="dtl">';
   if(a.sub) h+='<div class="sub">'+esc(a.sub)+'</div>';
+  h+='<div class="hd">'+esc(a.head)+'</div>';
+  h+='<div class="say"></div>';
   if(a.lines&&a.lines.length) h+='<ul>'+a.lines.map(function(l){ return '<li>'+esc(l)+'</li>'; }).join('')+'</ul>';
   h+='</div>';
   d.innerHTML=h;
   var dtl=d.querySelector('.dtl');
   if(a.teach && a.teach.names && a.teach.names.length){
     var t=document.createElement('div'); t.className='nnCand';
-    a.teach.names.forEach(function(nm){ var b=document.createElement('button'); b.type='button'; b.textContent=nm;
+    a.teach.names.forEach(function(nm){ var b=document.createElement('button'); b.type='button'; b.innerHTML='<b>'+esc(nm)+'</b>';
       b.onclick=function(){ if(a.teach.word) nnAskLearn(a.teach.word, nm); ask(q); }; t.appendChild(b); });
     dtl.appendChild(t);
   }
   if(a.cands&&(a.cands.length>1||(a.weak&&a.cands.length))){
     var c=document.createElement('div'); c.className='nnCand';
-    var lab=document.createElement('div'); lab.style.cssText='font-size:11.5px;color:#6a786c;width:100%;'; lab.textContent='もしかして：'; c.appendChild(lab);
-    a.cands.forEach(function(o){ var b=document.createElement('button'); b.type='button'; b.textContent=o.name||o.n||'';
-      b.onclick=function(){ var w=genbaWord(q); if(w&&o.name) learnG(w,o.name);   /* ★§2030 選んだ現場を、その言い方で覚える（次からは迷わない） */
-        ask((o.name||o.n||'')+' '+q.replace(/^.*?の/,'')); }; c.appendChild(b); });
+    var lab=document.createElement('div'); lab.className='lab'; lab.textContent='もしかして（押すと、その現場で答えます）'; c.appendChild(lab);
+    a.cands.forEach(function(o){ c.appendChild(candBtn(o,q)); });
     dtl.appendChild(c);
   }
   /* 続けて聞きやすいように、同じ現場の別の項目をワンタップで */
-  if(a.bk && !a.tip){
+  if(a.bk){
     var m=document.createElement('div'); m.className='more';
     [['入金日','の入金日は？'],['着工日','の着工日は？'],['完成予定','の完成予定は？'],['請負金額','の請負金額は？'],['利益','の利益は？'],['工法','の工法は？'],['発注','の発注は？'],['連絡先','の元請の連絡先']].forEach(function(x){
       var b=document.createElement('button'); b.type='button'; b.textContent=x[0];
       b.onclick=function(){ var bk=buks().filter(function(z){return z.code===a.bk;})[0]; ask((bk?bk.code:'')+' '+x[1].replace(/^の/,'')); }; m.appendChild(b); });
     dtl.appendChild(m);
   }
+  bodyEl.querySelectorAll('.nnAns:not(.tip)').forEach(function(e){ e.classList.add('old'); });
   bodyEl.insertBefore(d, bodyEl.firstChild);
   bodyEl.scrollTop=0;
   return d;
 }
-/* 文字を声に合わせて流す。声が無い（オフ・使えない）ときは速めに流す */
+/* 答えの文を声に合わせて流す。声が無い（オフ・使えない）ときは速めに流す */
 function stream(card, text, withVoice){
   var say=card.querySelector('.say'); if(!say){ card.classList.add('done'); return; }
   var n=0, full=String(text||''), fin=false;
+  if(full===card.querySelector('.hd').textContent) full='';
   function show(k){ k=Math.max(n, Math.min(full.length, k|0)); n=k; say.innerHTML=esc(full.slice(0,k))+(k<full.length?'<span class="cur"></span>':''); }
   function done(){ if(fin) return; fin=true; show(full.length); card.classList.remove('speaking'); card.classList.add('done'); }
   show(0);
-  if(withVoice){ card.classList.add('speaking'); speak(full, show, done);
-    /* 声がいつまでも終わらない端末でも、文字と根拠は必ず出す（最長 文字数×0.16秒＋3秒） */
-    setTimeout(done, Math.min(25000, full.length*160+3000));
+  if(withVoice){ card.classList.add('speaking'); speak(String(text||''), function(k){ show(full?k:0); }, done);
+    setTimeout(done, Math.min(25000, String(text||'').length*160+3000));
   }else{
-    var per=Math.max(12, Math.min(28, 1400/Math.max(1,full.length)));
+    var per=Math.max(10, Math.min(24, 1200/Math.max(1,full.length)));
     var tm=setInterval(function(){ if(n>=full.length){ clearInterval(tm); done(); return; } show(n+1); }, per);
   }
 }
 
 function ask(q){
   q=String(q||'').trim(); if(!q) return;
-  armOff(); micReset(); if(recState.on) stopRec(false);
+  armOff(); micReset(); if(recState.on) stopRec(false); clearPreview();
   var a;
   try{ a=answer(q); }
   catch(err){ a={ok:false, head:'うまく調べられませんでした', lines:['もう一度、現場名や材料名を入れて聞いてください'], speak:'うまく調べられませんでした'}; }
+  hideHint();
   var card=render(q,a);
-  inEl.value=''; hideHint();
-  setLive('答えています…','');
+  inEl.value=''; inEl.classList.remove('live'); try{ inEl.blur(); }catch(_){}
+  setLive('','');
   var voice=!!(speakOn && a.speak && (('speechSynthesis' in window)||useCloud()));
   stream(card, a.speak||a.head||'', voice);
-  var t0=Date.now(); var wt=setInterval(function(){ if(card.classList.contains('done')||Date.now()-t0>26000){ clearInterval(wt); if(!rec&&!voiceArmed) setLive('タップして、もう一度話せます',''); } },200);
 }
 
 /* ---------- 話して入れる ----------
@@ -1221,12 +1282,12 @@ function micReset(){
      → iPhone は止めずに、受け取りだけやめる（自然に終わるのを待つ） */
   if(rec){ try{ rec.onstart=rec.onaudiostart=rec.onresult=rec.onerror=rec.onend=null; }catch(_){} if(!isIOS()){ try{ rec.abort?rec.abort():rec.stop(); }catch(_){} } rec=null; }
   if(wOn){ wOn=false; try{ window.NNWhisper&&NNWhisper.stop(); }catch(_){} }
-  try{ box.querySelector('#nnAskMic').classList.remove('rec'); }catch(_){}
+  try{ box.querySelector('#nnAskMic').classList.remove('rec','wait'); }catch(_){}
 }
 function armOff(){ voiceArmed=false; if(armT){ clearTimeout(armT); armT=0; } try{ box.querySelector('#nnAskMic').classList.remove('arm'); }catch(_){} }
 /* ★2026-09-05 案内のカードは出さない（質問の場に説明が積み上がって分かりにくい）。舞台の文字と矢印で示す */
 function micGuide(msg){
-  try{ bodyEl.querySelectorAll('.nnAns.tip').forEach(function(e){ e.remove(); }); }catch(_){}
+  hideHint();
   voiceArmed=true;
   try{ box.querySelector('#nnAskMic').classList.add('arm'); }catch(_){}
   setLive((msg||'このアプリの🎤は使えない端末です。')+'キーボード右下の 🎤 で話してください', '話し終わって少し待つと、そのまま声で答えます（「きく」は押さなくてよい）');
@@ -1254,14 +1315,14 @@ function mic(){
   unlockAudio();
   if(recState.on){ stopRec(true); return; }              /* 録音中にもう一度＝話し終わり */
   if(wOn){ try{ NNWhisper.stop(); }catch(_){} return; }   /* ★§2031 録音中にもう一度＝録音をやめて文字にする */
-  if(rec){ micReset(); setLive('タップして、話してください',''); return; }
+  if(rec){ micReset(); setLive('',''); return; }
   stopSpeak();
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var pwa=(isIOS() && isStandalone());
   if(useW && !useCloud() && whisperOk()){ whisperRec(); return; }   /* 一度切り替えたら、そのあとも録音方式 */
-  /* ★iPhoneのPWAでは音声認識は始めない（§271：始まったまま何も返さない＝Appleの制限。試すだけ時間が無駄）。
-     鍵があれば録音して文字に（getUserMedia は「操作の中」で呼ぶ）、無ければキーボードの🎤へ */
-  if(!SR || pwa){ micFallback(); return; }
+  /* ★§2033 iPhoneのホーム画面アプリでも、まず聞き取りを使う（ナスタPRサイトと同じ）＝話している途中から文字が出る。
+     聞こえない端末だけ、下の deaf で「録音して文字にする方式」へ切り替える */
+  if(!SR){ micFallback(); return; }
   var btn=box.querySelector('#nnAskMic');
   try{
     rec=new SR(); rec.lang='ja-JP'; rec.interimResults=true; rec.maxAlternatives=5;   /* ★§2030 聞き取りの候補を5つもらう */
@@ -1275,7 +1336,7 @@ function mic(){
           if(r.length>1){ var al=[]; for(var k2=0;k2<r.length;k2++) if(r[k2]&&r[k2].transcript) al.push(r[k2].transcript); alts=al; } }
         else tmp+=r[0].transcript||''; }
       if(fin&&alts&&alts.length>1&&n-i0===1){ try{ fin=bestAlt(alts)||fin; }catch(_){} }
-      if(fin){ micReset(); armOff(); inEl.value=fin; ask(fin); } else if(tmp) setLive('聞いています…', tmp, true);
+      if(fin){ micReset(); armOff(); inEl.value=fin; ask(fin); } else if(tmp) setLive('聞いています…　言い終わると、すぐ答えます', tmp, true);   /* ★§2033 話している途中の文字を、その場で欄に大きく出す（下書きの答えも） */
     };
     var me=rec, heard=false, t0=0;
     var oldRes=rec.onresult; rec.onresult=function(e){ heard=true; if(micNr){ clearTimeout(micNr); micNr=0; } oldRes(e); };
@@ -1286,18 +1347,20 @@ function mic(){
       var ec=e&&e.error; micReset();
       if(ec==='no-speech'||ec==='aborted'){ setLive('声が聞こえませんでした','もう一度🎤を押して話してください'); return; }
       micFallback(true); };
-    rec.onend=function(){ if(rec!==me) return; if(isIOS()&&!heard&&t0&&Date.now()-t0<3000&&(whisperOk()||useCloud())){ deaf(); return; } micReset(); setLive('タップして、話してください',''); };
+    rec.onend=function(){ if(rec!==me) return; if(isIOS()&&!heard&&t0&&Date.now()-t0<3000&&(whisperOk()||useCloud())){ deaf(); return; }
+      var left=heard?String(inEl.value||'').trim():''; micReset(); setLive('','');
+      if(left) ask(left); };   /* ★§2033 確定の知らせが来ないまま終わった端末でも、途中まで出ていた文字で答える */
     var go=function(){ if(rec!==me) return; t0=Date.now();
       try{ rec.start(); }catch(_){ micReset(); micFallback(true); return; }
       setLive('マイクを準備しています…','');
       /* 見張り：始まった合図（onstart）が来なければ「動かない端末」とみなして次の道へ。PWAは短め */
-      var wait=(window.NN_ASK_MICWAIT>0)?window.NN_ASK_MICWAIT:(pwa?2500:6000);
+      var wait=(window.NN_ASK_MICWAIT>0)?window.NN_ASK_MICWAIT:6000;
       micT=setTimeout(function(){ if(!micGot){ micReset(); micFallback(true); } else { micT=0; } }, wait);
       /* iPhone：始めて8秒、何も文字が来なければ「聞こえなくなった」とみなす */
       if(isIOS()) micNr=setTimeout(function(){ if(!heard) deaf(); }, 8000); };
     btn.classList.add('rec');
     /* ★§2031 iPhone：聞き取りの前に短い声（「どうぞ」）を流し、言い終わってから始める＝2回目以降も文字になる（WebKit 321436 の回避） */
-    if(isIOS()) cue(go); else go();
+    if(isIOS()){ setLive('「どうぞ」の声のあとに話してください',''); cue(go); } else go();
   }catch(_){ micReset(); micFallback(); }
 }
 
@@ -1311,13 +1374,13 @@ function whisperRec(){
   var btn=box.querySelector('#nnAskMic'), my=++wMy, err='';
   wOn=true; btn.classList.add('rec'); setLive('マイクを準備しています…','');
   NNWhisper.record({
-    onStart:function(){ if(my===wMy) setLive('聞いています…　話し終わると自動で止まります',''); },
+    onStart:function(){ if(my===wMy) setLive('聞いています…　話し終わると自動で止まります（押しても止まります）',''); },
     onStatus:function(m){ if(my===wMy&&m) setLive(m,''); },
     onText:function(t){ if(my!==wMy) return; t=String(t||'').trim(); if(!t) return; inEl.value=t; wOn=false; btn.classList.remove('rec'); ask(t); },
     onError:function(c){ if(my!==wMy) return;
       err=(c==='not-allowed')?'マイクが使えません。設定でマイクを許可してください':c==='no-speech'?'声が聞こえませんでした。もう一度🎤を押して話してください'
         :c==='no-audio'?'マイクの音が届きませんでした。もう一度🎤を押してください':c==='whisper-failed'?'文字にできませんでした。電波の良いところで、もう一度押してください':'聞き取れませんでした。もう一度🎤を押してください'; },
-    onEnd:function(){ if(my!==wMy) return; wOn=false; btn.classList.remove('rec'); if(err) setLive(err,''); }
+    onEnd:function(){ if(my!==wMy) return; wOn=false; btn.classList.remove('rec','wait'); setLive(err||'',''); }
   });
 }
 function cue(go){
@@ -1377,7 +1440,7 @@ function finishRec(){
   try{ (recState.stream&&recState.stream.getTracks()||[]).forEach(function(t){ t.stop(); }); }catch(_){}
   try{ if(recState.ac) recState.ac.close(); }catch(_){}
   var chunks=recState.chunks||[]; recState.chunks=[];
-  if(!recState.send){ setLive('タップして、話してください',''); return; }
+  if(!recState.send){ setLive('',''); return; }
   if(!chunks.length){ setLive('声が録れませんでした。もう一度🎤を押してください',''); return; }
   var type=(recState.mr&&recState.mr.mimeType)||recMime()||'audio/mp4';
   var blob=new Blob(chunks,{type:type});
@@ -1406,18 +1469,15 @@ function transcribe(blob, type){
 function open(q){
   build(); box.classList.add('on');
   ensureYomi(); ensureWhisper(function(){ var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(whisperOk() && !useCloud() && (!SR || (isIOS()&&isStandalone()) || useW)){ try{ NNWhisper.prepare().catch(function(){}); }catch(_){} } });
+    if(whisperOk() && !useCloud() && (!SR || useW)){ try{ NNWhisper.prepare().catch(function(){}); }catch(_){} } });
   ensureBukken(function(){ ensureYomi(function(){
     if(!bodyEl.children.length){
-      render('', {ok:true, tip:true, head:'声で、なんでも聞いてください',
-        lines:['🎤を押して話す →「サン太平の入金日は？」「施工中の現場は？」「札幌市西区の現場」「丸彦渡辺建設の連絡先」',
-               '日程・お金・工法・元請・住所・材料の単価・発注・図面・不具合タグ——納まりナビに登録したことなら答えます',
-               '答えは端末の中の記録から引いています。推測はしません。見つからないときは「登録がありません」と正直に出ます']});
+      renderTip();
     }
     if(q) ask(q);
   }); });
 }
-function close(){ stopSpeak(); micReset(); armOff(); if(recState.on) stopRec(false); if(box){ box.classList.remove('on'); box.querySelector('#nnAskSet').classList.remove('on'); setLive('タップして、話してください',''); } }
+function close(){ stopSpeak(); micReset(); armOff(); if(recState.on) stopRec(false); if(box){ box.classList.remove('on'); box.querySelector('#nnAskSet').classList.remove('on'); setLive('',''); } }
 
 /* ---------- どのページからも呼べる（共通ヘッダー帯に🎤を足す・2026-09-02e） ---------- */
 function mountHeader(){

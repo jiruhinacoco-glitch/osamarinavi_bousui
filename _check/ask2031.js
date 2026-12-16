@@ -1,6 +1,6 @@
 /* §2031 ナスタPRサイトの設計を「きく」に移した。
    ①聞き違いの直し（ひらがなの項目の言葉・番号の読み）で正しく答える
-   ②iPhoneのホーム画面アプリ：🎤で録音して端末の中で文字にする（Whisper）→ 答える（キーボードへ逃げない）
+   ②iPhoneのホーム画面アプリ：§2033でまず標準の聞き取りへ変更（聞こえない端末だけ録音）
    ③iPhoneのSafari：聞き取りの前に「どうぞ」／答えが出ても聞き取りを止めない（WebKit 321436）
    ④iPhoneのSafari：文字が来ないまますぐ終わった → 録音方式へ切り替え、次に押すと録音
    ⑤パソコン：今までどおり標準の聞き取りで答える
@@ -40,12 +40,12 @@ const lastAns=p=>p.evaluate(()=>{ const a=document.querySelector('#nnAsk .nnAns:
   ok(await p.evaluate(()=>NN_ASK._fixHeard('ジェイナナシチハチ'))==='J778','①番号の読み「ナナシチハチ」→778（シチを4にしない）');
   await ctx.close(); }
 /* ② iPhone のホーム画面アプリ */
-{ const {p,ctx,errs}=await page(b,{iphone:1,standalone:1,sr:'ok',text:'ignored',wtext:'はっさむアパートの完成予定'});
+{ const {p,ctx,errs}=await page(b,{iphone:1,standalone:1,sr:'ok',text:'はっさむアパートの完成予定',wtext:'ignored'});
   await p.click('#nnAskMic'); await p.waitForFunction(()=>document.querySelector('#nnAsk .nnAns:not(.tip)'),null,{timeout:8000}).catch(()=>{});
   const a=await lastAns(p), log=await p.evaluate(()=>__log);
-  ok(log.includes('w.record')&&!log.includes('sr.start'),'②ホーム画面アプリ：🎤で録音（Whisper）。標準の聞き取りは使わない',log);
-  ok(a&&/発寒アパート/.test(a.sub),'②録音した文字で、そのまま答える',a);
-  ok(log.includes('w.prepare'),'②開いたときに、文字にする部品の準備を始める');
+  /* ★§2033 ホーム画面アプリでも、まず標準の聞き取り（話している途中から文字が出る）。聞こえない端末だけ録音へ（ask2033④） */
+  ok(log.includes('sr.start')&&!log.includes('w.record'),'②ホーム画面アプリ：まず標準の聞き取りを使う（§2033）',log);
+  ok(a&&/発寒アパート/.test(a.sub),'②聞き取った文字で、そのまま答える',a);
   ok(!errs.length,'②JSエラーなし',errs.slice(0,2)); await ctx.close(); }
 /* ③ iPhone の Safari（標準の聞き取りが使える） */
 { const {p,ctx}=await page(b,{iphone:1,sr:'ok',text:'さんたいへいのにゅうきんびは'});
