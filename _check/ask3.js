@@ -16,6 +16,7 @@ await p.addInitScript(()=>{
   Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5});
   Object.defineProperty(navigator,'standalone',{get:()=>true});   /* ホーム画面から起動（PWA） */
   window.__srStarted=0;
+  window.NNWhisper={ok:false};   /* §2031 録音して文字にする方式が使えない端末＝キーボード案内の道を確かめる（使える端末は ask2031） */
   window.SpeechRecognition=window.webkitSpeechRecognition=function(){ this.start=function(){ window.__srStarted++; };
     this.stop=function(){}; this.abort=function(){}; };   /* 何も返さない＝実機の固まる状態 */
 });

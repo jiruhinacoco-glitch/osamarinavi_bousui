@@ -329,8 +329,30 @@ function areaOf(q){
 var ctx={bk:null};
 /* 材料の言葉（〇〇材・プライマー・缶…）。これが入っていれば材料の話として扱う */
 var MATW=/材|プライマー|シート|ウレタン|塗料|アス|塩ビ|シール|笠木|ドレン|脱気|缶|袋|セット|kg/i;
+/* ★§2031 聞き違いの直し（ナスタPRサイトの fixHeard と同じ考え方）。答えを探す前に、よくある聞き違い・ひらがなの言い方をそろえる。
+   項目の言葉（入金日・着工・請負…）がひらがなで返ると、何を聞かれたか分からなくなっていた */
+var HEARD=[
+  [/収まり|治まり|おさまり/g,'納まり'],[/元受け?|もとうけ|元請け/g,'元請'],[/請け負い|うけおい/g,'請負'],
+  [/にゅうきん(び|日)?|入近|乳均/g,function(m,d){ return '入金'+(d?'日':''); }],[/ちゃっこう|着港|着光|着弘/g,'着工'],
+  [/かんせいよてい|完成余定/g,'完成予定'],[/けいやく/g,'契約'],[/しんちょく|進ちょく/g,'進捗'],[/りえき/g,'利益'],[/あらり/g,'粗利'],
+  [/こうほう(?=は|って|の|$|？|\?)/g,'工法'],[/じゅうしょ/g,'住所'],[/れんらくさき/g,'連絡先'],[/でんわ/g,'電話'],[/たんとう/g,'担当'],
+  [/みつもり|見積もり/g,'見積'],[/しはらい/g,'支払'],[/にんく|人区/g,'人工'],[/ふぐあい/g,'不具合'],[/はっちゅう/g,'発注'],[/ずめん/g,'図面'],
+  [/せこうちゅう|施行中/g,'施工中'],[/げんば/g,'現場'],[/ぶっけん/g,'物件'],
+  [/ドレイン/g,'ドレン'],[/カサギ|かさぎ/g,'笠木'],[/だっきとう/g,'脱気筒'],[/プライマ(?!ー)/g,'プライマー']
+];
+/* 番号の読み（「ジェイゼロゴイチ」「じぇい051」→ J051） */
+var DIGW=[['キュウ','9'],['キュー','9'],['ゼロ','0'],['レイ','0'],['マル','0'],['イチ','1'],['サン','3'],['ヨン','4'],['ロク','6'],['ナナ','7'],['シチ','7'],['ハチ','8'],['ニ','2'],['シ','4'],['ゴ','5'],['ク','9']];   /* 長い読みから先に置き換える（シチ→7 を シ→4 より先に） */
+function fixHeard(q){
+  q=String(q||'');
+  HEARD.forEach(function(h){ q=q.replace(h[0],h[1]); });
+  q=q.replace(/(?:じぇい|じぇー|ジェイ|ジェー|[jJＪｊ])[\s　\-ー]*((?:[0-9０-９〇一二三四五六七八九]|ぜろ|れい|まる|いち|に|さん|よん|し|ご|ろく|なな|しち|はち|きゅう|く|ゼロ|レイ|マル|イチ|ニ|サン|ヨン|シ|ゴ|ロク|ナナ|シチ|ハチ|キュウ|キュー|ク){3})/g,function(m,d){
+    var t=d.replace(/[ぁ-ゖ]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)+0x60); }).replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); });
+    t=t.replace(/[〇一二三四五六七八九]/g,function(c){ return String('〇一二三四五六七八九'.indexOf(c)); });
+    DIGW.forEach(function(p){ t=t.split(p[0]).join(p[1]); });
+    return /^\d{3}$/.test(t)?('J'+t):m; });
+  return q; }
 function answer(q){
-  q=String(q||'').trim();
+  q=fixHeard(String(q||'').trim());
   if(!q) return {ok:false, head:'聞きたいことを入れてください', lines:[], speak:'聞きたいことを言ってください'};
   var qN0=norm(q), qN=expand(qN0), H=hist(), M=mats(), B=buks();
   var fi=fieldIntent(q);
@@ -1190,11 +1212,15 @@ function ask(q){
 function isIOS(){ try{ var p=navigator.platform||'', u=navigator.userAgent||'';
   return /iPad|iPhone|iPod/.test(p) || /iPhone|iPad|iPod/.test(u) || (/Mac/.test(p) && (navigator.maxTouchPoints||0) > 1); }catch(_){ return false; } }
 function isStandalone(){ try{ return navigator.standalone===true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }catch(_){ return false; } }
-var micT=0, micGot=false, armT=0, voiceArmed=false;
+var micT=0, micGot=false, armT=0, voiceArmed=false, micNr=0, useW=false, wOn=false, wMy=0;
 function micReset(){
   if(micT){ clearTimeout(micT); micT=0; }
   micGot=false;
-  if(rec){ try{ rec.onstart=rec.onaudiostart=rec.onresult=rec.onerror=rec.onend=null; }catch(_){} try{ rec.abort?rec.abort():rec.stop(); }catch(_){} rec=null; }
+  if(micNr){ clearTimeout(micNr); micNr=0; }
+  /* ★§2031 iPhone は聞き取りを途中で止めると、Safari を閉じるまで二度と文字にならない（WebKit 321436・ナスタPRサイトで分かった）
+     → iPhone は止めずに、受け取りだけやめる（自然に終わるのを待つ） */
+  if(rec){ try{ rec.onstart=rec.onaudiostart=rec.onresult=rec.onerror=rec.onend=null; }catch(_){} if(!isIOS()){ try{ rec.abort?rec.abort():rec.stop(); }catch(_){} } rec=null; }
+  if(wOn){ wOn=false; try{ window.NNWhisper&&NNWhisper.stop(); }catch(_){} }
   try{ box.querySelector('#nnAskMic').classList.remove('rec'); }catch(_){}
 }
 function armOff(){ voiceArmed=false; if(armT){ clearTimeout(armT); armT=0; } try{ box.querySelector('#nnAskMic').classList.remove('arm'); }catch(_){} }
@@ -1215,18 +1241,24 @@ function onInputForVoice(){
   armT=setTimeout(function(){ armT=0; if(!voiceArmed) return; var t=String(inEl.value||'').trim(); if(t){ armOff(); ask(t); } }, 1400);
 }
 /* アプリの音声認識が使えないときの次の道：鍵があれば録音して文字に／無ければキーボードの🎤 */
-function micFallback(){
+function micFallback(later){
+  /* later＝押した瞬間ではない（見張り・エラーのあと）。録音は「押した瞬間」にしか始められない端末があるので、切り替えだけして押し直してもらう */
+  if(later && (whisperOk()||useCloud())){ useW=true; if(whisperOk()) try{ NNWhisper.prepare().catch(function(){}); }catch(_){}
+    setLive('この🎤は録音して文字にする方式に切り替えました','もう一度🎤を押して話してください'); return; }
   if(useCloud()){ startRec(); return; }
+  if(whisperOk()){ useW=true; whisperRec(); return; }
   micGuide((isIOS()&&isStandalone())?'ホーム画面から起動したアプリでは、この🎤は直接は聞き取れません（iPhoneの決まり）。':'');
 }
 function mic(){
   if(!box) return;
   unlockAudio();
   if(recState.on){ stopRec(true); return; }              /* 録音中にもう一度＝話し終わり */
+  if(wOn){ try{ NNWhisper.stop(); }catch(_){} return; }   /* ★§2031 録音中にもう一度＝録音をやめて文字にする */
   if(rec){ micReset(); setLive('タップして、話してください',''); return; }
   stopSpeak();
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var pwa=(isIOS() && isStandalone());
+  if(useW && !useCloud() && whisperOk()){ whisperRec(); return; }   /* 一度切り替えたら、そのあとも録音方式 */
   /* ★iPhoneのPWAでは音声認識は始めない（§271：始まったまま何も返さない＝Appleの制限。試すだけ時間が無駄）。
      鍵があれば録音して文字に（getUserMedia は「操作の中」で呼ぶ）、無ければキーボードの🎤へ */
   if(!SR || pwa){ micFallback(); return; }
@@ -1245,13 +1277,55 @@ function mic(){
       if(fin&&alts&&alts.length>1&&n-i0===1){ try{ fin=bestAlt(alts)||fin; }catch(_){} }
       if(fin){ micReset(); armOff(); inEl.value=fin; ask(fin); } else if(tmp) setLive('聞いています…', tmp, true);
     };
-    rec.onerror=function(){ micReset(); micFallback(); };
-    rec.onend=function(){ if(rec){ micReset(); setLive('タップして、話してください',''); } };
-    rec.start(); btn.classList.add('rec'); setLive('マイクを準備しています…','');
-    /* 見張り：始まった合図（onstart）が来なければ「動かない端末」とみなして次の道へ。PWAは短め */
-    var wait=(window.NN_ASK_MICWAIT>0)?window.NN_ASK_MICWAIT:(pwa?2500:6000);
-    micT=setTimeout(function(){ if(!micGot){ micReset(); micFallback(); } else { micT=0; } }, wait);
+    var me=rec, heard=false, t0=0;
+    var oldRes=rec.onresult; rec.onresult=function(e){ heard=true; if(micNr){ clearTimeout(micNr); micNr=0; } oldRes(e); };
+    /* ★§2031 iPhone：文字が1つも来ないまま、すぐ終わった／断られた＝Safari が聞こえなくなった → 録音して文字にする方式へ */
+    var deaf=function(){ if(rec!==me) return; micReset(); if(whisperOk()||useCloud()){ useW=true; if(whisperOk()) NNWhisper.prepare().catch(function(){});
+        setLive('聞き取れませんでした。録音して文字にする方式に切り替えました','もう一度🎤を押して話してください'); } else micFallback(); };
+    rec.onerror=function(e){ if(rec!==me) return; if(isIOS()&&!heard&&(whisperOk()||useCloud())){ deaf(); return; }
+      var ec=e&&e.error; micReset();
+      if(ec==='no-speech'||ec==='aborted'){ setLive('声が聞こえませんでした','もう一度🎤を押して話してください'); return; }
+      micFallback(true); };
+    rec.onend=function(){ if(rec!==me) return; if(isIOS()&&!heard&&t0&&Date.now()-t0<3000&&(whisperOk()||useCloud())){ deaf(); return; } micReset(); setLive('タップして、話してください',''); };
+    var go=function(){ if(rec!==me) return; t0=Date.now();
+      try{ rec.start(); }catch(_){ micReset(); micFallback(true); return; }
+      setLive('マイクを準備しています…','');
+      /* 見張り：始まった合図（onstart）が来なければ「動かない端末」とみなして次の道へ。PWAは短め */
+      var wait=(window.NN_ASK_MICWAIT>0)?window.NN_ASK_MICWAIT:(pwa?2500:6000);
+      micT=setTimeout(function(){ if(!micGot){ micReset(); micFallback(true); } else { micT=0; } }, wait);
+      /* iPhone：始めて8秒、何も文字が来なければ「聞こえなくなった」とみなす */
+      if(isIOS()) micNr=setTimeout(function(){ if(!heard) deaf(); }, 8000); };
+    btn.classList.add('rec');
+    /* ★§2031 iPhone：聞き取りの前に短い声（「どうぞ」）を流し、言い終わってから始める＝2回目以降も文字になる（WebKit 321436 の回避） */
+    if(isIOS()) cue(go); else go();
   }catch(_){ micReset(); micFallback(); }
+}
+
+/* ---------- ★§2031 録音して、端末の中で文字にする（Whisper・ナスタPRサイトの whisper.js）----------
+   鍵も通信料もいらない。文字にする部品は最初の1回だけ読み込み、あとは端末に残る。
+   iPhone のホーム画面アプリ（音声認識が使えない）や、Safari が聞こえなくなったときに使う。 */
+function whisperOk(){ return !!(window.NNWhisper && NNWhisper.ok); }
+function ensureWhisper(cb){ if(window.NNWhisper||document.getElementById('nnAskWh')){ cb&&cb(); return; }
+  var s=document.createElement('script'); s.id='nnAskWh'; s.src='./nn_whisper.js?v=2026-12-16b'; s.onload=function(){ cb&&cb(); }; s.onerror=function(){ cb&&cb(); }; document.head.appendChild(s); }
+function whisperRec(){
+  var btn=box.querySelector('#nnAskMic'), my=++wMy, err='';
+  wOn=true; btn.classList.add('rec'); setLive('マイクを準備しています…','');
+  NNWhisper.record({
+    onStart:function(){ if(my===wMy) setLive('聞いています…　話し終わると自動で止まります',''); },
+    onStatus:function(m){ if(my===wMy&&m) setLive(m,''); },
+    onText:function(t){ if(my!==wMy) return; t=String(t||'').trim(); if(!t) return; inEl.value=t; wOn=false; btn.classList.remove('rec'); ask(t); },
+    onError:function(c){ if(my!==wMy) return;
+      err=(c==='not-allowed')?'マイクが使えません。設定でマイクを許可してください':c==='no-speech'?'声が聞こえませんでした。もう一度🎤を押して話してください'
+        :c==='no-audio'?'マイクの音が届きませんでした。もう一度🎤を押してください':c==='whisper-failed'?'文字にできませんでした。電波の良いところで、もう一度押してください':'聞き取れませんでした。もう一度🎤を押してください'; },
+    onEnd:function(){ if(my!==wMy) return; wOn=false; btn.classList.remove('rec'); if(err) setLive(err,''); }
+  });
+}
+function cue(go){
+  var ss=window.speechSynthesis, U=window.SpeechSynthesisUtterance, done=false;
+  function g(){ if(done) return; done=true; setTimeout(go,400); }
+  if(!ss||!U){ g(); return; }
+  try{ ss.cancel(); var u=new U('どうぞ'); u.lang='ja-JP'; u.rate=1.1; u.onend=g; u.onerror=g; ss.speak(u); }catch(_){ g(); }
+  setTimeout(g,3000);
 }
 
 /* ---------- 録音して文字にする（OpenAIの鍵があるとき・iPhoneのPWAでもアプリの🎤で話せる） ----------
@@ -1331,7 +1405,9 @@ function transcribe(blob, type){
 
 function open(q){
   build(); box.classList.add('on');
-  ensureYomi(); ensureBukken(function(){ ensureYomi(function(){
+  ensureYomi(); ensureWhisper(function(){ var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(whisperOk() && !useCloud() && (!SR || (isIOS()&&isStandalone()) || useW)){ try{ NNWhisper.prepare().catch(function(){}); }catch(_){} } });
+  ensureBukken(function(){ ensureYomi(function(){
     if(!bodyEl.children.length){
       render('', {ok:true, tip:true, head:'声で、なんでも聞いてください',
         lines:['🎤を押して話す →「サン太平の入金日は？」「施工中の現場は？」「札幌市西区の現場」「丸彦渡辺建設の連絡先」',
@@ -1364,5 +1440,5 @@ else mountHeader();
 
 window.nnAskOpen=open;
 window.nnAskClose=close;
-window.NN_ASK={ _genbaWord:genbaWord, _ypick:ypick, _motoCore:motoCore, _ytok:ytok, _bestAlt:bestAlt, _sttPrompt:sttPrompt, _ensureYomi:ensureYomi, answer:answer, open:open, close:close, _norm:norm, _score:score, _chunks:chunks, _rankVoice:rankVoice, _areaOf:areaOf, _fieldIntent:fieldIntent };
+window.NN_ASK={ _fixHeard:fixHeard, _whisperOk:whisperOk, _genbaWord:genbaWord, _ypick:ypick, _motoCore:motoCore, _ytok:ytok, _bestAlt:bestAlt, _sttPrompt:sttPrompt, _ensureYomi:ensureYomi, answer:answer, open:open, close:close, _norm:norm, _score:score, _chunks:chunks, _rankVoice:rankVoice, _areaOf:areaOf, _fieldIntent:fieldIntent };
 })();

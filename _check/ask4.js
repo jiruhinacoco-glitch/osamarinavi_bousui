@@ -12,6 +12,7 @@ async function scenario(b, works){
     Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5});
     /* standalone は付けない＝Safariのタブ */
     window.__srStarted=0; window.NN_ASK_MICWAIT=1500;
+    window.NNWhisper={ok:false};   /* §2031 録音して文字にする方式が使えない端末＝キーボード案内の道を確かめる（使える端末は ask2031） */
     window.SpeechRecognition=window.webkitSpeechRecognition=function(){ var self=this;
       this.start=function(){ window.__srStarted++;
         if(!w) return;                                   /* B: 何も返さない */
@@ -26,7 +27,7 @@ async function scenario(b, works){
      ou:'缶',cv:16,cu:'kg',price:10800,hist:[]}])));
   await p.click('#askBtn'); await p.waitForTimeout(350);
   console.log('=== Safariのタブ／音声認識が'+(works?'動く':'動かない')+'端末 ===');
-  await p.click('#nnAskMic'); await p.waitForTimeout(150);
+  await p.click('#nnAskMic'); await p.waitForFunction(()=>window.__srStarted>=1,null,{timeout:5000}).catch(()=>{});   /* §2031 iPhoneは「どうぞ」のあとに始める */
   const m1=await p.evaluate(()=>({red:document.querySelector('#nnAskMic').classList.contains('rec'), started:window.__srStarted}));
   ok('🎤を押すと音声認識を始める（赤）', m1.red && m1.started===1, JSON.stringify(m1));
   await p.waitForTimeout(works?700:2000);
