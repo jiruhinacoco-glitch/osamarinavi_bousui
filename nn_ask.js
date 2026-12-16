@@ -883,7 +883,7 @@ function pickVoice(){
 try{ if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged=function(){ pickVoice(); try{ renderVoiceSel(); }catch(_){} }; } }catch(_){}
 function rate(){ var r=parseFloat(ls(RKEY)); return (r>=0.6&&r<=1.6)?r:1.0; }
 function ttsCfg(){ try{ var v=JSON.parse(ls(TKEY)||'null'); return okObj(v)?v:{}; }catch(_){ return {}; } }
-function useCloud(){ var c=ttsCfg(); return !!(c.key && /^sk-/.test(String(c.key))); }
+function useCloud(){ return hasKey(); }   /* ★§2036 鍵がある＝AIで聞く（声の読み上げは useCloudTTS で別に選ぶ） */
 
 /* 文を1文ずつに切る（長い文は「、」でも切る） */
 function chunks(t){
@@ -964,8 +964,8 @@ function speakCloud(text, onProgress, onEnd, onFail){
 function speak(text, onProgress, onEnd){
   stopSpeak();
   if(!text) { try{ onEnd&&onEnd(); }catch(_){} return; }
-  if(!('speechSynthesis' in window) && !useCloud()){ try{ onProgress&&onProgress(text.length); onEnd&&onEnd(); }catch(_){} return; }
-  if(useCloud()){
+  if(!('speechSynthesis' in window) && !useCloudTTS()){ try{ onProgress&&onProgress(text.length); onEnd&&onEnd(); }catch(_){} return; }
+  if(useCloudTTS()){
     curSpeak=speakCloud(text, onProgress, onEnd, function(){ curSpeak=speakLocal(text, onProgress, onEnd); });
   }else curSpeak=speakLocal(text, onProgress, onEnd);
 }
@@ -1060,6 +1060,8 @@ var CSS = ''
 +'.nnAns .say{font-size:13.5px; line-height:1.65; color:#cfd6de; font-weight:700; margin-top:5px; white-space:pre-wrap;}'
 +'.nnAns .say .cur{display:inline-block; width:2px; height:1em; background:var(--bl2); vertical-align:-2px; margin-left:1px; animation:nnAskCur .8s steps(2) infinite;}'
 +'@keyframes nnAskCur{0%{opacity:1} 100%{opacity:0}}'
++'.nnAns .note{margin-top:5px; font-size:11.5px; font-weight:800; color:#ffcf7a;}'
++'.nnAns .who .ai{margin-left:4px; padding:0 5px; border:1px solid var(--bl2); border-radius:3px; font-size:9.5px;}'
 +'.nnAns ul{margin:7px 0 0; padding:7px 0 0 1.1em; border-top:1px solid var(--ln);}'
 +'.nnAns li{font-size:13px; line-height:1.7; color:#d6dce3;}'
 +'.nnAns .more{display:flex; flex-wrap:wrap; gap:5px; margin-top:8px;}'
@@ -1217,7 +1219,7 @@ function renderVoiceSel(){
   var s=box&&box.querySelector('#nnAskVoice'); if(!s) return;
   s.innerHTML='<option value="">自動（いちばん自然な声）</option>'+voices.slice().sort(function(a,b){return rankVoice(b)-rankVoice(a);}).map(function(v){
     return '<option value="'+esc(v.voiceURI)+'"'+(ls(VKEY)===v.voiceURI?' selected':'')+'>'+esc(v.name)+(rankVoice(v)>=45?'（自然）':'')+'</option>'; }).join('');
-  var n=box.querySelector('#nnAskVoiceNow'); if(n) n.textContent='いま：'+(jaVoice?jaVoice.name:'（日本語の声がありません）')+(useCloud()?'／高品質音声を使用':'');
+  var n=box.querySelector('#nnAskVoiceNow'); if(n) n.textContent='いま：'+(jaVoice?jaVoice.name:'（日本語の声がありません）')+(useCloudTTS()?'／AIの声を使用':'');
 }
 function renderSet(){
   var w=box.querySelector('#nnAskSet'), s=w.querySelector('.pnl'), c=ttsCfg();
@@ -1227,20 +1229,31 @@ function renderSet(){
    +'<div class="row"><b>声</b><select id="nnAskVoice"></select></div><small id="nnAskVoiceNow"></small>'
    +'<small>★iPhoneで声が機械っぽいとき：設定 → アクセシビリティ → 読み上げコンテンツ → 声 → 日本語 で「Kyoko（拡張）」や「Siri」の声を追加すると、ここに出て自然になります。</small>'
    +'<div class="row"><b>速さ</b><input id="nnAskRate" type="range" min="0.7" max="1.4" step="0.05" value="'+rate()+'"><span id="nnAskRateV">'+rate().toFixed(2)+'</span></div>'
-   +'<h4>OpenAIの鍵（任意）＝ 最新AIの声で答える</h4>'
+   +'<h4>AIで聞く（OpenAIの鍵）＝ 声を正確に文字にして、質問の意味をAIが読み取る</h4>'
    +'<div class="row"><b>APIキー</b><input id="nnAskKey" type="password" placeholder="sk-… を貼り付け" value="'+esc(c.key||'')+'"></div>'
-   +'<div class="row"><b>声の種類</b><select id="nnAskCV"><option value="nova">nova（女性・落ち着き）</option><option value="shimmer">shimmer（女性・明るい）</option><option value="alloy">alloy（中性）</option><option value="onyx">onyx（男性・低い）</option><option value="echo">echo（男性）</option></select>'
-   +'<button id="nnAskKeySave" type="button">保存</button><button id="nnAskKeyTest" type="button">試す</button></div>'
-   +'<small>★鍵は端末の中にだけ保存されます。送るのは「答えの文」（声にするため）だけ。数字を作るのはこれまでどおり端末の検索＝推測しません。</small>';
+   +'<div class="row"><b>AIの種類</b><select id="nnAskAI">'+Object.keys(AI_MODELS).map(function(m){ return '<option value="'+m+'">'+esc(AI_MODELS[m])+'</option>'; }).join('')+'</select></div>'
+   +'<div class="row"><b>答えの声</b><label style="display:flex;gap:6px;align-items:center;"><input id="nnAskTTS" type="checkbox"'+(c.tts===true?' checked':'')+'>AIの声にする（別料金）</label>'
+   +'<select id="nnAskCV"><option value="nova">nova（女性・落ち着き）</option><option value="shimmer">shimmer（女性・明るい）</option><option value="alloy">alloy（中性）</option><option value="onyx">onyx（男性・低い）</option><option value="echo">echo（男性）</option></select></div>'
+   +'<div class="row"><button id="nnAskKeySave" type="button">保存</button><button id="nnAskKeyTest" type="button">試す</button><span id="nnAskKeyMsg" style="font-weight:800;"></span></div>'
+   +'<small>★鍵は、この端末の中にだけ保存されます。AIに送るのは「話した声」「質問の文」「現場の番号・名前・元請・状態」だけ。金額などの記録は送りません。</small>'
+   +'<small>★数字はAIに作らせません。AIは「何を探すか」を決めるだけで、件数・金額・日付は端末の記録から数えます。AIにつながらないときは、いつもの方法で答えます。</small>'
+   +'<small>★料金はOpenAIの利用者の支払いで、1回約0.3〜0.7円（安い種類は約0.1〜0.2円）。OpenAIの管理画面で「月の上限額」を決めておくと安心です。</small>';
   s.querySelector('#nnAskSetX').onclick=function(){ w.classList.remove('on'); };
   renderVoiceSel();
   var cv=s.querySelector('#nnAskCV'); cv.value=c.voice||'nova';
   s.querySelector('#nnAskVoice').onchange=function(){ try{ if(this.value) localStorage.setItem(VKEY,this.value); else localStorage.removeItem(VKEY); }catch(_){} pickVoice(); renderVoiceSel(); speak('この声で読み上げます'); };
   var rg=s.querySelector('#nnAskRate'); rg.oninput=function(){ s.querySelector('#nnAskRateV').textContent=(+this.value).toFixed(2); try{ localStorage.setItem(RKEY,this.value); }catch(_){} };
   rg.onchange=function(){ speak('この速さで読み上げます'); };
-  s.querySelector('#nnAskKeySave').onclick=function(){ var k=s.querySelector('#nnAskKey').value.trim(); try{ localStorage.setItem(TKEY, JSON.stringify({key:k, voice:cv.value, model:'gpt-4o-mini-tts'})); }catch(_){} renderVoiceSel(); toastLive(k?'高品質音声を使います':'端末の声に戻しました'); };
-  s.querySelector('#nnAskKeyTest').onclick=function(){ unlockAudio(); speak('こんにちは。納まりナビです。この声で答えます。'); };
-  cv.onchange=function(){ var k=s.querySelector('#nnAskKey').value.trim(); try{ localStorage.setItem(TKEY, JSON.stringify({key:k, voice:cv.value, model:'gpt-4o-mini-tts'})); }catch(_){} };
+  var aiSel=s.querySelector('#nnAskAI'); aiSel.value=AI_MODELS[c.ai]?c.ai:'gpt-5.4-mini';
+  var msg=s.querySelector('#nnAskKeyMsg');
+  function save(){ var k=s.querySelector('#nnAskKey').value.trim(); cfgSet({key:k, ai:aiSel.value, tts:s.querySelector('#nnAskTTS').checked, voice:cv.value, model:'gpt-4o-mini-tts'}); renderVoiceSel(); return k; }
+  s.querySelector('#nnAskKeySave').onclick=function(){ var k=save(); msg.textContent=k?(/^sk-/.test(k)?'保存しました。AIで聞きます':'鍵は「sk-」で始まります'):'鍵を消しました（いつもの方法で聞きます）'; };
+  /* 試す：小さな質問を1回AIに送って、鍵と種類が使えるか確かめる */
+  s.querySelector('#nnAskKeyTest').onclick=function(){ var k=save(); unlockAudio(); if(!hasKey()){ msg.textContent='鍵を貼ってから押してください'; return; }
+    msg.textContent='確かめています…';
+    aiCall('施工中の現場は何件？').then(function(j){ msg.textContent='○ 使えます（'+(ttsCfg().aiOk||'')+'）'; if(useCloudTTS()) speak('こんにちは。納まりナビです。この声で答えます。'); },
+      function(e){ msg.textContent=(e&&e.message==='key')?'× 鍵が正しくありません':'× つながりません（'+String(e&&e.message||'').slice(0,40)+'）'; }); };
+  aiSel.onchange=cv.onchange=s.querySelector('#nnAskTTS').onchange=function(){ save(); };
 }
 function toastLive(t){ setLive(t,''); setTimeout(function(){ if(!rec&&!voiceArmed) setLive('',''); },1800); }
 
@@ -1250,11 +1263,12 @@ function render(q,a){
   d.className='nnAns'+(a.ok?'':' ng');
   var h='';
   if(q) h+='<div class="q">'+esc(fixHeard(q))+'</div>';
-  h+='<div class="who">納まりナビの答え <span class="bars"><i></i><i></i><i></i><i></i></span></div>';
+  h+='<div class="who">納まりナビの答え'+(a.ai?'<span class="ai">AI</span>':'')+' <span class="bars"><i></i><i></i><i></i><i></i></span></div>';
   h+='<div class="dtl">';
   if(a.sub) h+='<div class="sub">'+esc(a.sub)+'</div>';
   h+='<div class="hd">'+esc(a.head)+'</div>';
   h+='<div class="say"></div>';
+  if(a.note) h+='<div class="note">'+esc(a.note)+'</div>';
   if(a.lines&&a.lines.length) h+='<ul>'+a.lines.map(function(l){ return '<li>'+esc(l)+'</li>'; }).join('')+'</ul>';
   h+='</div>';
   d.innerHTML=h;
@@ -1300,8 +1314,10 @@ function stream(card, text, withVoice){
   }
 }
 
-function ask(q){
+var aiSeq=0;
+function ask(q, noAI){
   q=String(q||'').trim(); if(!q) return;
+  if(hasKey() && !noAI) return askAI(q);   /* ★§2036 鍵があれば、AIで意味を読み取ってから端末で数える */
   armOff(); micReset(); if(recState.on) stopRec(false); clearPreview();
   var a;
   try{ a=answer(q); }
@@ -1310,8 +1326,27 @@ function ask(q){
   var card=render(q,a);
   inEl.value=''; inEl.classList.remove('live'); try{ inEl.blur(); }catch(_){}
   setLive('','');
-  var voice=!!(speakOn && a.speak && (('speechSynthesis' in window)||useCloud()));
+  var voice=!!(speakOn && a.speak && (('speechSynthesis' in window)||useCloudTTS()));
   stream(card, a.speak||a.head||'', voice);
+}
+
+function askAI(q){
+  armOff(); micReset(); if(recState.on) stopRec(false); clearPreview(); hideHint();
+  var my=++aiSeq;
+  inEl.value=q; inEl.classList.remove('live'); try{ inEl.blur(); }catch(_){}
+  setLive('AIが質問の意味を読み取っています…',''); box.querySelector('#nnAskMic').classList.add('wait');
+  var a=null, note='';
+  aiCall(q).then(function(j){ a=aiAnswer(q,j); }, function(e){
+      note=(e&&e.message==='key')?'AIの鍵が正しくないので、いつもの方法で答えました（⚙で確かめてください）':'AIにつながらないので、いつもの方法で答えました';
+    }).then(function(){
+      if(my!==aiSeq) return;
+      if(!a){ try{ a=answer(q); }catch(_){ a={ok:false, head:'うまく調べられませんでした', lines:[], speak:'うまく調べられませんでした'}; } a.note=note; }
+      box.querySelector('#nnAskMic').classList.remove('wait');
+      var card=render(q,a);
+      inEl.value=''; setLive('','');
+      var voice=!!(speakOn && a.speak && (('speechSynthesis' in window)||useCloudTTS()));
+      stream(card, a.speak||a.head||'', voice);
+    });
 }
 
 /* ---------- 話して入れる ----------
@@ -1367,6 +1402,7 @@ function mic(){
   if(wOn){ try{ NNWhisper.stop(); }catch(_){} return; }   /* ★§2031 録音中にもう一度＝録音をやめて文字にする */
   if(rec){ micReset(); setLive('',''); return; }
   stopSpeak();
+  if(hasKey()){ startRec(); return; }   /* ★§2036 鍵があれば、いつも録音してAIで文字に（端末の聞き取りより正確） */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var pwa=(isIOS() && isStandalone());
   if(srDeaf()) useW=true;   /* ★§2034 前に「聞き取りが動かない」と分かった端末（iPhoneのホーム画面アプリ）は、最初から録音方式 */
@@ -1450,6 +1486,142 @@ function cue(go){
   setTimeout(g,3000);
 }
 
+/* ============================================================
+   ★§2036 AIで聞く（本人「有料でいこう」。Claude並みに言葉を聞き取り、意味を読み取る）
+   ・声 → OpenAI の文字起こし（gpt-transcribe）。現場名・元請名を先に渡すので固有名詞に強い
+   ・文 → AI（gpt-5.4-mini）が「探す条件」（JSON）にするだけ。★数字はAIに作らせない：
+     件数・金額・日付は、端末の記録をその条件で数えて出す（今までの「推測しない」を守る）
+   ・AIに送るのは「質問の文」と「現場の番号・名前・元請・状態」だけ。金額などの記録は送らない
+   ・鍵が無い／通信できない／AIが答えない → 今までの決まりの表（answer）で答える
+   ============================================================ */
+var AI_MODELS={'gpt-5.4-mini':'gpt-5.4-mini（おすすめ・1回約0.3〜0.7円）','gpt-5.4-nano':'gpt-5.4-nano（安い・1回約0.1〜0.2円）'};
+var AI_FALLBACK=['gpt-5.4-mini','gpt-5.4-nano','gpt-5-mini','gpt-4o-mini'];
+var STT_MODELS=['gpt-transcribe','gpt-4o-transcribe','gpt-4o-mini-transcribe'];
+function hasKey(){ var c=ttsCfg(); return !!(c.key && /^sk-/.test(String(c.key))); }
+function useCloudTTS(){ return hasKey() && ttsCfg().tts===true; }   /* 答えの声もAIにする（別料金）は、選んだときだけ */
+function cfgSet(o){ var c=ttsCfg(); for(var k in o) c[k]=o[k]; try{ localStorage.setItem(TKEY, JSON.stringify(c)); }catch(_){} }
+var FKEYS=['nyukin','shime','chakko','kansei','keiyaku','shiharai','rieki','shinchoku','nin','tanka','kingaku','kouhou','maker','suryo','addr','moto','status','biko','defect','zumen','hacchu','summary'];
+var STKEYS=['kou','keiyaku','mit','chosa','hikiai','kan'];
+function nul(t){ return {type:[t,'null']}; }
+var AI_SCHEMA={type:'object', additionalProperties:false,
+  required:['kind','site','field','filters','sort','limit','text'],
+  properties:{
+    kind:{type:'string', enum:['site','list','other']},
+    site:nul('string'), field:{type:['string','null'], enum:FKEYS.concat([null])},
+    filters:{type:'object', additionalProperties:false,
+      required:['status','moto','area','amount_min','amount_max','m2_min','m2_max','tanka_min','tanka_max','progress_min','progress_max','date_field','date_from','date_to','kouhou','maker'],
+      properties:{ status:{type:['array','null'], items:{type:'string', enum:STKEYS}}, moto:nul('string'), area:nul('string'),
+        amount_min:nul('number'), amount_max:nul('number'), m2_min:nul('number'), m2_max:nul('number'), tanka_min:nul('number'), tanka_max:nul('number'),
+        progress_min:nul('number'), progress_max:nul('number'), date_field:{type:['string','null'], enum:['chakko','kansei','nyukin','keiyaku',null]},
+        date_from:nul('string'), date_to:nul('string'), kouhou:nul('string'), maker:nul('string') } },
+    sort:{type:['string','null'], enum:['amount_desc','amount_asc','m2_desc','m2_asc','date_asc','date_desc',null]},
+    limit:nul('number'), text:{type:'string'} } };
+function aiPrompt(){
+  var B=buks(), t=now(), ds=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+  var motos=uniq(B.map(function(b){ return b.moto||''; }).filter(Boolean));
+  return ['あなたは防水工事会社のアプリ「納まりナビ」の検索係です。利用者の質問（音声を文字にしたもので、聞き違いを含むことがある）を、下の記録を探すための条件（JSON）に直します。',
+    '★あなたは答えの数字を作りません。条件を作るだけです。数えるのはアプリがします。',
+    '今日：'+ds,
+    'kind：1つの現場のことを聞いている＝site（site に番号、field に項目）／条件に合う現場を数える・一覧＝list（filters・sort・limit）／材料の単価・発注・連絡先・その他＝other。',
+    'field：nyukin入金日 shime締め chakko着工日 kansei完成予定 keiyaku契約日 shiharai支払条件 rieki利益 shinchoku進捗 nin人工 tanka請負単価 kingaku請負金額・見積金額 kouhou工法 makerメーカー suryo数量・面積 addr住所 moto元請 status状態 biko備考 defect不具合 zumen図面 hacchu発注 summary概要。',
+    'filters：status（kou施工中 keiyaku契約済 mit見積済 chosa調査済 hikiai引合い kan完成済。「見積の現場」はmitとchosa）、moto（下の元請名のどれかをそのまま）、area（住所に含まれる地名。例：札幌市西区）、amount（請負金額・円）、m2（面積・平米＝屋根面積・施工面積）、tanka（平米単価・円）、progress（進捗％）、date_field と date_from/date_to（YYYY-MM-DD。今月・来月などは今日から計算）、kouhou（工法の言葉。例：ウレタン、塩ビ、アスファルト）、maker（メーカー名の一部）。使わないものは null。',
+    '「以上」は min、「以下」は max、「〜くらい・前後」は ±20%。「平米」「㎡」「へいべい」は面積。聞き違いは記録の名前・言葉に合わせて直す（例：「3000回目以上の屋根面積」→ 面積3000平米以上）。',
+    'sort：一番大きい・高い順なら amount_desc など。limit：「上位3件」なら3。text：質問を、聞き違いを直したきれいな日本語にしたもの。',
+    '元請：'+motos.join('、'),
+    '現場（番号|名前|状態|元請）：',
+    B.map(function(b){ return b.code+'|'+b.name+'|'+b.st+'|'+(b.moto||''); }).join('\n')].join('\n'); }
+/* AIに聞く：使える種類（モデル）を順に試し、使えたものを覚える */
+function aiCall(q){
+  var c=ttsCfg(), list=[c.ai||AI_FALLBACK[0]].concat(AI_FALLBACK).filter(function(m,i,a){ return a.indexOf(m)===i; });
+  if(c.aiOk && list.indexOf(c.aiOk)>0 && c.aiOk!==c.ai){ list.splice(list.indexOf(c.aiOk),1); list.splice(1,0,c.aiOk); }
+  var sys=aiPrompt();
+  function body(m,reason){ var o={model:m, messages:[{role:'system',content:sys},{role:'user',content:q}],
+      response_format:{type:'json_schema', json_schema:{name:'ask_query', strict:true, schema:AI_SCHEMA}}};
+    if(reason) o.reasoning_effort='low'; return JSON.stringify(o); }
+  function tryM(i, reason){
+    if(i>=list.length) return Promise.reject(new Error('no-model'));
+    return fetch('https://api.openai.com/v1/chat/completions',{method:'POST', headers:{'Authorization':'Bearer '+c.key,'Content-Type':'application/json'}, body:body(list[i],reason)})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){
+        if(r.ok){ var tx=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content; if(list[i]!==c.aiOk) cfgSet({aiOk:list[i]}); return JSON.parse(tx); }
+        var msg=String(j&&j.error&&(j.error.code+' '+j.error.message)||r.status);
+        if(r.status===401) throw new Error('key');
+        if(reason && /reasoning/i.test(msg)) return tryM(i,false);                                  /* その種類は考える深さの指定を受けない */
+        if(r.status===404||/model_not_found|does not exist|not supported|unsupported/i.test(msg)) return tryM(i+1,true);   /* その種類が使えない→次 */
+        throw new Error(msg); }); }); }
+  return tryM(0,true); }
+/* 条件をきれいな日本語にする（AIがどう受け取ったかを、利用者が見て確かめられる） */
+function condText(f,sort,limit){ var a=[]; f=f||{};
+  if(f.status&&f.status.length) a.push(f.status.map(stName).join('・'));
+  if(f.moto) a.push('元請 '+f.moto); if(f.area) a.push(f.area);
+  function rng(lab,lo,hi,fmt){ if(lo!=null&&hi!=null) a.push(lab+' '+fmt(lo)+'〜'+fmt(hi)); else if(lo!=null) a.push(lab+' '+fmt(lo)+'以上'); else if(hi!=null) a.push(lab+' '+fmt(hi)+'以下'); }
+  rng('請負金額',f.amount_min,f.amount_max,okuMan); rng('面積',f.m2_min,f.m2_max,function(v){ return Math.round(v).toLocaleString('ja-JP')+'㎡'; });
+  rng('平米単価',f.tanka_min,f.tanka_max,function(v){ return yen(v); }); rng('進捗',f.progress_min,f.progress_max,function(v){ return v+'%'; });
+  if(f.date_field&&(f.date_from||f.date_to)) a.push({chakko:'着工',kansei:'完成予定',nyukin:'入金',keiyaku:'契約'}[f.date_field]+' '+(f.date_from?jdate(f.date_from):'')+'〜'+(f.date_to?jdate(f.date_to):''));
+  if(f.kouhou) a.push('工法「'+f.kouhou+'」'); if(f.maker) a.push('メーカー「'+f.maker+'」');
+  var s={amount_desc:'金額の大きい順',amount_asc:'金額の小さい順',m2_desc:'面積の広い順',m2_asc:'面積の狭い順',date_asc:'日付の早い順',date_desc:'日付の遅い順'}[sort];
+  if(s) a.push(s); if(limit) a.push('上位'+limit+'件');
+  return a.join('・'); }
+var DKEY={chakko:'cb',kansei:'fy',nyukin:'nb',keiyaku:'kb'};
+/* 条件で、端末の記録を数える（★ここで数字を出す。AIは使わない） */
+function aiList(f,sort,limit){
+  f=f||{}; var arr=buks().slice();
+  function inR(v,lo,hi){ v=+v; if(!(v===v)) return false; if(lo!=null&&v<lo) return false; if(hi!=null&&v>hi) return false; return true; }
+  if(f.status&&f.status.length) arr=arr.filter(function(b){ return f.status.indexOf(b.stk)>=0; });
+  if(f.moto) arr=arr.filter(function(b){ return b.moto===f.moto || norm(b.moto).indexOf(norm(f.moto))>=0; });
+  if(f.area) arr=arr.filter(function(b){ return String(b.addr||'').indexOf(f.area)>=0; });
+  if(f.amount_min!=null||f.amount_max!=null) arr=arr.filter(function(b){ return +b.amt>0 && inR(b.amt,f.amount_min,f.amount_max); });
+  if(f.m2_min!=null||f.m2_max!=null) arr=arr.filter(function(b){ return +b.m>0 && inR(b.m,f.m2_min,f.m2_max); });
+  if(f.tanka_min!=null||f.tanka_max!=null) arr=arr.filter(function(b){ return +b.tan>0 && inR(b.tan,f.tanka_min,f.tanka_max); });
+  if(f.progress_min!=null||f.progress_max!=null) arr=arr.filter(function(b){ return b.p!==''&&b.p!=null && inR(b.p,f.progress_min,f.progress_max); });
+  var dk=f.date_field&&DKEY[f.date_field];
+  if(dk&&(f.date_from||f.date_to)) arr=arr.filter(function(b){ var v=b[dk]||(dk==='fy'?b.fb:''); return isDate(v) && (!f.date_from||v>=f.date_from) && (!f.date_to||v<=f.date_to); });
+  if(f.kouhou) arr=arr.filter(function(b){ return norm(b.ko).indexOf(norm(f.kouhou))>=0; });
+  if(f.maker) arr=arr.filter(function(b){ return norm(b.mk).indexOf(norm(f.maker))>=0; });
+  var by=sort||(f.m2_min!=null||f.m2_max!=null?'m2_desc':(f.amount_min!=null||f.amount_max!=null?'amount_desc':(dk?'date_asc':null)));
+  var dkS=dk||'cb';
+  var cmp={amount_desc:function(a,b){ return (+b.amt||0)-(+a.amt||0); }, amount_asc:function(a,b){ return (+a.amt||0)-(+b.amt||0); },
+    m2_desc:function(a,b){ return (+b.m||0)-(+a.m||0); }, m2_asc:function(a,b){ return (+a.m||0)-(+b.m||0); },
+    date_asc:function(a,b){ return String(a[dkS]||'9')<String(b[dkS]||'9')?-1:1; }, date_desc:function(a,b){ return String(a[dkS]||'')>String(b[dkS]||'')?-1:1; }}[by];
+  if(cmp) arr.sort(cmp);
+  var total=arr.length; if(limit>0) arr=arr.slice(0,limit);
+  return {arr:arr, total:total, by:by, dk:dk}; }
+function aiAnswer(q,j){
+  var B=buks(), f=j.filters||{};
+  if(j.kind==='site' && j.site){
+    var bk=B.filter(function(b){ return String(b.code).toUpperCase()===String(j.site).toUpperCase(); })[0];
+    if(bk){ ctx.bk=bk; var fa=fieldAnswer(bk, (j.field&&FKEYS.indexOf(j.field)>=0)?j.field:'summary', j.text||q); fa.ai=true; return fa; } }
+  if(j.kind==='list'){
+    var r=aiList(f,j.sort,j.limit), cond=condText(f,j.sort,j.limit)||'登録している全部', arr=r.arr, L=[];
+    var showM=(f.m2_min!=null||f.m2_max!=null||/^m2/.test(r.by||'')), showD=!!r.dk;
+    arr.slice(0,15).forEach(function(b){ var v=[];
+      if(showM) v.push(Math.round(+b.m||0).toLocaleString('ja-JP')+'㎡');
+      if(showD) v.push(jdate(b[DKEY[f.date_field]]||b.fb));
+      if(+b.amt>0) v.push(yen(b.amt));
+      L.push(v.join('　')+'　'+b.name+'　'+b.st+(b.moto?('　'+b.moto):'')); });
+    if(arr.length>15) L.push('ほか '+(arr.length-15)+'件');
+    var sum=0; arr.forEach(function(b){ sum+=(+b.amt||0); }); if(arr.length>1&&sum>0) L.push('請負金額の合計 '+yen(sum));
+    var nm=function(b){ return String(b.name).split(/[ 　]/)[0]; };
+    var sp=!r.total?'その条件の現場は、登録にありません。'
+      :(j.limit&&r.total>arr.length?'当てはまる'+r.total+'件のうち、'+arr.length+'件です。':cond.replace(/・/g,'、')+'の現場は'+r.total+'件です。')
+        +arr.slice(0,3).map(function(b){ return nm(b)+(showM?'が'+Math.round(+b.m||0)+'平米':(+b.amt>0?'が'+manS(b.amt):'')); }).join('、')+(arr.length>3?'、ほか'+(arr.length-3)+'件です。':(arr.length?'です。':''));
+    return {ok:r.total>0, ai:true, head:r.total?('当てはまる現場 '+r.total+'件'):'当てはまる現場はありません', sub:'条件：'+cond, lines:L, speak:sp, cands:[]};
+  }
+  var a=answer(j.text||q); a.ai=true; return a; }
+/* 声 → 文字（OpenAI）。使える種類を順に試す */
+function transcribeAI(blob,type){
+  var c=ttsCfg(), ext=/mp4/.test(type)?'m4a':(/ogg/.test(type)?'ogg':'webm');
+  var list=[c.stt||STT_MODELS[0]].concat(STT_MODELS).filter(function(m,i,a){ return a.indexOf(m)===i; });
+  function tryM(i){ if(i>=list.length) return Promise.reject(new Error('no-model'));
+    var fd=new FormData(); fd.append('file', blob, 'voice.'+ext); fd.append('model', list[i]); fd.append('language','ja'); fd.append('prompt',sttPrompt());
+    return fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST', headers:{'Authorization':'Bearer '+c.key}, body:fd})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){
+        if(r.ok){ if(list[i]!==c.stt) cfgSet({stt:list[i]}); return j&&j.text; }
+        var msg=String(j&&j.error&&(j.error.code+' '+j.error.message)||r.status);
+        if(r.status===401) throw new Error('key');
+        if(r.status===404||/model_not_found|does not exist|not supported|unsupported/i.test(msg)) return tryM(i+1);
+        throw new Error(msg); }); }); }
+  return tryM(0); }
+
 /* ---------- 録音して文字にする（OpenAIの鍵があるとき・iPhoneのPWAでもアプリの🎤で話せる） ----------
    getUserMedia → MediaRecorder（iPhoneは audio/mp4）。声の大きさを舞台のメーターに出し、
    話し終わって1.3秒静かになったら自動で止めて文字にする（もう一度🎤を押しても止まる） */
@@ -1468,21 +1640,23 @@ function startRec(){
     mr.onstop=function(){ finishRec(); };
     mr.start(250);
     btn.classList.add('rec'); st.classList.add('recd');
-    setLive('聞いています…　話し終わったら少し待つか、🎤をもう一度押してください','');
+    setLive('聞いています…　話し終わると自動で止まります（押しても止まります）','');
     /* 声の大きさ＝反応が見える。静かになったら自動で止める */
     try{
       var AC=window.AudioContext||window.webkitAudioContext; var ac=new AC(); recState.ac=ac;
       var src=ac.createMediaStreamSource(stream), an=ac.createAnalyser(); an.fftSize=512; src.connect(an);
-      var buf=new Uint8Array(an.frequencyBinCount), bar=liveEl.querySelector('.lv i');
+      if(ac.resume) ac.resume();
+      var buf=new Float32Array(an.fftSize), fl=1;
       (function tick(){
         if(!recState.on) return;
-        an.getByteFrequencyData(buf); var sum=0; for(var i=0;i<buf.length;i++) sum+=buf[i]; var lv=sum/buf.length/128;
-        if(bar) bar.style.width=Math.min(100, Math.round(lv*140))+'%';
+        /* ★§2036 声の大きさは波形の強さ（RMS）で測り、まわりの静けさ（いちばん静かなとき）の3倍を「話している」とする（nn_whisper と同じ） */
+        an.getFloatTimeDomainData(buf); var s2=0; for(var i=0;i<buf.length;i++) s2+=buf[i]*buf[i]; var rms=Math.sqrt(s2/buf.length);
+        fl=Math.min(rms, fl*1.01+0.0001);
         var now=Date.now();
-        if(lv>0.12){ recState.spoke=true; recState.quiet=0; }
+        if(rms>Math.max(0.008, fl*3)){ recState.spoke=true; recState.quiet=0; }
         else if(recState.spoke){ recState.quiet=recState.quiet||now; if(now-recState.quiet>1300){ stopRec(true); return; } }
         if(now-recState.t0>20000){ stopRec(true); return; }              /* 最長20秒 */
-        if(!recState.spoke && now-recState.t0>8000){ stopRec(false); micGuide('声が聞こえませんでした。'); return; }
+        if(!recState.spoke && now-recState.t0>8000){ stopRec(false); setLive('声が聞こえませんでした','もう一度🎤を押して話してください'); return; }
         recState.raf=requestAnimationFrame(tick);
       })();
     }catch(_){ recState.tm=setTimeout(function(){ stopRec(true); }, 8000); }   /* 大きさが測れない端末＝8秒で区切る */
@@ -1509,15 +1683,17 @@ function finishRec(){
     if(!text){ setLive('聞き取れませんでした。もう一度🎤を押して話してください',''); return; }
     inEl.value=text; setLive('聞き取りました', text, true);
     ask(text);
-  }).catch(function(){ micGuide('文字にできませんでした（通信）。'); });
+  }).catch(function(e){ box.querySelector('#nnAskMic').classList.remove('wait');
+    setLive((e&&e.message==='key')?'AIの鍵が正しくありません（⚙で確かめてください）':'文字にできませんでした（通信）','もう一度🎤を押すか、文字で入れてください'); });
 }
 /* ★§2030 文字にするAIに、登録してある現場名・元請名を先に渡す（固有名詞の書き方がそろう） */
 function sttPrompt(){ var B=buks(), ord={kou:0,keiyaku:1,mit:2,chosa:3,hikiai:4,kan:5}, nm=[], len=0;
   var arr=B.slice().sort(function(a,b){ return (ord[a.stk]==null?9:ord[a.stk])-(ord[b.stk]==null?9:ord[b.stk]); });
   uniq(B.map(function(b){ return String(b.moto||'').replace(/株式会社|[（(](株|有|直)[)）]/g,''); }).concat(arr.map(function(b){ return String(b.name||'').split(/[ 　]/)[0]; }))).forEach(function(w){
     if(w&&len+w.length<170){ nm.push(w); len+=w.length+1; } });
-  return '防水工事の現場の質問。現場名・元請名：'+nm.join('、')+'。'; }
-function transcribe(blob, type){
+  return '防水工事の現場の質問。単位：平米、㎡、万円、件。現場名・元請名：'+nm.join('、')+'。'; }
+function transcribe(blob, type){ return transcribeAI(blob, type); }   /* ★§2036 使える種類を順に試す版へ */
+function transcribeOld(blob, type){
   var c=ttsCfg(), ext=/mp4/.test(type)?'m4a':(/ogg/.test(type)?'ogg':'webm');
   var fd=new FormData(); fd.append('file', blob, 'voice.'+ext); fd.append('model', c.stt||'gpt-4o-mini-transcribe'); fd.append('language','ja');
   fd.append('prompt',sttPrompt());
@@ -1559,5 +1735,5 @@ else mountHeader();
 
 window.nnAskOpen=open;
 window.nnAskClose=close;
-window.NN_ASK={ _fixHeard:fixHeard, _whisperOk:whisperOk, _genbaWord:genbaWord, _ypick:ypick, _motoCore:motoCore, _ytok:ytok, _bestAlt:bestAlt, _sttPrompt:sttPrompt, _ensureYomi:ensureYomi, answer:answer, open:open, close:close, _norm:norm, _score:score, _chunks:chunks, _rankVoice:rankVoice, _areaOf:areaOf, _fieldIntent:fieldIntent, _amountFilter:amountFilter };
+window.NN_ASK={ _fixHeard:fixHeard, _whisperOk:whisperOk, _genbaWord:genbaWord, _ypick:ypick, _motoCore:motoCore, _ytok:ytok, _bestAlt:bestAlt, _sttPrompt:sttPrompt, _ensureYomi:ensureYomi, answer:answer, open:open, close:close, _norm:norm, _score:score, _chunks:chunks, _rankVoice:rankVoice, _areaOf:areaOf, _fieldIntent:fieldIntent, _amountFilter:amountFilter, _aiList:aiList, _aiAnswer:aiAnswer, _aiPrompt:aiPrompt, _condText:condText };
 })();
