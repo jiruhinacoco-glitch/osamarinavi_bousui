@@ -96,6 +96,115 @@ function pick(qN, list, key, min){
   return {best:scored[0].o, cands:tie.slice(0,5).map(function(x){return x.o;}), sure:tie.length===1, top:top};
 }
 
+/* ============================================================
+   ★§2030 読みで当てる（声の聞き違いに強くする）
+   本人「きくの精度がものすごく低い。声で話すと、納まりナビに入っている情報が実際に抽出されて出てくるように」
+   ・声の聞き取りは「はっさむ（発寒）」「3太平（サン太平）」「北翁（北王）」のように、登録と違う字で返ってくる。
+     → 字ではなく「読み」で突き合わせる。漢字の読みは nn_yomi.js（開いたときだけ読み込む）。
+   ・濁点・小さい字・「っ」「ー」はそろえる（はっさむ＝はさむ、でん＝てん）。数字は漢数字にそろえる（24→二十四）。
+   ・どの名前にも入っている字（屋上・防水・改修・ビル…）は軽く、その名前にしかない字は重く数える（よく出る字ほど決め手にならない）。
+   ・とびとびに当たってもよい（「太平の戸建」→「太平 戸建 ベランダ…」）。ただし1字だけの当たりは数えない（つながりの始まりに差し引き P）。
+   ・読みで当たった字（ほく＝北）は、字そのものが同じときより少し軽く数える（RK。同じ読みの字は多いので）。
+   ============================================================ */
+var GLEARN='nn_ask_genba_v1';   /* 「この言い方＝この現場」と覚えたもの（候補から選んだとき） */
+function learnedG(){ try{ var v=JSON.parse(ls(GLEARN)||'{}'); return okObj(v)?v:{}; }catch(_){ return {}; } }
+function learnG(word,name){ if(!word||!name) return; try{ var m=learnedG(); m[norm(word)]=name; localStorage.setItem(GLEARN, JSON.stringify(m)); }catch(_){} }
+var YF=null;
+function yomiReady(){ if(YF) return YF; var raw=window.NN_YOMI_RAW; if(typeof raw!=='string'||!raw) return null;
+  YF={}; raw.split(';').forEach(function(e){ var i=e.indexOf(':'); if(i<1) return; var c=e.slice(0,i);
+    var rs=e.slice(i+1).split(',').map(kfold).filter(function(r){ return r.length>0; });
+    YF[c]=rs.filter(function(r,k){ return rs.indexOf(r)===k; }); });
+  return YF; }
+function ensureYomi(cb){
+  if(window.NN_YOMI_RAW || document.getElementById('nnAskYm')){ cb&&cb(); return; }
+  var s=document.createElement('script'); s.id='nnAskYm'; s.src='./nn_yomi.js?v=2026-12-16a';
+  s.onload=function(){ cb&&cb(); }; s.onerror=function(){ cb&&cb(); }; document.head.appendChild(s);
+}
+var DAK='がかぎきぐくげけごこざさじしずすぜせぞそだたぢちづつでてどとばはびひぶふべへぼほぱはぴひぷふぺへぽほゔう';
+var SMALL='ぁあぃいぅうぇえぉおゃやゅゆょよゎわゕかゖけ';
+/* ひらがなの「ゆれ」をそろえる（濁点を外す・小さい字を大きく・っとーを消す・ぢ→じ づ→ず・を→お） */
+function kfold(s){ var o='', i, c, k;
+  s=String(s||'');
+  for(i=0;i<s.length;i++){ c=s[i];
+    if(c==='っ'||c==='ー'||c==='ッ') continue;
+    if(c==='ぢ') c='じ'; else if(c==='づ') c='ず'; else if(c==='を') c='お';
+    k=DAK.indexOf(c); if(k>=0&&k%2===0) c=DAK[k+1];
+    k=SMALL.indexOf(c); if(k>=0&&k%2===0) c=SMALL[k+1];
+    o+=c; }
+  return o; }
+var KD='〇一二三四五六七八九';
+function num2kan(n){ n=+n; if(!(n>=0&&n<100000000)) return String(n); if(n===0) return '〇';
+  var out='', man=Math.floor(n/10000), r=n%10000;
+  function u4(x){ var s='', U=[[1000,'千'],[100,'百'],[10,'十']]; U.forEach(function(p){ var d=Math.floor(x/p[0]); x%=p[0]; if(d) s+=(d>1?KD[d]:'')+p[1]; }); if(x) s+=KD[x]; return s; }
+  if(man) out+=u4(man)+'万'; if(r) out+=u4(r); return out; }
+/* 文字の並び → 突き合わせの粒（{c:字, kj:漢字か}） */
+function ytok(s){
+  s=String(s==null?'':s);
+  try{ s=s.normalize('NFKC'); }catch(_){}
+  s=s.replace(/\d+/g,function(d){ return (d.length>1&&d[0]==='0')?d.split('').map(function(x){ return KD[+x]; }).join(''):num2kan(d); });
+  s=s.replace(/[ァ-ヶ]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0x60); }).toLowerCase();
+  var T=[], i, c, prev='';
+  for(i=0;i<s.length;i++){ c=s[i];
+    if(c==='々'||c==='〃'){ if(prev) c=prev; else continue; }
+    if(/[ぁ-ゖー]/.test(c)){ var f=kfold(c); if(f) T.push({c:f,kj:false}); prev=''; continue; }
+    if(/[一-龠〇]/.test(c)){ T.push({c:c,kj:true}); prev=c; continue; }
+    if(/[a-z0-9]/.test(c)){ T.push({c:c,kj:false}); prev=''; continue; }
+    prev='';
+  }
+  return T; }
+function kanaAt(T,i,r){ if(i+r.length>T.length) return false; for(var k=0;k<r.length;k++){ var t=T[i+k]; if(t.kj||t.c!==r[k]) return false; } return true; }
+function shareYomi(a,b){ var Y=yomiReady(); if(!Y) return false; var A=Y[a]||[], B=Y[b]||[];
+  for(var i=0;i<A.length;i++) if(A[i].length>=2&&B.indexOf(A[i])>=0) return true; return false; }
+/* 質問 Q と名前 N の当たりの重さ。idf＝その字の決め手の強さ（0〜1）。P＝つながりを始めるたびの差し引き */
+function ymatch(Q,N,idf){
+  var Y=yomiReady()||{}, nq=Q.length, nn=N.length, W=nn+1, P=0.8, RK=0.85, NEG=-1e9, i, j;
+  var F=new Float64Array((nq+1)*W), G=new Float64Array((nq+1)*W); G.fill(NEG);
+  function wi(t){ var v=idf&&idf[t.c]; return v==null?1:v; }
+  function up(a,b,v){ var x=a*W+b; if(v>G[x]) G[x]=v; }
+  for(i=0;i<=nq;i++) for(j=0;j<=nn;j++){
+    var x=i*W+j, f=F[x];
+    if(G[x]>f) f=F[x]=G[x];
+    if(i<nq&&F[x+W]<f) F[x+W]=f;
+    if(j<nn&&F[x+1]<f) F[x+1]=f;
+    if(i>=nq||j>=nn) continue;
+    var base=Math.max(G[x], f-P), q=Q[i], n=N[j], k, r;
+    if(q.c===n.c){ up(i+1,j+1, base+(n.kj?2:1)*wi(n)); continue; }
+    if(n.kj&&!q.kj){ r=Y[n.c]||[]; for(k=0;k<r.length;k++) if(kanaAt(Q,i,r[k])) up(i+r[k].length,j+1, base+RK*r[k].length*wi(n)); }
+    else if(q.kj&&!n.kj){ r=Y[q.c]||[]; for(k=0;k<r.length;k++) if(kanaAt(N,j,r[k])){ var s=0; for(var m=0;m<r[k].length;m++) s+=wi(N[j+m]); up(i+1,j+r[k].length, base+RK*s); } }
+    else if(q.kj&&n.kj&&shareYomi(q.c,n.c)) up(i+1,j+1, base+1.2*RK*wi(n));   /* 同じ読みの別の字（北翁＝北王）。1字だけでは決め手にしない */
+  }
+  return F[nq*W+nn]; }
+/* 名前の一覧から当てる。返す形は pick と同じ {best, cands, sure, top}。min＝これより軽い当たりは捨てる */
+/* 質問から「聞きたい項目」の言葉を外す（「状況」が「商業」と同じ読みに化けて当たる、などを防ぐ）。名前の部分だけで当てる */
+var QSTRIP=/入金日|入金予定|入金|振込|締め日|着工日|着工予定|着工|完成予定|完成日|完成|引き渡し|契約日|契約|請負金額|請負単価|請負|受注金額|見積金額|見積もり|見積り|見積|金額|単価|工法|仕様|メーカー|住所|場所|進捗|状況|状態|ステータス|元請|連絡先|電話番号|電話|担当者|担当|利益|粗利|人工|数量|面積|図面|不具合|発注|現場|物件|工事|いくら|いつ|どこ|どうなって|なって|教えて|ください|でしたっけ|だっけ|ですか|ますか|ありますか|何件|一覧|全部|について|通常|普段|いつも|最近|前回|今回|今月|来月|先月|今週|今年|去年|質問|さん(?=の|は|に|って|$)/g;
+function qcore(q){ return String(q||'').replace(QSTRIP,' '); }
+function ypick(q, list, key, min){
+  min=min||2.0;
+  var Q=ytok(qcore(q)), toks=list.map(function(o){ return ytok(typeof key==='function'?key(o):o[key]); });
+  var N=list.length, df={}; toks.forEach(function(T){ var seen={}; T.forEach(function(t){ if(!seen[t.c]){ seen[t.c]=1; df[t.c]=(df[t.c]||0)+1; } }); });
+  var idf={}, L=Math.log(N+1); for(var c in df) idf[c]=Math.max(0.08, Math.min(1, Math.log((N+1)/(df[c]+0.5))/L));
+  var lm=learnedG(), qN=norm(q), lbonus={};
+  for(var w in lm){ if(w && w.length>=2 && qN.indexOf(w)>=0) lbonus[norm(lm[w])]=5; }
+  var sc=list.map(function(o,ix){ var nm=typeof key==='function'?key(o):o[key];
+    var s=ymatch(Q,toks[ix],idf)+(lbonus[norm(nm)]||0); return {o:o,s:s}; })
+    .filter(function(x){ return x.s>=min; }).sort(function(a,b){ return b.s-a.s; });
+  if(!sc.length) return {best:null,cands:[],top:0};
+  var top=sc[0].s, tie=sc.filter(function(x){ return x.s>=top-0.6; });
+  return {best:sc[0].o, cands:tie.slice(0,5).map(function(x){ return x.o; }), sure:tie.length===1, top:top}; }
+/* 候補から選んだときに覚える「言い方」＝質問から項目の言葉を外した、はじめの言葉（「てねまえだの入金日」→「てねまえだ」） */
+function genbaWord(q){ var w=String(qcore(q)).split(/[のはをがにで、。,？?！!\s　]+/).filter(function(x){ return norm(x).length>=2; })[0]||''; return w; }
+function motoCore(n){ var s=String(n||'').replace(/株式会社|有限会社|[（(](株|有|直)[)）]/g,'');
+  /* どこにでも付く言葉（防水・工業・建設…）は外して、その会社らしい部分だけで当てる。外すと何も残らない名前はそのまま */
+  var t=s.replace(/防水|工業|工事|建設|建工|工務店|センター|サービス|興業|産業/g,''); return t.length>=2?t:s; }
+/* 聞き取りの候補（いくつか返ってくる）のうち、登録に一番よく当たるものを選ぶ */
+function bestAlt(alts){
+  if(!alts||alts.length<2) return alts&&alts[0]||'';
+  var B=buks(), motos=uniq(B.map(function(b){ return b.moto||''; }).filter(Boolean));
+  var best=alts[0], bs=-1;
+  alts.forEach(function(a,i){ var p1=ypick(a,B,'name'), p2=ypick(a,motos.map(function(n){ return {n:n}; }),function(o){ return motoCore(o.n); });
+    var s=Math.max(p1.top||0,p2.top||0)-i*0.05; if(s>bs){ bs=s; best=a; } });
+  return best; }
+
 /* ---------- お金・日付の見た目と読み方 ---------- */
 function yen(n){ return '¥'+Math.round(n).toLocaleString('ja-JP'); }
 function man(n){ n=Math.round(n); if(Math.abs(n)>=10000) return (Math.round(n/10000)).toLocaleString('ja-JP')+'万円'; return n.toLocaleString('ja-JP')+'円'; }
@@ -231,15 +340,22 @@ function answer(q){
   if(codeM) bk=B.filter(function(b){ return String(b.code).toUpperCase()==='J'+codeM[1]; })[0]||null;
   if(!bk){
     /* ★名前で当てる。住所だけで当てると「札幌市西区の現場」が1件の物件に化けるので、住所は一覧（area）に任せる */
-    var pb=pick(qN0, B, function(b){ return (b.name||''); }, 3);
+    /* ★§2030 字ではなく読みで当てる（声の聞き違いに強い）。字がそのまま合うときは今までの当て方も使い、重いほうを採る */
+    /* 質問に入っている材料名・地名は、現場名の当たりから外す（材料名・「札幌市西区」で別の現場に化けない） */
+    var qb=q, area0=areaOf(q);
+    matNames(H,M).forEach(function(n){ if(n.length>=3 && qb.indexOf(n)>=0) qb=qb.split(n).join(' '); });
+    var pb=ypick(qb, B, 'name', 1.2); var pbTop=pb.top||0;
+    if(area0 && pb.best){ var pbA=ypick(qb.split(area0).join(' '), B, 'name', 1.2); if(!pbA.best){ pb={best:null,cands:[]}; pbTop=0; } }
     bk=pb.best; bkCands=pb.cands; bkSure=!!pb.sure;
   }
   /* --- 元請をさがす（物件名に当たらないときの受け皿） --- */
   var motos=uniq(B.map(function(b){ return b.moto||''; }).filter(Boolean));
-  var pmoto=pick(qN0, motos.map(function(n){return {n:n};}), 'n', 3);
-  /* ★元請名は短いので「名前の半分以上が質問に入っている」ときだけ当てる。
-     「防水工事」だけで「〇〇防水工事（株）」に化けるのを防ぐ（実際に化けた） */
-  if(pmoto.best && pmoto.top < Math.max(3, Math.ceil((norm(pmoto.best.n).length-1)*0.5))) pmoto={best:null,cands:[]};
+  /* ★§2030 元請も読みで当てる。（株）などは外して突き合わせる。
+     どの元請にも入っている字（防水・工事・工業）は軽く数えるので、「防水工事」だけで「〇〇防水工事（株）」に化けない */
+  var pmoto=ypick(q, motos.map(function(n){return {n:n};}), function(o){ return motoCore(o.n); }, 1.2);
+  if(pmoto.best && !pmoto.sure && bk && bkSure) pmoto={best:null,cands:[]};
+  /* ★§2030 元請のほうがずっとよく当たるなら、元請の話（「北王リビングの現場」がどこかの現場名に弱く当たって化けない） */
+  if(pmoto.best && pmoto.sure && !codeM && pmoto.top>=(typeof pbTop==='number'?pbTop:0)+1.5){ bk=null; bkCands=[]; bkSure=true; }
   var motoN=pmoto.best?pmoto.best.n:'';
   /* --- 状態・地名（一覧の質問） --- */
   var stK=null; for(var k in STW){ if(STW[k].test(q)){ stK=k; break; } }
@@ -266,7 +382,13 @@ function answer(q){
 
   /* ④ 物件の項目（日程・お金・工法…）。物件が無くても、直前の現場が分かるならそれで答える */
   if(fi && fi!=='hacchu' && fi!=='tanka'){
-    if(!bk && !motoN && ctx.bk && !/現場|物件/.test(q)) bk=ctx.bk;
+    /* ★§2030 直前の現場で答えるのは「入金日は？」のように名前を言っていないときだけ。
+       名前らしい言葉があるのに当たらない（聞き違い）なら、前の現場で答えず、近い名前を出して選んでもらう */
+    var rest=norm(qcore(q)).replace(/[のはをがにでとへもや]/g,'');
+    if(!bk && !motoN && rest.length>=3){ var pw=ypick(qb, B, 'name', 0.4);
+      if(pw.best) return {ok:false, weak:true, head:'どの現場か、はっきり分かりませんでした', lines:['近い名前の現場を下に出しました。押すと、その現場で答えます'],
+        cands:pw.cands.slice(0,4), speak:'どの現場か、はっきり分かりませんでした。近い名前の現場を出しましたので、選んでください'}; }
+    if(!bk && !motoN && ctx.bk && !/現場|物件/.test(q) && rest.length<3) bk=ctx.bk;
     if(bk){
       ctx.bk=bk;
       var fa=fieldAnswer(bk, fi, q);
@@ -294,6 +416,8 @@ function answer(q){
 }
 function uniq(a){ var s={},r=[]; a.forEach(function(x){ if(!s[x]){s[x]=1;r.push(x);} }); return r; }
 function miss(head, lines, sp){ return {ok:false, head:head, lines:lines||[], speak:sp||head}; }
+function matNames(H, M){ var names={}; H.forEach(function(h){ (Array.isArray(h.lines)?h.lines:[]).forEach(function(l){ if(okObj(l)&&l.n) names[String(l.n)]=1; }); });
+  M.forEach(function(m){ if(m.n) names[String(m.n)]=1; }); return Object.keys(names).sort(function(a,b){ return b.length-a.length; }); }
 function hasMat(qN, H, M){
   var names={}; H.forEach(function(h){ (Array.isArray(h.lines)?h.lines:[]).forEach(function(l){ if(okObj(l)&&l.n) names[l.n]=1; }); });
   M.forEach(function(m){ if(m.n) names[m.n]=1; });
@@ -1007,11 +1131,12 @@ function render(q,a){
       b.onclick=function(){ if(a.teach.word) nnAskLearn(a.teach.word, nm); ask(q); }; t.appendChild(b); });
     dtl.appendChild(t);
   }
-  if(a.cands&&a.cands.length>1){
+  if(a.cands&&(a.cands.length>1||(a.weak&&a.cands.length))){
     var c=document.createElement('div'); c.className='nnCand';
     var lab=document.createElement('div'); lab.style.cssText='font-size:11.5px;color:#6a786c;width:100%;'; lab.textContent='もしかして：'; c.appendChild(lab);
     a.cands.forEach(function(o){ var b=document.createElement('button'); b.type='button'; b.textContent=o.name||o.n||'';
-      b.onclick=function(){ ask((o.name||o.n||'')+' '+q.replace(/^.*?の/,'')); }; c.appendChild(b); });
+      b.onclick=function(){ var w=genbaWord(q); if(w&&o.name) learnG(w,o.name);   /* ★§2030 選んだ現場を、その言い方で覚える（次からは迷わない） */
+        ask((o.name||o.n||'')+' '+q.replace(/^.*?の/,'')); }; c.appendChild(b); });
     dtl.appendChild(c);
   }
   /* 続けて聞きやすいように、同じ現場の別の項目をワンタップで */
@@ -1107,11 +1232,17 @@ function mic(){
   if(!SR || pwa){ micFallback(); return; }
   var btn=box.querySelector('#nnAskMic');
   try{
-    rec=new SR(); rec.lang='ja-JP'; rec.interimResults=true; rec.maxAlternatives=1;
+    rec=new SR(); rec.lang='ja-JP'; rec.interimResults=true; rec.maxAlternatives=5;   /* ★§2030 聞き取りの候補を5つもらう */
     rec.onstart=rec.onaudiostart=function(){ micGot=true; setLive('聞いています…','どうぞ話してください'); };
     rec.onresult=function(e){
       var fin='', tmp='', i0=(e.resultIndex|0), n=(e.results&&e.results.length)|0;
-      for(var i=i0;i<n;i++){ var r=e.results[i]; if(!r||!r[0]) continue; if(r.isFinal!==false) fin+=r[0].transcript||''; else tmp+=r[0].transcript||''; }
+      var alts=null;
+      for(var i=i0;i<n;i++){ var r=e.results[i]; if(!r||!r[0]) continue;
+        if(r.isFinal!==false){ fin+=r[0].transcript||'';
+          /* ★§2030 候補の中から、登録の現場名・元請名にいちばんよく当たる言い方を採る */
+          if(r.length>1){ var al=[]; for(var k2=0;k2<r.length;k2++) if(r[k2]&&r[k2].transcript) al.push(r[k2].transcript); alts=al; } }
+        else tmp+=r[0].transcript||''; }
+      if(fin&&alts&&alts.length>1&&n-i0===1){ try{ fin=bestAlt(alts)||fin; }catch(_){} }
       if(fin){ micReset(); armOff(); inEl.value=fin; ask(fin); } else if(tmp) setLive('聞いています…', tmp, true);
     };
     rec.onerror=function(){ micReset(); micFallback(); };
@@ -1184,17 +1315,23 @@ function finishRec(){
     ask(text);
   }).catch(function(){ micGuide('文字にできませんでした（通信）。'); });
 }
+/* ★§2030 文字にするAIに、登録してある現場名・元請名を先に渡す（固有名詞の書き方がそろう） */
+function sttPrompt(){ var B=buks(), ord={kou:0,keiyaku:1,mit:2,chosa:3,hikiai:4,kan:5}, nm=[], len=0;
+  var arr=B.slice().sort(function(a,b){ return (ord[a.stk]==null?9:ord[a.stk])-(ord[b.stk]==null?9:ord[b.stk]); });
+  uniq(B.map(function(b){ return String(b.moto||'').replace(/株式会社|[（(](株|有|直)[)）]/g,''); }).concat(arr.map(function(b){ return String(b.name||'').split(/[ 　]/)[0]; }))).forEach(function(w){
+    if(w&&len+w.length<170){ nm.push(w); len+=w.length+1; } });
+  return '防水工事の現場の質問。現場名・元請名：'+nm.join('、')+'。'; }
 function transcribe(blob, type){
   var c=ttsCfg(), ext=/mp4/.test(type)?'m4a':(/ogg/.test(type)?'ogg':'webm');
   var fd=new FormData(); fd.append('file', blob, 'voice.'+ext); fd.append('model', c.stt||'gpt-4o-mini-transcribe'); fd.append('language','ja');
-  fd.append('prompt','防水工事の現場名・元請名・材料名・金額・日付の質問。');
+  fd.append('prompt',sttPrompt());
   return fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST', headers:{'Authorization':'Bearer '+c.key}, body:fd})
     .then(function(r){ if(!r.ok) throw new Error('stt '+r.status); return r.json(); }).then(function(j){ return j&&j.text; });
 }
 
 function open(q){
   build(); box.classList.add('on');
-  ensureBukken(function(){
+  ensureYomi(); ensureBukken(function(){ ensureYomi(function(){
     if(!bodyEl.children.length){
       render('', {ok:true, tip:true, head:'声で、なんでも聞いてください',
         lines:['🎤を押して話す →「サン太平の入金日は？」「施工中の現場は？」「札幌市西区の現場」「丸彦渡辺建設の連絡先」',
@@ -1202,7 +1339,7 @@ function open(q){
                '答えは端末の中の記録から引いています。推測はしません。見つからないときは「登録がありません」と正直に出ます']});
     }
     if(q) ask(q);
-  });
+  }); });
 }
 function close(){ stopSpeak(); micReset(); armOff(); if(recState.on) stopRec(false); if(box){ box.classList.remove('on'); box.querySelector('#nnAskSet').classList.remove('on'); setLive('タップして、話してください',''); } }
 
@@ -1227,5 +1364,5 @@ else mountHeader();
 
 window.nnAskOpen=open;
 window.nnAskClose=close;
-window.NN_ASK={ answer:answer, open:open, close:close, _norm:norm, _score:score, _chunks:chunks, _rankVoice:rankVoice, _areaOf:areaOf, _fieldIntent:fieldIntent };
+window.NN_ASK={ _genbaWord:genbaWord, _ypick:ypick, _motoCore:motoCore, _ytok:ytok, _bestAlt:bestAlt, _sttPrompt:sttPrompt, _ensureYomi:ensureYomi, answer:answer, open:open, close:close, _norm:norm, _score:score, _chunks:chunks, _rankVoice:rankVoice, _areaOf:areaOf, _fieldIntent:fieldIntent };
 })();
