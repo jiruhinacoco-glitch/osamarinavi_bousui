@@ -29200,3 +29200,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 本人「現場ダッシュボードの画像アイコンをこちらと差し替えて」（モニターにグラフ4つの絵）。
 - 前の絵 `icons/dn_zentai.png` は、ダッシュボードの見出しの絵・「全体」の札でも使っているので**上書きしない**。
   いただいた絵を切り詰め・最大256pxにして `icons/km_dashboard.png` を新しく作り、入口の看板（`#nnKMenu .nnKm.c-blue`）の1か所だけ差し替え。sw.js の ASSETS にも追加。
+
+### 2041. ダッシュボードの中の絵も新しい絵（km_dashboard.png）に（2026-12-18・版 12-18e）
+- 本人「ダッシュボードの中の絵もこの絵にそろえて」（§2040 の続き）。
+- kirokucho_demo.html で `dn_zentai.png` を使っていた3か所（ダッシュボードへ行くボタン `#nnDashBtn`・ダッシュボードを開いたときの見出しの絵 `#hicon`・「全体」の札）を `km_dashboard.png` に。
+  `dn_zentai.png` はページからは使わなくなったが、ファイルと sw.js の ASSETS には残してある。
