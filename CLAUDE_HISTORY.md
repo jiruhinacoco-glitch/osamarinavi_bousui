@@ -29195,3 +29195,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 直す前（幅390）：現場記録帳 358×104／仕様・材料 約352×100（帯が細い）／カメラ 約362×96。
 - 直し方：§2038 の `<style id="nn-menusize-2038">` に `@media (orientation:portrait)` を追加。幅 calc(100vw - 32px)、高さ calc((100vw - 32px) / 4.4 + 24px)（仕様・材料は aspect-ratio 4.4/1 ＋帯の値を平面図作成と同じに）。
 - よこ向きは、この内蔵ブラウザではスマホ判定（screen の幅）を再現できず測れなかったので触っていない。
+
+### 2040. 現場記録帳の入口：「現場ダッシュボード」の看板の絵を差し替え（2026-12-18・版 12-18d）
+- 本人「現場ダッシュボードの画像アイコンをこちらと差し替えて」（モニターにグラフ4つの絵）。
+- 前の絵 `icons/dn_zentai.png` は、ダッシュボードの見出しの絵・「全体」の札でも使っているので**上書きしない**。
+  いただいた絵を切り詰め・最大256pxにして `icons/km_dashboard.png` を新しく作り、入口の看板（`#nnKMenu .nnKm.c-blue`）の1か所だけ差し替え。sw.js の ASSETS にも追加。
