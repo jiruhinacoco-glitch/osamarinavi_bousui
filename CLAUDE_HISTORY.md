@@ -29171,3 +29171,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 罠：json_schema の名前を `nn_query` にしたら keylist が「保存キー」と誤検出 → `ask_query` に。
 - 鍵ありのときは、話している途中の文字は出ない（話し終わってから文字にする）。途中も出すには Realtime API（今後）。
 - 検査：`_check/ask2036.js`（OpenAIは作り物の返事。直す前の版で★NG 9）。ask2035/ask2033/ask3/keylist ○。
+
+### 2037. 図面・積算の入口：「保存データ一覧」「初期詳細設定」の絵を画像に（2026-12-18・版 12-18a）
+- 本人「保存データ一覧と初期詳細設定の画像アイコンをこちらの画像に。すでにどこかに登録されているはず」。
+- 歯車の絵は登録済みだった＝`icons/dashboard_settings.png`（102px）。絵文字⚙をこれに差し替え。
+- フォルダ（紙が数枚入った黄色）は、icons/ を全部見比べても**同じ絵が無かった**（似ているのは `doc_other*.png` だが別物）。
+  いただいた絵を切り詰め・最大128pxにして `icons/btn_hozon_ichiran.png` として新しく入れた（sw.js の ASSETS にも追加）。
+- `zumen_sekisan.html` の `.zmTop` のボタン：`<i class="zb">絵文字</i>` → `<img class="zbi">`（1.6em角）。

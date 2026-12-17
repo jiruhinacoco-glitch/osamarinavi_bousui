@@ -11,7 +11,7 @@
      ので、こちらの修正が確実に端末へ届く。
      ★ページを直したら、必ずこの番号を1つ上げること。
    ============================================================ */
-const CACHE = 'nn-cache-v2169';
+const CACHE = 'nn-cache-v2170';
 
 const ASSETS = [
   './kouzu/kouzu.html',
@@ -120,7 +120,7 @@ const ASSETS = [
   './icons/hpic_sekou.png', './icons/hpic_status.png', './icons/hpic_nyukin.png',
   './icons/hpic_yojitsu.png', './icons/hpic_taio.png', './icons/hpic_juchu.png',
   './icons/hpic_genba.png', './icons/hpic_kokuban.png',
-  './icons/btn_satsuei.png', './icons/btn_sentaku.png', './icons/btn_folder.png', './icons/btn_ari.png', './icons/btn_nashi.png', './icons/ic_search.png', './icons/ic_edit.png', './icons/ic_trash.png',
+  './icons/btn_satsuei.png', './icons/btn_sentaku.png', './icons/btn_folder.png', './icons/btn_hozon_ichiran.png', './icons/btn_ari.png', './icons/btn_nashi.png', './icons/ic_search.png', './icons/ic_edit.png', './icons/ic_trash.png',
   './icons/hpic_tsukibetsu.png',
   './icons/logo.png',
   './icons/title.png',
