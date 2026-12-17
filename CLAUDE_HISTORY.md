@@ -29226,3 +29226,4 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 下地処理（`nnShitajiPanel`）：屋根ごとに札を1行へ流していた（4屋根・25項目が文章のように続いて読めない）→ 屋根ごとの小さな表（区分｜内容｜数量｜厚さ）を、幅に合わせて2〜3列に並べる。材料・産廃の目安の行はそのまま。
 - %の札：ゲーム調のバーの指定（.pace .pt2 に overflow:hidden !important）で、筒の上へはみ出す札（top:-9px）の上半分が切れていた。
   → `.pace .pt2{overflow:visible}`・札は筒の高さのまん中（top:50%・translate(-50%,-50%)）。
+- 追記（版 12-18i）：下地処理の表の「厚さ」の列（3.6em）が狭く、見出しが縦に折れて「80mm」が列の外へはみ出した → 区分5.8em・数量5.8em・厚さ4.6em。
