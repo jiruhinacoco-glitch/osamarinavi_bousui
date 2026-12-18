@@ -29244,3 +29244,4 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - PCの紙芝居（`html:not([data-nnphone="1"]) #nnYotoW.sl`）だけ：窓＝68vw×82vh、絵は残りの高さいっぱい（flex:1・object-fit:contain）。
   左右に空く所は、絵の角の1点の色（canvas で読む）を背景にして、絵の地とつながって見えるようにした（絵ごとに地の色が違う：緑・黄・桃）。
 - スマホ（縦・横）は前のまま。
+- 追記（版 12-18p）：PCは `html` に zoom（1.1など）がかかるので、68vw×82vh だと窓が1割大きく出た（1754×888で 1312×801）。§61 の罠。→ 画面いっぱいの幕 #nnYotoW に対する 68%×82% にした。
