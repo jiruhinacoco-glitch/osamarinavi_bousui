@@ -226,3 +226,66 @@
  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',wrap); else wrap();
  addEventListener('load',function(){ wrap(); setTimeout(wrap,800); });
 })();
+
+/* ★2026-12-18 §2066 用途の窓（#nnYotoW）：左にスワイプ＝次へ／右にスワイプ＝前へ。めくるときは、次の絵が右から素早く滑りこむ（前の絵は左へ抜ける）。
+   本人（記録帳の用途の画面写し）「左にスワイプしたら、右から次の画像が素早くスライドして出てくるような演出にして。用途の動き全てそうして」。
+   ・▶／◀・絵を押す・スワイプ、どれでめくっても同じ動き（戻るときは逆向き＝左から出てくる）。5ページ共通（各ページの窓の作りは同じ：img・.cap・.nv i「n / N」・.pv/.nx）。
+   ・絵は src を差し替えるだけの作り → 差し替わる前の絵の写し（clone）を同じ場所に重ね、新しい絵と並べて動かす。
+     見える範囲は元の絵の枠の中だけ（clip-path で、動いた分だけ切る）＝見出しや帯の上にはみ出さない。
+   ・位置は offsetLeft/offsetWidth（拡大前の px）でそろえる（罠1：getBoundingClientRect と混ぜない）。
+   ・新しい絵がまだ読めていなければ、読めるまで（最長0.5秒）古い絵の写しを出したまま待つ。前後の絵は先に読んでおく。
+   ・窓の中は「なぞったボタンが光る」仕組み（§2021）を止める（data-noslide）。横になぞる＝めくる、にするため。 */
+(function(){
+ 'use strict';
+ if(window.__nnYotoSwipe) return; window.__nnYotoSwipe=1;
+ var DUR=240, EASE='cubic-bezier(.2,.8,.2,1)';
+ function idxOf(w){ var i=w.querySelector('.nv i'); var m=i&&/(\d+)\s*\/\s*(\d+)/.exec(i.textContent||''); return m?+m[1]:null; }
+ function preload(src){ var m=/^(.*_)(\d+)(\.png.*)$/.exec(src||''); if(!m) return; [+m[2]-1,+m[2]+1].forEach(function(n){ if(n>0){ var p=new Image(); p.src=m[1]+n+m[3]; } }); }
+ function slide(w,im,oldSrc,dir){
+   var bx=im.offsetParent; if(!bx||!oldSrc||im.hidden) return;
+   if(w.__nnSl){ try{ w.__nnSl(); }catch(_){} }
+   var W=im.offsetWidth, H=im.offsetHeight; if(!(W>0&&H>0)) return;
+   var cl=im.cloneNode(false); cl.removeAttribute('id'); cl.onclick=null; cl.onload=null; cl.onerror=null; cl.src=oldSrc; cl.setAttribute('aria-hidden','true'); cl.className=(im.className||'')+' nn-ysl';
+   var s=cl.style; s.position='absolute'; s.left=im.offsetLeft+'px'; s.top=im.offsetTop+'px'; s.width=W+'px'; s.height=H+'px'; s.margin='0'; s.maxWidth='none'; s.maxHeight='none'; s.minHeight='0';
+   s.boxSizing='border-box'; s.gridColumn='auto'; s.gridRow='auto'; s.pointerEvents='none'; s.zIndex='3'; s.translate='none';
+   bx.appendChild(cl);
+   var cap=w.querySelector('.cap'), anims=[], done=false;
+   var fin=function(){ if(done) return; done=true; anims.forEach(function(a){ try{ a.cancel(); }catch(_){} }); if(cl.parentNode) cl.parentNode.removeChild(cl); im.style.visibility=''; if(w.__nnSl===fin) w.__nnSl=null; };
+   w.__nnSl=fin;
+   im.style.visibility='hidden';
+   var go=function(){ if(done) return; im.style.visibility='';
+     var inR='inset(0 0 0 0)';
+     anims.push(im.animate([{transform:'translateX('+(dir*W)+'px)',clipPath:dir>0?'inset(0 '+W+'px 0 0)':'inset(0 0 0 '+W+'px)'},{transform:'translateX(0)',clipPath:inR}],{duration:DUR,easing:EASE}));
+     anims.push(cl.animate([{transform:'translateX(0)',clipPath:inR},{transform:'translateX('+(-dir*W)+'px)',clipPath:dir>0?'inset(0 0 0 '+W+'px)':'inset(0 '+W+'px 0 0)'}],{duration:DUR,easing:EASE,fill:'forwards'}));
+     if(cap&&!cap.hidden) anims.push(cap.animate([{transform:'translateX('+(dir*28)+'px)',opacity:0},{transform:'translateX(0)',opacity:1}],{duration:DUR,easing:EASE}));
+     var a0=anims[0]; a0.onfinish=fin; setTimeout(fin,DUR+400); };
+   if(im.complete&&im.naturalWidth) go(); else { var t=setTimeout(go,500), one=function(){ clearTimeout(t); im.removeEventListener('load',one); im.removeEventListener('error',one); go(); }; im.addEventListener('load',one); im.addEventListener('error',one); }
+ }
+ function hook(w){ if(!w||w.__nnSw) return; w.__nnSw=1; w.setAttribute('data-noslide','');
+   var im=w.querySelector('img'); w.__nnIdx=w.hidden?null:idxOf(w);
+   new MutationObserver(function(rs){ var oldSrc=null, hid=false;
+     rs.forEach(function(r){ if(r.attributeName==='hidden'&&r.target===w) hid=true; if(r.attributeName==='src'&&r.target===im&&oldSrc===null) oldSrc=r.oldValue; });
+     var n=idxOf(w);
+     if(w.hidden){ w.__nnIdx=null; if(w.__nnSl) w.__nnSl(); return; }
+     if(oldSrc!==null) preload(im.getAttribute('src'));
+     var p=w.__nnIdx; w.__nnIdx=n;
+     if(hid||p==null||n==null||n===p||oldSrc===null||!w.classList.contains('sl')) return;
+     if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+     slide(w,im,oldSrc,n>p?1:-1);
+   }).observe(w,{attributes:true,attributeOldValue:true,subtree:true,attributeFilter:['src','hidden']});
+   /* スワイプ（指を横に40px以上・縦の1.3倍以上動かす） */
+   var T=null, swAt=0;
+   w.addEventListener('touchstart',function(e){ T=(e.touches&&e.touches.length===1)?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null; },{passive:true});
+   w.addEventListener('touchmove',function(e){ if(!T||!e.touches||e.touches.length!==1) return; var dx=e.touches[0].clientX-T.x, dy=e.touches[0].clientY-T.y;
+     if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3&&e.cancelable) e.preventDefault(); },{passive:false});
+   w.addEventListener('touchend',function(e){ var s=T; T=null; if(!s) return; var t=e.changedTouches&&e.changedTouches[0]; if(!t) return;
+     var dx=t.clientX-s.x, dy=t.clientY-s.y; if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.3) return;
+     var nv=w.querySelector('.nv'); if(!nv||nv.hidden) return; var b=w.querySelector(dx<0?'.nx':'.pv'); if(e.cancelable) e.preventDefault();
+     if(b&&!b.disabled) b.click(); swAt=Date.now(); },{passive:false});   /* swAt は押したあとに付ける（先に付けると、この click まで下で止めてしまう） */
+   /* スワイプのあとに来る click（絵を押す＝次へ・暗い所を押す＝閉じる）は止める */
+   w.addEventListener('click',function(e){ if(Date.now()-swAt<450&&!(e.target&&e.target.closest&&e.target.closest('.nx,.pv'))){ e.preventDefault(); e.stopPropagation(); } },true);
+ }
+ function find(){ var w=document.getElementById('nnYotoW'); if(w) hook(w); }
+ function start(){ find(); if(document.body) new MutationObserver(find).observe(document.body,{childList:true}); }
+ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+})();
