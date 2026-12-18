@@ -29418,3 +29418,5 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
   ②リ・コート（保護塗料の塗り替え）は防水仕様検索に載っていない＝カタログPDFが要る。
   ③設計価格表のPDF（pr_◯◯.pdf）が `trs3.tajima.jp` にある＝読めれば単価（設計価格）を入れられる。カタログPDFも同じ場所。いまの環境では trs3.tajima.jp・find.tajima.jp・tajima.actibookone.com につなげない。
 - 検査 `_check/vgspec.js`（答えはサイトの工程表を手で写したもの。直す前★NG 7件）。
+- 本人の判断（2026-12-19）：設計価格表（仕様ごとの㎡あたり材工共）を仕様に付ける→「付けない」。リ・コート→「後回し」。
+  ★設計価格表は材料1つずつの単価ではない（例：VP-6 共用廊下 24,690円/㎡・材工共・300㎡以上標準）。材料登録の単価は埋まらない。
