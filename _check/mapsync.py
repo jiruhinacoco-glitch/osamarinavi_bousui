@@ -2,7 +2,10 @@
 # 座標は「およその位置」を入れておき、実機では住所からのジオコーディングで正確な位置に直る。
 import io, json, re
 
-raw = json.load(open('raw_new.json'))
+# ★§2053 前は raw_new.json（今は無い）を読んでいた → 記録帳の RAW を直接読む
+_src = io.open('/home/user/osamarinavi_bousui/kirokucho_demo.html', encoding='utf-8').read()
+_i = _src.index('const RAW=') + len('const RAW=')
+raw, _ = json.JSONDecoder().raw_decode(_src[_i:])
 
 # ステータスの対応：完成済→done／施工中→work／それ以外（契約済・見積済・調査済・引合い）→quote
 ST = {'kan':'done','kou':'work','keiyaku':'quote','mit':'quote','chosa':'quote','hikiai':'quote'}
@@ -48,7 +51,7 @@ for i, d in enumerate(raw):
     la, ln = latlng(d, i)
     st = ST[d['st']]
     workers = max(2, min(8, round(d['nin']/10))) if d['st'] == 'kou' else 0
-    sites.append({'id': i+1, 'name': d['n'], 'addr': d['ad'], 'm2': d['m'],
+    sites.append({'id': d.get('pid') or i+1, 'name': d['n'], 'addr': d['ad'], 'm2': d['m'],
                   'st': st, 'method': d['ko'], 'workers': workers, 'prog': d['p'],
                   'lat': la, 'lng': ln, 'brg': (i*37) % 180 - 90})
 
@@ -58,7 +61,7 @@ def row(s):
                s['m2'], s['st'], json.dumps(s['method'], ensure_ascii=False),
                s['workers'], s['prog'], s['lat'], s['lng'], s['brg']))
 
-block = ('/* ★2026-08-12v：現場記録帳（kirokucho_demo.html の RAW）と同じ100件。\n'
+block = ('/* ★2026-08-12v：現場記録帳（kirokucho_demo.html の RAW）と同じ物件（§2053 で2024年度の見本を足した）。\n'
          '   座標はおよその位置。実機では下のジオコーディングで住所から正確な位置に直る。\n'
          '   記録帳の物件を変えたときは scratchpad/mapsync.py で作り直すこと。 */\n'
          'const BASE_SITES=[\n' + ',\n'.join(row(s) for s in sites) + '\n];')
@@ -73,13 +76,13 @@ s = s[:m.start()] + block + s[m.end():]
 a = 'const r=await gc.geocode({address:"北海道札幌市"+s.addr, region:"jp"});'
 b = ('const q=s.addr.startsWith("東京都")?s.addr:(s.addr.startsWith("横浜市")?"神奈川県"+s.addr:"北海道"+s.addr);\n'
      '        const r=await gc.geocode({address:q, region:"jp"});')
-assert s.count(a) == 1
+assert s.count(a) + s.count(b) == 1   # §2053 2回目からは直し済み
 s = s.replace(a, b)
 
 # 手で直したピン位置の保存はデータ総入れ替えで番号がずれるため、保存名を新しく
 a = 'const POS_STORE="osamari_pos";'
 b = 'const POS_STORE="osamari_pos_v2";  /* 2026-08-12v データ総入れ替えのため版上げ（旧保存は使わない） */'
-assert s.count(a) == 1
+assert s.count(a) + s.count(b) == 1   # §2053 2回目からは直し済み
 s = s.replace(a, b)
 
 io.open(P, 'w', encoding='utf-8', newline='').write(s)
