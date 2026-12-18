@@ -29420,3 +29420,8 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 検査 `_check/vgspec.js`（答えはサイトの工程表を手で写したもの。直す前★NG 7件）。
 - 本人の判断（2026-12-19）：設計価格表（仕様ごとの㎡あたり材工共）を仕様に付ける→「付けない」。リ・コート→「後回し」。
   ★設計価格表は材料1つずつの単価ではない（例：VP-6 共用廊下 24,690円/㎡・材工共・300㎡以上標準）。材料登録の単価は埋まらない。
+
+### 2069. 作業用のメモ（.md）をサイトに載せない設定（_config.yml・v2026-12-19d）
+- 本人の指示。GitHub Pages はリポジトリのファイルを全部サイトに出していたため、CLAUDE.md・CLAUDE_HISTORY.md・AGENTS.md などがサイトのURLで開けた。
+- `_config.yml` の `exclude` に .md を並べた（名前が「_」で始まるフォルダはもともと載らない）。リポジトリの中には残る＝開発・引き継ぎは今までどおり。
+- ★.md を新しく足したら `_config.yml` にも足すこと。確かめ方：公開後に `curl -I https://jiruhinacoco-glitch.github.io/osamarinavi_bousui/CLAUDE_HISTORY.md` が 404。
