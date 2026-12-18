@@ -29236,3 +29236,4 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 本人：用途の紙芝居1枚目（A/B/C の現場→ノートパソコン「自動でまとまる」）を、新しい絵（登録済の物件A・B・C→モニター「登録した現場情報を自動で集約!!」）に。説明文も本人の文に。
 - `icons/yoto_kdash_1.png` に上書き（2・3・4枚目と同じ 960×600、地色 #e3f6e6 の上に置く）。URL は前から `?v=NN_VER` 付き。
 - 説明文は2段落なので `\n` で区切り、`#nnYotoW .cap{white-space:pre-line}` を足した（ほかの文は改行を含まないので見た目は変わらない）。
+- 追記（版 12-18m）：本人の直した絵（見出し「登録済の物件」→「登録済の現場」）に、もう一度 `icons/yoto_kdash_1.png` を上書き。作り方は同じ（960×600・地色 #e3f6e6）。
