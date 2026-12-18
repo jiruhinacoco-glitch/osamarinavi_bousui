@@ -7,6 +7,7 @@
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 const R=[]; const ok=(n,c,x)=>R.push((c?'○':'★NG')+' '+n+(x!==undefined?'  '+x:''));
 const F=process.argv[2]||'kirokucho_demo.html';
+let MA_NAME='';
 /* 手で数えた答え（関数を使わない） [締め・入金日, 必着, 請求日, 締め日, 入金日] */
 const CASES=[
  ['毎月末締・翌月末払',0,'2026-07-30','2026-07-31','2026-08-31'],   // 前日
@@ -46,18 +47,23 @@ const CASES=[
   ok('②件数が完成済み・未請求の数と同じ', dash.rows.length===exp, dash.rows.length+'/'+exp);
   const sendBy=await p.evaluate(ids=>ids.map(id=>{const q=props.find(x=>x.id===id); const m=nnSeikyu.motoRule(q.moto,q.sh); const d=nnSeikyu.due(m.rule,m.hit,TODAY); return d?(d.after?'x':nnSeikyu.iso(d.sendBy)):'z';}),dash.rows.map(r=>r.id));
   ok('②締め日が近い順', sendBy.every((v,i)=>i===0||sendBy[i-1]<=v), sendBy.join(','));
-  const ma=dash.rows.find(r=>r.t.includes('麻生工場'));
-  /* 丸彦：毎月末締・翌々月10日払。今日7/25 → 締め7/31まであと6日・今日なら9/10・過ぎると10/10 */
-  ok('②丸彦の行：あと6日・今日なら9/10・過ぎると10/10', ma&&ma.t.includes('あと6日')&&ma.t.includes('9/10')&&ma.t.includes('10/10'), ma&&ma.t);
+  /* ★§2059 見本を入れ替えたので、物件名の決め打ち（麻生工場）をやめ、末締めの元請の行を探す。答えは手で数えた値。
+     丸彦：毎月末締・翌々月10日払。今日7/25 → 締め7/31まであと6日・今日なら9/10・過ぎると10/10
+     北王：毎月末締・翌月末払。          → 締め7/31まであと6日・今日なら8/31・過ぎると9/30 */
+  const HAND={'丸彦渡辺建設':['9/10','10/10','2026-09-10'],'北王リビングサービス':['8/31','9/30','2026-08-31']};
+  const mids=await p.evaluate(ids=>ids.map(id=>{ const q=props.find(x=>x.id===id); return q?q.moto:''; }),dash.rows.map(r=>r.id));
+  const mi=mids.findIndex(m=>HAND[m]), ma=mi>=0?dash.rows[mi]:null, H=mi>=0?HAND[mids[mi]]:null;
+  MA_NAME=ma?await p.evaluate(id=>(props.find(x=>x.id===id)||{}).name||'',ma.id):'';
+  ok('②末締めの元請（丸彦か北王）の行：あと6日・今日なら'+(H?H[0]:'?')+'・過ぎると'+(H?H[1]:'?'), ma&&ma.t.includes('あと6日')&&ma.t.includes(H[0])&&ma.t.includes(H[1]), ma&&ma.t);
   if(ma){
    /* ★2026-10-28（自動の不具合直し）ダッシュボードの枠は「目次で選んだものだけ表示」（10-24）。請求記録を目次で選んでから押す */
    await p.evaluate(()=>{ const b=document.querySelector('#dashboard .nn-dnav button[data-k="sk"]'); if(b) b.click(); }); await p.waitForTimeout(400);
    await p.click(`#nnSkPanel tr[data-id="${ma.id}"] .skbtn`); await p.waitForTimeout(400);
    const after=await p.evaluate(id=>{const q=props.find(x=>x.id===id); return {gone:!document.querySelector(`#nnSkPanel tr[data-id="${id}"]`), sk:nnSeikyu.iso(q.skD), nb:nnSeikyu.iso(q.nbD), sb:nnSeikyu.iso(q.sbD)};},ma.id);
-   ok('③今日請求した→一覧から消え 請求日7/25・締め7/31・入金9/10', after.gone&&after.sk==='2026-07-25'&&after.sb==='2026-07-31'&&after.nb==='2026-09-10', JSON.stringify(after));
+   ok('③今日請求した→一覧から消え 請求日7/25・締め7/31・入金'+H[0], after.gone&&after.sk==='2026-07-25'&&after.sb==='2026-07-31'&&after.nb===H[2], JSON.stringify(after));
    await p.reload(); await p.waitForFunction(()=>typeof props!=='undefined'&&document.readyState==='complete');
    const kept=await p.evaluate(id=>{const q=props.find(x=>x.id===id); return {sk:q.skD&&nnSeikyu.iso(q.skD), nb:nnSeikyu.iso(q.nbD), row:!!document.querySelector(`#nnSkPanel tr[data-id="${id}"]`)};},ma.id);
-   ok('③開き直しても請求日が残り一覧に戻らない', kept.sk==='2026-07-25'&&kept.nb==='2026-09-10'&&!kept.row, JSON.stringify(kept));
+   ok('③開き直しても請求日が残り一覧に戻らない', kept.sk==='2026-07-25'&&kept.nb===H[2]&&!kept.row, JSON.stringify(kept));
   }
  }
  /* ④ 新規物件登録：元請＝丸彦渡辺建設、請求日 2026-08-01 → 締め 8/31・入金 10/10 */
@@ -74,7 +80,8 @@ const CASES=[
  ok('⑤ホームに赤い帯（記録帳と同じ件数）', hb&&hb.includes(n+'件'), hb);
  if(hb){ await h.click('#nnSkBan'); await h.waitForTimeout(300);
    const hp=await h.evaluate(()=>[...document.querySelectorAll('#nnSkHome .row')].map(r=>r.innerText.replace(/\s+/g,' ')));
-   ok('⑤ホームの一覧が開き、麻生工場は出ない', hp.length===n&&!hp.some(t=>t.includes('麻生工場')), hp.length+'件'); }
+   const nm=MA_NAME||'（なし）';
+   ok('⑤ホームの一覧が開き、請求した「'+nm+'」は出ない', hp.length===n&&!hp.some(t=>t.includes(nm)), hp.length+'件'); }
  ok('⑥JSエラーなし', errs.length===0, errs.join(' / ').slice(0,300));
  await b.close(); console.log(R.join('\n'));
 })();

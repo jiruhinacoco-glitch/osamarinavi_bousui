@@ -53,7 +53,7 @@ let ng=0; const ok=(c,m)=>{console.log((c?'○ ':'★NG ')+m); if(!c)ng++;};
     await c2.addInitScript(()=>{ if(!sessionStorage.getItem('_nnbk')){ sessionStorage.setItem('_nnbk','1'); localStorage.setItem('nn_kirokucho_props_v1','{"add":"x","edit":[1],"del":5}'); } });
     const p2=await c2.newPage(); p2.on('pageerror',e=>errs.push(String(e))); await p2.goto(URL);
     await p2.waitForFunction(()=>typeof openModal==='function'&&typeof props!=='undefined');
-    ok(await p2.evaluate(()=>props.length)===100,'壊れた保存でもサンプル100件で開ける'); await c2.close(); }
+    ok(await p2.evaluate(()=>props.length===RAW.length),'壊れた保存でも見本（RAW）の件数で開ける');   /* ★§2059 100件決め打ち → 見本の件数（124件） */ await c2.close(); }
   ok(!errs.length,'実行エラーなし '+errs.join(' | '));
   await b.close();console.log(ng?'★NG '+ng+'件':'全項目○');
 })();

@@ -91,7 +91,9 @@ if(d.funnel.length===4){
   ok('受注率のファネルは順に減る', mono, d.funnel);
   ok('ファネルの先頭は物件数と同じ', d.funnel[0]===d.物件数, [d.funnel[0], d.物件数]);
 }
-ok('物件は100件', d.物件数===100, d.物件数);
+/* ★§2059 見本は100件 → 124件（§2053 で2024年度を足した）。数は記録帳の RAW を直接数える */
+{ const L=require('fs').readFileSync('/home/user/osamarinavi_bousui/kirokucho_demo.html','utf8').split('\n').find(l=>l.startsWith('const RAW='));
+  const nRaw=JSON.parse(L.slice(10,L.lastIndexOf(']')+1)).length; ok('物件は見本と同じ'+nRaw+'件', d.物件数===nRaw, d.物件数); }
 ok('ステータスの内訳の合計＝物件数',
    Object.values(d.件数).reduce((a,b)=>a+b,0)===d.物件数, d.件数);
 ok('JSエラーなし', errs.length===0, errs.slice(0,2));
