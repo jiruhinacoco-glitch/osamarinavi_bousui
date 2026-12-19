@@ -29466,3 +29466,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 仕上塗料はこのカタログではロッコートが無いので、4つから選ぶ形にした。
 - RT2D の立上りはカタログに組み合わせの書きが無いので RT2V とし、備考にそう書いた。
 - 検査：`_check/ecospec.js`。直す前の版で★NG 9。ceespec・mtspec・nsspec・vgspec も合格。
+
+### 2074. 日新工業 メカファイン（塩ビシート防水）の仕様を仕様登録に入れた（2026-12-19i）
+- 出典：メーカーのカタログ「メカファイン（2026年5月）」p.8〜28。40件（MKT792〜831）。種別は合成高分子系ルーフィングシート防水、新築・改修。
+- 内訳：接着工法（F）・接着断熱（FN/F）・接着＋機械固定断熱（FP/FU）・機械固定（M 先打・MA 後打）・機械固定断熱（MP/MAP）・耐火デッキ下地（MSU/MASU）。平場20件と立上り（末尾V）20件。
+- 遮熱仕様（記号の末尾「遮熱」）と紋押仕様（MFCR-）はシートを替えるだけなので、別の仕様にせず備考に書いた。シェーンボードに替えるときのP→U、記号の読み方（カタログp.3）も備考に入れた。
+- 絵記号：接着は `kou_enbi_setchaku`、機械固定（FP/FUを含む）は `kou_enbi_kikai`。
+- 検査 `_check/mfspec.js`（直す前の版で★NG 10）。ecospec・ceespec・mtspec・nsspec・vgspec も合格のまま。
