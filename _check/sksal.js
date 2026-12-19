@@ -9,7 +9,7 @@ let ng=0; const ok=(c,m)=>{ console.log((c?'○ ':'★NG ')+m); if(!c)ng++; };
  const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await p.goto('http://localhost:8899/'+f,{waitUntil:'load'}); await p.waitForTimeout(600);
  const r=await p.evaluate(()=>{
-   const mt=SPECS.filter(o=>o.mk==='昭石化工'&&/サルコート/.test(o.src));
+   const mt=SPECS.filter(o=>o.mk==='昭石化工'&&/サルコート（/.test(o.src));
    const allIds=SPECS.filter(o=>o.mk).map(o=>o.id);
    const sum={}; mt.forEach(o=>{ sum[o.code]=o.steps.filter(x=>/^サルコート[SN]$/.test(x.p)).reduce((a,x)=>a+Number(x.pu),0); });
    const g=c=>{ const s=mt.find(o=>o.code===c); return s?s.steps.map(x=>x.p+':'+x.pu).join(','):''; };
