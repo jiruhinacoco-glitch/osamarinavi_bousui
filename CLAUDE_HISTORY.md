@@ -29459,3 +29459,10 @@ tate・hiraba・ptaim・datten・tsuuri・modoru・hane・yokoku・pvline・corn
 - 断熱材の固定（メカディスクB 2個/枚）は工程名「固定」。絵記号は常温粘着（kou_nenchaku）。
 - 検査：`_check/ceespec.js`（件数・番号・手で写した工程4つ・改修のみ）。直す前の版で★NG 9。mtspec・nsspec・vgspec も合格。
 - まだ：日新工業の材料は材料登録に未登録。ほかのカタログ（エコリフレッシュ・メカファイン・セピロンなど）も未。
+
+### 2073. 日新工業 エコリフレッシュ（環境対応型防水改修工法）のメーカー仕様24件を追加（2026-12-19h）
+- `shiyo_toroku.html` の MAKER_SPECS に MKT768〜791 を足した。工法は6つ：RFコート常温（RC）・RF常温粘着（RN）・アスコート（RAC）・RTトーチ（RT）・メカトップ（RM）・メンテックス（MT）。
+- すべて改修用の工法なので、適用は全部「改修のみ」。工法名（sub）は工法ごとに分けた。
+- 仕上塗料はこのカタログではロッコートが無いので、4つから選ぶ形にした。
+- RT2D の立上りはカタログに組み合わせの書きが無いので RT2V とし、備考にそう書いた。
+- 検査：`_check/ecospec.js`。直す前の版で★NG 9。ceespec・mtspec・nsspec・vgspec も合格。
