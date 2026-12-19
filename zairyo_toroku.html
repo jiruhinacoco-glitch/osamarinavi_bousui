@@ -726,7 +726,7 @@ html[data-nnphone="1"] .mrow .right .rc.tg:empty + .rc.pr.pe:not(:has(input)){pa
   </div>
 </div>
 
-<script src="./nn_catalog.js?v=2026-11-30k"></script>
+<script src="./nn_catalog.js?v=2026-12-19t"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -840,6 +840,7 @@ function matchQ(o){
   return normS([o.n,o.s,o.sp,o.c2,o.maker||'',o.j||''].join(' ')).includes(normS(q));
 }
 function passCat(c,reg){
+  if(!catOfMaker(c))return false;
   if(filterState.c1&&c.c1!==filterState.c1)return false;
   if(filterState.c2&&c.c2!==filterState.c2)return false;
   if(filterState.pr&&c.pr!==filterState.pr)return false;
@@ -883,7 +884,7 @@ function refreshStats(){
   const np=items.filter(m=>!(m.price>0)).length;
   document.getElementById('cntMine').textContent=items.length;
   document.getElementById('cntMine2').textContent=items.length;
-  document.getElementById('cntCat').textContent=(typeof makerReady==='function'&&!makerReady())?0:CATALOG.length;
+  document.getElementById('cntCat').textContent=(typeof makerReady==='function'&&!makerReady())?0:catCount();
   const el=document.getElementById('cntNoPrice');
   el.style.display=np?'inline-block':'none';
   el.textContent='単価未設定 '+np;
@@ -1098,7 +1099,7 @@ function renderDetail(){
 }
 function renderSeriesDetail(d){
   const reg=regMap();
-  const list=CATALOG.filter(c=>c.s===sel.id);
+  const list=CATALOG.filter(c=>catOfMaker(c)&&c.s===sel.id);
   if(!list.length){sel=null;renderDetail();return;}
   const first=list[0];
   const regCnt=list.filter(c=>reg[c.i]).length;
@@ -1214,7 +1215,7 @@ window.nnSup=function(act,i,val){
 /* 一覧の「◯社」の札（単価の入った仕入先が2社以上のとき） */
 function nnSupTag(m){ const n=nnPrices(m).filter(p=>p.price).length; return n>=2?`<span class="tag cnt" title="仕入先ごとの単価が ${n} 社ぶんあります（詳細で見る）">${n}社</span>`:''; }
 function newItemFromCatalog(c){
-  return {id:uid(),catalogId:c.i,maker:'田島ルーフィング',
+  return {id:uid(),catalogId:c.i,maker:c.maker||'田島ルーフィング',
     n:c.n,s:c.s,c1:c.c1,c2:c.c2,sp:c.sp,j:c.j,pk:c.pk,cl:c.cl,pr:c.pr,us:c.us,bk:c.bk,pg:c.pg,
     ou:c.ou,cv:c.cv,cu:c.cu,price:null,memo:'',createdAt:Date.now(),updatedAt:Date.now()};
 }
@@ -1262,7 +1263,7 @@ function delItem(id){
 }
 function bulkRegister(seriesName){
   const reg=regMap();
-  const list=CATALOG.filter(c=>c.s===seriesName);
+  const list=CATALOG.filter(c=>catOfMaker(c)&&c.s===seriesName);
   let added=0;
   list.forEach(c=>{if(!reg[c.i]){items.push(newItemFromCatalog(c));added++;}});
   if(added){save();render();toast(`${seriesName} を ${added}品 登録しました（単価は各サイズで入力）`);}
@@ -1358,7 +1359,7 @@ const NAV_ACTIVE='shiyou';
 /* ===== 登録メーカー（選択すると該当メーカーの国交省仕様に切替。初期表示は田島） ===== */
 const MAKERS=[
  {name:'田島ルーフィング', short:'田島', cat:'アス・改質アス', ready:true},
- {name:'日新工業', short:'日新工業', cat:'アス・改質アス', ready:false},
+ {name:'日新工業', short:'日新工業', cat:'アス・改質アス', ready:true},
  {name:'昭石化工', short:'昭石化工', cat:'アス・改質アス', ready:false},
  {name:'シーカ・ジャパン', short:'シーカ', cat:'ウレタン塗膜', ready:false},
  {name:'AGCポリマー', short:'AGC', cat:'ウレタン塗膜', ready:false},
@@ -1370,6 +1371,9 @@ const MAKERS=[
 let MAKER='田島ルーフィング';
 function makerObj(){ return MAKERS.find(x=>x.name===MAKER); }
 function makerReady(){ const m=makerObj(); return !!(m&&m.ready); }
+/* ★§2083 材料カタログはメーカーごと（c.maker が無いのは田島）。いま選んでいるメーカーの品だけ出す */
+function catOfMaker(c){ return (c.maker||'田島ルーフィング')===MAKER; }
+function catCount(){ return CATALOG.filter(catOfMaker).length; }
 function buildMakerBar(){
   const el=document.getElementById('makerbar'); if(!el)return;
   el.innerHTML='<span class="mlabel">メーカー</span>'+MAKERS.map(m=>
@@ -1836,7 +1840,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-19s';
+const NN_VER='2026-12-19t';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
@@ -2464,7 +2468,7 @@ window.nnCountBar=function(){
   }
   if(!shown){ bar.innerHTML=''; return; }  /* 0件のときは案内文だけ出す */
   var total=0;
-  try{ total=(view==='cat'?CATALOG.length:items.length); }catch(e){ total=0; }
+  try{ total=(view==='cat'?catCount():items.length); }catch(e){ total=0; }
   bar.innerHTML='表示 <b>'+shown+'</b>'+unit
     + ((total && total!==shown) ? ' <span class="all">／ 全 '+total+unit+'</span>' : '');
 };

@@ -715,7 +715,7 @@ html[data-nnphone="1"] .mkpanel .mkw{flex-basis:calc(100% - 40px);}
   </div>
 </div>
 
-<script src="./nn_catalog.js?v=2026-11-30k"></script>
+<script src="./nn_catalog.js?v=2026-12-19t"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -858,30 +858,36 @@ function parseUsage(s){
    カタログ製品名・シリーズ名を長い順に走査し、対応製品文字列に含まれるものを検出 */
 const NAME_INDEX=(()=>{
   const idx=[]; const seen=new Set();
+  /* ★§2083 材料はメーカーごと（c.maker が無いのは田島）。同じ名前でもメーカーが違えば別の材料 */
+  const MK=c=>c.maker||'田島ルーフィング';
   CATALOG.forEach(c=>{
-    if(!seen.has(c.n)){seen.add(c.n); idx.push({key:c.n, type:'item', id:c.i, series:c.s});}
+    const k=MK(c)+'|'+c.n;
+    if(!seen.has(k)){seen.add(k); idx.push({key:c.n, type:'item', id:c.i, series:c.s, mk:MK(c)});}
   });
   const sMap={};
-  CATALOG.forEach(c=>{ (sMap[c.s]=sMap[c.s]||[]).push(c.i); });
-  Object.keys(sMap).forEach(sn=>{
-    if(sMap[sn].length>1 && !seen.has(sn)){seen.add(sn); idx.push({key:sn, type:'series', id:sMap[sn][0], series:sn, ids:sMap[sn]});}
+  CATALOG.forEach(c=>{ (sMap[MK(c)+'|'+c.s]=sMap[MK(c)+'|'+c.s]||[]).push(c.i); });
+  Object.keys(sMap).forEach(k=>{
+    const i=k.indexOf('|'), mk=k.slice(0,i), sn=k.slice(i+1);
+    if(sMap[k].length>1 && !seen.has(mk+'|'+sn)){seen.add(mk+'|'+sn); idx.push({key:sn, type:'series', id:sMap[k][0], series:sn, ids:sMap[k], mk:mk});}
   });
   idx.sort((a,b)=>b.key.length-a.key.length);
   return idx;
 })();
-function matchMats(text){
+function matchMats(text,mk){   /* mk＝仕様のメーカー（§2083）。そのメーカーの材料だけから探す */
+  mk=mk||'田島ルーフィング';
   if(!text||text==="—")return [];
   let t=String(text).normalize("NFKC");
   const hits=[];
   /* 「OTプライマー類」「OTコート類」→前方一致で代表候補 */
   const rui=t.match(/([A-Za-zＡ-Ｚa-z0-9ァ-ヶー・]+)類/g)||[];
   NAME_INDEX.forEach(e=>{
+    if(e.mk!==mk) return;
     if(t.includes(e.key)){ hits.push(e); t=t.split(e.key).join("＼"); }
   });
   rui.forEach(r=>{
     const pre=r.replace(/類$/,"");
     if(pre.length>=3){
-      const cands=NAME_INDEX.filter(e=>e.type==='item'&&e.key.startsWith(pre));
+      const cands=NAME_INDEX.filter(e=>e.type==='item'&&e.mk===mk&&e.key.startsWith(pre));
       cands.slice(0,4).forEach(c=>{ if(!hits.some(h=>h.id===c.id))hits.push(c); });
     }
   });
@@ -1109,7 +1115,7 @@ function renderStdDetail(d){
   const regd=mySpecs.find(m=>m.presetId===sp.id);
   let total=0, counted=0, uncounted=0;
   const rows=sp.steps.map(st=>{
-    const hits=matchMats(st.p);
+    const hits=matchMats(st.p,sp.mk);
     const first=hits.find(h=>h.type==='item');
     const u=parseUsage(st.pu);
     let c=first?stepCost(first.id,u,1.0,st.uu):null;
@@ -1187,7 +1193,7 @@ window.nnStepSel=function(i){ const sp=sel&&(sel.type==='std'?specById[sel.id]:m
 function registerPreset(pid){
   const sp=specById[pid];
   const steps=sp.steps.map(st=>{
-    const hits=matchMats(st.p);
+    const hits=matchMats(st.p,sp.mk);
     const first=hits.find(h=>h.type==='item');
     const u=parseUsage(st.pu);
     const mat=first?catById[first.id]:null;
@@ -1952,7 +1958,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-19s';
+const NN_VER='2026-12-19t';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
