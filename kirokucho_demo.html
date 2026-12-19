@@ -1754,6 +1754,13 @@ header button.new-btn.newbig{font-size:17px !important; padding:3px 13px 4px !im
 
 <style id="nn-motoyr">
 /* ★§2053／§2054 元請別「表／年ごと」：ほかの記録帳の部品（並び順の丸い札・表・月別グラフの緑）と同じ見た目にそろえる */
+#dashboard .moto-filter{font-size:12px;line-height:1.5;color:var(--ink-sub);margin:4px 0 8px;}
+#dashboard .moto-states{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px;font-size:13px;font-weight:800;}
+#dashboard .moto-states label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;padding:4px 8px;cursor:pointer;border-radius:5px;border:1px solid color-mix(in srgb,var(--mc) 65%,#555);background:#fff;color:var(--ink);}
+#dashboard .moto-states label:has(:checked){background:linear-gradient(color-mix(in srgb,var(--mc) 10%,white),color-mix(in srgb,var(--mc) 38%,white));box-shadow:0 1px var(--mc);}
+#dashboard .moto-states input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:#16733b;cursor:pointer;}
+#dashboard .moto-states strong{color:var(--green-deep);white-space:nowrap;}
+html[data-nnphone="1"] #dashboard .moto-states label{min-height:34px;padding:3px 6px;}
 #dashboard .motab{display:flex; align-items:center; gap:4px; margin:0 0 6px; font-size:11.5px;}
 #dashboard .motab::before{content:"表示"; color:var(--ink-sub); font-weight:800; margin-right:2px;}
 #dashboard .motab button{font-family:inherit; font-size:11px; font-weight:800; line-height:1.5; padding:2px 12px; border-radius:999px; cursor:pointer;
@@ -5574,22 +5581,52 @@ function clearRange(){dashRange.from='';dashRange.to=''; renderDash();}
 let nnMotoView=(()=>{ try{ return localStorage.getItem('nn_moto_view_v1')==='yr'?'yr':'tbl'; }catch(_){ return 'tbl'; } })();
 /* ★§2058 本人「表・年ごとを押すと毎回 請求記録の画面が映ってから移る」：全体を作り直すと、目次の選択が戻るまで先頭の枠（請求記録）が一瞬出る。
    → 元請別の枠の中だけを描き直す（renderDash の onlyPanel） */
+/* §2086 元請別の表と年ごとで共有。全体のステータス分布とは独立 */
+const nnMotoOptions=['引合い','見積済','契約済','施工中','完成済'];
+const nnMotoStates=new Set(nnMotoOptions.slice(2));
+function nnMotoPre(){return nnMotoStates.has('引合い')||nnMotoStates.has('見積済');}
+function nnMotoToggle(input){
+  const key=input.value;
+  if(input.checked)nnMotoStates.add(key); else nnMotoStates.delete(key);
+  renderDash('moto');
+  const next=document.querySelector('.moto-states input[value="'+key+'"]');
+  if(next)next.focus({preventScroll:true});
+}
+function nnMotoDate(p){
+  if(p.stRaw==='mit'||p.stRaw==='hikiai'){
+    const created=D(String(p.cAt||'').slice(0,10).replaceAll('/','-'));
+    return created||p.cbD||p.kbD;
+  }
+  return p.kbD||p.cbD;
+}
+function nnMotoFilters(count,missing){
+  const note=nnMotoPre()?'引合い・見積済は作成日（未登録時は着工予定日、次に契約日）で集計。金額には未受注分、利益には予定分を含みます。':'';
+  return `<div class="moto-filter">
+    <div class="moto-states" role="group" aria-label="元請別のステータス" onclick="event.stopPropagation()">
+      <b>ステータス</b>${nnMotoOptions.map(st=>`<label style="--mc:${ST_COLOR[st]}"><input type="checkbox" value="${st}" ${nnMotoStates.has(st)?'checked':''} onchange="nnMotoToggle(this)">${st}</label>`).join('')}
+      <strong aria-live="polite">該当 ${count}件</strong>
+    </div>
+    ${note?`<div>${note}</div>`:''}
+    ${missing?`<div>日付未登録の${missing}件は対象外です。${nnMotoView==='tbl'?'「全期間」で含められます。':''}</div>`:''}
+  </div>`;
+}
 function nnMotoViewSet(v){ nnMotoView=v==='yr'?'yr':'tbl'; try{ localStorage.setItem('nn_moto_view_v1',nnMotoView); }catch(_){ } renderDash('moto'); }
 /* 札のしきい値（本人と決めた数字・§2053）：増＝受注+10%以上／安定＝受注±10%以内かつ粗利率±2pt以内／利益減＝粗利率-3pt以上 */
 const NN_MOTO_TH={up:10, flatOrder:10, flatRate:2, down:3};
-function nnMotoJudge(A,B){   /* A＝前の年、B＝あとの年（{o:受注,g:粗利}） */
+function nnMotoJudge(A,B){
+  const metric=nnMotoPre()?'金額':'受注';   /* A＝前の年、B＝あとの年（{o:受注,g:粗利}） */
   if(!A||!B||!(A.o>0)||!(B.o>0)) return {k:'none',t:'比べる年がまだない',c:'#9e9e9e',s:'終わった年度が2つそろうと札が付きます'};
   const dO=(B.o-A.o)/A.o*100, r1=A.g/A.o*100, r2=B.g/B.o*100, dR=r2-r1, f0=x=>Math.round(x)+'%';
   if(dR<=-NN_MOTO_TH.down) return {k:'down',t:'利益が減少',c:'#e53935',s:`粗利率 ${f0(r1)} → ${f0(r2)}`};
-  if(dO>=NN_MOTO_TH.up) return {k:'up',t:'増えている',c:'#1e88e5',s:`受注が前の年の ${(B.o/A.o).toFixed(1)}倍`};
+  if(dO>=NN_MOTO_TH.up) return {k:'up',t:'増えている',c:'#1e88e5',s:`${metric}が前の年の ${(B.o/A.o).toFixed(1)}倍`};
   if(Math.abs(dO)<=NN_MOTO_TH.flatOrder&&Math.abs(dR)<=NN_MOTO_TH.flatRate) return {k:'flat',t:'毎年安定',c:'#43a047',s:`粗利率 ${f0(r2)} をキープ`};
-  if(dO<=-NN_MOTO_TH.flatOrder) return {k:'less',t:'受注が減った',c:'#fb8c00',s:`受注が前の年の ${Math.round(B.o/A.o*100)}%`};
-  return {k:'mid',t:'少し変化',c:'#8e24aa',s:`受注 ${dO>=0?'+':''}${Math.round(dO)}%・粗利率 ${dR>=0?'+':''}${dR.toFixed(1)}pt`};
+  if(dO<=-NN_MOTO_TH.flatOrder) return {k:'less',t:metric+'が減った',c:'#fb8c00',s:`${metric}が前の年の ${Math.round(B.o/A.o*100)}%`};
+  return {k:'mid',t:'少し変化',c:'#8e24aa',s:`${metric} ${dO>=0?'+':''}${Math.round(dO)}%・粗利率 ${dR>=0?'+':''}${dR.toFixed(1)}pt`};
 }
-function nnMotoYrData(){
+function nnMotoYrData(selected=props.filter(p=>nnMotoStates.has(p.status))){
   const cur=nnFy(TODAY), YRS=[cur-2,cur-1,cur], M={};
-  props.filter(p=>p&&(p.stRaw==='kan'||p.stRaw==='kou'||p.stRaw==='keiyaku')).forEach(p=>{
-    const fy=nnFy(p.kbD||p.cbD); if(fy==null||fy<YRS[0]||fy>cur) return;
+  selected.forEach(p=>{
+    const fy=nnFy(nnMotoDate(p)); if(fy==null||fy<YRS[0]||fy>cur) return;
     const k=p.moto||'（元請未入力）', o=M[k]=M[k]||{h:k,y:{},tot:0};
     const od=+p.order||0, g=+(p.stRaw==='kan'?p.aGro:p.bGro)||0, c=o.y[fy]=o.y[fy]||{o:0,g:0,n:0};
     c.o+=od; c.g+=g; c.n++; o.tot+=od; });
@@ -5604,33 +5641,34 @@ function nnSetKessan(m){ m=+m; if(!(m>=1&&m<=12)) return;
   try{ dashFil.nendo.clear(); }catch(_){ }
   dashRange.from=nnYmd(nnFyStart(nnFy(TODAY)));
   renderDash(); }
-function nnMotoYrHtml(){
+function nnMotoYrHtml(D=nnMotoYrData()){
+  const metric=nnMotoPre()?"金額":"受注";
   /* ★§2054 本人「説明画像のテイストに寄せない。ほかの記録帳と同じデザインで」：元請別の「表」と同じ表（mini-tbl hou-tbl moto-tbl）に、
      年度ごとの受注・粗利率の列と、月別グラフと同じ緑の小さな棒（推移）と、並び順の札と同じ丸い札（判定）を並べる */
-  const D=nnMotoYrData(), {cur,YRS,top}=D, man=v=>Math.round(v/10000).toLocaleString();
+  const {cur,YRS,top}=D, man=v=>Math.round(v/10000).toLocaleString();
   const md=d=>`${d.getFullYear()}/${d.getMonth()+1}`, km=nnKessan();
   /* ★§2060 推移の棒は「その元請の3年の中でいちばん大きい年」を満タンにする（行ごとの目盛り）。
      前は全社共通の目盛りで、1社が飛びぬけて大きいとほかの社の棒が見えなくなった。推移＝その会社が増えたか減ったかを見るもの */
   const svg=o=>{ const W=132,H=40,base=38, mx=Math.max(1,...YRS.map(y=>o.y[y]?o.y[y].o:0)), sc=(base-3)/mx; let s='';
     YRS.forEach((y,i)=>{ const c=o.y[y]||{o:0,g:0,n:0}, x=6+i*44, hu=Math.round(c.o*sc), hg=Math.max(0,Math.round(c.g*sc)), part=y===cur;
-      const tt=`${y}年度${part?'（途中）':''}：受注 ${man(c.o)}万円・粗利 ${man(c.g)}万円${c.o?'（'+Math.round(c.g/c.o*100)+'%）':''}・${c.n}件`;
+      const tt=`${y}年度${part?'（途中）':''}：${metric} ${man(c.o)}万円・粗利 ${man(c.g)}万円${c.o?'（'+Math.round(c.g/c.o*100)+'%）':''}・${c.n}件`;
       s+=`<g${part?' opacity=".5"':''}><title>${tt}</title>`
         +(hu?`<rect x="${x}" y="${base-hu}" width="15" height="${hu}" rx="2" fill="url(#nnMyU)"/>`:`<rect x="${x}" y="${base-1}" width="31" height="1" fill="#c9cfc6"/>`)
         +(hg?`<rect x="${x+16}" y="${base-hg}" width="15" height="${hg}" rx="2" fill="#8fc7a2"/>`:'')+`</g>`; });
     s+=`<line x1="2" y1="${base+.5}" x2="${W-2}" y2="${base+.5}" stroke="#c9cfc6" stroke-width="1"/>`;
-    return `<svg class="myg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${o.h} の年度ごとの受注と粗利"><defs><linearGradient id="nnMyU" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a9e52"/><stop offset="1" stop-color="#1e5c3a"/></linearGradient></defs>${s}</svg>`; };
-  const cell=(o,y)=>{ const c=o.y[y]; if(!c||!c.o) return `<td class="num myc"><span class="myz">—</span></td>`;
-    return `<td class="num myc${y===cur?' mycur':''}"><b>${man(c.o)}<s>万</s></b><small>粗利率 ${(c.g/c.o*100).toFixed(1)}%</small></td>`; };
+    return `<svg class="myg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${o.h} の年度ごとの${metric}と粗利"><defs><linearGradient id="nnMyU" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a9e52"/><stop offset="1" stop-color="#1e5c3a"/></linearGradient></defs>${s}</svg>`; };
+  const cell=(o,y)=>{ const c=o.y[y]; if(!c) return `<td class="num myc"><span class="myz">—</span></td>`;
+    return `<td class="num myc${y===cur?' mycur':''}"><b>${c.o?man(c.o)+"<s>万</s>":"—"}</b><small>${nnMotoPre()?c.n+"件 ":""}${c.o?"粗利率 "+(c.g/c.o*100).toFixed(1)+"%":""}</small></td>`; };
   const opts=Array.from({length:12},(_,i)=>`<option value="${i+1}"${i+1===km?' selected':''}>${i+1}月</option>`).join('');
   return `<div class="housort myr-hd">
         <span class="hsl">決算月</span><label class="myr-ks" onclick="event.stopPropagation()"><select onchange="nnSetKessan(this.value)">${opts}</select></label>
         <span class="hsl">今年度</span><b class="hsv hsv2">${md(nnFyStart(cur))}〜${md(nnFyEnd(cur))}</b>
-        <span class="chart-legend myr-lg"><span><span class="sw" style="background:#1e5c3a"></span>受注</span><span><span class="sw" style="background:#8fc7a2"></span>粗利</span></span>
+        <span class="chart-legend myr-lg"><span><span class="sw" style="background:#1e5c3a"></span>${metric}</span><span><span class="sw" style="background:#8fc7a2"></span>粗利</span></span>
       </div>
     ${top.length?`<div style="overflow-x:auto"><table class="mini-tbl hou-tbl moto-tbl myr-tbl">
       <tr><th>元請</th>${YRS.map(y=>`<th class="num">${y}年度${y===cur?'<small>（途中）</small>':''}</th>`).join('')}<th class="mytr">推移</th><th class="myj">判定<small>（${cur-2}→${cur-1}年度）</small></th></tr>
       ${top.map(o=>`<tr class="myr" data-moto="${o.h.replace(/"/g,'&quot;')}" data-j="${o.j.k}"><td class="bk myn"><b>${o.h}</b><span class="myb myb-${o.j.k} myb-ph">${o.j.t}</span></td>${YRS.map(y=>cell(o,y)).join('')}<td class="mytr">${svg(o)}</td><td class="myj"><span class="myb myb-${o.j.k}">${o.j.t}</span><small>${o.j.s}</small></td></tr>`).join('')}
-      </table></div>`:'<div class="motonote">受注済の現場がまだありません。</div>'}
+      </table></div>`:'<div class="motonote">選択したステータスに該当する現場はありません。</div>'}
     <div class="motonote">判定は終わった年度どうし（${cur-2}年度→${cur-1}年度）で付けます。${cur}年度はまだ途中なので判定には使いません。推移の棒は会社ごとに、いちばん多い年を満タンにしています。</div>`;
 }
 
@@ -5951,13 +5989,23 @@ function renderDash(onlyPanel){
      ・予実差 ＝ 完成した現場の「実績の粗利率」−「見積のときの粗利率」（pt）
        マイナス＝見込みより残らなかった元請。完成した現場が無ければ「—」。
      ・手戻り ＝ 手戻り／手直し／クレームのタグが付いている現場の数（増額ありは数えない）。 */
-  const byMoto={};
+  const byMoto=Object.create(null), selectedMoto=props.filter(p=>nnMotoStates.has(p.status));
+  const yearlyMoto=nnMotoView==='yr'?nnMotoYrData(selectedMoto):null;
+  const motoAmount=nnMotoPre()?'金額':'受注額', motoCount=nnMotoPre()?'件数':'実績数';
+  const motoPeriod=selectedMoto.filter(p=>{
+    if(!dashRange.from&&!dashRange.to)return true;
+    const date=nnMotoDate(p); if(!date)return false;
+    const day=nnYmd(date);
+    return (!dashRange.from||day>=dashRange.from)&&(!dashRange.to||day<=dashRange.to);
+  });
+  const motoHits=yearlyMoto?yearlyMoto.rows.reduce((n,r)=>n+Object.values(r.y).reduce((a,c)=>a+c.n,0),0):motoPeriod.length;
+  const motoMissing=(yearlyMoto||dashRange.from||dashRange.to)?selectedMoto.filter(p=>!nnMotoDate(p)).length:0;
   /* ★§2062 本人「ユーザーが設定した期間に変更して」：前は期間に関係なく全期間の合計だった → 上の「期間」に契約した現場だけを数える
      （契約高と同じ数え方＝契約日。契約日の無い物件は着工日） */
-  props.filter(p=>(p.stRaw==='kan'||p.stRaw==='kou'||p.stRaw==='keiyaku')&&inP(p.kbD||p.cbD)).forEach(p=>{
+  motoPeriod.forEach(p=>{
     const mk=p.moto||'（元請未入力）';
-    const o=(byMoto[mk]=byMoto[mk]||{order:0,profit:0,n:0,dOrder:0,dA:0,dB:0,teb:0});
-    o.order+=p.order; o.profit+=(p.stRaw==='kan'?p.aGro:p.bGro); o.n++;
+    const o=byMoto[mk]||(byMoto[mk]={order:0,profit:0,n:0,dOrder:0,dA:0,dB:0,teb:0});
+    o.order+=+p.order||0; o.profit+=+(p.stRaw==='kan'?p.aGro:p.bGro)||0; o.n++;
     if(p.stRaw==='kan'){ o.dOrder+=p.order; o.dA+=p.aGro; o.dB+=p.bGro; }
     const dfs=p.defects||[];
     if(dfs.indexOf('tebodori')>=0||dfs.indexOf('tenaoshi')>=0||dfs.indexOf('claim')>=0) o.teb++;
@@ -5965,13 +6013,13 @@ function renderDash(onlyPanel){
   const motoRows=Object.entries(byMoto).map(([h,o])=>({h, order:o.order, profit:o.profit,
     rate:o.order?o.profit/o.order*100:null, n:o.n, teb:o.teb,
     gap:o.dOrder?((o.dA-o.dB)/o.dOrder*100):null})).sort((a,b)=>(b.rate??-1)-(a.rate??-1));
-  const MOTO_METRIC={order:['受注額',r=>r.order],profit:['利益額',r=>r.profit],
-    rate:['平均利益率',r=>r.rate||0],n:['実績数',r=>r.n],teb:['手戻り',r=>r.teb]};
+  const MOTO_METRIC={order:[motoAmount,r=>r.order],profit:['利益額',r=>r.profit],
+    rate:['平均利益率',r=>r.rate||0],n:[motoCount,r=>r.n],teb:['手戻り',r=>r.teb]};
   const mmKey=(dashSort.moto&&MOTO_METRIC[dashSort.moto.col])?dashSort.moto.col:'order';
   const mmGet=MOTO_METRIC[mmKey][1];
   const mmMax=Math.max(...motoRows.map(mmGet),0.0001);
   const mmTot=motoRows.reduce((a2,r)=>a2+mmGet(r),0)||1;
-  const MOTO_NAME={name:'元請',bar:'比率',order:'受注額',profit:'利益額',rate:'平均利益率',n:'実績数',gap:'予実差',teb:'手戻り'};
+  const MOTO_NAME={name:'元請',bar:'比率',order:motoAmount,profit:'利益額',rate:'平均利益率',n:motoCount,gap:'予実差',teb:'手戻り'};
   const mSortCol=dashSort.moto?dashSort.moto.col:null;
   const mSortDir=dashSort.moto?dashSort.moto.dir:0;
   const mSortText=mSortCol
@@ -6060,8 +6108,8 @@ function renderDash(onlyPanel){
     /* バーは「並び替えに選んだ列」の比率（工法別と同じ考え方） */
     bar:{th:`<th style="min-width:150px"><span class="hbarlb">${mmKey==='rate'?'率':'比率'}</span><span class="hbarmt">${MOTO_METRIC[mmKey][0]}</span></th>`,
       td:r=>`<td>${motoBar(r)}</td>`},
-    n:{th:'<th style="text-align:right">実績数</th>',td:r=>`<td class="num">${r.n}件</td>`},
-    order:{th:'<th style="text-align:right">受注額'+stUnit+'</th>',td:r=>`<td class="num">${stYen(r.order)}</td>`},
+    n:{th:'<th style="text-align:right">'+motoCount+'</th>',td:r=>`<td class="num">${r.n}件</td>`},
+    order:{th:'<th style="text-align:right">' +motoAmount+stUnit+'</th>',td:r=>`<td class="num">${stYen(r.order)}</td>`},
     profit:{th:'<th style="text-align:right">利益額'+stUnit+'</th>',td:r=>`<td class="num">${r.profit?stYen(Math.round(r.profit)):'—'}</td>`},
     rate:{th:'<th style="text-align:right">'+(dashPH?'平均<br>利益率':'平均利益率')+'</th>',td:r=>`<td class="num"><b>${r.rate!=null?r.rate.toFixed(1)+'%':'—'}</b></td>`},
     gap:{th:'<th style="text-align:right" title="完成した現場の「実績の粗利率」−「見積のときの粗利率」">予実差</th>',
@@ -6322,16 +6370,17 @@ function renderDash(onlyPanel){
 
     <div class="dpanel"><h4><span class="httl sq"><img class="hpic" src="./icons/hpic_moto.png?v=${typeof NN_VER!=='undefined'?NN_VER:''}" alt="" onerror="this.remove()">元請別 受注情報</span><button type="button" class="dash-settings-btn" onclick="openDashSettings('moto',this)"><img src="./icons/dashboard_settings.png?v=${typeof NN_VER!=='undefined'?NN_VER:''}" alt="">詳細設定</button>${zBtn()}</h4>
       <div class="motab" role="tablist"><button type="button" class="${nnMotoView==='tbl'?'on':''}" onclick="event.stopPropagation();nnMotoViewSet('tbl')">表</button><button type="button" class="${nnMotoView==='yr'?'on':''}" onclick="event.stopPropagation();nnMotoViewSet('yr')">年ごと</button></div>
-      ${nnMotoView==='yr'?nnMotoYrHtml():`      <div class="housort">
+      ${nnMotoFilters(motoHits,motoMissing)}
+      ${!nnMotoStates.size?'<div class="motonote">ステータスを選んでください（複数選択可）。</div>':yearlyMoto?nnMotoYrHtml(yearlyMoto):`      <div class="housort">
         <span class="hsl">並び順</span><b class="hsv">${mSortText}</b>
         <span class="hsl">バーの${mmKey==='rate'?'大きさ':'比率'}</span><b class="hsv hsv2">${mmName}</b>
-        <span class="hsl">期間（契約日）</span><b class="hsv hsv2">${(dashRange.from||dashRange.to)?(fromD?fmtD2(fromD):'')+'〜'+(toD?fmtD2(toD):''):'全期間'}</b>
+        <span class="hsl">${nnMotoPre()?"集計期間":"期間（契約日）"}</span><b class="hsv hsv2">${(dashRange.from||dashRange.to)?(fromD?fmtD2(fromD):'')+'〜'+(toD?fmtD2(toD):''):'全期間'}</b>
         ${mSortCol?`<button class="hsreset" onclick="event.stopPropagation();motoSortReset()">↺ 並びを戻す</button>`:''}
       </div>
       <div style="overflow-x:auto"><table class="mini-tbl hou-tbl moto-tbl">
       <tr>${motoCols.map(c=>motoTh(c)).join('')}</tr>
       ${applySort(motoRows,'moto',MOTO_GET).map(r=>`<tr>${motoCols.map(c=>motoTd(c,r)).join('')}</tr>`).join('')}
-      </table></div>${motoRows.length?'':'<div class="motonote">この期間に契約した現場はありません。</div>'}
+      </table></div>${motoRows.length?'':'<div class="motonote">この期間に該当する現場はありません。</div>'}
       <div class="motonote">予実差＝完成した現場の「実績の粗利率」−「見積のときの粗利率」。<b>マイナスは、見込みより残らなかった元請</b>です。手戻りは 手戻り／手直し／クレーム のタグが付いた現場の数。</div>`}
     </div>
     <button class="go-list-btn" onclick="showView('list')"><img class="gl-ic" src="./icons/kiroku_icon.png?v=2026-10-26zk" alt="" onerror="this.remove()"><span class="gl-t" data-t="個別の現場記録へ">個別の現場記録へ</span><i class="gl-go">▶</i></button>`;
@@ -7318,7 +7367,7 @@ nav, nav#nav{justify-content:center !important; padding-left:6px !important; pad
    古いものが出続けることがある。そこで ver.txt（数バイト）だけを
    毎回見に行き、公開版と違っていたら保存分を捨てて1回だけ読み直す。
    ★公開のたびに ver.txt と、下の NN_VER を同じ文字に更新すること。 */
-const NN_VER='2026-12-19v';
+const NN_VER='2026-12-19w';
 /* ============ 表示にかかった時間の記録（原因調査用・2026-07-28） ============
    スマホの実機でどこに時間がかかっているかを数字で出す。
    ・net  ＝ページを要求してから最初の返事が来るまで（通信の待ち）
